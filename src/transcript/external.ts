@@ -435,7 +435,10 @@ const tokensOf = (parts: string[]): string[] =>
     .join('  ')
     .split(/\s+/)
     .filter((t) => t !== '')
-    .map((t) => t.replace(/^([A-F][+-]?|P|N)>[1-9]$/, '$1').replace(/^([PN])\*$/, '$1'));
+    .map((t) => t.replace(/^([A-F][+-]?|P|N)>[1-9]$/, '$1').replace(/^([PN])\*$/, '$1')
+      // A footnote star on a number ("60*", a workload cell a footnote
+      // explains — DGS 2026-12-15) marks the cell, not its value.
+      .replace(/^(\d{1,3})\*$/, '$1'));
 
 /** What one row's tokens yield (scanTokens): the title's words, then the
  * credits and the grade — or the printed grade token when it maps to none. */
@@ -3185,6 +3188,12 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
    * as the term, or from the first cell of a row whose second cell is the
    * course code — never from a trailing cell no header named. */
   const TERM_CODE_CELL_RE = /^(?:19|20)\d{2}(?:FA|SP|SU|WI|\d{2})$/i;
+  /** A Brazilian term cell before the code, the half-year and its year
+   * ("1 Sem/2031", "2nd Sem/ 2031", "1º Sem/2031", "1S/2031") or the summer
+   * session ("Summer/2032") — DGS 2026-12-15: a translated transcript whose
+   * superscript "st"/"nd" sits on the line above, so "2 Sem/2031" opens the
+   * line. Its word is no title: the row is the course after it. */
+  const HALF_YEAR_TERM_CELL_RE = /^(?:[12]\s*(?:[ºª°]|st|nd)?\s*(?:S|Sem\.?)\s*\/\s*(?:19|20)\d{2}|summer\s*\/\s*(?:19|20)\d{2})$/i;
   // Six-digit Banner codes name a term only by a convention that differs
   // between schools — Notre Dame's 202610 is Fall 2026 (src/transcript/
   // parse.ts), elsewhere 202310 is Spring 2023 or Fall 2022 — so a row's code
@@ -3361,7 +3370,12 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
       if (co) { year = Number(co[1]); season = co[2] === '10' ? 'spring' : co[2] === '20' ? 'fall' : 'summer'; continue; }
       // Brazil's "1S/2022", "1º Sem/2019", "2022/1": the numbered half-year, in
       // calendar order.
-      const br = /^([12])\s*[ºª°]?\s*(?:S|Sem\.?)?\s*\/\s*((?:19|20)\d{2})$/i.exec(c) ?? /^((?:19|20)\d{2})\s*\/\s*([12])$/.exec(c);
+      // An English ordinal after the half ("2nd Sem/2031") reads the same,
+      // and the summer session between them, "Summer/2032" (DGS 2026-12-15),
+      // is that year's summer as printed.
+      const brSummer = /^summer\s*\/\s*((?:19|20)\d{2})$/i.exec(c);
+      if (brSummer) { year = Number(brSummer[1]); season = 'summer'; continue; }
+      const br = /^([12])\s*(?:[ºª°]|st|nd)?\s*(?:S|Sem\.?)?\s*\/\s*((?:19|20)\d{2})$/i.exec(c) ?? /^((?:19|20)\d{2})\s*\/\s*([12])$/.exec(c);
       if (br) { const half = /^[12]/.test(br[1]!) ? br[1]! : br[2]!; year = Number(/^[12]$/.test(br[1]!) ? br[2] : br[1]); season = half === '1' ? 'spring' : 'fall'; continue; }
       // A result date places the row only when no term header does (VTU's
       // "Announced on" is months after the semester).
@@ -3494,7 +3508,9 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     for (const idx of [0, 1] as const) {
       const cell = cells[idx];
       if (cell === undefined) break;
-      if (idx === 1 && /[a-z]{3}/i.test(cells[0]!) && !LEAD_DATE_RE.test(cells[0]!)) break; // wordy first cell → not a leading term/date
+      if (idx === 1 && /[a-z]{3}/i.test(cells[0]!) && !LEAD_DATE_RE.test(cells[0]!) && !HALF_YEAR_TERM_CELL_RE.test(cells[0]!)) break; // wordy first cell → not a leading term/date
+      // A half-year term cell is the row's term, never its code ("2 Sem/2031").
+      if (idx === 0 && HALF_YEAR_TERM_CELL_RE.test(cell) && cells[1] !== undefined) continue;
       // A field's label before it ("ID:   123456789   OFFICE OF THE …",
       // 2026-12-09): the number is the field's value, never a course.
       if (idx === 1 && /^[A-Za-z][A-Za-z .#/-]*:$/.test(cells[0]!.trim())) break;
@@ -5320,6 +5336,14 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     if (lead.preCell !== undefined && !lead.date) {
       const pre = rowTermOf([lead.preCell]);
       if (pre.year !== undefined) cellTerm = pre;
+      // A half-year cell opens its term's block (DGS 2026-12-15): the rows
+      // under it print no term cell of their own, as under a term header —
+      // the line was read as that header before it was read as a course.
+      if (pre.year !== undefined && pre.season !== undefined && HALF_YEAR_TERM_CELL_RE.test(lead.preCell)) {
+        currentYear = pre.year;
+        currentSeason = pre.season;
+        headerSeasonExplicit = true;
+      }
     }
     if (mapped && (mapped.year !== undefined || mapped.season !== undefined)) cellTerm = { year: mapped.year ?? cellTerm?.year, season: mapped.season ?? cellTerm?.season };
     // Lines a course row never looks like (the registrar keys and regulations
