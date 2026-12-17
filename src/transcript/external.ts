@@ -349,6 +349,10 @@ const VALUE_FIRST_TOTALS_RE = /^\s*\d{1,2}[.,]\d{1,3}\s{2,}(?:term|cum(?:ulative
 /** A season written short at a term header's start, then the year (DGS
  * 2026-12-08): what `readTermLine` reads it as. */
 const SEASON_ABBREVIATION_RE = /^(\s*)(spr|sprg|sumr|smr|sum|fal|wtr|wint|aut)\.?(\s+(?:19|20)\d{2}\b)/i;
+/** A term line that is only PeopleSoft's two-letter season code and the year
+ * ("SP 2031"): capitals, nothing else on the line (`readTermLine`). */
+const TWO_LETTER_TERM_LINE_RE = /^(\s*)(SP|FA|SU|WI)(\s+(?:19|20)\d{2}\s*)$/;
+const TWO_LETTER_SEASONS: Readonly<Record<string, string>> = { SP: 'Spring', FA: 'Fall', SU: 'Summer', WI: 'Winter' };
 const SEASON_ABBREVIATIONS: Readonly<Record<string, string>> = { spr: 'Spring', sprg: 'Spring', sumr: 'Summer', smr: 'Summer', sum: 'Summer', fal: 'Fall', wtr: 'Winter', wint: 'Winter', aut: 'Autumn' };
 const FALL_RE = /\b(fall|autumn|monsoon|primavera|wintersemester|herbstsemester|otoño\s+boreal)\b/i;
 const SPRING_RE = /\b(spring|winter|intersession|otoño|outono|frühjahrssemester|iap|j-term)\b/i;
@@ -1131,6 +1135,42 @@ export function codeLookalikeSuggestion(courseId: string): string | undefined {
   return `${m[1]}${token.replace(/[OoIl]/g, (ch) => OCR_DIGIT_LOOKALIKES[ch]!)}`;
 }
 
+/** A scan's slip in a course code that the record's own codes show (DGS
+ * 2026-12-16, a ruled record whose codes are a subject and five digits):
+ *  - a letter added to the subject — a table rule read as "I" or "l" before
+ *    it ("IXQA 00004"), or an "O" after it ("XQMO 00003") — where three rows
+ *    of the record print the subject without it;
+ *  - one letter shaped like a digit in the number ("S" for 5, "B" for 8, "Z"
+ *    for 2, "G" for 6: "XQA 0000S"), where three rows of that subject print
+ *    numbers of digits only, as long.
+ * Each is offered to the student as the row's code suggestion, never applied
+ * (DGS 2026-10-12); a row that already has one keeps it. Returns the rows
+ * with their suggestions. */
+export function subjectSlipSuggestions(courses: readonly ExternalCourseCandidate[]): Map<ExternalCourseCandidate, string> {
+  const out = new Map<ExternalCourseCandidate, string>();
+  const parts = courses.map((c) => /^([A-Z]{2,7}) ([0-9A-Z]{2,7})$/.exec(c.courseId));
+  const subjects = new Map<string, number>();
+  const digitNumbers = new Map<string, number>();
+  for (const m of parts) {
+    if (!m) continue;
+    subjects.set(m[1]!, (subjects.get(m[1]!) ?? 0) + 1);
+    if (/^\d+$/.test(m[2]!)) digitNumbers.set(`${m[1]!} ${m[2]!.length}`, (digitNumbers.get(`${m[1]!} ${m[2]!.length}`) ?? 0) + 1);
+  }
+  const DIGIT_SHAPES: Readonly<Record<string, string>> = { S: '5', B: '8', Z: '2', G: '6' };
+  courses.forEach((c, i) => {
+    const m = parts[i];
+    if (!m || c.codeSuggestion !== undefined) return;
+    let subject = m[1]!;
+    let number = m[2]!;
+    if (/^[IL]/.test(subject) && (subjects.get(subject.slice(1)) ?? 0) >= 3) subject = subject.slice(1);
+    else if (/O$/.test(subject) && (subjects.get(subject.slice(0, -1)) ?? 0) >= 3) subject = subject.slice(0, -1);
+    const shaped = /^(\d*)([SBZG])(\d*)$/.exec(number);
+    if (shaped && (digitNumbers.get(`${subject} ${number.length}`) ?? 0) >= 3) number = `${shaped[1]!}${DIGIT_SHAPES[shaped[2]!]!}${shaped[3]!}`;
+    if (subject !== m[1] || number !== m[2]) out.set(c, `${subject} ${number}`);
+  });
+  return out;
+}
+
 /** The cells of a header line, and — on an OCR line — each cell with the
  * scan's noise removed (`ocrHeaderCell`). */
 function headerCellsOf(flat: string, ocr: boolean): string[] {
@@ -1586,7 +1626,10 @@ function guessedUniversity(lines: string[]): { university?: string; universityGu
   // because that match is as likely to come from a block naming somebody else
   // (UC San Diego lists "DEGREES AWARDED BY OTHER INSTITUTIONS" — DGS
   // 2026-09-09).
-  const strong = expandName(guessUniversity(lines, false));
+  // A lone small letter before a name in capitals is a scan's stray mark (a
+  // crest beside the heading read as "z", DGS 2026-12-16), never the name's:
+  // no name the rules list begins so.
+  const strong = expandName(guessUniversity(lines, false))?.replace(/^\p{Ll}\s+(?=\p{Lu}{2})/u, '');
   if (strong !== undefined) return { university: strong };
   const acronym = imageNameOf(lines);
   if (acronym !== undefined) return { university: acronym, universityGuessed: true };
@@ -2336,6 +2379,14 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
 
   const courses: ExternalCourseCandidate[] = [];
   const legend = readLegend(lines);
+  // A record printing each course's grade on two scales, a 10-point grade
+  // and a 4-point grade, in columns after the credits — its header "Credits
+  // 10-Point grade 4-Point grade", or its averages "(Ten-point-scale)" and
+  // "(Four-point-scale)", a scan reading "Ten" as "Tem" (DGS 2026-12-16, a
+  // Vietnamese bachelor's record): its rows end in those three cells
+  // (`dualScaleScan`).
+  const dualScaleRecord =
+    lines.some((l) => /\b(?:10|ten|tem)[-\s]?point\b/i.test(l)) && lines.some((l) => /\b(?:4|four)[-\s]?point\b/i.test(l));
   // A document with one unambiguously day-first date ("15/02/2023") prints
   // every slashed date day-first (Politecnico di Milano's "12/07/2023" is 12
   // July, not 7 December — 2026-09-26).
@@ -3188,6 +3239,12 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
    * as the term, or from the first cell of a row whose second cell is the
    * course code — never from a trailing cell no header named. */
   const TERM_CODE_CELL_RE = /^(?:19|20)\d{2}(?:FA|SP|SU|WI|\d{2})$/i;
+  /** A scan's row start (leadCode): a serial number of up to three digits —
+   * or none — and the table's rule read as "|", "[", "{", "/", "'" or "!",
+   * right before a lettered code of digits ("XQA00003"; its last digit may
+   * be read as a letter, "XQA0000S"), the rule after which is a "|" or a
+   * space. */
+  const OCR_SERIAL_RULE_RE = /^(?:(\d{1,3})\s*[|[\]{}/'!]*\s*|[|[\]{}/'!]+\s*)(?=[A-Z]{2,5}[0-9O]\d{2,6}[A-Z]?(?:\s|\||$))/;
   /** A Brazilian term cell before the code, the half-year and its year
    * ("1 Sem/2031", "2nd Sem/ 2031", "1º Sem/2031", "1S/2031") or the summer
    * session ("Summer/2032") — DGS 2026-12-15: a translated transcript whose
@@ -3451,7 +3508,14 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     const firstCell = cellsAfterCode.find((c) => c.trim() !== '')?.trim() ?? '';
     return /^(?:UG|UGRD|GR|GRAD)\s+\S/.test(firstCell);
   };
-  const leadCode = (flat: string): { code: string; tokens: string[]; date?: string; preCell?: string; printed: string; decimalCell?: true; titleFirst?: TitleFirstRow; levelInTitle?: true } | undefined => {
+  const leadCode = (printedFlat: string): { code: string; tokens: string[]; date?: string; preCell?: string; printed: string; decimalCell?: true; titleFirst?: TitleFirstRow; levelInTitle?: true } | undefined => {
+    // On a scan (DGS 2026-12-16, a ruled record whose rows are "Nº | Course
+    // ID | Course title | …"): the engine runs a row's serial number into the
+    // rule after it, or sets the two a single space apart ("1|XQA00003 |",
+    // "11/XQA00003", "171XQC00004" for "17" and the rule, "1 XQA00003 |",
+    // invented) — the serial is its own cell and the rule no part of the
+    // code, as on a text layer ("1   XQA00003   …"). OCR lines only.
+    const flat = ocrLines ? printedFlat.replace(OCR_SERIAL_RULE_RE, (_m, serial: string | undefined) => (serial !== undefined ? `${serial}  ` : '')) : printedFlat;
     // A stray 1–2-letter security mark merged onto the row's start ("XK ITWS
     // 1882 …", 2026-09-05) is skipped when a real code follows it. Three
     // letters are a college prefix that belongs to the code — BU's "CAS CS
@@ -3965,7 +4029,11 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     // "Spr 2031", "Sumr 2031" (DGS 2026-12-08, a two-career record) — is
     // that season; a course row is still none (the test below reads the line
     // as printed: "SUM 2031   Topics …" is a course).
-    const line = raw.replace(SEASON_ABBREVIATION_RE, (_m, lead: string, short: string, rest: string) => `${lead}${SEASON_ABBREVIATIONS[short.toLowerCase()]}${rest}`);
+    // …and PeopleSoft's two-letter code before the year, a line of its own in
+    // capitals — "SP 2031", "FA 2031", "SU 2031", "WI 2031" (DGS 2026-12-16).
+    const line = raw
+      .replace(TWO_LETTER_TERM_LINE_RE, (_m, lead: string, short: string, rest: string) => `${lead}${TWO_LETTER_SEASONS[short]}${rest}`)
+      .replace(SEASON_ABBREVIATION_RE, (_m, lead: string, short: string, rest: string) => `${lead}${SEASON_ABBREVIATIONS[short.toLowerCase()]}${rest}`);
     if (!TERM_WORD_RE.test(line) && !WISE_RE.test(line) && !SOSE_RE.test(line) && !YEAR_PART_RE.test(line) && !SLASH_ORDINAL_RE.test(line) && !/\bsession\s*:/i.test(line)) return undefined;
     // A year whose last digit the PDF sets apart ("200 3   FULL YEAR", the
     // ANU sample, 2026-09-26) is joined back before anything reads it.
@@ -4928,6 +4996,8 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
   type LeadScan = { into: RowScan; mapped: ReturnType<typeof scanWithMap>; rowLevel?: Level; tokens: string[] };
   const scanLead = (tokens: string[], levelInTitle = false): LeadScan => {
     const into: RowScan = { titleParts: [] };
+    const dual = dualScaleScan(tokens);
+    if (dual) return { into: dual, mapped: undefined, tokens };
     const mapped = scanWithMap(tokens, into);
     if (mapped) return { into, mapped, ...(mapped.level !== undefined ? { rowLevel: mapped.level } : {}), tokens };
     let rest = tokens;
@@ -4948,6 +5018,35 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
       into.gradeText = undefined;
     }
     return { into, mapped: undefined, ...(rowLevel !== undefined ? { rowLevel } : {}), tokens: rest };
+  };
+  /** A row of a record printing two grade scales (`dualScaleRecord`, DGS
+   * 2026-12-16): its last three cells are the credits, printed with one
+   * decimal ("4.0"), the 10-point grade ("6.50", or a result word — "Pass",
+   * "M") and the 4-point grade ("2.75", or the same word; on a scan, "275"
+   * with its point lost), and everything before them is the title — a
+   * number in it included ("Programming 1", "Calculus 1B", "Physics 1
+   * (Mechanics - Optics)"), which the position-free scan took for the
+   * credits. The grade is the 10-point one, as printed (mapped when it is a
+   * result the app knows, else kept for the student); the 4-point grade is a
+   * conversion of it and is not read. A table rule read as a token ("|") is
+   * no cell. Undefined for a row of any other shape. */
+  const dualScaleScan = (tokens: string[]): RowScan | undefined => {
+    if (!dualScaleRecord) return undefined;
+    const cells = tokens.filter((t) => !RULE_MARK_TOKEN_RE.test(t));
+    const n = cells.length;
+    if (n < 4) return undefined;
+    const [credits, ten, four] = [cells[n - 3]!, cells[n - 2]!, cells[n - 1]!];
+    const word = /^[A-Z][A-Za-z]{0,5}$/;
+    if (!/^\d{1,2}[.,]\d$/.test(credits) || asCredits(credits) === undefined) return undefined;
+    if (!(/^\d{1,2}[.,]\d{2}$/.test(ten) && Number(ten.replace(',', '.')) <= 10) && !word.test(ten)) return undefined;
+    if (!(/^\d[.,]\d{2}$/.test(four) && Number(four.replace(',', '.')) <= 4) && !(ocrLines && /^[0-4]\d{2}$/.test(four)) && !word.test(four)) return undefined;
+    const titleParts = cells.slice(0, n - 3);
+    if (!titleParts.some((t) => /\p{L}{2}/u.test(t))) return undefined;
+    const into: RowScan = { titleParts, credits: asCredits(credits), creditsText: credits, gradeText: ten };
+    const mapped = mapGrade(ten, legend);
+    if (mapped !== undefined) into.grade = mapped;
+    else into.rawGrade = ten;
+    return into;
   };
   const letterAmongMarks = (into: RowScan): boolean =>
     ocrLines &&
@@ -5971,6 +6070,11 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
       const two = /^([A-Z]{2}) (\d{3}\.\d{3})$/.exec(c.courseId);
       if (two) c.courseId = `${two[1]!}.${two[2]!}`;
     }
+  }
+  if (ocrLines) for (const [c, suggestion] of subjectSlipSuggestions(courses)) {
+    c.codeSuggestion = suggestion;
+    if (!c.lowConfidence) c.evidence ??= 'code';
+    c.lowConfidence = true;
   }
   // "Is this a transcript at all?" (DGS 2026-10-10, answer 4a — the gate
   // proposed on 2026-10-09, adopted as proposed): ONE course row, no
