@@ -278,7 +278,7 @@ export function groupLines(runs: Run[]): string[] {
  * that each carry the engine's confidence, and a line's confidence is the
  * least of its words' — so it needs to know which runs made which line. The
  * objects are the caller's own (never copied), so a caller may look them up. */
-export function groupLineRuns(runs: Run[]): { text: string; runs: Run[] }[] {
+export function groupLineRuns(runs: Run[], options: { joinDrift?: boolean } = {}): { text: string; runs: Run[] }[] {
   const lines: { text: string; runs: Run[] }[] = [];
   const sorted = [...runs].sort((a, b) => b.y - a.y || a.x - b.x);
   // ONE TEXT ITEM PER GLYPH (2026-10-08, from two insideND unofficial
@@ -304,19 +304,22 @@ export function groupLineRuns(runs: Run[]): { text: string; runs: Run[] }[] {
   const singles = (rs: Run[]) => rs.filter((r) => r.text.trim().length === 1).length;
   const glyphPage = runs.length >= 20 && singles(runs) >= 0.6 * runs.length;
   let current: Run[] = [];
-  const flush = () => {
-    if (current.length === 0) return;
-    current.sort((a, b) => a.x - b.x);
-    const glyphLine = current.length >= 2 && (singles(current) >= 0.8 * current.length || (glyphPage && singles(current) >= 0.5 * current.length));
+  const textOf = (line: Run[]): string => {
+    const glyphLine = line.length >= 2 && (singles(line) >= 0.8 * line.length || (glyphPage && singles(line) >= 0.5 * line.length));
     let text = '';
     let cursor = -Infinity;
-    for (const r of current) {
+    for (const r of line) {
       const gap = r.x - cursor;
       if (text !== '') text += gap > 8 ? '   ' : glyphLine && gap <= 1 ? '' : ' ';
       text += r.text;
       cursor = r.x + r.width;
     }
-    lines.push({ text: text.trim(), runs: current });
+    return text.trim();
+  };
+  const flush = () => {
+    if (current.length === 0) return;
+    current.sort((a, b) => a.x - b.x);
+    lines.push({ text: textOf(current), runs: current });
     current = [];
   };
   for (const r of sorted) {
@@ -324,8 +327,54 @@ export function groupLineRuns(runs: Run[]): { text: string; runs: Run[] }[] {
     current.push(r);
   }
   flush();
-  return lines;
+  if (!options.joinDrift) return lines;
+  // A row whose cells sit at slightly different heights (DGS 2026-12-16: a
+  // scanned record re-typeset by its OCR software, each word drawn where the
+  // scan had it, a row's code, title and grade 2 units above its credits and
+  // hours, or its grade and status 2 units below the rest) comes out as two
+  // lines of pieces: "XQ·· TITLE   GRADE   STATUS" over "4   60". The
+  // pieces are one line again when:
+  //  - the page is such a re-typeset page: half of its lines of two runs or
+  //    more, and five at least, hold words a quarter unit or more apart in
+  //    height, where a page a program wrote puts a line's words on one
+  //    baseline (a header printed on two lines stays two, for the reader);
+  //  - one piece lies wholly left of the other, the row split at one point,
+  //    or is figures only (an hours cell below its row, between its credits
+  //    and its code): a header printed on two lines, its second line's words
+  //    under the first line's, never is;
+  //  - the whole line spans no more than `DRIFT_JOIN_UNITS` of height, and no
+  //    run of one piece overlaps a run of the other across the page (two
+  //    printed lines are a line's height apart, 8 units and more).
+  // Text-layer pages only (`pageLayout`'s option), and never a scanner's
+  // invisible layer (`pdf.ts`): that one is read as flagged, with OCR offered.
+  const joined: { text: string; runs: Run[] }[] = [];
+  const top = (rs: Run[]) => Math.max(...rs.map((r) => r.y));
+  const bottom = (rs: Run[]) => Math.min(...rs.map((r) => r.y));
+  const several = lines.filter((l) => l.runs.length >= 2);
+  const jittered = several.filter((l) => top(l.runs) - bottom(l.runs) > 0.25).length;
+  if (several.length < 5 || jittered * 2 < several.length) return lines;
+  const apart = (a: Run[], b: Run[]) => a.every((x) => b.every((y) => x.x + x.width <= y.x + 0.5 || y.x + y.width <= x.x + 0.5));
+  const leftOf = (a: Run[], b: Run[]) => Math.max(...a.map((r) => r.x + r.width)) <= Math.min(...b.map((r) => r.x)) + 0.5;
+  const figures = (a: Run[]) => a.every((r) => /^\d{1,3}(?:[.,]\d{1,2})?$/.test(r.text.trim()));
+  for (const line of lines) {
+    const prev = joined[joined.length - 1];
+    if (
+      prev !== undefined &&
+      Math.max(top(prev.runs), top(line.runs)) - Math.min(bottom(prev.runs), bottom(line.runs)) <= DRIFT_JOIN_UNITS &&
+      apart(prev.runs, line.runs) &&
+      (leftOf(prev.runs, line.runs) || leftOf(line.runs, prev.runs) || figures(prev.runs) || figures(line.runs))
+    ) {
+      const merged = [...prev.runs, ...line.runs].sort((a, b) => a.x - b.x);
+      joined[joined.length - 1] = { text: textOf(merged), runs: merged };
+    } else joined.push(line);
+  }
+  return joined;
 }
+
+/** The most height one line's runs may span when pieces split by their
+ * drift are joined (`groupLineRuns`'s `joinDrift`): the 2 units runs of a
+ * line may differ by, and a quarter-line more. */
+const DRIFT_JOIN_UNITS = 3.5;
 
 /** Split a page's runs into its text columns — `[runs]` for an ordinary page,
  * `[left, right]` for a two-column layout. Deliberately conservative: every
@@ -752,9 +801,9 @@ export function withHeaderWordsJoined(runs: Run[]): Run[] {
   return moved.size === 0 ? runs : runs.map((r) => (moved.has(r) ? { ...r, y: moved.get(r)! } : r));
 }
 
-export function pageLayout(runs: Run[], pageWidth: number, hint?: ColumnHint): { lines: string[]; lineRuns: Run[][]; hint?: ColumnHint } {
+export function pageLayout(runs: Run[], pageWidth: number, hint?: ColumnHint, options: { joinDrift?: boolean } = {}): { lines: string[]; lineRuns: Run[][]; hint?: ColumnHint } {
   const layout = columnLayout(withHeaderWordsJoined(dropWatermarks(runs)), pageWidth, hint);
-  const columnLines = layout.columns.map((column) => groupLineRuns(column));
+  const columnLines = layout.columns.map((column) => groupLineRuns(column, options));
   const grouped = (columnLines.length === 2 ? yearBands(columnLines[0]!, columnLines[1]!) : undefined) ?? columnLines.flat();
   const lines = grouped.map((l) => l.text);
   const lineRuns = grouped.map((l) => l.runs);

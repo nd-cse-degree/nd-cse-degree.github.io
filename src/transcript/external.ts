@@ -353,6 +353,14 @@ const SEASON_ABBREVIATION_RE = /^(\s*)(spr|sprg|sumr|smr|sum|fal|wtr|wint|aut)\.
  * ("SP 2031"): capitals, nothing else on the line (`readTermLine`). */
 const TWO_LETTER_TERM_LINE_RE = /^(\s*)(SP|FA|SU|WI)(\s+(?:19|20)\d{2}\s*)$/;
 const TWO_LETTER_SEASONS: Readonly<Record<string, string>> = { SP: 'Spring', FA: 'Fall', SU: 'Summer', WI: 'Winter' };
+/** A term line that is a calendar year and its half after "Term:" or
+ * "Período:" (DGS 2026-12-16, a Brazilian record and its translation:
+ * "Período: 2031/1", "Term: 2031/2") — the first half the spring, the
+ * second the fall, as the half-year cell "1 Sem/2031" (DGS 2026-12-15).
+ * On a text layer its OCR made, the label may come letter-spaced ("T erm"),
+ * its "P" read as a "Y", or the box around it as a mark before it ("I",
+ * "!", "\\"): the line holds nothing else (`readTermLine`). */
+const YEAR_HALF_TERM_LINE_RE = /^\s*(?:[|!\\/I]\s*)?(?:T\s?erm|[PY]er[ií]odo)\s*:\s*((?:19|20)\d{2})\s*\/\s*([12])\s*$/i;
 const SEASON_ABBREVIATIONS: Readonly<Record<string, string>> = { spr: 'Spring', sprg: 'Spring', sumr: 'Summer', smr: 'Summer', sum: 'Summer', fal: 'Fall', wtr: 'Winter', wint: 'Winter', aut: 'Autumn' };
 const FALL_RE = /\b(fall|autumn|monsoon|primavera|wintersemester|herbstsemester|otoño\s+boreal)\b/i;
 const SPRING_RE = /\b(spring|winter|intersession|otoño|outono|frühjahrssemester|iap|j-term)\b/i;
@@ -798,10 +806,13 @@ const COLUMN_KIND_RES: readonly (readonly [ColumnKind, RegExp])[] = [
   // Ladok's "Scope" (Swedish omfattning) is the course's credits (F6).
   ['credits', /^(?:credits?|cr\.?|crd|crds|unts|scope|omfattning|su\s*credits?|c\.?e\.?u\.?s?|ch|cr\.?\s*hrs?\.?|hrs?\.?|hours|credit\s*(?:hours?|hrs?|value|units?|points?|weight)|units?|cu|course\s*units?|unit\s*value|sem\.?\s*hrs?|semester\s*(?:hours?|credits?)|quarter\s*(?:units?|hours?|hrs?)|sks(?:\s*\/\s*credits?)?|weight|wgt|units?\s*of\s*credit|cp|cfu|créditos?(?:\s+(?:aula|trabalho))?|creditos?|crédits?|kredit|c)$/i],
   // "Grade Remark" (F6, 2026-10-09): Alberta's grade column, two words.
+  // "AGC" (DGS 2026-12-16): a Brazilian record's general assessment, the
+  // column its grade word is printed in — "GKA" in the record's English
+  // translation; its "CEF" / "FEC" (final-exam concept) is left unnamed.
   // "Record" (DGS 2026-12-07): a scanned bachelor's record heading its marks
   // "Record", a word space after "Credits" ("Credits Record" — two columns,
   // as "Credits Score" is).
-  ['grade', /^(?:grade|grd|gr|letter\s*grade|grade\s*remarks?|final\s*grade|results?|outcome|nilai(?:\s*\/\s*grade)?|grado|voto|calificaci[oó]n|betyg|karakter|note|conceito|grade\s*letter|grade\s*\(?letter\)?|local\s*grade|ects\s*grade|honor|honou?rs|classification|record)$/i],
+  ['grade', /^(?:grade|grd|gr|letter\s*grade|grade\s*remarks?|final\s*grade|results?|outcome|nilai(?:\s*\/\s*grade)?|grado|voto|calificaci[oó]n|betyg|karakter|note|conceito|grade\s*letter|grade\s*\(?letter\)?|local\s*grade|ects\s*grade|honor|honou?rs|classification|record|agc|gka)$/i],
   // ("FHEQ Level" stays a flag column: a framework level 7 module in an
   // integrated master's year is still undergraduate work — F6 review, 2026-10-09.)
   ['level', /^(?:level|lvl|career|academic\s*career|ug\/gr|course\s*level)$/i],
@@ -1204,6 +1215,10 @@ function readColumnHeader(flat: string, ocr = false): ColumnKind[] | undefined {
         .map((c) => c.split(/\s+/).filter((w) => /\p{L}{3}/u.test(w) || knownWhole(w)).join(' '))
         .filter((c) => c !== '')
     : headerCellsOf(flat, false);
+  // "CRED." opening a header is the credits (DGS 2026-12-16: a Brazilian
+  // record, "CRED.   CH.   …", its credits printed before the code). Only
+  // there: a Banner header's "C … CRED GRD" reads as it always has.
+  if (rawCells.length > 0 && /^creds?$/i.test(rawCells[0]!)) rawCells[0] = 'Credits';
   if (rawCells.length < 3 || rawCells.length > 14) return undefined;
   if (rawCells.some((c) => /\d{3,}/.test(c))) return undefined; // a row, a date, a code
   // A cell that holds two header words is two cells from here on.
@@ -1250,7 +1265,10 @@ function readColumnHeader(flat: string, ocr = false): ColumnKind[] | undefined {
   if (kinds.filter((k) => k === 'grade').length >= 2) cells.forEach((c, i) => { if (kinds[i] === 'grade' && /^classification$/i.test(c)) kinds[i] = 'flag'; });
   // "CH" beside a real credits word (a Brazilian carga horária next to
   // Créditos) is the workload; alone it is the credit hours (F6, 2026-10-09).
-  if (kinds.filter((k) => k === 'credits').length >= 2) cells.forEach((c, i) => { if (kinds[i] === 'credits' && /^ch$/i.test(c)) kinds[i] = 'workload'; });
+  // …and so is "Hours" beside "Cred." (DGS 2026-12-16: a Brazilian
+  // record's English translation, "CRED.   HOURS   COURSE …").
+  if (kinds.filter((k) => k === 'credits').length >= 2 && cells.some((c, i) => kinds[i] === 'credits' && !/^(?:ch|hours|hrs?)$/i.test(c)))
+    cells.forEach((c, i) => { if (kinds[i] === 'credits' && /^(?:ch|hours|hrs?)$/i.test(c)) kinds[i] = 'workload'; });
   // "CH" in a header written in Portuguese or Spanish is the carga horária
   // too (F6 review, 2026-10-09): a histórico that prints only CH and no
   // Créditos column read its 60 and 90 HOURS as the credits. The language of
@@ -2853,6 +2871,11 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
   // `letterGrades` (DGS 2026-12-07): rows whose grade cell was a letter grade
   // itself (A to F) — not a word or a code — for `letterAmongMarks`.
   let headerGrades = { letters: 0, numbers: 0, letterGrades: 0 };
+  /** Grade words of three or more letters ("QOV", "QAL", invented) read from a cell
+   * of their own on a row that prints its credits before the code
+   * (`leadCode`), for the record as a whole: such a row whose grade the text
+   * layer ran into the title cell gets it back (DGS 2026-12-16). */
+  const leadGradeWords = new Set<string>();
   const numericToken = (t: string) => /^-?\d{1,3}(?:[.,]\d{1,3})?$/.test(t);
   const gradeLike = (t: string): boolean => {
     const bare = /^\([A-Za-z]{1,2}[+-]?\)$/.test(t) ? t.slice(1, -1) : t;
@@ -3508,7 +3531,17 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     const firstCell = cellsAfterCode.find((c) => c.trim() !== '')?.trim() ?? '';
     return /^(?:UG|UGRD|GR|GRAD)\s+\S/.test(firstCell);
   };
-  const leadCode = (printedFlat: string): { code: string; tokens: string[]; date?: string; preCell?: string; printed: string; decimalCell?: true; titleFirst?: TitleFirstRow; levelInTitle?: true } | undefined => {
+  /** The kinds of the columns the header in force puts before its code
+   * (or title) column, when every one is a figure column and one is the
+   * credits (`leadCode`); undefined for any other header. */
+  const leadingFigureColumns = (): ColumnKind[] | undefined => {
+    if (!columnKinds) return undefined;
+    const at = columnKinds.findIndex((k) => k === 'code' || k === 'title');
+    if (at < 1) return undefined;
+    const before = columnKinds.slice(0, at);
+    return before.every((k) => k === 'credits' || k === 'workload' || k === 'ects') && before.some((k) => k === 'credits' || k === 'ects') ? before : undefined;
+  };
+  const leadCode = (printedFlat: string): { code: string; tokens: string[]; date?: string; preCell?: string; printed: string; decimalCell?: true; titleFirst?: TitleFirstRow; levelInTitle?: true; leadCells?: Partial<Record<ColumnKind, string>> } | undefined => {
     // On a scan (DGS 2026-12-16, a ruled record whose rows are "Nº | Course
     // ID | Course title | …"): the engine runs a row's serial number into the
     // rule after it, or sets the two a single space apart ("1|XQA00003 |",
@@ -3538,6 +3571,46 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     const titleFirst = titleFirstNumericRow(joinSpacedSubject(flat).split(/\s{2,}/)) ?? titleFirstLetterCodeRow(joinSpacedSubject(flat).split(/\s{2,}/));
     if (titleFirst) return { code: titleFirst.code, tokens: tokensOf([titleFirst.title, titleFirst.credits, ...(titleFirst.grade ? [titleFirst.grade] : [])]), printed: titleFirst.code, titleFirst };
     const cells = joinSpacedSubject(flat).replace(/^[A-Z]{1,2}\s+(?=[A-Za-z]{2,10}(?: [A-Za-z]{1,4})?\s+\d)/, '').split(/\s{2,}/);
+    // Credits printed BEFORE the code, under a header that puts its credits
+    // (and workload) columns first (DGS 2026-12-16: a Brazilian record,
+    // "CRED.   CH.   DISCIPLINA   …", its rows "4   60   XQ01234   Title …"):
+    // the leading figures are those columns' cells, and the code follows
+    // them. A box's rule read as a mark before them ("I", "|", "!", "\\")
+    // is no cell. Fewer figures than columns (one cell unread, or two run
+    // together) say nothing about which is which: the code is still found,
+    // and no cell is read — never guessed.
+    const before = leadingFigureColumns();
+    if (before !== undefined) {
+      const start = /^[|!\\/I]$/.test(cells[0] ?? '') && /^\d/.test(cells[1] ?? '') ? 1 : 0;
+      let n = 0;
+      while (n < before.length && /^\d{1,3}(?:[.,]\d{1,2})?$/.test(cells[start + n] ?? '')) n += 1;
+      if (n > 0 && cells[start + n] !== undefined) {
+        const rest = leadCode(cells.slice(start + n).join('  '));
+        if (rest !== undefined && rest.titleFirst === undefined && rest.preCell === undefined) {
+          const leadCells: Partial<Record<ColumnKind, string>> = {};
+          if (n === before.length) before.forEach((kind, i) => { leadCells[kind] = cells[start + i]!; });
+          // The title is the cell after the code (or the code cell's rest),
+          // kept whole: such a record leaves a column after it empty on every
+          // row ("…   QOV      OK", invented, its final-exam column blank), and the
+          // header's fit, which fills what it can, read the title's last word
+          // — "I", "2", a letter its OCR set apart — as the grade.
+          const codeCell = cells[start + n]!;
+          const codeRest = codeCell.slice(codeCell.toUpperCase().indexOf(rest.printed.toUpperCase()) + rest.printed.length).trim();
+          const after = cells.slice(start + n + 1).map((c) => c.trim()).filter((c) => c !== '');
+          let [titleCell, ...valueCells] = codeRest !== '' ? [codeRest, ...after] : after;
+          // …except a grade word this record prints in its own cell on other
+          // rows, run into the title by the text layer ("Title Words QOV   OK",
+          // invented), when no cell after the title holds one: it is the grade.
+          const lastWord = /\s(\p{Lu}{3,5})$/u.exec(titleCell ?? '')?.[1];
+          if (titleCell !== undefined && lastWord !== undefined && leadGradeWords.has(lastWord) && !valueCells.some((c) => leadGradeWords.has(c))) {
+            titleCell = titleCell.slice(0, -lastWord.length).trim();
+            valueCells = [lastWord, ...valueCells];
+          }
+          const tokens = titleCell !== undefined && /\p{L}{2}/u.test(titleCell) && codeCell.toUpperCase().includes(rest.printed.toUpperCase()) ? [titleCell, ...tokensOf(valueCells)] : rest.tokens;
+          return { ...rest, tokens, leadCells };
+        }
+      }
+    }
     // Banner / PeopleSoft layouts print the subject and the number in SEPARATE
     // columns ("CS   455   Data Communication   3.00 A   12.00"; Western's
     // "COMPSCI   3331A Title …" keeps the title in the number's cell; Johns
@@ -4032,6 +4105,7 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     // …and PeopleSoft's two-letter code before the year, a line of its own in
     // capitals — "SP 2031", "FA 2031", "SU 2031", "WI 2031" (DGS 2026-12-16).
     const line = raw
+      .replace(YEAR_HALF_TERM_LINE_RE, (_m, year: string, half: string) => `${half === '1' ? 'Spring' : 'Fall'} ${year}`)
       .replace(TWO_LETTER_TERM_LINE_RE, (_m, lead: string, short: string, rest: string) => `${lead}${TWO_LETTER_SEASONS[short]}${rest}`)
       .replace(SEASON_ABBREVIATION_RE, (_m, lead: string, short: string, rest: string) => `${lead}${SEASON_ABBREVIATIONS[short.toLowerCase()]}${rest}`);
     if (!TERM_WORD_RE.test(line) && !WISE_RE.test(line) && !SOSE_RE.test(line) && !YEAR_PART_RE.test(line) && !SLASH_ORDINAL_RE.test(line) && !/\bsession\s*:/i.test(line)) return undefined;
@@ -5418,6 +5492,13 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     }
     const { into, mapped } = scan;
     const rowLevel: Level | undefined = scan.rowLevel;
+    // The credits printed before the code (`leadCode`'s leading cells).
+    const leadCredits = lead.leadCells?.credits ?? lead.leadCells?.ects;
+    if (leadCredits !== undefined && into.credits === undefined && asCredits(leadCredits) !== undefined) {
+      into.credits = asCredits(leadCredits);
+      into.creditsText = leadCredits;
+    }
+    if (lead.leadCells !== undefined && into.rawGrade !== undefined && /^\p{Lu}{3,5}$/u.test(into.rawGrade) && lead.tokens.slice(1).includes(into.rawGrade)) leadGradeWords.add(into.rawGrade);
     // A bilingual row printed on three lines (DGS 2026-12-05): the code and
     // the Chinese title, the credits and score on the next line, the English
     // title under them. A number in the Chinese title ("<title> 1") is the
@@ -6203,7 +6284,10 @@ export function secondCopyRows(
     const digits = /(\d+)\D*$/.exec(c.courseId)?.[1];
     const at = digits === undefined ? -1 : line.indexOf(digits);
     const after = at < 0 ? line : line.slice(at + digits!.length);
-    return [...after.matchAll(/\d+/g)].map((m) => Number(m[0]));
+    const numbers = [...after.matchAll(/\d+/g)].map((m) => Number(m[0]));
+    // A row printing its figures before its code ("4   60   XQ01234   …",
+    // DGS 2026-12-16): those figures, when none follow it.
+    return numbers.length >= 2 || at < 0 ? numbers : [...line.slice(0, at).matchAll(/\d+/g)].map((m) => Number(m[0]));
   };
   const runsInside = (short: number[], long: number[]): boolean => {
     let j = 0;
@@ -6261,7 +6345,17 @@ export function secondCopyRows(
   };
   const [first, second] = [mean('original'), mean('repeat')];
   const latinCount = (side: 'original' | 'repeat'): number => pairs.filter((p) => latin(courses[p[side]]!)).length;
-  const repeatsBetter = first !== undefined && second !== undefined && first !== second ? second > first : latinCount('repeat') > latinCount('original');
+  // On a text layer whose copies are both in Latin letters (DGS 2026-12-16:
+  // a Brazilian record, then its English translation), the copy whose
+  // titles carry more English function words is the English reader's.
+  const englishCount = (side: 'original' | 'repeat'): number =>
+    pairs.filter((p) => /\b(?:of|and|to|in|the|for|with|on)\b/i.test(courses[p[side]]!.title ?? '')).length;
+  const repeatsBetter =
+    first !== undefined && second !== undefined && first !== second
+      ? second > first
+      : latinCount('repeat') !== latinCount('original')
+        ? latinCount('repeat') > latinCount('original')
+        : englishCount('repeat') > englishCount('original');
   for (const p of pairs) drop.add(repeatsBetter ? p.original : p.repeat);
   return drop;
 }

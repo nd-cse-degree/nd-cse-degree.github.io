@@ -76,7 +76,7 @@ async function openDocument(file: string, { standardFonts = false }: { standardF
  * every page (the page break the parser expects). `onPage` receives each
  * page's runs and lines as they are read; `options.standardFonts: true` opens
  * it with the standard-font folder instead — not the browser's read (above). */
-export async function pdfToLinesNode(file: string, onPage?: (page: PageRuns) => void, options: { standardFonts?: boolean } = {}): Promise<string[]> {
+export async function pdfToLinesNode(file: string, onPage?: (page: PageRuns) => void, options: { standardFonts?: boolean; joinDrift?: boolean } = {}): Promise<string[]> {
   const doc = await openDocument(file, options);
   const lines: string[] = [];
   // The previous page's column layout, as the browser passes it (F4, 2026-10-09).
@@ -87,7 +87,7 @@ export async function pdfToLinesNode(file: string, onPage?: (page: PageRuns) => 
       const content = await page.getTextContent();
       const viewport = page.getViewport({ scale: 1 });
       const { runs, width } = runsFromTextItems(content.items.filter((it: { str?: string }) => 'str' in it), viewport);
-      const read = pageLayout(runs, width, hint);
+      const read = pageLayout(runs, width, hint, { joinDrift: options.joinDrift ?? true }); // as pdf.ts reads a text layer (`joinDrift: false` for a scanner's layer, as pdf.ts reads one)
       hint = read.hint;
       const pageLines = read.lines;
       onPage?.({ page: p, runs, width, turned: width !== viewport.width, lines: pageLines });

@@ -52,6 +52,9 @@ async function readPdf(data: ArrayBuffer, scanCheck: boolean): Promise<{ lines: 
   // The previous page's column layout: a short last page splits by it (F4,
   // 2026-10-09).
   let hint: ColumnHint | undefined;
+  // The same pages without the drift join, for a scanner's layer (below).
+  const plainLines: string[] = [];
+  let plainHint: ColumnHint | undefined;
   let everyPageScanned = false;
   try {
     for (let p = 1; p <= doc.numPages; p++) {
@@ -59,10 +62,16 @@ async function readPdf(data: ArrayBuffer, scanCheck: boolean): Promise<{ lines: 
       const content = await page.getTextContent();
       const items = content.items.filter((it): it is TextItem => 'str' in it);
       const { runs, width } = runsFromTextItems(items, page.getViewport({ scale: 1 }));
-      const read = pageLayout(runs, width, hint);
+      // A text layer's pieces of one row split by their drift are joined (`groupLineRuns`).
+      const read = pageLayout(runs, width, hint, { joinDrift: true });
       hint = read.hint;
       lines.push(...read.lines);
       lines.push(''); // page break
+      if (scanCheck) {
+        const plain = pageLayout(runs, width, plainHint);
+        plainHint = plain.hint;
+        plainLines.push(...plain.lines, '');
+      }
     }
     if (scanCheck && doc.numPages > 0 && lines.some((l) => /\S/.test(l))) {
       everyPageScanned = true;
@@ -71,5 +80,7 @@ async function readPdf(data: ArrayBuffer, scanCheck: boolean): Promise<{ lines: 
   } finally {
     await loadingTask.destroy();
   }
-  return { lines, scannedTextLayer: everyPageScanned };
+  // A scanner's invisible layer keeps its lines as the engine set them: it is
+  // read as flagged with OCR offered beside it, and is not re-joined.
+  return { lines: everyPageScanned ? plainLines : lines, scannedTextLayer: everyPageScanned };
 }
