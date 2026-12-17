@@ -1,6 +1,6 @@
 {
   "name": "phd-nd-credits-decimal-add-up-to-sixty",
-  "description": "Credit-transfer review 2026-10-28 (#0): three Purdue STAT courses outside CSE, each 3.3 Notre Dame credits in the course rules (nd_credits); §4.2’s nine admits 3.3 + 3.3 + 2.4, and with 51 Notre Dame credits the total is exactly 60. It read 59.99999999999999 — “60 of 60 credits complete.” and Not met, and the advisor email asked for “0 more credits”.",
+  "description": "Credit-transfer review 2026-10-28 (#0): three Purdue STAT courses outside CSE, each 3.3 Notre Dame credits in the course rules (nd_credits); §4.2’s nine admits 3.3 + 3.3 + 2.4, and with 51 Notre Dame credits the total is exactly 60. It read 59.99999999999999 — “60 of 60 credits complete.” and Not met, and the advisor email asked for “0 more credits”. Since 2026-12-17 (DGS) the credit row reads “Met if the Graduate School approves”: it reaches its minimum only with the transfer credit, which the Graduate School has not approved yet (no tick under Approvals).",
   "today": "2026-10-28",
   "rules": {
     "base": "default",
@@ -213,7 +213,8 @@
   },
   "expect": {
     "phd.credits.total": {
-      "status": "met",
+      "status": "needs_dgs_review",
+      "statusLabel": "Met if the Graduate School approves",
       "detailIncludes": [
         "60 credits — the 60-credit minimum is met"
       ]

@@ -1,6 +1,6 @@
 {
   "name": "phd-transfer-jhu-two-cell-code",
-  "description": "Red-team RT-285: Johns Hopkins prints school.department.course, “EN.601.633”, and department 601 is Computer Science (DGS 2026-10-30: the cse_subject_codes list names 601). The transcript reader also reads the same code in a two-cell layout, which a record saved before 2026-12-11 (or a code typed by hand) holds with a space, “EN 601.633”. The department used to be read from the dotted form only, so the spaced form’s one subject was “EN”, off the list: all five courses drew on §4.2’s non-CSE nine, two were cut past it (“over the 9-credit non-CSE cap”) and the 24-credit row stood at 18. For a Johns Hopkins course the spaced form now names its department too, so the five are CSE courses: 15 credits transfer, none draws on the nine, and the 24 is met. (At another university “EE 601.001” is course 601, section 001 — tests/engine-units.test.ts keeps that outside CSE.)",
+  "description": "Red-team RT-285: Johns Hopkins prints school.department.course, “EN.601.633”, and department 601 is Computer Science (DGS 2026-10-30: the cse_subject_codes list names 601). The transcript reader also reads the same code in a two-cell layout, which a record saved before 2026-12-11 (or a code typed by hand) holds with a space, “EN 601.633”. The department used to be read from the dotted form only, so the spaced form’s one subject was “EN”, off the list: all five courses drew on §4.2’s non-CSE nine, two were cut past it (“over the 9-credit non-CSE cap”) and the 24-credit row stood at 18. For a Johns Hopkins course the spaced form now names its department too, so the five are CSE courses: 15 credits transfer, none draws on the nine, and the 24 is met. (At another university “EE 601.001” is course 601, section 001 — tests/engine-units.test.ts keeps that outside CSE.) Since 2026-12-17 (DGS) the credit row reads “Met if the Graduate School approves”: it reaches its minimum only with the transfer credit, which the Graduate School has not approved yet (no tick under Approvals).",
   "today": "2026-12-10",
   "rules": {
     "base": "default",
@@ -173,7 +173,8 @@
   },
   "expect": {
     "phd.credits.regular": {
-      "status": "met",
+      "status": "needs_dgs_review",
+      "statusLabel": "Met if the Graduate School approves",
       "detailIncludes": [
         "24 credits — the 24-credit minimum is met"
       ]

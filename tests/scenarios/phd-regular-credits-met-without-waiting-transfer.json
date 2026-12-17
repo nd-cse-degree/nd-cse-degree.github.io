@@ -1,0 +1,169 @@
+{
+  "name": "phd-regular-credits-met-without-waiting-transfer",
+  "description": "DGS 2026-12-17: a row is conditional on the Graduate School only when it needs the transfer credit still waiting for its approval. Here eight passed Notre Dame courses give the 24 regular credits on their own; two transfer courses the DGS approved add six more, not yet recorded. The 24-credit row reads a plain Met; the §5.2 row still reads “Graduate School approval pending”.",
+  "today": "2028-03-01",
+  "rules": {
+    "base": "default",
+    "patch": {
+      "external": [
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6100",
+          "course_title": "Advanced Operating Systems Design",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6110",
+          "course_title": "Network Protocols",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        }
+      ]
+    }
+  },
+  "student": {
+    "schemaVersion": 1,
+    "program": "phd",
+    "entryTerm": {
+      "season": "fall",
+      "year": 2026
+    },
+    "priorMs": "completed",
+    "gpa": 3.8,
+    "milestones": {},
+    "attestations": {},
+    "courses": [
+      {
+        "courseId": "WIT 6100",
+        "title": "Advanced Operating Systems Design",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2024
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6110",
+        "title": "Network Protocols",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2024
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "CSE 60641",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2026
+        },
+        "grade": "A",
+        "origin": "nd"
+      },
+      {
+        "courseId": "CSE 60111",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2026
+        },
+        "grade": "A",
+        "origin": "nd"
+      },
+      {
+        "courseId": "CSE 60321",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2026
+        },
+        "grade": "A",
+        "origin": "nd"
+      },
+      {
+        "courseId": "CSE 60535",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2027
+        },
+        "grade": "A",
+        "origin": "nd"
+      },
+      {
+        "courseId": "CSE 60427",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2027
+        },
+        "grade": "A",
+        "origin": "nd"
+      },
+      {
+        "courseId": "CSE 60770",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2027
+        },
+        "grade": "A",
+        "origin": "nd"
+      },
+      {
+        "courseId": "CSE 60762",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2027
+        },
+        "grade": "A",
+        "origin": "nd"
+      },
+      {
+        "courseId": "CSE 60876",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2027
+        },
+        "grade": "A",
+        "origin": "nd"
+      }
+    ],
+    "bachelorsAwarded": {
+      "season": "spring",
+      "year": 2022
+    }
+  },
+  "expect": {
+    "phd.credits.regular": {
+      "status": "met",
+      "detailIncludes": [
+        "30 credits — the 24-credit minimum is met"
+      ],
+      "detailExcludes": [
+        "if the Graduate School approves"
+      ]
+    },
+    "phd.transfer": {
+      "status": "in_progress",
+      "statusLabel": "Graduate School approval pending"
+    }
+  }
+}

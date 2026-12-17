@@ -10,6 +10,7 @@ import { usableGpa } from '../ranges.ts';
 import { openDeadline } from '../status.ts';
 import type { TierSums } from '../status.ts';
 import { thresholdStatus } from '../status.ts';
+import { transferRecordedFor } from '../transfer-recorded.ts';
 import { addMonthsIso, compareTerm, conferralTerm, deadlineTermLabel, dueTermPhrase, endOfTerm, pastDeadline, startOfTerm, termIndex, termLabel, termOfDate } from '../term.ts';
 import type { Contribution, DetailPart, RequirementResult, Status, Student, Term } from '../types.ts';
 
@@ -52,6 +53,14 @@ export interface Ctx {
    * grade — so the dated check reads the coursework as of the exam, with the
    * same classification and allocation as everything else. */
   atOce?: Ctx;
+  /** The same allocation without the §5.2 transfer credit the Graduate School
+   * has not approved yet (`awaitsGraduateSchool`; DGS 2026-12-17) — present
+   * only when the record holds some. A credit row met with that credit but
+   * not without it reads “Met if the Graduate School approves”. Allocated
+   * again rather than subtracted: a transfer that filled a shared allowance
+   * (§4.2's non-CSE nine, transfer first — DGS 2026-10-28) pushed Notre Dame
+   * courses out of it, and they come back into it without the transfer. */
+  withoutWaitingTransfer?: AllocationResult;
 }
 
 /** The last day a Ph.D. student enrolled in Spring 2020 could have been
@@ -505,6 +514,39 @@ export function joinedDetail(parts: DetailPart[]): { detail: string; detailParts
   };
 }
 
+/** The pill of a credit row whose minimum is reached only with transfer
+ * credit the Graduate School has not approved yet (DGS 2026-12-17). */
+export const GRADUATE_SCHOOL_CONDITION_LABEL = 'Met if the Graduate School approves';
+
+/** A §5.2 transfer the Graduate School has not approved yet: counted as the
+ * DGS decided (2026-09-27), but final only once the Graduate School approves
+ * the transfer and the Grad Admin records it (§5.2 criterion 5, policy review
+ * 2026-10-03) — the same test as the §5.2 row's “Graduate School approval
+ * pending” (transfer.ts `recorded`). Credit the Notre Dame record shows as
+ * accepted is recorded by definition (P3-import-1); a course still waiting
+ * for the DGS (provisional) counts toward no minimum yet anyway; and the
+ * student's own Notre Dame courses carry no transfer cap. */
+export function awaitsGraduateSchool(student: Student, c: ClassifiedCourse): boolean {
+  return c.tier === 'definite' && c.caps.includes('transfer') && c.ndPosting === undefined && !transferRecordedFor(student, c.entry);
+}
+
+/** The credits a row counts by `pick` from transfers `awaitsGraduateSchool`. */
+export function awaitingGraduateSchool(ctx: Ctx, pick: (p: CourseAllocation) => number): number {
+  let sum = 0;
+  for (const p of ctx.alloc.perCourse) if (pick(p) > 0 && awaitsGraduateSchool(ctx.student, p.course)) sum += pick(p);
+  return sum;
+}
+
+/** What a credit row needs to tell a minimum met only with transfer credit the
+ * Graduate School has not approved yet (DGS 2026-12-17): the credits it counts
+ * from that transfer (`pick`) and its definite credits without it (`sumsOf`
+ * the allocation made without it). Undefined when the row counts none. */
+export function graduateSchoolCondition(ctx: Ctx, pick: (p: CourseAllocation) => number, sumsOf: (a: AllocationResult) => TierSums): { awaiting: number; definiteWithout: number } | undefined {
+  if (ctx.withoutWaitingTransfer === undefined) return undefined;
+  const awaiting = awaitingGraduateSchool(ctx, pick);
+  return awaiting > 0 ? { awaiting, definiteWithout: sumsOf(ctx.withoutWaitingTransfer).definite } : undefined;
+}
+
 /** Standard credit-threshold row: "X of N credits complete", with in-progress
  * and pending-approval credits called out, and the provisional courses named
  * whenever the verdict leans on them. */
@@ -536,9 +578,22 @@ export function thresholdRow(args: {
   pendingByEntries?: number[];
   /** Which courses contribute, and how much (2026-09-22) — `courseContributions`. */
   contributions?: Contribution[];
+  /** The transfer credit on this row the Graduate School has not approved
+   * yet, and the row's definite credits without it — `graduateSchoolCondition`. */
+  graduateSchool?: { awaiting: number; definiteWithout: number } | undefined;
 }): RequirementResult {
   const { sums, required } = args;
-  const status = thresholdStatus(sums, required);
+  const counted = thresholdStatus(sums, required);
+  // A minimum reached only with transfer credit the Graduate School has not
+  // approved yet is not plainly met (DGS 2026-12-17: “It should be something
+  // like ‘Met if Graduate School approves’. Otherwise, students will forget to
+  // request credit transfer.”): the credits still count as the DGS decided
+  // (2026-09-27), but the row is Conditionally met — satisfied once the
+  // approval it names is recorded — and Next steps lists it, until the
+  // student ticks that the Grad Admin recorded the transfer.
+  const awaiting = args.graduateSchool?.awaiting ?? 0;
+  const onGraduateSchool = counted === 'met' && required !== undefined && args.graduateSchool !== undefined && awaiting > 0 && args.graduateSchool.definiteWithout < required - 1e-6;
+  const status: Status = onGraduateSchool ? 'needs_dgs_review' : counted;
   const unit = args.unit ?? 'credits';
   const parts: DetailPart[] = [];
   if (required === undefined) {
@@ -553,9 +608,13 @@ export function thresholdRow(args: {
     // never printed as the minimum it is short of (red-team RT-259).
     parts.push(
       sums.definite >= required - 1e-6
-        ? `${n(sums.definite)} ${unit} — the ${n(required)}-${unit.replace(/s$/, '')} minimum is met`
+        ? `${n(sums.definite)} ${unit} — the ${n(required)}-${unit.replace(/s$/, '')} minimum is met${onGraduateSchool ? ' if the Graduate School approves your transfer credit' : ''}`
         : `${unit === 'credits' ? formatCreditsShortOf(sums.definite, required) : String(sums.definite)} of ${required} ${unit} complete`,
     );
+    if (onGraduateSchool) {
+      parts.push(`${awaiting >= sums.definite - 1e-6 ? `All ${n(awaiting)}` : `${n(awaiting)} of them`} are transfer credit the Graduate School has not approved yet`);
+      parts.push({ note: 'Transfer credit is final only once the Graduate School has approved it and the Grad Admin has recorded it (§5.2, criterion 5): send the Grad Admin the processing request when Next steps offers it, then tick “The Graduate School approved my transfer credit” under Approvals' });
+    }
     if (sums.in_progress > 0) parts.push(`${n(sums.in_progress)} in progress`);
     if (sums.provisional > 0) parts.push(`${n(sums.provisional)} pending review/approval`);
     // Said on a Conditionally met row, and on an In progress one whose
@@ -574,13 +633,16 @@ export function thresholdRow(args: {
   const stillShort = required === undefined || sums.definite + sums.in_progress < required;
   // Advice and rule sentences are explanation: behind the card's Details
   // (DGS 2026-10-03), plain text in `detail`.
-  if (status !== 'met' && (!args.extraDetailWhenShort || stillShort)) parts.push(...(args.extraDetail ?? []).map((note) => ({ note })));
+  // (A row met only by the Graduate School's pending approval has its
+  // credits: the advice is not for it.)
+  if (counted !== 'met' && (!args.extraDetailWhenShort || stillShort)) parts.push(...(args.extraDetail ?? []).map((note) => ({ note })));
   return {
     id: args.id,
     group: args.group,
     title: args.title,
     ...(args.shortTitle ? { shortTitle: args.shortTitle } : {}),
     status,
+    ...(onGraduateSchool ? { statusLabel: GRADUATE_SCHOOL_CONDITION_LABEL } : {}),
     ...joinedDetail(parts),
     ...(required === undefined ? {} : { progress: { have: sums.definite, need: required, unit } }),
     citation: { section: args.section, quote: args.quote },

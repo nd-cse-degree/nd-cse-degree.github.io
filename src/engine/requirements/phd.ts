@@ -14,7 +14,7 @@ import { combineAll, deadlineStatus, openDeadline } from '../status.ts';
 import { addMonthsIso, compareIso, deadlinePoint, deadlineTermLabel, dueByPhrase, endOfNextSemester, endOfTerm, maxConsecutiveFullTime, normalizeEntryTerm, nthSemester, pastDeadline, semesterNumber, semesterSeq, shiftFallSpringSemesters, startOfTerm, termIndex, termLabel, termOfDate, compareTerm } from '../term.ts';
 import type { ConditionMark, CourseEntry, DetailPart, Grade, RequirementResult, Status, Student, Term, DeadlineInfo } from '../types.ts';
 import type { Ctx } from './context.ts';
-import { noteOf, capRow, heldForMissingParams, beforeForfeiture, priorRulesQualifierHeld, clockShiftNote, forfeitFact, forfeitNote, defenseRegistrationNote, courseContributions, courseFeeds, creditsReachedAt, defendGpaNote, joinedDetail, lastCompletion, missingParamDetail, monthsWord, provisionalCourseIds, thresholdRow, timeLimitDate, timeLimitRow, countedCourseIds, pendingCourseIds, titleCount, titleCountWord, countWord, ordinalWord, gpaMinText } from './context.ts';
+import { noteOf, capRow, heldForMissingParams, beforeForfeiture, priorRulesQualifierHeld, clockShiftNote, forfeitFact, forfeitNote, defenseRegistrationNote, courseContributions, graduateSchoolCondition, courseFeeds, creditsReachedAt, defendGpaNote, joinedDetail, lastCompletion, missingParamDetail, monthsWord, provisionalCourseIds, thresholdRow, timeLimitDate, timeLimitRow, countedCourseIds, pendingCourseIds, titleCount, titleCountWord, countWord, ordinalWord, gpaMinText } from './context.ts';
 import { fullTimeTermRecords, graduateLevelParts, longestFullTimeRun, ongoingFullTimeRun, sameTermDuplicate } from './residency.ts';
 import { advisorTttState, BASIC_GROUP, defendedBelowGpaNote, gpaText, msCandidacyApplicationRow, otherDegreeCapRow } from './shared.ts';
 import { transferRow } from './transfer.ts';
@@ -90,6 +90,7 @@ export function phdRows(ctx: Ctx): RequirementResult[] {
       sums: ctx.alloc.total,
       ...courseFeeds(ctx, (p) => p.countedRegular + p.countedOther),
       contributions: courseContributions(ctx, (p) => p.countedRegular + p.countedOther),
+      graduateSchool: graduateSchoolCondition(ctx, (p) => p.countedRegular + p.countedOther, (a) => a.total),
       required: phdTotalRequired(ctx),
       requiredKey: 'phd_total_credits_min',
       section: '§4.2',
@@ -118,6 +119,7 @@ export function phdRows(ctx: Ctx): RequirementResult[] {
       sums: ctx.alloc.regular,
       ...courseFeeds(ctx, (p) => p.countedRegular),
       contributions: courseContributions(ctx, (p) => p.countedRegular),
+      graduateSchool: graduateSchoolCondition(ctx, (p) => p.countedRegular, (a) => a.regular),
       required: ctx.params.number('phd_regular_credits_min'),
       requiredKey: 'phd_regular_credits_min',
       section: '§4.2',

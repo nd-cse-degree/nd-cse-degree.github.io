@@ -157,7 +157,10 @@ describe('the one row that must not read "Conditionally met" (W-CS2)', () => {
     // "Waiting for the DGS" when it failed, the committee's six months are
     // over and no pass is recorded — nothing satisfied, no approval pending —
     // and so does the qualifier card while that part alone holds it there.
-    const allowed = ['Eligibility at risk', 'Not started', 'Not used yet', 'Waiting for the ADGS', 'Waiting for the DGS', 'Graduate School approval pending', 'Qualifies'];
+    // …and, since 2026-12-17 (DGS): "Met if the Graduate School approves" on
+    // the four credit-minimum rows when only transfer credit the Graduate
+    // School has not approved yet reaches the minimum.
+    const allowed = ['Eligibility at risk', 'Not started', 'Not used yet', 'Waiting for the ADGS', 'Waiting for the DGS', 'Graduate School approval pending', 'Qualifies', 'Met if the Graduate School approves'];
     for (const label of overridden.keys()) assert.ok(allowed.includes(label), label);
     for (const id of overridden.get('Eligibility at risk') ?? []) assert.ok(['phd.dissertation.defense', 'phd.dissertation.submitted', 'ms.thesis.defense', 'ms.thesis.submitted', 'ms.project.report', 'phd.timeLimit', 'ms.timeLimit'].includes(id), id);
     assert.ok((overridden.get('Eligibility at risk') ?? new Set()).has('phd.dissertation.defense'));
@@ -166,6 +169,8 @@ describe('the one row that must not read "Conditionally met" (W-CS2)', () => {
     for (const id of overridden.get('Qualifies') ?? []) assert.equal(id, 'phd.msAlongTheWay');
     for (const id of overridden.get('Waiting for the DGS') ?? []) assert.match(id, /\.transfer$|^phd\.qualifier(\.research)?$/, id);
     for (const id of [...(overridden.get('Waiting for the ADGS') ?? []), ...(overridden.get('Graduate School approval pending') ?? [])]) assert.match(id, /\.transfer$/, id);
+    for (const id of overridden.get('Met if the Graduate School approves') ?? []) assert.match(id, /^(phd|ms)\.credits\.(total|regular)$/, id);
+    assert.ok((overridden.get('Met if the Graduate School approves') ?? new Set()).size > 0, 'a scenario pins the Graduate School condition');
   });
 });
 

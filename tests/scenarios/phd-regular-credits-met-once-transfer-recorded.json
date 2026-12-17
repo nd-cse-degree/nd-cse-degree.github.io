@@ -1,0 +1,242 @@
+{
+  "name": "phd-regular-credits-met-once-transfer-recorded",
+  "description": "DGS 2026-12-17, the other side of phd-regular-credits-met-if-graduate-school-approves: the same record with “The Graduate School approved my transfer credit and the Grad Admin recorded it” ticked under Approvals. Nothing waits for the Graduate School, so the 24-credit row reads a plain Met and the §5.2 row is met.",
+  "today": "2027-03-01",
+  "rules": {
+    "base": "default",
+    "patch": {
+      "external": [
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6100",
+          "course_title": "Advanced Operating Systems Design",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6110",
+          "course_title": "Network Protocols",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6120",
+          "course_title": "Machine Learning Theory",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6130",
+          "course_title": "Database Internals",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6140",
+          "course_title": "Formal Methods",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6150",
+          "course_title": "Computer Vision",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6160",
+          "course_title": "Parallel Algorithms",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6170",
+          "course_title": "Information Retrieval",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        }
+      ]
+    }
+  },
+  "student": {
+    "schemaVersion": 1,
+    "program": "phd",
+    "entryTerm": {
+      "season": "fall",
+      "year": 2026
+    },
+    "priorMs": "completed",
+    "gpa": 3.8,
+    "milestones": {},
+    "attestations": {
+      "transferRecorded": true
+    },
+    "courses": [
+      {
+        "courseId": "WIT 6100",
+        "title": "Advanced Operating Systems Design",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2024
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6110",
+        "title": "Network Protocols",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6120",
+        "title": "Machine Learning Theory",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2024
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6130",
+        "title": "Database Internals",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6140",
+        "title": "Formal Methods",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2024
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6150",
+        "title": "Computer Vision",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6160",
+        "title": "Parallel Algorithms",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2024
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6170",
+        "title": "Information Retrieval",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "CSE 60641",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2026
+        },
+        "grade": "A",
+        "origin": "nd"
+      },
+      {
+        "courseId": "CSE 60111",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2027
+        },
+        "grade": "IP",
+        "origin": "nd"
+      }
+    ],
+    "bachelorsAwarded": {
+      "season": "spring",
+      "year": 2022
+    }
+  },
+  "expect": {
+    "phd.credits.regular": {
+      "status": "met",
+      "detailIncludes": [
+        "27 credits — the 24-credit minimum is met"
+      ],
+      "detailExcludes": [
+        "Graduate School"
+      ]
+    },
+    "phd.transfer": {
+      "status": "met"
+    }
+  }
+}

@@ -10,7 +10,7 @@ import type { DeadlineInfo, DetailPart, RequirementResult, Status } from '../typ
 import type { Ctx } from './context.ts';
 import { BASIC_GROUP, defendedBelowGpaNote, msCandidacyApplicationRow, otherDegreeCapRow } from './shared.ts';
 import { usableGpa } from '../ranges.ts';
-import { noteOf, joinedDetail, heldForMissingParams, capRow, beforeForfeiture, forfeitFact, forfeitNote, defenseRegistrationNote, countedCourseIds, courseContributions, courseFeeds, creditsReachedAt, defendGpaNote, lastCompletion, pendingCourseIds, missingParamDetail, provisionalCourseIds, thresholdRow, timeLimitDate, timeLimitRow, titleCount, type Completion } from './context.ts';
+import { noteOf, joinedDetail, heldForMissingParams, capRow, beforeForfeiture, forfeitFact, forfeitNote, defenseRegistrationNote, countedCourseIds, courseContributions, graduateSchoolCondition, courseFeeds, creditsReachedAt, defendGpaNote, lastCompletion, pendingCourseIds, missingParamDetail, provisionalCourseIds, thresholdRow, timeLimitDate, timeLimitRow, titleCount, type Completion } from './context.ts';
 import { candidacyFormSentence } from './phd.ts';
 import { fullTimeTermRecords, graduateLevelParts } from './residency.ts';
 import { transferRow } from './transfer.ts';
@@ -44,6 +44,7 @@ export function mscseRows(ctx: Ctx): RequirementResult[] {
       sums: ctx.alloc.total,
       ...courseFeeds(ctx, (p) => p.countedRegular + p.countedOther),
       contributions: courseContributions(ctx, (p) => p.countedRegular + p.countedOther),
+      graduateSchool: graduateSchoolCondition(ctx, (p) => p.countedRegular + p.countedOther, (a) => a.total),
       required: ctx.params.number('ms_total_credits_min'),
       requiredKey: 'ms_total_credits_min',
       section: '§3.2',
@@ -66,6 +67,7 @@ export function mscseRows(ctx: Ctx): RequirementResult[] {
       sums: ctx.alloc.regular,
       ...courseFeeds(ctx, (p) => p.countedRegular),
       contributions: courseContributions(ctx, (p) => p.countedRegular),
+      graduateSchool: graduateSchoolCondition(ctx, (p) => p.countedRegular, (a) => a.regular),
       required: ctx.params.number('ms_regular_credits_min'),
       requiredKey: 'ms_regular_credits_min',
       section: '§3.2',

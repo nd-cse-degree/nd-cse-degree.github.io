@@ -1,6 +1,6 @@
 {
   "name": "mscse-quarter-transfers-add-up-to-thirty",
-  "description": "Credit-transfer review 2026-10-28 (#0): four UCSD quarter-system transfers convert at 0.66 (1.98 + 2.64 + 2.64 + 1.98 = 9.24), §5.2’s nine cuts MATH 280A to its exact remainder 1.74, and with 21 Notre Dame credits the sums are exactly 30 total and 24 regular. Binary floating point made them 29.999999999999996 and 23.999999999999996, so both rows printed “30 of 30” / “24 of 24 credits complete” and read Not met, and the master’s candidacy application was not offered. The allocator now keeps its sums on a six-decimal grid and the threshold test allows a millionth of a credit.",
+  "description": "Credit-transfer review 2026-10-28 (#0): four UCSD quarter-system transfers convert at 0.66 (1.98 + 2.64 + 2.64 + 1.98 = 9.24), §5.2’s nine cuts MATH 280A to its exact remainder 1.74, and with 21 Notre Dame credits the sums are exactly 30 total and 24 regular. Binary floating point made them 29.999999999999996 and 23.999999999999996, so both rows printed “30 of 30” / “24 of 24 credits complete” and read Not met, and the master’s candidacy application was not offered. The allocator now keeps its sums on a six-decimal grid and the threshold test allows a millionth of a credit. Since 2026-12-17 (DGS) both credit rows read “Met if the Graduate School approves”: they reach their minimums only with the transfer credit, which the Graduate School has not approved yet (no tick under Approvals).",
   "today": "2026-10-28",
   "rules": {
     "base": "default",
@@ -186,13 +186,15 @@
   },
   "expect": {
     "ms.credits.total": {
-      "status": "met",
+      "status": "needs_dgs_review",
+      "statusLabel": "Met if the Graduate School approves",
       "detailIncludes": [
         "30 credits — the 30-credit minimum is met"
       ]
     },
     "ms.credits.regular": {
-      "status": "met",
+      "status": "needs_dgs_review",
+      "statusLabel": "Met if the Graduate School approves",
       "detailIncludes": [
         "24 credits — the 24-credit minimum is met"
       ]

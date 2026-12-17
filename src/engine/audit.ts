@@ -11,7 +11,7 @@ import { decisionWording, decisionWordingDeep } from './decider.ts';
 import { beforeProgramStart } from './early-start.ts';
 import { normalizeEntryTerm, termIndex, termLabel, compareTerm, termOfDate, semesterSeq, startOfTerm } from './term.ts';
 import type { AuditReport, CourseEntry, GlossaryNumbers, Grade, RequirementResult, Student, Term, TermGpa } from './types.ts';
-import { beforeForfeiture, countWord, datedBeforeForfeiture, isCovidCohort, priorRulesQualifierHeld, type Ctx } from './requirements/context.ts';
+import { awaitsGraduateSchool, beforeForfeiture, countWord, datedBeforeForfeiture, isCovidCohort, priorRulesQualifierHeld, type Ctx } from './requirements/context.ts';
 import { uncoveredRegistrationGaps } from './registration-gaps.ts';
 import { fullTimeTermRecords, graduateLevelFlag, sameTermDuplicate } from './requirements/residency.ts';
 import { transferCourseChecks } from '../data/course-checks.ts';
@@ -256,6 +256,12 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
         : { regular: params.number('ms_regular_credits_min'), total: params.number('ms_total_credits_min'), project: params.number('ms_project_credits_min') },
   };
   const alloc = allocate(classified, capSpecs, allocOptions);
+  // The same record without the transfer credit the Graduate School has not
+  // approved yet (DGS 2026-12-17: “It should be something like ‘Met if
+  // Graduate School approves’. Otherwise, students will forget to request
+  // credit transfer.”) — the credit rows read it (`Ctx.withoutWaitingTransfer`).
+  const waitingTransfer = new Set(classified.filter((c) => awaitsGraduateSchool(student, c)));
+  const withoutWaitingTransfer = waitingTransfer.size > 0 ? allocate(classified.filter((c) => !waitingTransfer.has(c)), capSpecs, allocOptions) : undefined;
   // The semesters over §3.8's maximum, with the credits the maximum itself
   // refused — not the excess over it, part of which another cap may already
   // refuse (credit-transfer review 2026-10-28, #70: "so 2 credits are not
@@ -287,6 +293,7 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
     alloc,
     classified,
     params,
+    ...(withoutWaitingTransfer !== undefined ? { withoutWaitingTransfer } : {}),
   };
   // The record as it stood at a dated OCE (policy review round 3, P3-cse-4b-1;
   // DGS 2026-10-06: "Decision 1: The exam's semester"). CSE §4.5: "All
@@ -318,7 +325,9 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
     };
     const atExam = classify(asOfExam, rules, oceDate).classified;
     const atExamAlloc = allocate(atExam, [...baseCapSpecs, ...registrationCaps(overMaxTerms(atExam, asOfExam, entry))], allocOptions);
-    ctx.atOce = { ...ctx, student: asOfExam, today: oceDate, alloc: atExamAlloc, classified: atExam };
+    // (Without the main allocation's counterfactual: it belongs to that allocation.)
+    const { withoutWaitingTransfer: _notAtExam, ...base } = ctx;
+    ctx.atOce = { ...base, student: asOfExam, today: oceDate, alloc: atExamAlloc, classified: atExam };
   }
   const reviewFlags: string[] = [];
   // The examinations from before an interruption of five years or more, for the page's Approvals tick (below).

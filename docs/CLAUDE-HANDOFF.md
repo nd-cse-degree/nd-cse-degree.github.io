@@ -2192,7 +2192,10 @@ changed, so nobody undoes it by accident:
   `phd.dissertation.submitted` (`milestones.dissertationSubmitted`; `phdTimeLimitRow`'s
   `completedOn` = submission else defense). `milestones.researchQualifierFailed` (six-month
   remediation, §4.4.3). `attestations.transferRecorded` (the §5.2 row is met only with it; else
-  'Graduate School approval pending'); `attestations.qualifierExtensionSemesters` (a number;
+  'Graduate School approval pending'; and a credit-minimum row reached only with transfer credit
+  it does not cover reads `needs_dgs_review` 'Met if the Graduate School approves' — decided on a
+  second allocation without that credit, `Ctx.withoutWaitingTransfer`, never by subtracting it,
+  DGS 2026-12-17); `attestations.qualifierExtensionSemesters` (a number;
   `qualifierExtensionGranted` is migrated to 1 by `state.ts`). `student.leaveSemesters`,
   `accommodationSemesters`, `readmittedTerm` (five-year gap → `interrupted` courses + warning).
   Optional display key `candidacy_form_deadlines` (DISPLAY_PARAMETER_KEYS; data/README.md).
