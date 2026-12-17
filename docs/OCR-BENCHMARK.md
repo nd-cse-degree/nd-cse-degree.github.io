@@ -705,3 +705,39 @@ their credits:
 The two still wrong: a course number whose last digit the engine lost, and a "400" credits cell —
 4.00 is printed whole nowhere else on the page, so it is not restored. The other pinned pages, the
 other scans of the DGS's folder and the replay corpora read exactly as before.
+
+## A weak course code read again on its own (DGS 2026-12-17)
+
+A change to the reading of a page (src/transcript/ocr-reread.ts, from ocr.ts `rereadWeakCodes`): on a
+scanned record ruled between its columns only, the engine read 14 of 50 course codes wrong — most with
+a letter "O" added where the subject's last capital meets a "0" (the engine emits one glyph twice; its
+symbol boxes overlap both), one "5" as "S", one with the column's rule read as an "I" before it. The
+reader's suggestions were right on all 14, but they are offered only (DGS 2026-10-12). Each weak
+code-like word is now read again alone, narrowed to 0.80, 0.75 and 0.85 of its width (PSM 7), and a
+text two of the three give replaces it when the engine is surer of it than of the word, keeps the
+word's marks inside (a rule's strokes aside) and still holds a letter and a digit.
+
+| that record (3 pages, browser) | rows right | codes | suggestions | titles / credits / grades | flagged | time |
+|---|---|---|---|---|---|---|
+| before | 35 of 50 | 36 | 14 | 49 / 50 / 50 | 50 | about 18 s |
+| after | 45 of 50 | 46 | 4 | 49 / 50 / 50 | 50 | about 20 s |
+
+Narrowing is the point: the English model scales each line to 36 px tall, so a word of capitals and
+digits alone reaches it larger and wider than inside its line, and at full width the same crop repeats
+the glyph. Measured over the record's code words, code accuracy by width: 0.7 → 36, 0.75 → 39–41,
+0.8 → 40–43, 0.85 → 43–45, 0.9 → 34, 1.0 → 35, 1.3 → 21; upscaling, black and white and erosion were
+worse at every width. One reading kept on confidence alone once replaced a right code with garbage
+(29 against 24); two of three agreeing removed that.
+
+Not adopted (same record): render scales 150–600 dpi (the page already renders at the scan's own 300
+dpi), Otsu / fixed / adaptive thresholds, sharpening, blur, ink thinning or thickening, deskew, erasing
+the ruling before the first reading (5 rows right), the cell-by-cell grid forced through (2–36), page
+segmentation 3 / 4 / 11, a rule-mark blacklist, no LSTM dictionary, and a PSM 11 second page reading
+checked word by word (+1 row for +5 s). The pinned pages (`--pinned`) use stored engine blocks and
+read as before. The folder's seven other scans, in the browser: five read the same rows; one
+bachelor's scan reads two more codes right and two rows it had missed (both flagged); one Master's
+scan, whose hyphenated codes the narrowed re-read took as "=" (three rows lost), is why a re-read must
+keep the word's marks inside — with that guard it reads as before. The same guard's other half (a
+letter and a digit left) refuses a heading's word and number read as the word alone. The runner mirrors the re-read
+(`rereadBlocks`; `--no-reread` reads without it).
+

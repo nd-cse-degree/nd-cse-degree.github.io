@@ -16,6 +16,7 @@ import { forgetCachedOcrModel, ocrDownloadError, wasmSimdSupported } from './ocr
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines, type GridEngine, type RuledTable } from './ocr-grid.ts';
 import type { OcrReducedPage } from './preview-layout.ts';
 import { stripPageSize } from './scan-strip.ts';
+import { agreedReread, eraseCrossingRules, REREAD_PSM, REREAD_WIDTH_SCALES, rereadBox, rereadCandidates, rereadWords, withRereadWords, type RereadWord } from './ocr-reread.ts';
 
 export type { OcrLine } from './ocr-lines.ts';
 export { lineGeometry } from './ocr-lines.ts';
@@ -285,6 +286,64 @@ async function readRuledGrid(worker: OcrWorker, page: HTMLCanvasElement, tables:
   return { tables: readings.map((r) => ({ box: r.table.box, lines: gridLines(r) })), score: gridScore(readings) };
 }
 
+/** White round a re-read crop, in pixels. */
+const REREAD_PAD = 8;
+
+/** A word box of a page read again on its own (ocr-reread.ts): cropped from
+ * the page as rendered (`page`; the box is `offset` from its pixels when it
+ * comes from a part of the page), the rules crossing the crop whitened, the
+ * crop narrowed to `widthScale` of its width and recognised as one text
+ * line. Its words come back in the box's pixels. */
+async function rereadCrop(worker: OcrWorker, page: HTMLCanvasElement, box: OcrBox, offset: { x: number; y: number }, widthScale: number): Promise<RereadWord[]> {
+  const crop = rereadBox({ x0: box.x0 + offset.x, y0: box.y0 + offset.y, x1: box.x1 + offset.x, y1: box.y1 + offset.y }, page.width, page.height);
+  const w = crop.x1 - crop.x0;
+  const h = crop.y1 - crop.y0;
+  if (w < 4 || h < 4) return [];
+  const source = document.createElement('canvas');
+  source.width = w;
+  source.height = h;
+  const narrowed = document.createElement('canvas');
+  const nw = Math.max(1, Math.round(w * widthScale));
+  narrowed.width = nw + 2 * REREAD_PAD;
+  narrowed.height = h + 2 * REREAD_PAD;
+  try {
+    const sctx = source.getContext('2d');
+    const nctx = narrowed.getContext('2d');
+    if (!sctx || !nctx) throw new Error('no canvas 2d context');
+    sctx.drawImage(page, crop.x0, crop.y0, w, h, 0, 0, w, h);
+    const px = sctx.getImageData(0, 0, w, h);
+    eraseCrossingRules(px.data, w, h);
+    sctx.putImageData(px, 0, 0);
+    nctx.fillStyle = '#fff';
+    nctx.fillRect(0, 0, narrowed.width, narrowed.height);
+    nctx.imageSmoothingEnabled = true;
+    nctx.imageSmoothingQuality = 'high';
+    nctx.drawImage(source, 0, 0, w, h, REREAD_PAD, REREAD_PAD, nw, h);
+    // A Tesseract parameter for this call only (tesseract.js sets it and
+    // restores it after), as the grid reader's cells are read.
+    const { data } = await worker.recognize(narrowed, { tessedit_pageseg_mode: REREAD_PSM } as Parameters<OcrWorker['recognize']>[1], { blocks: true });
+    return rereadWords(data.blocks as OcrBlockLike[] | null, { x0: crop.x0 - offset.x, y0: crop.y0 - offset.y, x1: crop.x1 - offset.x, y1: crop.y1 - offset.y }, widthScale, REREAD_PAD);
+  } finally {
+    releaseCanvas(source);
+    releaseCanvas(narrowed);
+  }
+}
+
+/** A page reading's weak course-code words read again one by one
+ * (ocr-reread.ts): each at the `REREAD_WIDTH_SCALES`, a text the readings
+ * agree on put in its place when the engine is more confident in it than in
+ * the word. The blocks come back as they were when no word changed. */
+async function rereadWeakCodes(worker: OcrWorker, page: HTMLCanvasElement, blocks: OcrBlockLike[] | null, offset: { x: number; y: number }): Promise<OcrBlockLike[] | null> {
+  const replace = new Map<RereadWord, readonly RereadWord[]>();
+  for (const word of rereadCandidates(blocks)) {
+    const readings: RereadWord[][] = [];
+    for (const scale of REREAD_WIDTH_SCALES) readings.push(await rereadCrop(worker, page, word.bbox, offset, scale));
+    const chosen = agreedReread(word, readings);
+    if (chosen !== undefined) replace.set(word, chosen);
+  }
+  return replace.size > 0 ? withRereadWords(blocks, replace) : blocks;
+}
+
 /** OCR a scanned PDF into text lines with per-line confidence. Throws when the
  * browser cannot run the engine (very old browsers without WASM SIMD), or when
  * the page may not compile WebAssembly at all. */
@@ -436,6 +495,18 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
           grid = await readRuledGrid(worker, best.canvas, tables, (done, total) => onProgress({ label: `Reading page ${p} of ${pagesRead}`, percent: Math.round(((p - 1 + done / total) / pagesRead) * 100) }));
           if (grid.score <= pageScore(best.blocks, grid.tables.map((t) => t.box))) grid = undefined;
         }
+      }
+      // A weak course code read again on its own (ocr-reread.ts): its word
+      // box cropped from the page as rendered, the rules crossing it erased,
+      // narrowed, read at three widths, and the reading two of them agree on
+      // kept when the engine is more confident in it than in the page
+      // reading's word — not where the grid's reading is kept.
+      if (grid === undefined) {
+        if ('parts' in best && best.parts !== undefined) {
+          const parts: typeof best.parts = [];
+          for (const part of best.parts) parts.push({ ...part, blocks: await rereadWeakCodes(worker, best.canvas, part.blocks, { x: part.region.x0, y: part.region.y0 }) });
+          best = { ...best, parts, blocks: parts.flatMap((r) => r.blocks ?? []) };
+        } else best = { ...best, blocks: await rereadWeakCodes(worker, best.canvas, best.blocks, { x: 0, y: 0 }) };
       }
       // The page as it was read, kept small for the preview's scanned-line
       // strips; the engine's canvas goes.

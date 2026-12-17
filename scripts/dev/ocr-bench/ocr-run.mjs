@@ -30,6 +30,11 @@
 //              other cell grown, turned black and white and read as one line — kept when
 //              it reads clearer (`gridRead`) → the default; --no-grid reads such a page as
 //              before
+//   ocr.ts     a weak course-code word read again on its own (ocr-reread.ts, DGS 2026-12-17):
+//              its box cropped from the page as rendered, a rule crossing it whitened, read
+//              as one line at three narrowed widths, and a text two readings agree on kept
+//              when the engine is surer of it (`rereadBlocks`) → the default; --no-reread
+//              reads as before
 //   ocr-lines.ts  ocrPageLayout: the engine's word boxes → layout runs (scale = pixels per
 //              PDF unit: the render scale for a PDF, dpi / 72 for a page image) → layout.ts
 //              (watermarks, columns, cell gaps) → lines, each with the least confidence of
@@ -59,6 +64,8 @@
 //                        copy (ocr.ts, OCR_CLEAN_RETRY_BELOW; src/transcript/ocr-clean.ts)
 //   --no-grid            skip the app's cell-by-cell reading of a poorly read ruled grid
 //                        (ocr.ts, src/transcript/ocr-grid.ts)
+//   --no-reread          skip the app's second look at weak course-code words, each read
+//                        alone at three narrowed widths (ocr.ts, src/transcript/ocr-reread.ts)
 //   --binary-dir <dir>   write the engine's own binarised page (imageBinary) per page — the
 //                        proof that a thresholding_method parameter took effect
 //   --engine-lines       the line builder OCR steps 9–10 shipped (ocr-lines.ts linesFromBlocks:
@@ -99,6 +106,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { pdfToPagePngsAt } from '../pdf-lines-node.mts';
 import { cleanScanImage, RULED_PAGE_MIN_RULES, withoutRuleMarks } from '../../../src/transcript/ocr-clean.ts';
+import { agreedReread, eraseCrossingRules, REREAD_PSM, REREAD_WIDTH_SCALES, rereadBox, rereadCandidates, rereadWords, withRereadWords } from '../../../src/transcript/ocr-reread.ts';
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines } from '../../../src/transcript/ocr-grid.ts';
 import { linesFromBlocks as engineLinesFromBlocks, meanWordConfidence, OCR_CLEAN_PART_MARGIN, OCR_CLEAN_RETRY_BELOW, OCR_DARK_INK_RETRY_BELOW, OCR_ENGINE_PARAMETERS, OCR_LINE_CONFIDENCE, OCR_ORIENTATION_TRIAL_MARGIN, OCR_ORIENTATION_TRIAL_SKIP_ABOVE, OCR_TRIAL_TURNS, ocrKeepSpaces, ocrLineText, ocrPageLayout, ocrRegionsLayout, ocrRenderScale, ruledPanelRegions } from '../../../src/transcript/ocr-lines.ts';
 
@@ -380,11 +388,71 @@ async function recognizeParts(worker, input, regions, config, options, { keepBlo
       cleanedHow = cleanOptions.darkInkOnly ? 'dark-ink' : true;
     }
   }
+  // The app's second look at weak codes (ocr.ts `rereadWeakCodes`), part by
+  // part, from the page as rendered. --no-reread measures without it.
+  if (config.reread !== false && border === 0) {
+    const again = [];
+    for (const r of reads) {
+      const re = await rereadBlocks(worker, input, r.blocks, { x: r.region.x0, y: r.region.y0 }, options);
+      seconds += re.seconds;
+      again.push(re.blocks === r.blocks ? r : { ...r, blocks: re.blocks });
+    }
+    reads = again;
+  }
   const out = laidOutParts(reads, config, { keepBlocks, dpi, rotation, border, width: first.width, height: first.height, seconds });
   const inRuledPart = (l) => l.box !== undefined && ruledParts.some((r) => (l.box.x0 + l.box.x1) / 2 >= r.x0 && (l.box.x0 + l.box.x1) / 2 < r.x1 && (l.box.y0 + l.box.y1) / 2 >= r.y0 && (l.box.y0 + l.box.y1) / 2 < r.y1);
   if (ruledParts.length > 0) out.lines = out.lines.map((l) => (inRuledPart(l) ? { ...l, text: withoutRuleMarks(l.text) } : l));
   if (cleanedHow !== undefined) out.cleaned = cleanedHow;
   return out;
+}
+
+/** White round a re-read crop, in pixels (ocr.ts REREAD_PAD). */
+const REREAD_PAD = 8;
+
+/** The app's second look at a page reading's weak course codes (ocr.ts
+ * `rereadWeakCodes`, src/transcript/ocr-reread.ts; DGS 2026-12-17), in node:
+ * each candidate word's box (in the blocks' pixels, `offset` from the page
+ * image's) cropped from the page image as rendered, the rules crossing it
+ * whitened, narrowed to each of REREAD_WIDTH_SCALES and read as one line; a
+ * text two readings agree on put in the word's place when the engine is
+ * surer of it. The blocks come back as they were when no word changed. */
+async function rereadBlocks(worker, image, blocks, offset, options) {
+  const candidates = rereadCandidates(blocks);
+  if (candidates.length === 0) return { blocks, seconds: 0 };
+  const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+  const img = await loadImage(image);
+  const replace = new Map();
+  let seconds = 0;
+  for (const word of candidates) {
+    const crop = rereadBox({ x0: word.bbox.x0 + offset.x, y0: word.bbox.y0 + offset.y, x1: word.bbox.x1 + offset.x, y1: word.bbox.y1 + offset.y }, img.width, img.height);
+    const w = crop.x1 - crop.x0;
+    const h = crop.y1 - crop.y0;
+    if (w < 4 || h < 4) continue;
+    const source = createCanvas(w, h);
+    const sctx = source.getContext('2d');
+    sctx.drawImage(img, crop.x0, crop.y0, w, h, 0, 0, w, h);
+    const px = sctx.getImageData(0, 0, w, h);
+    eraseCrossingRules(px.data, w, h);
+    sctx.putImageData(px, 0, 0);
+    const readings = [];
+    for (const scale of REREAD_WIDTH_SCALES) {
+      const nw = Math.max(1, Math.round(w * scale));
+      const narrowed = createCanvas(nw + 2 * REREAD_PAD, h + 2 * REREAD_PAD);
+      const nctx = narrowed.getContext('2d');
+      nctx.fillStyle = '#fff';
+      nctx.fillRect(0, 0, narrowed.width, narrowed.height);
+      nctx.imageSmoothingEnabled = true;
+      nctx.imageSmoothingQuality = 'high';
+      nctx.drawImage(source, 0, 0, w, h, REREAD_PAD, REREAD_PAD, nw, h);
+      const t0 = process.hrtime.bigint();
+      const { data } = await worker.recognize(narrowed.toBuffer('image/png'), { ...options, tessedit_pageseg_mode: REREAD_PSM }, { blocks: true, text: false });
+      seconds += Number(process.hrtime.bigint() - t0) / 1e9;
+      readings.push(rereadWords(data.blocks, { x0: crop.x0 - offset.x, y0: crop.y0 - offset.y, x1: crop.x1 - offset.x, y1: crop.y1 - offset.y }, scale, REREAD_PAD));
+    }
+    const chosen = agreedReread(word, readings);
+    if (chosen !== undefined) replace.set(word, chosen);
+  }
+  return { blocks: replace.size > 0 ? withRereadWords(blocks, replace) : blocks, seconds, changed: replace.size };
 }
 
 /** The app's cell-by-cell reading of a ruled grid (ocr.ts, src/transcript/
@@ -480,6 +548,7 @@ export async function recognizePage(worker, image, config = BASELINE_CONFIG, { k
   // (config.cleanRetry false) measures without it.
   // The blocks of the reading kept, for the grid's comparison below.
   let keptBlocks = data.blocks;
+  let keptRuled = false;
   for (const [below, cleanOptions] of [[OCR_CLEAN_RETRY_BELOW, {}], [OCR_DARK_INK_RETRY_BELOW, { darkInkOnly: true }]]) {
     if (config.cleanRetry === false || border !== 0 || out.meanConfidence >= below) continue;
     const cleaned = await cleanedImage(input, cleanOptions);
@@ -492,6 +561,7 @@ export async function recognizePage(worker, image, config = BASELINE_CONFIG, { k
       const lines = cleaned.ruled ? reread.lines.map((l) => ({ ...l, text: withoutRuleMarks(l.text) })) : reread.lines;
       Object.assign(out, { lines, hint: reread.hint, meanConfidence: confidence, cleaned: cleanOptions.darkInkOnly ? 'dark-ink' : true });
       keptBlocks = again.blocks;
+      keptRuled = cleaned.ruled;
       if (keepBlocks) out.blocks = trimBlocks(again.blocks);
     }
   }
@@ -504,6 +574,18 @@ export async function recognizePage(worker, image, config = BASELINE_CONFIG, { k
     const grid = await gridRead(worker, input, options, { blocks: keptBlocks, confidence: out.meanConfidence });
     out.seconds += Number(process.hrtime.bigint() - t2) / 1e9;
     if (grid !== undefined && grid.score > pageScore(keptBlocks, grid.tables.map((t) => t.box))) Object.assign(out, { lines: withGridLines(out.lines, grid.tables), grid: true });
+  }
+  // The app's second look at weak codes (ocr.ts `rereadWeakCodes`), not where
+  // the grid's reading was kept. --no-reread measures without it.
+  if (config.reread !== false && border === 0 && !out.grid) {
+    const re = await rereadBlocks(worker, input, keptBlocks, { x: 0, y: 0 }, options);
+    out.seconds += re.seconds;
+    if (re.blocks !== keptBlocks) {
+      const relaid = linesFromBlocks(re.blocks, { width, height, scale, hint, engineLines: config.engineLines, interword: config.interword, lineConfidence: config.lineConfidence, words: config.words });
+      Object.assign(out, { lines: keptRuled ? relaid.lines.map((l) => ({ ...l, text: withoutRuleMarks(l.text) })) : relaid.lines, hint: relaid.hint, reread: re.changed });
+      if (keepBlocks) out.blocks = trimBlocks(re.blocks);
+      return out;
+    }
   }
   if (out.cleaned) return out;
   if (keepBlocks) out.blocks = trimBlocks(blocks);
@@ -598,6 +680,7 @@ export function parseOcrArgs(argv) {
     else if (a === '--trial-always') knobs.trialAlways = true;
     else if (a === '--no-clean') knobs.cleanRetry = false;
     else if (a === '--no-grid') knobs.grid = false;
+    else if (a === '--no-reread') knobs.reread = false;
     else if (a === '--binary-dir') knobs.binaryDir = resolve(next());
     else if (a === '--engine-lines') knobs.engineLines = true;
     else if (a === '--interword') knobs.interword = true;
