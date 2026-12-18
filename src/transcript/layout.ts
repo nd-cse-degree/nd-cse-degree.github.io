@@ -191,6 +191,24 @@ export function dropWatermarks(runs: Run[]): Run[] {
     const runsOf = upright.filter((r) => !labelWords.has(r) && norm(r) === key);
     if (runsOf.length > 0 && 2 * runsOf.filter(continuesText).length >= runsOf.length) tiled.delete(key);
   }
+  // …and so is a column header's word, repeated over every table of the page
+  // (DGS 2026-12-17: a two-column page whose course tables, totals blocks and
+  // transfer table each print "Attempted   Earned   …   Points" — six runs
+  // at three x positions, read as a tile, and the header that was left no
+  // longer fitted its rows). A header word sits beside the SAME word, a
+  // column apart, on two lines in three or more; a watermark's tile lands
+  // beside whatever text it overlays (a "COPY" tile beside a subject column
+  // meets that column on half its lines). Its steady neighbour must not be a
+  // tile itself.
+  const besides = (r: Run): Set<string> =>
+    new Set(upright.filter((o) => o !== r && Math.abs(o.y - r.y) <= 1 && Math.abs(o.x - r.x) <= 160 && (norm(o).match(/[a-z]/g) ?? []).length >= 3 && !tiled.has(norm(o))).map(norm));
+  for (const key of [...tiled]) {
+    const runsOf = upright.filter((r) => !labelWords.has(r) && norm(r) === key);
+    if (runsOf.length < 3) continue;
+    const counts = new Map<string, number>();
+    for (const r of runsOf) for (const n of besides(r)) counts.set(n, (counts.get(n) ?? 0) + 1);
+    if ([...counts.values()].some((n) => 3 * n >= 2 * runsOf.length)) tiled.delete(key);
+  }
   if (tiled.size === 0) return upright;
   const isTile = (r: Run): boolean => !labelWords.has(r) && tiled.has(norm(r)) && (grid.get(norm(r))?.get(bucket(r)) ?? 0) >= 2;
   const tiles = upright.filter(isTile);

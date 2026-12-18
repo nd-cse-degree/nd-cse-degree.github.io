@@ -59,3 +59,27 @@ describe('yearBands — two columns that are one table under year headers', () =
     assert.equal(yearBands(lines(left), lines([...right, run('SAMP0100 Beside', 300, 700), run('SAMP0106 Beside', 300, 600)])), undefined);
   });
 });
+
+describe('a code beside its Chinese title over a long English title and its values (DGS 2026-12-17)', () => {
+  // Invented lines: the English title fourteen words long, its values after it.
+  const r = parseExternalTranscript([
+    'Course Title   Credit Score',
+    'Mark Course Title   Credit Score Mark',
+    'Academic Year 2030-2031',
+    'QQAB001111 海港理论',
+    '2.0   92.8',
+    'Harbour Theory',
+    'QQAB003311 灯塔理论概论',
+    'Outline of Lantern Theory on Harbours with Eastern Patterns for a Fresh Season   3.0   88',
+    'QQAB004411 网络',
+    '3.0   94',
+    'Tide Networks',
+  ]);
+  it('reads the row with its whole English title', () => {
+    assert.deepEqual(r.courses.map(rowOf), [
+      'QQAB 001111 | Harbour Theory | 2 | 92.8 | fall 2030',
+      'QQAB 003311 | Outline of Lantern Theory on Harbours with Eastern Patterns for a Fresh Season | 3 | 88 | fall 2030',
+      'QQAB 004411 | Tide Networks | 3 | 94 | fall 2030',
+    ]);
+  });
+});

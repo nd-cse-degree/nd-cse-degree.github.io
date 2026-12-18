@@ -136,6 +136,19 @@ describe('page layouts that split rows (2026-12-09)', () => {
     assert.equal(kept.filter((r) => r.text === 'Lexicon').length, 7);
     assert.equal(kept.filter((r) => r.text === 'SAMPLE COPY').length, 0);
   });
+  it('dropWatermarks keeps column headers repeated over every table of a two-column page (DGS 2026-12-17)', () => {
+    const runs: Run[] = [];
+    const line = (y: number, cells: [string, number][]) => { for (const [text, x] of cells) runs.push({ text, x, y, width: text.length * 4.5 }); };
+    for (const y of [700, 560]) line(y, [['Course', 70], ['Description', 140], ['Attempted', 242], ['Earned', 288], ['Grade', 335], ['Points', 370]]);
+    for (const y of [650, 520]) line(y, [['Attempted', 242], ['Earned', 288], ['GPA Units', 320], ['Points', 370]]);
+    line(680, [['Attempted', 590], ['Earned', 637], ['GPA Units', 668], ['Points', 720]]);
+    line(600, [['Attempted', 470], ['Earned', 525], ['Points', 620], ['GPA', 670]]);
+    for (let k = 0; k < 4; k++) for (const x of [60, 300, 540]) runs.push({ text: 'SAMPLE COPY', x, y: 710 - 60 * k, width: 60 });
+    const kept = dropWatermarks(runs);
+    assert.equal(kept.filter((r) => r.text === 'Attempted').length, 6);
+    assert.equal(kept.filter((r) => r.text === 'Points').length, 6);
+    assert.equal(kept.filter((r) => r.text === 'SAMPLE COPY').length, 0);
+  });
   it('repeatedHeaderColumns needs a group of headings repeated, not one word', () => {
     const runs = [
       run('Fall Semester 2031', 13, 650),

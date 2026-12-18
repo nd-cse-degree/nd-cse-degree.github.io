@@ -36,7 +36,12 @@ Its log: `VERIFICATION-LOG.md` in that folder — never in the repo.
    - **re-check**: a `-verified` file whose reader changed after the commit its row gives —
      `git log <commit>..HEAD -- src/transcript/` in the repo shows any change (`parse.ts` and
      `nd-markers.ts` read Notre Dame; `external.ts`, `layout.ts`, `ocr*.ts`, `marks-memo.ts`
-     read the rest);
+     read the rest). Re-check it **against that commit**, not only against today's code: check
+     the commit out in a scratchpad worktree (`git worktree add --detach <dir> <commit>`, then
+     symlink `node_modules`), read the file there and at HEAD with the same rows-only script
+     (`pdfToLinesNode` + `parseTranscript` / `parseExternalTranscript`, imported from the root
+     given), and compare. A difference is a regression until the page images say otherwise
+     (2026-12-17: two had gone unnoticed since 2026-12-09). Remove the worktrees afterwards;
    - **not verified yet** files only when the DGS asks, or when a fix in this sweep touches
      their reader (they are read again in step 5 anyway).
    Skip everything else. Say what is on the list before starting.

@@ -1242,6 +1242,17 @@ function readColumnHeader(flat: string, ocr = false): ColumnKind[] | undefined {
   }
   if (cells.length > 14) return undefined;
   if (known < 3 || known < Math.ceil(cells.length * 0.6)) return undefined;
+  // A header printed over the value columns only (DGS 2026-12-17: a UK
+  // record's "Results   Level   Credits   ECTS", its code and title columns
+  // unheaded): three or more value words and nothing else, a grade and a
+  // credits column among them — the code and the title are the row's first
+  // two cells. A text layer only: on a scan the cells are not that sure.
+  if (!ocr && !kinds.includes('code') && !kinds.includes('title') && kinds.length >= 3 && kinds.length === cells.length &&
+      kinds.every((k): boolean => ['grade', 'level', 'credits', 'ects', 'points'].includes(k)) &&
+      kinds.includes('grade') && (kinds.includes('credits') || kinds.includes('ects'))) {
+    cells.unshift('Code', 'Title');
+    kinds.unshift('code', 'title');
+  }
   if (!kinds.includes('code') && !kinds.includes('title')) return undefined;
   if (!kinds.some((k) => k === 'credits' || k === 'ects' || k === 'grade' || k === 'mark' || k === 'attempted' || k === 'earned')) return undefined;
   // German "Note" is the grade unless another grade column exists (then it is
@@ -2311,6 +2322,55 @@ function headingCountry(lines: readonly string[]): CountryCalendar | undefined {
  * Converted years are written back into the line, so everything after this
  * reads them as any other year; the lines keep their number and order (the
  * OCR confidences and a row's `sourceLines` still line up). */
+/** A record whose rows print the course's enrollment code after its grade,
+ * then attempted, completed and GPA units and the grade points — the header
+ * "Course   Grade EnrlCd   Points" over "Att Comp GPA … Unit Unit Unit"
+ * (DGS 2026-12-17, a quarter-system master's record): "ABC 233 -GRAPH MINING
+ * A-   22222   3.0   3.0   3.0 11.10" (invented). A long title wraps around the values:
+ * the code and the title's start on one line, the grade, code and figures on
+ * the next, the title's end on the line after. Each row is written back as
+ * one line — code, title (without the hyphen that separates it from the
+ * code), the COMPLETED units and the grade — so the enrollment code is never
+ * read as a course number and a course whose units were not completed (a
+ * pass printed "2.0   0.0") counts what the record says it earned. The
+ * lines keep their number (the joined row on the code's line, the others
+ * emptied), so confidences and `sourceLines` still line up. */
+const ENRL_HEADER_RE = /\bGrade\s*Enrl\s*Cd\b/i;
+const ENRL_VALUES_RE = /^([A-Z][A-Z+-]{0,2})\s+\d{4,6}\s+(\d{1,2}\.\d)\s+(\d{1,2}\.\d)\s+(\d{1,2}\.\d)\s*\d{1,3}\.\d{2}$/;
+const ENRL_CODE_RE = /^([A-Z][A-Z&]{1,7}(?: [A-Z&]{1,7})?\s+\d{1,3}[A-Z]{0,3})\s*-\s*(.+)$/;
+function enrollmentCodeRows(lines: string[]): string[] {
+  if (!lines.some((l) => ENRL_HEADER_RE.test(l))) return lines;
+  const out = [...lines];
+  const flat = (l: string | undefined): string => (l ?? '').replace(/\s+/g, ' ').trim();
+  const title = (t: string): string => t.replace(/\s+'\s+(?=[A-Z]\b)/g, "'").replace(/\s+/g, ' ').trim();
+  const row = (code: string, t: string, v: RegExpExecArray): string => `${code}   ${title(t)}   ${v[3]}   ${v[1]}`;
+  // The title's end on the line after the values: words only, never a term,
+  // a totals line or the next row.
+  const titleEnd = (l: string): boolean =>
+    /^[A-Z][A-Z0-9&'.,/() -]*$/.test(l) && /[A-Z]{2}/.test(l) && !ENRL_CODE_RE.test(l) && !/^(?:quarter|cumulative|fall|winter|spring|summer|course|unit|att)\b/i.test(l);
+  for (let i = 0; i < out.length; i++) {
+    const here = flat(out[i]);
+    const code = ENRL_CODE_RE.exec(here);
+    if (!code) continue;
+    // One line: the values at the end of the code's line.
+    const tail = /^(.*?)\s+([A-Z][A-Z+-]{0,2}\s+\d{4,6}\s+\d{1,2}\.\d\s+\d{1,2}\.\d\s+\d{1,2}\.\d\s*\d{1,3}\.\d{2})$/.exec(code[2]!);
+    const v1 = tail ? ENRL_VALUES_RE.exec(tail[2]!) : null;
+    if (tail && v1) {
+      out[i] = row(code[1]!, tail[1]!, v1);
+      continue;
+    }
+    // Wrapped: the values alone on the next line, the title's end after them.
+    const v2 = ENRL_VALUES_RE.exec(flat(out[i + 1]));
+    if (!v2) continue;
+    const end = flat(out[i + 2]);
+    const more = end !== '' && titleEnd(end);
+    out[i] = row(code[1]!, more ? `${code[2]} ${end}` : code[2]!, v2);
+    out[i + 1] = '';
+    if (more) out[i + 2] = '';
+  }
+  return out;
+}
+
 function inCommonEra(lines: string[]): string[] {
   const era = headingCountry(lines)?.era;
   if (era === undefined) return lines;
@@ -2394,6 +2454,9 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
   // A letter grade printed with a full-width minus or plus ("A－", DGS
   // 2026-12-05) is the grade.
   lines = lines.map((l) => (/[－＋]/.test(l) ? l.replace(/\b([A-D])－/g, '$1-').replace(/\b([A-D])＋/g, '$1+') : l));
+  // A row printing its enrollment code after the grade, wrapped or not, as
+  // one line of code, title, completed units and grade (`enrollmentCodeRows`).
+  lines = enrollmentCodeRows(lines);
 
   const courses: ExternalCourseCandidate[] = [];
   const legend = readLegend(lines);
@@ -2940,7 +3003,10 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
         return gradeLike(t);
       case 'level':
         // …or Banner's GS / US, a graduate or undergraduate semester course (DGS 2026-12-06).
-        return /^(?:UG|UGRD|GR|GRAD|GS|US|U|G|L|V|M|[4-8]|undergraduate|graduate|postgraduate|masters?|doctoral)$/i.test(t);
+        // …or a UK year level 0 to 3 under a header cell "Level" alone (DGS
+        // 2026-12-17: foundation year 0, then the degree's years 1–3 — all
+        // undergraduate work).
+        return /^(?:UG|UGRD|GR|GRAD|GS|US|U|G|L|V|M|[4-8]|undergraduate|graduate|postgraduate|masters?|doctoral)$/i.test(t) || (header !== undefined && /^level$/i.test(header.trim()) && /^[0-3]$/.test(t));
       case 'term':
         // …or a compact / six-digit term code ("2023FA", "202310" — F2, 2026-10-09).
         // …or an ISO date (Ladok's "Date" column, F6 2026-10-09).
@@ -3247,7 +3313,7 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     // (USP "MA" — matriculado; "cursando"; "em curso"): in progress.
     if (gradeToken === undefined && statusValues.some((t) => /^(?:MA|matriculad[oa]|cursando|em\s+curso|en\s+curso|inscrit[oa]|enrolled|in\s+progress)$/i.test(t))) into.grade = 'IP';
     const levelToken = preValues.level ?? value('level');
-    const level: Level | undefined = levelToken === undefined ? undefined : /^(?:UG|UGRD|US|U|L|[4-6]|undergraduate)$/i.test(levelToken) ? 'undergraduate' : 'graduate';
+    const level: Level | undefined = levelToken === undefined ? undefined : /^(?:UG|UGRD|US|U|L|[0-6]|undergraduate)$/i.test(levelToken) ? 'undergraduate' : 'graduate';
     return { level, ...rowTerm };
   };
   /** The term a row's own cells name (2026-09-26): a year with a semester
@@ -3781,7 +3847,9 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
   // the rows above it when nothing else did.
   type Level = NonNullable<ExternalCourseCandidate['level']>;
   const LEVEL_BLOCK_RE =
-    /^(?:[a-z]+\s+)?level\s*:?\s*(undergraduate|undergrad|graduate)\b|^term\s+totals\s*\(?\s*(undergraduate|graduate)\b|^\(?(undergraduate|graduate)\)?$|^college\s*:?\s*(?:the\s+)?(graduate)\s+school\b|^(?:beginning\s+of\s+)?(undergraduate|graduate)\s+(?:academic\s+)?record\b/i;
+    /^(?:[a-z]+\s+)?level\s*:?\s*(undergraduate|undergrad|graduate)\b|^term\s+totals\s*\(?\s*(undergraduate|graduate)\b|^\(?(undergraduate|graduate)\)?$|^college\s*:?\s*(?:the\s+)?(graduate)\s+school\b|^(?:[-*]\s*)*(?:beginning\s+of\s+)?(undergraduate|graduate)\s+(?:academic\s+)?record\b/i;
+  // (The record's opening line may be set between dashes, "- - - - -
+  // Beginning of Graduate Record - - - - -" — DGS 2026-12-17.)
   const CELL_LEVEL_RE =
     /^(?:academic\s+)?career\s*:?\s*(undergraduate|graduate|postgraduate|masters?|doctoral)\b|^program(?:me)?\s*:?\s*(?:master'?s|doctoral|ph\.?d\.?|graduate|postgraduate)\s+(?:program(?:me)?|course|degree)|^(graduate|postgraduate)\s+student'?s?\s+(?:work\s+)?record\b|^(?:p[oó]s-gradua[çc][aã]o|posgrado|mestrado|maestr[ií]a|doutorado|doctorado)\b|^(?:fheq|scqf|nfq)?\s*level\s*:?\s*([4-8])\b/i;
   const LEVEL_TOTALS_RE = /\b(undergraduate|graduate)\s+(?:semester\s+)?totals\b/i;
@@ -3894,6 +3962,14 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
       if (!/\b(total|overall|cumulative)\b/i.test(flat) && currentSeason !== undefined && currentYear !== undefined) {
         printedTotals.push({ scope: 'term', term: { season: currentSeason, year: currentYear }, earned: n(banner[1]!), gpaHours: n(banner[2]!), gpa: n(banner[4]!), block: termBlock });
       }
+      return;
+    }
+    // The enrollment-code record's term line (`enrollmentCodeRows`): "Quarter
+    // Total (Grad)   GPA 3.20   9.0   8.0 8.0 25.60" (invented) — attempted,
+    // completed and GPA units, then points; the completed units are earned.
+    const quarter = /^Quarter\s+Total(?:\s*\([^)]*\))?\s+GPA\s+(\d\.\d{2})\s+\d{1,3}\.\d\s+(\d{1,3}\.\d)\s+(\d{1,3}\.\d)\s*\d{1,4}\.\d{2}$/i.exec(flat.replace(/\s+/g, ' '));
+    if (quarter && currentSeason !== undefined && currentYear !== undefined) {
+      printedTotals.push({ scope: 'term', term: { season: currentSeason, year: currentYear }, earned: n(quarter[2]!), gpaHours: n(quarter[3]!), gpa: n(quarter[1]!), block: termBlock });
       return;
     }
     const institution = /^TOTAL\s+INSTITUTION\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s*$/i.exec(flat);
@@ -4108,6 +4184,16 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
       .replace(YEAR_HALF_TERM_LINE_RE, (_m, year: string, half: string) => `${half === '1' ? 'Spring' : 'Fall'} ${year}`)
       .replace(TWO_LETTER_TERM_LINE_RE, (_m, lead: string, short: string, rest: string) => `${lead}${TWO_LETTER_SEASONS[short]}${rest}`)
       .replace(SEASON_ABBREVIATION_RE, (_m, lead: string, short: string, rest: string) => `${lead}${SEASON_ABBREVIATIONS[short.toLowerCase()]}${rest}`);
+    // A UK record's year of study over its rows (DGS 2026-12-17): "Programme
+    // Year 2 <degree> <subject> 2031/32" — a whole academic
+    // year, which opens in the fall (as "Academic year 2022-2023" does,
+    // below): not explicit, a dated row may override it.
+    const programmeYear = /^programme\s+year\s+[1-6]\b.*?\b((?:19|20)\d{2})\s*\/\s*(\d{2})\b/i.exec(line.replace(/\s+/g, ' ').trim());
+    if (programmeYear && (Number(programmeYear[1]) + 1) % 100 === Number(programmeYear[2])) {
+      const year = Number(programmeYear[1]);
+      academicRange = { first: year, second: year + 1 };
+      return { year, season: 'fall' };
+    }
     if (!TERM_WORD_RE.test(line) && !WISE_RE.test(line) && !SOSE_RE.test(line) && !YEAR_PART_RE.test(line) && !SLASH_ORDINAL_RE.test(line) && !/\bsession\s*:/i.test(line)) return undefined;
     // A year whose last digit the PDF sets apart ("200 3   FULL YEAR", the
     // ANU sample, 2026-09-26) is joined back before anything reads it.
@@ -5571,7 +5657,11 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
         // English title and the values, however long the title.
         const chineseAbove = /\p{Script=Han}/u.test(lines[lineIndex - 1] ?? '') && !/[A-Za-z]{3}/.test(lines[lineIndex - 1] ?? '');
         const underChinese = into.titleParts.length === 0 && scan.tokens.length === 0 && chineseAbove;
-        const tailGrade = nextTokens.length <= (underChinese ? 24 : 12) ? tailGradeToken(nextTokens) : undefined;
+        // …and so is the line under a code printed beside its Chinese title
+        // alone (DGS 2026-12-17: "<CODE> <Chinese title>" over "<a long
+        // English title>   <credits>   <score>", the title fourteen words long).
+        const hanOnlyTitle = into.titleParts.length > 0 && into.titleParts.some((w) => /\p{Script=Han}/u.test(w)) && into.titleParts.every((w) => !/[A-Za-z]{2}/.test(w));
+        const tailGrade = nextTokens.length <= (underChinese || hanOnlyTitle ? 24 : 12) ? tailGradeToken(nextTokens) : undefined;
         const codeAlone = into.titleParts.length === 0 && scan.tokens.length === 0 && nextWordy >= 1 && tailGrade !== undefined;
         const wrappedTitle = into.titleParts.length > 0 && nextWordy >= 4 && tailGrade !== undefined;
         if (numbersOnly || codeAlone || wrappedTitle) {
@@ -6124,6 +6214,9 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     autumnWinterSpring ||
     wpiTerms.size >= 2 ||
     termGpaLabel(/\b(?:quarter|qtr)/i) ||
+    // A term's totals line labelled "Quarter Total" with its figures (DGS
+    // 2026-12-17) — the registrar naming its terms, as a term GPA label does.
+    lines.slice(0, legendStart).some((l) => /^\s*quarter\s+totals?\b.*\d/i.test(l)) ||
     // A key that says this record's credits ARE quarter hours — Oregon's
     // "Undergraduate and graduate credits are recorded in quarter hours"
     // (item 14, 2026-10-11) — in the present tense, never "prior …".
