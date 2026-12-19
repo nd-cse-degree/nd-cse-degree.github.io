@@ -682,6 +682,51 @@ function mapGrade(token: string, legend: LegendHints = {}, inGradePosition = tru
   return undefined;
 }
 
+/** A scan's row ending in its credits, its grade and the grade's grade point
+ * (invented: "…   2.0   C+   2.3", the point often lost: "20   C+   23") — or
+ * the grade and the point run together ("2.0   C20"). The grade cell is any
+ * short word (a misread letter too: "Cv", ":A"); the point is 0.0 to 4.9. */
+type GradePointTail = { credits: string; grade: string; points: number; pointsRaw: string; glued?: string };
+const TAIL_CREDITS_RE = /^\d{1,2}(?:\.\d{1,2})?$/;
+const TAIL_POINTS_RE = /^([0-4])[.,]?(\d)[,.;:]?$/;
+const TAIL_GLUED_RE = /^([A-F][+-]?)([0-4])[.,]?(\d)$/;
+const PLAIN_LETTER_RE = /^[A-F][+-]?$/;
+function gradePointTail(flat: string): GradePointTail | undefined {
+  const t = flat.trim().split(/\s+/).filter((x) => !/^[|[\]¦!]+$/.test(x));
+  const n = t.length;
+  if (n < 4) return undefined;
+  const glued = TAIL_GLUED_RE.exec(t[n - 1]!);
+  if (glued) return TAIL_CREDITS_RE.test(t[n - 2]!) ? { credits: t[n - 2]!, grade: glued[1]!, points: Number(`${glued[2]}.${glued[3]}`), pointsRaw: t[n - 1]!.slice(glued[1]!.length), glued: t[n - 1]! } : undefined;
+  const p = TAIL_POINTS_RE.exec(t[n - 1]!);
+  const g = t[n - 2]!;
+  if (!p || !TAIL_CREDITS_RE.test(t[n - 3]!) || /\d/.test(g) || g.length > 3) return undefined;
+  return { credits: t[n - 3]!, grade: g, points: Number(`${p[1]}.${p[2]}`), pointsRaw: t[n - 1]!.replace(/[,.;:]$/, '') };
+}
+/** The letters from best to worst, for the scale's sanity check. */
+const LETTER_ORDER = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'E', 'F'];
+/** The record's own grade points, letter by letter (DGS 2026-12-18): a
+ * letter its key prints with one point (invented: "Fair work   B-   2.7"), else one its
+ * rows that read whole print with one point, twice at least and never with
+ * another. Undefined when the points do not fall as the letters do. */
+function recordGradePoints(keyPairs: readonly [string, number][], rowPairs: readonly [string, number][]): Map<string, number> | undefined {
+  const valuesOf = (pairs: readonly [string, number][]) => {
+    const m = new Map<string, number[]>();
+    for (const [l, v] of pairs) m.set(l, [...(m.get(l) ?? []), v]);
+    return m;
+  };
+  const scale = new Map<string, number>();
+  for (const [l, vs] of valuesOf(keyPairs)) if (new Set(vs).size === 1) scale.set(l, vs[0]!);
+  for (const [l, vs] of valuesOf(rowPairs)) if (!scale.has(l) && vs.length >= 2 && new Set(vs).size === 1) scale.set(l, vs[0]!);
+  let last = Infinity;
+  for (const l of LETTER_ORDER) {
+    const v = scale.get(l);
+    if (v === undefined) continue;
+    if (v > last) return undefined;
+    last = v;
+  }
+  return scale;
+}
+
 /** A grade printed behind the key's transfer prefix ("TA", "TP" where the key
  * says its "T*" is transfer credit): the row is another school's credit. */
 const transferMarked = (token: string | undefined, legend: LegendHints): boolean => {
@@ -1054,6 +1099,58 @@ export function ocrRepairHeaderCell(cell: string): string | undefined {
   const repaired = words.join(' ');
   return knownWhole(repaired) ? repaired : undefined;
 }
+/** A scanned header cell holding several column names run together, the
+ * engine having read the gaps between them as word spaces (DGS 2026-12-18, a
+ * two-column bachelor's scan heading each half "Course No   Course Title
+ * Credits Earned   Grade   Grade Points" and read as "Course No Course Title"
+ * and "Credits Earned Grade Grade Points"): the cell is those names, one cell
+ * each, when
+ *  - no pattern names the cell whole and no parenthesis qualifies it;
+ *  - it is three to eight words, and every way of cutting it is tried;
+ *  - each piece is a header name — one its pattern names whole, or two words
+ *    whose first a pattern names whole ("Course Title", "Credits Earned"),
+ *    a word a single glyph off repaired as `ocrRepairHeaderCell` repairs it;
+ *  - two pieces side by side name different kinds of column;
+ *  - one cut has the fewest pieces (two at least), and no other cut of as
+ *    few pieces names other kinds.
+ * Otherwise the cell is left as read. OCR lines only. */
+export function ocrRunTogetherHeaderCells(cell: string): string[] {
+  if (/\(.*\)/.test(cell) || cellKind(cell)?.anchored === true) return [cell];
+  const words = cell.split(' ').map((w) => w.replace(/^[()]+|[()]+$/g, '')).filter((w) => w !== '');
+  if (words.length < 3 || words.length > 8) return [cell];
+  const nameOf = (piece: string): { text: string; kind: ColumnKind } | undefined => {
+    const text = cellKind(piece) !== undefined ? piece : ocrRepairHeaderCell(piece);
+    if (text === undefined) return undefined;
+    const k = cellKind(text)!;
+    const parts = text.split(' ');
+    if (k.anchored && parts.length <= 3) return { text, kind: k.kind };
+    if (parts.length === 2 && cellKind(parts[0]!)?.anchored === true && k.kind !== 'flag') return { text, kind: k.kind };
+    return undefined;
+  };
+  // best[i]: the fewest-piece cuts of words[0..i), as kinds and texts.
+  type Cut = { texts: string[]; kinds: ColumnKind[] };
+  const best: (Cut[] | undefined)[] = [[{ texts: [], kinds: [] }]];
+  for (let i = 1; i <= words.length; i++) {
+    let found: Cut[] | undefined;
+    for (let j = Math.max(0, i - 3); j < i; j++) {
+      const before = best[j];
+      if (!before) continue;
+      const name = nameOf(words.slice(j, i).join(' '));
+      if (!name) continue;
+      for (const b of before) {
+        if (b.kinds.length > 0 && b.kinds[b.kinds.length - 1] === name.kind) continue;
+        const cut = { texts: [...b.texts, name.text], kinds: [...b.kinds, name.kind] };
+        if (!found || cut.texts.length < found[0]!.texts.length) found = [cut];
+        else if (cut.texts.length === found[0]!.texts.length) found.push(cut);
+      }
+    }
+    best[i] = found;
+  }
+  const cuts = best[words.length];
+  if (!cuts || cuts[0]!.texts.length < 2) return [cell];
+  if (cuts.some((c) => c.kinds.join(' ') !== cuts[0]!.kinds.join(' '))) return [cell];
+  return cuts[0]!.texts;
+}
 /** A cell a column pattern names as it stands (`knownWhole`) — exported for
  * tests/ocr-header-noise.test.ts, which checks every OCR_HEADER_WORDS entry. */
 export const isHeaderCell = knownWhole;
@@ -1214,6 +1311,7 @@ function readColumnHeader(flat: string, ocr = false): ColumnKind[] | undefined {
     ? ocrRepairedCells(headerCellsOf(flat, true))
         .map((c) => c.split(/\s+/).filter((w) => /\p{L}{3}/u.test(w) || knownWhole(w)).join(' '))
         .filter((c) => c !== '')
+        .flatMap(ocrRunTogetherHeaderCells)
     : headerCellsOf(flat, false);
   // "CRED." opening a header is the credits (DGS 2026-12-16: a Brazilian
   // record, "CRED.   CH.   …", its credits printed before the code). Only
@@ -5286,7 +5384,7 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
       if (!lead) continue;
       const tokens = lead.tokens.filter((t) => !RULE_MARK_TOKEN_RE.test(t));
       for (let k = 0; k + 1 < tokens.length; k++) {
-        if (/^\d{1,2}\.\d{2}$/.test(tokens[k]!) && gradeLike(tokens[k + 1]!) && !numericToken(tokens[k + 1]!)) {
+        if (/^\d{1,2}\.\d{1,2}$/.test(tokens[k]!) && gradeLike(tokens[k + 1]!) && !numericToken(tokens[k + 1]!)) {
           pointedCredits.set(tokens[k]!, (pointedCredits.get(tokens[k]!) ?? 0) + 1);
           break;
         }
@@ -5330,9 +5428,17 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     for (let k = cells.length - 2; k >= 0; k--) {
       const cell = cells[k]!;
       const next = cells[k + 1]!;
-      const lostPoint = /^\d{3}$/.test(cell.t) ? `${cell.t[0]}.${cell.t.slice(1)}` : undefined;
       const evidence = pointedCreditValues();
-      const restored = lostPoint !== undefined && evidence.has(lostPoint) && [...evidence.values()].reduce((n, c) => n + c, 0) >= 3 ? lostPoint : undefined;
+      const cellsWith = (decimals: number): number => [...evidence].reduce((n, [v, c]) => n + (v.split('.')[1]!.length === decimals ? c : 0), 0);
+      // Two decimals: the value itself printed so (DGS 2026-12-10). One
+      // decimal (DGS 2026-12-18: "30" for 3.0, "40" for 4.0, on a record
+      // printing its credits cells "3.0"): the record prints its credits
+      // with one decimal, three cells at least, and none with two.
+      const lostPoint = /^\d{3}$/.test(cell.t) ? `${cell.t[0]}.${cell.t.slice(1)}` : /^[1-9]\d$/.test(cell.t) ? `${cell.t[0]}.${cell.t[1]}` : undefined;
+      const restored =
+        lostPoint === undefined ? undefined
+        : lostPoint.length === 4 ? (evidence.has(lostPoint) && cellsWith(2) >= 3 ? lostPoint : undefined)
+        : cellsWith(1) >= 3 && cellsWith(2) === 0 ? lostPoint : undefined;
       if (restored === undefined && asCredits(cell.t) === undefined) continue;
       const gradeFix = plusFix(next.t);
       if (gradeFix === undefined && !(gradeLike(next.t) && !numericToken(next.t))) continue;
@@ -6004,6 +6110,82 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     for (const c of courses.slice(rowsBefore)) {
       if (c.codeMissing) lastCodelessRowLine = lineIndex;
       else lastCodedRowLine = lineIndex;
+    }
+  }
+  // A scan printing each row's grade point after its grade (DGS 2026-12-18:
+  // a bachelor's record whose scan lost a grade's sign, read a plus as a
+  // letter and dropped the points' decimal points): the grade is checked against its
+  // point on the record's own scale (`recordGradePoints`), as the memo's is
+  // (2026-12-09) — a letter that agrees, or one no point of the scale
+  // contradicts, is kept; a letter that disagrees gives no grade, and the
+  // student chooses with both readings shown; a cell that is no letter takes
+  // the letter its point names, when that letter is the only one holding the
+  // point and the cell begins with it (invented: "Cv" and 2.3 are C+), else no
+  // grade. The row's credits, when their point was lost ("20") on a record printing
+  // its credits with one decimal three times at least, are put right as in
+  // `ocrCellPlacesScan`. Only on a record printing three rows at least as
+  // "credits, a plain letter, a point". Every change is flagged, the scan's
+  // reading shown.
+  if (ocrLines && !memo) {
+    const tails = new Map<number, GradePointTail>();
+    const keyPairs: [string, number][] = [];
+    lines.forEach((l, i) => {
+      const flat = l.replace(/\s{2,}/g, '  ').trim();
+      if (leadCode(flat)) {
+        const tail = gradePointTail(flat);
+        if (tail) tails.set(i, tail);
+        return;
+      }
+      const key = /(?:^|\s)([A-F][+-]?)\s+([0-4]\.\d)$/.exec(flat);
+      if (key) keyPairs.push([key[1]!, Number(key[2])]);
+    });
+    const plain = [...tails.values()].filter((t) => PLAIN_LETTER_RE.test(t.grade));
+    const scale = plain.length >= 3 ? recordGradePoints(keyPairs, plain.map((t) => [t.grade, t.points])) : undefined;
+    const oneDecimal = [...tails.values()].filter((t) => /^\d\.\d$/.test(t.credits)).length;
+    const twoDecimals = [...tails.values()].filter((t) => /^\d{1,2}\.\d\d$/.test(t.credits)).length;
+    const sameGrade = (a: string, b: string): boolean => mapGrade(a, legend) !== undefined && mapGrade(a, legend) === mapGrade(b, legend);
+    for (const c of scale ? courses : []) {
+      const at = c.sourceLines?.from;
+      const tail = at === undefined ? undefined : tails.get(at);
+      if (!tail || c.codeMissing) continue;
+      const read: { credits?: string; grade?: string } = { ...c.ocrRead };
+      if (oneDecimal >= 3 && twoDecimals === 0 && /^[1-9]\d$/.test(tail.credits) && c.credits === Number(tail.credits)) {
+        c.credits = Number(`${tail.credits[0]}.${tail.credits[1]}`);
+        read.credits = tail.credits;
+      }
+      const holders = [...scale!].filter(([, v]) => v === tail.points).map(([l]) => l);
+      let letter: string | undefined;
+      let decided = false;
+      if (PLAIN_LETTER_RE.test(tail.grade)) {
+        const own = scale!.get(tail.grade);
+        const agrees = own !== undefined ? own === tail.points : holders.every((h) => sameGrade(h, tail.grade));
+        if (!agrees) {
+          decided = true;
+          read.grade = `${tail.grade} ${tail.pointsRaw}`;
+        } else if (tail.glued !== undefined) {
+          // The letter run into its point ("C20"): the letter, the cell shown.
+          decided = true;
+          letter = tail.grade;
+          read.grade = tail.glued;
+        }
+      } else {
+        decided = true;
+        const grades = new Set(holders.map((h) => mapGrade(h, legend)));
+        const first = /[A-F]/.exec(tail.grade)?.[0];
+        if (holders.length > 0 && grades.size === 1 && !grades.has(undefined) && first === holders[0]![0]) {
+          letter = holders.find((h) => mapGrade(h, legend) === h) ?? holders[0]!;
+          read.grade = tail.grade;
+        } else read.grade = `${tail.grade} ${tail.pointsRaw}`;
+      }
+      if (decided) {
+        const g = letter === undefined ? undefined : mapGrade(letter, legend);
+        c.grade = g;
+        c.rawGrade = undefined;
+      }
+      if (read.credits !== undefined || read.grade !== undefined) {
+        c.ocrRead = read;
+        c.lowConfidence = true;
+      }
     }
   }
   // CC15: a document that prints a course number on any row has no

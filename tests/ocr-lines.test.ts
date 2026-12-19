@@ -281,12 +281,15 @@ const PINNED_READING: Record<string, { university: string | null; rows: string[]
   'l3-uc-system-transcript-p1': { university: 'University of California', right: 2, rows: ['CSE 202 | Algorithm Design and Analysis | 4 | A | fall 2023', 'CSE 221 | Operating Systems | 4 | A- | spring 2024'] },
   'l4-combined-transcript-p1': {
     university: 'Purdue University',
-    right: 2,
+    // 4 since 2026-12-18: the engine's "30" for a "3.0" the page prints in
+    // that place on its other rows is read as 3.0 (a record printing its
+    // credits with one decimal), so two rows no longer read 30 credits.
+    right: 4,
     rows: [
       'CS 25100 | Data Structures and Algorithms | 4 | A | fall 2023 | undergraduate',
       'CS 30700 | Software Engineering | 3 | A- | fall 2023 | undergraduate',
-      'CS 35400 | Operating Systems | 30 | A | spring 2024 | undergraduate',
-      'CS 50300 | Operating Systems | 30 | A | fall 2024 | graduate',
+      'CS 35400 | Operating Systems | 3 | A | spring 2024 | undergraduate',
+      'CS 50300 | Operating Systems | 3 | A | fall 2024 | graduate',
       'CS 58000 | Algorithm Design | 3 | B+ | fall 2024 | graduate',
     ],
   },
