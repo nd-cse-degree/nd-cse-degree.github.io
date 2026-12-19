@@ -63,9 +63,10 @@ one — red-team RT-242.)
 The Parameters row `research_qualifier_remediation_months` (`6`, §4.4.3: the DGS's committee's window
 after a failed research component — red-team RT-250) was an engine key from 2026-12-11 to 2026-12-19.
 It is retired: since 2026-12-19 (DGS) the page checks the course-relevant requirements only, the
-research component is a date it shows and does not check, and nothing reads the window. **Delete the
-row from the sheet** when convenient — the page ignores it either way, and until then the sheet sync's
-log carries one warning that says so (students never see it).
+research component is a date it shows and does not check, and nothing reads the window. The row was
+deleted from the live sheet on 2026-12-19 (its Changelog tab says so, row 168). A sheet that carries
+the row again is not broken by it: the page ignores it, and the sheet sync's log carries one warning
+that says so (students never see it).
 
 The one-time setup is done: the seven Parameters rows the engine needs are in the sheet, and the
 three mistyped `Courses` rows (`CSE 98900`, `CSE 68900`, `CSE 87701`) are fixed. `CSE 44901` was

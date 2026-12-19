@@ -90,7 +90,8 @@ advisor; the committee is not counted — DGS 2026-10-04) and `phd_senior_grad_c
 allowance §3.5 once sized for a 4+1's junior/senior-year 6xxxx courses transferring into the Ph.D.;
 withdrawn 2026-09-10 when the DGS took §5.2 to the Graduate School, whose answer made that coursework
 count in full rather than as transfer credit). The DGS had all five rows deleted from the live sheet on
-2026-10-04 ("remove any rows that are not needed any more"). A sixth row was retired on 2026-12-19:
+2026-10-04 ("remove any rows that are not needed any more"). A sixth row was retired on 2026-12-19
+and deleted from the live sheet the same day (DGS: "Update the sheet"):
 `research_qualifier_remediation_months` (its entry in the table below says why). A sheet that carries
 one again is told the row is no longer read and why (`RETIRED_PARAMETER_KEYS`, `src/data/types.ts`);
 git history keeps the old rows (`data/snapshot.json`).
@@ -116,7 +117,7 @@ git history keeps the old rows (`data/snapshot.json`).
 | `category_distinct_groups_required` | 3 | §4.4.2 | |
 | `category_min_grade` | `B` | §4.4.2 | |
 | `research_qualifier_deadline_months` | 18 | §4.4.3 | |
-| `research_qualifier_remediation_months` | — | §4.4.3 | **Retired 2026-12-19 — delete the row; not read if kept.** It was the DGS’s committee’s window after a failed research component (“forming a final judgement on the case within 6 months”), read from 2026-12-11 (red-team RT-250) while the page checked the research component. Since 2026-12-19 (DGS) the research component is a date the page shows and does not check: no pass or fail is entered, so nothing reads the window. A sheet that still carries the row gets a warning in the sync’s log (`RETIRED_PARAMETER_KEYS`). |
+| `research_qualifier_remediation_months` | — | §4.4.3 | **Retired 2026-12-19 and deleted from the live sheet that day — not read if a sheet carries it again; delete the row.** It was the DGS’s committee’s window after a failed research component (“forming a final judgement on the case within 6 months”), read from 2026-12-11 (red-team RT-250) while the page checked the research component. Since 2026-12-19 (DGS) the research component is a date the page shows and does not check: no pass or fail is entered, so nothing reads the window. A sheet that still carries the row gets a warning in the sync’s log (`RETIRED_PARAMETER_KEYS`). |
 | `candidacy_deadline_semester` | 8 | §4.5 | before the end of the eighth semester |
 | `gpa_min` | 3.0 | §2.2 | |
 | `ms_total_credits_min` | 30 | §3.2 | |
