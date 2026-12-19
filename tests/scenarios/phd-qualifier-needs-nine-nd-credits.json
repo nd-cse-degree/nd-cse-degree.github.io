@@ -1,6 +1,6 @@
 {
   "name": "phd-qualifier-needs-nine-nd-credits",
-  "description": "Red-team F3 (2026-09-12): every §4.4 component is met — Operating Systems and its group by a Notre Dame undergraduate course (any ND course satisfies §4.4.1/§4.4.2, ruling 9a of 2026-09-11, without earning credit) — but only six regular credits were taken at Notre Dame in the program. §4.2 conditions the qualifying examination on nine regular ND credits, so the umbrella reads unmet with that reason and no “file the form” reminder.",
+  "description": "Red-team F3 (2026-09-12): every §4.4 component is met — Operating Systems and its group by a Notre Dame undergraduate course (any ND course satisfies §4.4.1/§4.4.2, ruling 9a of 2026-09-11, without earning credit) — but only six regular credits were taken at Notre Dame in the program. §4.2 conditions the qualifying examination on nine regular ND credits, so the umbrella reads unmet with that reason and no “file the form” reminder. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component. Status words above for those rows are the earlier behaviour.]",
   "today": "2027-06-01",
   "rules": {
     "base": "default"
@@ -69,7 +69,8 @@
       "status": "met"
     },
     "phd.qualifier.research": {
-      "status": "met"
+      "status": "not_applicable",
+      "dueLabel": "Due by mid-Spring 2028 — 18 months after you entered the program (approximate)"
     },
     "phd.credits.nd": {
       "status": "unmet",

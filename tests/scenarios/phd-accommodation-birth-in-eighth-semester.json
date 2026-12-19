@@ -1,6 +1,6 @@
 {
   "name": "phd-accommodation-birth-in-eighth-semester",
-  "description": "Policy review round 3, P3-ac-5a-1 (DGS 2026-10-05, option 1): an accommodation counts by the semester of the birth or adoption. Entered Fall 2022, enrolled every fall and spring through Spring 2026 (the eighth semester), a child born in Spring 2026, and the accommodation taken in Fall 2026 — 'immediately following the semester in which the birth … occurs', the student's choice (DGS Handbook §3.7.2). The birth is in the eighth semester, so the deadline for the Oral Candidacy Exam moves to the end of Fall 2026, and on 2026-10-03 the row is in progress.",
+  "description": "Policy review round 3, P3-ac-5a-1 (DGS 2026-10-05, option 1): an accommodation counts by the semester of the birth or adoption. Entered Fall 2022, enrolled every fall and spring through Spring 2026 (the eighth semester), a child born in Spring 2026, and the accommodation taken in Fall 2026 — 'immediately following the semester in which the birth … occurs', the student's choice (DGS Handbook §3.7.2). The birth is in the eighth semester, so the deadline for the Oral Candidacy Exam moves to the end of Fall 2026, and on 2026-10-03 the row is in progress. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam and the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-10-03",
   "rules": {
     "base": "default"
@@ -117,13 +117,15 @@
   },
   "expect": {
     "phd.candidacy": {
-      "status": "in_progress",
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Fall 2026 — your semester 9 (the eighth, extended) (approximate)",
       "detailIncludes": [
         "Semester 8 is counted as semester 9 — extended by 1 childbirth/adoption accommodation for a birth or adoption in or before it"
       ]
     },
     "phd.timeLimit": {
-      "status": "in_progress",
+      "status": "not_applicable",
+      "dueLabel": "Due by mid-Spring 2031 — the 8-year limit, extended (approximate)",
       "detailIncludes": [
         "extended by 1 childbirth/adoption accommodation semester"
       ]

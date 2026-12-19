@@ -301,7 +301,7 @@ export function askGradAdminCard(args: RequestCardArgs, built: GradAdminRequests
               next: items.msCandidacyDue
                 ? 'the Grad Admin starts your Application for Admission to Master’s Degree Candidacy with the Graduate School and processes the award. Enter the application’s date under Milestones once it is submitted.'
                 : 'the Grad Admin processes the award and tells you if anything else is needed.',
-              idle: 'The MSCSE along the way is not ready to request yet. This becomes active once the self-check shows its requirements met: the Oral Candidacy Exam (OCE) passed and the M.S. coursework completed at Notre Dame.',
+              idle: 'The MSCSE along the way is not ready to request yet. This becomes active once you have entered the date you passed the Oral Candidacy Exam (OCE) under Milestones and the self-check shows the M.S. coursework completed at Notre Dame.',
             },
           ]
         : []

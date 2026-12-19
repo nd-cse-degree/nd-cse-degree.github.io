@@ -1,6 +1,6 @@
 {
   "name": "phd-along-the-way-oce-short-on-regular-credits",
-  "description": "Policy review round 5, item 2 (DGS 2026-10-14: “Apply 1–28”): the OCE (December 2025) came with 21 of the 24 regular-course credits — the 24th in Spring 2026 — and everything else in hand; the student wants the MSCSE along the way. The exam waits for the DGS (P3-cse-4b-1) and the award waits with it (P4-phd-5). The missing-parameter matrix (tests/missing-parameter-never-passes.test.ts) removes phd_regular_credits_min here: the award must not read Met then — its hold used to leave that key out.",
+  "description": "Policy review round 5, item 2 (DGS 2026-10-14: “Apply 1–28”): the OCE (December 2025) came with 21 of the 24 regular-course credits — the 24th in Spring 2026 — and everything else in hand; the student wants the MSCSE along the way. The exam waits for the DGS (P3-cse-4b-1) and the award waits with it (P4-phd-5). The missing-parameter matrix (tests/missing-parameter-never-passes.test.ts) removes phd_regular_credits_min here: the award must not read Met then — its hold used to leave that key out. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam. Status words above for those rows are the earlier behaviour.] [2026-12-19: the award takes the Oral Candidacy Exam’s date as the student entered it — the page no longer checks the exam, so the hold for coursework short at the exam is gone; the award’s own checks (credits earned at Notre Dame, the GPA, the master’s limit) stay.]",
   "today": "2026-06-01",
   "rules": {
     "base": "default"
@@ -119,15 +119,17 @@
   },
   "expect": {
     "phd.candidacy": {
-      "status": "needs_dgs_review",
-      "detailIncludes": [
-        "21 of 24 regular-course credits"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2028 — your semester 8 (approximate)"
     },
     "phd.msAlongTheWay": {
-      "status": "needs_dgs_review",
+      "status": "met",
       "detailIncludes": [
-        "The award rests on your Oral Candidacy Exam (OCE), which waits for the DGS"
+        "Oral Candidacy Exam (OCE) passed 2025-12-10, as you entered it",
+        "Earned at Notre Dame: 24 regular-course credits and 6 research credits"
+      ],
+      "detailExcludes": [
+        "waits for the DGS"
       ]
     }
   }

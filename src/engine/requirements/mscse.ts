@@ -3,25 +3,26 @@
 import { isNotreDameInstitution } from '../../data/external.ts';
 import { BS_SHARED_CREDITS_MAX } from '../allocate.ts';
 import { isInProgress, isPassed } from '../grades.ts';
-import { openDeadline } from '../status.ts';
-import { compareTerm, deadlineTermLabel, endOfNextSemester, endOfTerm, pastDeadline, termLabel, termOfDate } from '../term.ts';
+import { compareTerm, termLabel, termOfDate } from '../term.ts';
 import { exactCredits } from '../credits.ts';
-import type { DeadlineInfo, DetailPart, RequirementResult, Status } from '../types.ts';
+import type { DetailPart, RequirementResult, Status } from '../types.ts';
 import type { Ctx } from './context.ts';
-import { BASIC_GROUP, defendedBelowGpaNote, msCandidacyApplicationRow, otherDegreeCapRow } from './shared.ts';
+import { BASIC_GROUP, msCandidacyApplicationRow, otherDegreeCapRow } from './shared.ts';
 import { usableGpa } from '../ranges.ts';
-import { noteOf, joinedDetail, heldForMissingParams, capRow, beforeForfeiture, forfeitFact, forfeitNote, defenseRegistrationNote, countedCourseIds, courseContributions, graduateSchoolCondition, courseFeeds, creditsReachedAt, defendGpaNote, lastCompletion, pendingCourseIds, missingParamDetail, provisionalCourseIds, thresholdRow, timeLimitDate, timeLimitRow, titleCount, type Completion } from './context.ts';
-import { candidacyFormSentence } from './phd.ts';
+import { joinedDetail, capRow, countedCourseIds, courseContributions, graduateSchoolCondition, courseFeeds, pendingCourseIds, missingParamDetail, provisionalCourseIds, thresholdRow, titleCount, timeLimitLine, DATES_GROUP, defenseConditionNotes } from './context.ts';
 import { fullTimeTermRecords, graduateLevelParts } from './residency.ts';
 import { transferRow } from './transfer.ts';
 
 // The allowances sit under Coursework (DGS 2026-10-27: "Fold these unless
 // they become relevant. Then, include it under 'Coursework'") — still meters,
 // not verdicts (2026-09-27); the residency sits under Basic requirements and
-// the five-year limit last under M.S. project or thesis (DGS 2026-10-27),
-// so there is no "Residence and time" group.
+// the five-year limit is a date line, last (DGS 2026-12-19), so there is no
+// "Residence and time" group.
 const COURSEWORK = 'Coursework — §3.2';
-const PROJECT_THESIS = 'M.S. project or thesis — §3.4';
+// The master's candidacy application's own group since 2026-12-19: until
+// then it sat under "M.S. project or thesis — §3.4" with the thesis and
+// project rows, which the page no longer has (the time-limit line names them).
+const CANDIDACY_APPLICATION = 'Master’s degree candidacy — Academic Code §6.1.6';
 
 // The whole §3.2 sentence, "earned at Notre Dame" included — the clause the
 // engine applies to a transferred project/thesis course (policy review
@@ -197,7 +198,6 @@ export function mscseRows(ctx: Ctx): RequirementResult[] {
   if (otherDegree) rows.push(otherDegree);
 
   rows.push(residencyRow(ctx));
-  rows.push(...optionRows(ctx));
   // The Application for Admission to Master's Degree Candidacy (Academic Code
   // §6.1.6; 2026-10-04): shown once a cumulative GPA at the minimum and 30
   // credits, counting those in progress, are in hand — or once dated.
@@ -214,7 +214,7 @@ export function mscseRows(ctx: Ctx): RequirementResult[] {
     ctx.alloc.perCourse.reduce((n, p) => (p.course.tier === 'definite' || (p.course.tier === 'in_progress' && compareTerm(p.course.entry.term, now) <= 0) ? n + p.countedRegular + p.countedOther : n), 0),
   );
   const ready = gpaMin !== undefined && gpa !== undefined && gpa >= gpaMin && totalMin !== undefined && inHand >= totalMin - 1e-6;
-  const candidacy = msCandidacyApplicationRow(ctx, { group: PROJECT_THESIS, ready, alongTheWay: false, thesis: msRoute(ctx) === 'thesis' });
+  const candidacy = msCandidacyApplicationRow(ctx, { group: CANDIDACY_APPLICATION, ready, alongTheWay: false, thesis: msRoute(ctx) === 'thesis' });
   if (candidacy) rows.push(candidacy);
   return rows;
 }
@@ -312,7 +312,8 @@ export const SUMMER_ONLY_MS_TIME_LIMIT_YEARS = 7;
  * attendance pattern of a student "attending summer session only" (policy
  * review 2026-10-04, P2-dh-3.21-3.24-3; DGS: "Apply suggested handling")?
  * The engine sees the pattern; whether the student is in that category is
- * the DGS's to confirm, so the time-limit row routes and never decides. The
+ * the DGS's to confirm, so the time-limit line states the seven years and
+ * never decides (it sent the record to the ADGS until 2026-12-19). The
  * program's own courses (origin 'nd' — prior Notre Dame coursework is
  * 'transfer') and any semester ticked full-time under Your standing. */
 export function summerSessionOnly(ctx: Ctx): boolean {
@@ -320,76 +321,58 @@ export function summerSessionOnly(ctx: Ctx): boolean {
   return terms.length > 0 && terms.every((t) => t.season === 'summer');
 }
 
-/** The seven years as the time-limit row says them. */
+/** The seven years as the time-limit line says them. */
 const SUMMER_ONLY_LIMIT = {
   years: SUMMER_ONLY_MS_TIME_LIMIT_YEARS,
   why: 'Every Notre Dame term on your record is a summer session',
   rule: 'a student attending summer session only has seven years (Academic Code §6.1.4)',
 };
 
-/** The last dated §3.4 requirement — the thesis defense, the thesis's
- * submission to the Graduate School (Academic Code §6.1.8, 2026-10-04) or the
- * project report. */
-/** The last MSCSE requirement completed: the thesis defense, the thesis
- * submission or the project report (policy review 2026-10-03), or — policy
- * review round 3, P3-cse-3-1 (DGS 2026-10-06: "Apply the suggested
- * handling") — the term in which the 30 total, the 24 regular-course or the
- * 6 project or thesis credits were first reached. CSE §3.3: "Failure to
- * complete all requirements for the M.S. degree within 5 years results in
- * forfeiture of degree eligibility"; Academic Code §6.1.4: "All requirements
- * for the master's degree must be completed within five years." A course
- * finished after the limit used to read "complete within the limit" once
- * graded. */
-function lastMsCompletion(ctx: Ctx): Completion | undefined {
-  const m = ctx.student.milestones;
-  const p = ctx.params;
-  const total = p.number('ms_total_credits_min');
-  const regular = p.number('ms_regular_credits_min');
-  const project = p.number('ms_project_credits_min');
-  return lastCompletion([
-    ...[m.thesisDefensePassed, m.thesisSubmitted, m.projectReportAccepted].filter((d): d is string => d !== undefined).map((date) => ({ date })),
-    creditsReachedAt(ctx, (a) => a.countedRegular + a.countedOther, total, `the ${total} total credits`),
-    creditsReachedAt(ctx, (a) => a.countedRegular, regular, `the ${regular} regular-course credits`),
-    creditsReachedAt(ctx, (a) => (a.course.pool === 'project' ? a.countedOther : 0), project, `the ${project} credits of M.S. project or thesis direction`),
-  ]);
-}
-
 /** §3.3: "Failure to complete all requirements for the M.S. degree within
- * 5 years results in forfeiture of degree eligibility." */
-export function msTimeLimitRow(ctx: Ctx, others: { allMet: boolean; onlyBlanksLeft: boolean; mastersApplicationOpen?: boolean }): RequirementResult {
+ * 5 years results in forfeiture of degree eligibility." A date line since
+ * 2026-12-19 (DGS, rows 11–12 of the after-OCE review: what is not
+ * course-relevant "can remain on the app to show the deadline, but no active
+ * checking/monitoring are needed"): the date, what moved it, and what the
+ * limit covers — §3.4's thesis or project, whose topic, readers, defense,
+ * submission and report had rows, a question and date boxes of their own
+ * until then. Nothing is read against it: no Complete, no Overdue, no
+ * "Eligibility at risk", no question for the DGS about the seven years of a
+ * summer-session-only student (Academic Code §6.1.4) — the line states them. */
+export function msTimeLimitLine(ctx: Ctx): RequirementResult {
   const quote =
     'Failure to complete all requirements for the M.S. degree within 5 years results in forfeiture of degree eligibility.';
-  // The same row as the Ph.D.'s, with the master's key and quote — and the
-  // thesis defense or project report as the last dated requirement (policy
-  // review 2026-10-03: a defense after the limit used to close the row), or
-  // the course that completed a credit requirement (P3-cse-3-1).
-  return timeLimitRow(ctx, others, {
+  const route = msRoute(ctx);
+  const thesis: DetailPart[] = [
+    { note: 'Thesis option: with your advisor’s approval you propose a thesis topic for the program’s approval (§3.4; Academic Code §6.1.7)' },
+    { note: READERS_RULE },
+    { note: 'Upon acceptance of the thesis by the thesis defense examination committee — your advisor and two readers — you must pass the oral thesis defense examination (§3.4); after a failed attempt, one retake if the program recommends it, by the end of the following semester (Academic Code §6.1.5)' },
+    ...defenseConditionNotes(ctx),
+    { note: 'After the defense, make the changes the committee asked for, then submit the final thesis electronically, in the Graduate School’s format, by the Graduate School calendar’s deadline for the graduation you want (Academic Code §6.1.8; CSE §3.4; DGS Handbook §3.21.3)' },
+  ];
+  const project: DetailPart[] = [{ note: 'Project option: the written project report and deliverables must be accepted and approved by your advisor (§3.4)' }];
+  return timeLimitLine(ctx, {
     id: 'ms.timeLimit',
-    group: PROJECT_THESIS,
-    title: `All requirements complete within ${titleCount(ctx.params.number('ms_time_limit_years'), 5)} years`,
+    group: DATES_GROUP,
+    title:
+      route === 'thesis'
+        ? 'Thesis defended and submitted — all MSCSE requirements complete'
+        : route === 'project'
+          ? 'Project report accepted — all MSCSE requirements complete'
+          : 'Thesis defended and submitted, or project report accepted — all MSCSE requirements complete',
+    shortTitle: 'Time limit',
     yearsKey: 'ms_time_limit_years',
     section: '§3.3',
     quote,
-    completed: lastMsCompletion(ctx),
+    notes: [
+      { note: 'The limit covers every requirement for the degree: the coursework, and the M.S. thesis or the M.S. project (§3.4; Academic Code §6.1.4)' },
+      ...(route === 'project' ? project : route === 'thesis' ? thesis : [...project, ...thesis]),
+      { note: 'Academic Code §6.1.5 expects the master’s examination — for CSE, the project report or the thesis defense — by the end of the term after your coursework' },
+      { note: 'After the limit, talk to the DGS about an eligibility extension from the Graduate School' },
+    ],
     // The Graduate School's seven years, when the record shows summer
-    // sessions only — for the DGS to confirm (2026-10-04).
+    // sessions only — stated; the DGS confirms whether they apply (2026-10-04).
     ...(summerSessionOnly(ctx) ? { longer: SUMMER_ONLY_LIMIT } : {}),
   });
-}
-
-/** The review-request line for a summer-session-only record past the five
- * years and inside the seven (2026-10-04) — today, while something is still
- * open, or at the last requirement's date once everything is complete. */
-export function summerOnlyReviewFlag(ctx: Ctx, others: { allMet: boolean }): string | undefined {
-  const years = ctx.params.number('ms_time_limit_years');
-  if (ctx.student.program !== 'mscse' || years === undefined || !summerSessionOnly(ctx)) return undefined;
-  const five = timeLimitDate(ctx, years);
-  const seven = timeLimitDate(ctx, SUMMER_ONLY_MS_TIME_LIMIT_YEARS);
-  const completedOn = lastMsCompletion(ctx)?.date;
-  if (others.allMet && (completedOn === undefined || !pastDeadline(completedOn, five))) return undefined; // complete within the five
-  const when = others.allMet ? completedOn! : ctx.today;
-  if (!pastDeadline(when, five) || pastDeadline(when, seven)) return undefined;
-  return `Time limit: every Notre Dame term on my record is a summer session. The ${years} years of §3.3 passed at ${deadlineTermLabel(five)} (approximate); a student attending summer session only has seven years (Academic Code §6.1.4), until ${deadlineTermLabel(seven)} — please confirm whether they apply to me.`;
 }
 
 /** The MSCSE route the rows are built for: the student's choice, else the
@@ -399,45 +382,26 @@ function msRoute(ctx: Ctx): 'project' | 'thesis' | 'undecided' {
   return chosen === 'undecided' ? (inferMsOption(ctx.student) ?? 'undecided') : chosen;
 }
 
-/** The thesis readers, as the student answers them (policy review
- * 2026-10-04, P2-dh-10-19; DGS: "Apply suggested handling"). CSE §3.4: "Such
- * readers are selected from among the Tenure and Tenure Track (TTT) faculty
- * of the department. The appointment of a non-TTT faculty member from CSE or
- * a faculty member from outside the department as a reader must have prior
- * approval. The approval process must be initiated by the research advisor
- * and the student by submitting a written request to the DGS. The research
- * advisor may not be one of the two official readers." DGS Handbook §10.3.8:
- * "The appointment of a reader from outside the student's program must have
- * the Graduate School's prior approval." The app cannot see faculty status,
- * so one question, asked on the thesis route only: 'no' or 'not sure' goes
- * to the DGS. Unanswered changes nothing — the readers are nominated only
- * once the advisor approves the thesis for reading, so for most of the
- * program there is nothing to answer (the Ph.D. advisor's question, asked of
- * every Ph.D. student, is a missing input when blank). The readers are not
- * recorded (P2-dh-3.21-3.24-8, ignored the same day). */
-export function thesisReadersRouted(ctx: Ctx): 'no' | 'unsure' | undefined {
-  if (ctx.student.program !== 'mscse' || msRoute(ctx) !== 'thesis') return undefined;
-  const a = ctx.student.milestones.thesisReadersTtt;
-  return a === 'no' || a === 'unsure' ? a : undefined;
-}
-
+/** The thesis readers (CSE §3.4: "Such readers are selected from among the
+ * Tenure and Tenure Track (TTT) faculty of the department. The appointment of
+ * a non-TTT faculty member from CSE or a faculty member from outside the
+ * department as a reader must have prior approval. The approval process must
+ * be initiated by the research advisor and the student by submitting a
+ * written request to the DGS. The research advisor may not be one of the two
+ * official readers."; DGS Handbook §10.3.8: "The appointment of a reader from
+ * outside the student's program must have the Graduate School's prior
+ * approval."). A sentence on the time-limit line since 2026-12-19; until then
+ * the page asked the student about the readers and sent a "no" or "not sure"
+ * to the DGS (policy review 2026-10-04, P2-dh-10-19). */
 const READERS_RULE =
   'Thesis readers come from the department’s tenured and tenure-track faculty, and your advisor may not be one of the two (§3.4): a non-TTT CSE reader or one from outside the department needs prior approval — you and your advisor send the DGS a written request — and a reader from outside the program needs the Graduate School’s prior approval too (DGS Handbook §10.3.8)';
 
-/** The review-request line for thesis readers who need an approval. */
-export function thesisReadersReviewFlag(ctx: Ctx): string | undefined {
-  const routed = thesisReadersRouted(ctx);
-  if (!routed) return undefined;
-  return `Thesis readers: ${routed === 'unsure' ? 'I am not sure whether both are tenured or tenure-track CSE faculty and neither is my advisor' : 'not both tenured or tenure-track CSE faculty, or one of them is my advisor'}. ${READERS_RULE.replace('your advisor may not', 'the advisor may not').replace('you and your advisor send', 'the advisor and the student send')}.`;
-}
-
 /** Which §3.4 route the record itself shows (2026-09-12): a Master's project
- * course or an accepted project report → project; thesis direction, an
- * approved thesis topic or a defense → thesis; both or neither → undefined. The
- * page pre-fills "Project or thesis option" from this and says so; the
- * student's own choice always wins. */
+ * course → project; thesis direction → thesis; both or neither → undefined.
+ * The page pre-fills "Project or thesis option" from this and says so; the
+ * student's own choice always wins. Courses only since 2026-12-19: the thesis
+ * and project milestone dates are no longer entered or read. */
 export function inferMsOption(student: Ctx['student']): 'project' | 'thesis' | undefined {
-  const m = student.milestones;
   // Only rows that can count toward this MSCSE are evidence (red-team RT-262,
   // 2026-12-10): Notre Dame's — a Notre Dame row, or one from an earlier
   // Notre Dame enrollment entered as a transfer row — passed or in progress.
@@ -447,272 +411,9 @@ export function inferMsOption(student: Ctx['student']): 'project' | 'thesis' | u
     (c) => (c.origin === 'nd' || isNotreDameInstitution(c.institution)) && (isPassed(c.grade) || isInProgress(c.grade)),
   );
   const ids = new Set(evidence.map((c) => c.courseId.toUpperCase().replace(/\s+/g, ' ')));
-  const project = ids.has('CSE 68902') || m.projectReportAccepted !== undefined;
-  const thesis = ids.has('CSE 68901') || m.thesisDefensePassed !== undefined || m.thesisTopicApproved !== undefined;
+  const project = ids.has('CSE 68902');
+  const thesis = ids.has('CSE 68901');
   if (project && !thesis) return 'project';
   if (thesis && !project) return 'thesis';
   return undefined;
-}
-
-function optionRows(ctx: Ctx): RequirementResult[] {
-  const rows: RequirementResult[] = [];
-  const option = msRoute(ctx);
-  const m = ctx.student.milestones;
-  // While no route is chosen or visible, the two rows are ALTERNATIVES (§3.4:
-  // "in one of two ways"): either finished satisfies both (F4, 2026-09-12).
-  const eitherDone = option === 'undecided' && (m.thesisDefensePassed !== undefined || m.projectReportAccepted !== undefined);
-  const alternative: DetailPart[] = option === 'undecided' ? [{ note: 'Either route satisfies §3.4 — pick yours under Milestones' }] : [];
-  // §3.3: "Failure to complete all requirements for the M.S. degree within 5
-  // years results in forfeiture of degree eligibility." A thesis defense or a
-  // project report dated after the limit cannot simply read Met — the same
-  // guard the Ph.D. defense has had since 2026-09-13 (policy review 2026-10-03).
-  const years = ctx.params.number('ms_time_limit_years');
-  const limitDate = years === undefined ? undefined : timeLimitDate(ctx, years);
-  const late = (date: string | undefined): boolean => limitDate !== undefined && date !== undefined && pastDeadline(date, limitDate);
-  // When it was late is the fact; what that means is a note (DGS 2026-10-03).
-  const lateFact = ` — after the ${years}-year limit, which passed at ${limitDate === undefined ? '' : deadlineTermLabel(limitDate)} (approximate)`;
-  // A summer-session-only record may have seven years instead (Academic Code
-  // §6.1.4, 2026-10-04) — the DGS confirms, so the sentence names it.
-  const lateRule: DetailPart = {
-    note: `§3.3 makes that a forfeiture of degree eligibility unless the Graduate School granted an extension${summerSessionOnly(ctx) ? ' or the seven years of a student attending summer session only apply to you (Academic Code §6.1.4)' : ''}, so confirm it with the DGS`,
-  };
-  // The master's degree needs admission to master's candidacy — a Graduate
-  // School form by its calendar deadline (Academic Code §6.1.6) — said once
-  // the route is complete (policy review 2026-10-03).
-  const formNote: DetailPart = { note: candidacyFormSentence(ctx, 'master’s') };
-  // Academic Code §6.1.5 (policy review 2026-10-04, P2-ac-5b-6.1-11; DGS:
-  // "apply the suggested handling"): "By the end of the term following
-  // completion of the coursework required by the program, the degree
-  // candidate must have taken an oral and/or written master's examination" —
-  // for CSE, the project report or the thesis defense, the "equivalent
-  // requirement in lieu" (DGS Handbook §3.21.2). Once the 24 regular-course
-  // credits are complete, the term after the last of them; past its end with
-  // neither route dated, an open route row says so. No status changes.
-  const regularMin = ctx.params.number('ms_regular_credits_min');
-  const lastRegular =
-    regularMin !== undefined && ctx.alloc.regular.definite >= regularMin
-      ? ctx.classified
-          .filter((c) => c.pool === 'regular' && c.tier === 'definite' && !c.superseded && c.ineligibleReason === undefined)
-          .map((c) => c.entry.term)
-          .sort(compareTerm)
-          .pop()
-      : undefined;
-  const examDue = lastRegular ? endOfNextSemester(endOfTerm(lastRegular).date, 1) : undefined;
-  const examNote: DetailPart[] =
-    examDue !== undefined && ctx.today > examDue && !m.thesisDefensePassed && !m.projectReportAccepted
-      ? [{ note: `Academic Code §6.1.5 expects the master’s examination — for CSE, the project report or the thesis defense — by the end of the term after your coursework, here ${deadlineTermLabel(examDue)} (approximate); confirm your timeline with the DGS` }]
-      : [];
-
-  // The thesis topic (Academic Code §6.1.7: "With the approval of his or her
-  // advisor, the student proposes a thesis topic for program approval"; CSE
-  // §3.4(ii): "propose an M.S. thesis topic with the approval and supervision
-  // of their research advisor") — a step before the defense, shown on the
-  // thesis route and not counted in the headline (policy review 2026-10-04,
-  // P2-ac-5b-6.1-14; DGS: "Apply suggested handling"). "Not started" until
-  // dated; a passed defense comes after it, so the step reads done then.
-  if (option === 'thesis') {
-    const topic = m.thesisTopicApproved;
-    rows.push({
-      id: 'ms.thesis.topic',
-      group: PROJECT_THESIS,
-      title: 'Thesis topic approved (thesis option)',
-      shortTitle: 'Thesis topic approved',
-      status: topic || m.thesisDefensePassed ? 'met' : 'unmet',
-      unscored: true,
-      ...joinedDetail(
-        topic
-          ? [`Thesis topic approved ${topic}`]
-          : m.thesisDefensePassed
-            ? [`Approved before the thesis defense (passed ${m.thesisDefensePassed})`]
-            : ['Not started', { note: 'With your advisor’s approval you propose a thesis topic for the program’s approval (§3.4; Academic Code §6.1.7); enter the date under Milestones once it is approved' }],
-      ),
-      citation: { section: 'Academic Code §6.1.7', quote: 'With the approval of his or her advisor, the student proposes a thesis topic for program approval.' },
-    });
-  }
-
-  if (option === 'thesis' || option === 'undecided') {
-    // §3.4: "Upon acceptance of the thesis by the thesis defense examination
-    // committee (advisor and two readers), the student must successfully pass
-    // the oral thesis defense examination."
-    const quote =
-      'Upon acceptance of the thesis by the thesis defense examination committee (advisor and two readers), the student must successfully pass the oral thesis defense examination.';
-    let status: Status;
-    let parts: DetailPart[];
-    const lateDefense = late(m.thesisDefensePassed);
-    // §2.2 for a thesis defense already dated (policy review 2026-10-03,
-    // P1-gpa-10): passed while the cumulative GPA was below the minimum goes to
-    // the DGS rather than reading Met. (§2.2 names the thesis; the project
-    // report below is not gated.)
-    const gpaAtDefense = m.thesisDefensePassed ? defendedBelowGpaNote(ctx) : '';
-    // A failed first attempt (Academic Code §6.1.5, policy review 2026-10-04,
-    // P2-ac-5b-6.1-12): "Failure in either one or both parts of the
-    // examination results in automatic forfeiture of degree eligibility,
-    // unless the program recommends a retake" — one retake, "by the end of the
-    // following semester". The retake decision is the program's, so the row
-    // says so and dates the window; a missed window reads Overdue.
-    const failedOn = m.thesisDefenseFailed;
-    const retakeDue = failedOn ? endOfNextSemester(failedOn, 1) : undefined;
-    const retakeRule = 'Academic Code §6.1.5: a failed master’s examination forfeits degree eligibility unless the program recommends a retake; only one retake is allowed, by the end of the following semester — the DGS decides';
-    let deadline: DeadlineInfo | undefined;
-    // Passed before a readmission after five years or more (Academic Code
-    // §5.5; P3-ac-5a-3, DGS 2026-10-05): the DGS rules on it.
-    const defenseForfeited = beforeForfeiture(ctx, m.thesisDefensePassed);
-    // A fail dated on or after the pass is not the attempt the pass retook
-    // (red-team RT-037, 2026-12-10): the pass is not narrated as a retake.
-    // Strictly before — a fail and a pass on the same day are not read as an
-    // attempt and its retake (the Ph.D. research qualifier's <= is older).
-    const retakeAfterFail = failedOn !== undefined && m.thesisDefensePassed !== undefined && failedOn < m.thesisDefensePassed;
-    if (m.thesisDefensePassed || eitherDone) {
-      status = lateDefense || gpaAtDefense !== '' || defenseForfeited ? 'needs_dgs_review' : 'met';
-      const retakeLate = failedOn !== undefined && retakeDue !== undefined && m.thesisDefensePassed !== undefined && m.thesisDefensePassed > retakeDue;
-      if (retakeLate) status = 'needs_dgs_review';
-      parts = m.thesisDefensePassed
-        ? [
-            // No readers' date of its own since 2026-10-04 (DGS: "Apply the
-            // same to MSCSE thesis") — the defense stands for both.
-            `Thesis defense passed ${m.thesisDefensePassed}${retakeAfterFail ? ` — the retake, after a failed attempt on ${failedOn}` : ''}${lateDefense ? lateFact : ''}${defenseForfeited ? ` — ${forfeitFact(ctx)}` : ''}`,
-            ...(defenseForfeited ? [{ note: forfeitNote(ctx) }] : []),
-            ...(lateDefense ? [lateRule] : []),
-            ...(retakeLate ? [{ note: `The retake was due by ${deadlineTermLabel(retakeDue!)} (approximate), the end of the semester after the fail (Academic Code §6.1.5) — confirm with the DGS` }] : []),
-            ...noteOf(gpaAtDefense),
-            // Registered in the defense term (DGS Handbook §8.2.5; 2026-10-04).
-            ...defenseRegistrationNote(ctx, m.thesisDefensePassed),
-            ...(lateDefense ? [] : [formNote]),
-          ]
-        : [`Not needed — the project route is complete (project report accepted ${m.projectReportAccepted})`, ...alternative];
-    } else if (option === 'thesis' && m.thesisSubmitted) {
-      // A final thesis submitted with no defense date (red-team RT-037; the
-      // Ph.D.'s P3-cse-4b-3, DGS 2026-10-06, extended to §3.4): the defense
-      // comes first, so its date is missing, not overdue.
-      status = 'cannot_evaluate';
-      parts = ['Defense date not entered', { note: `Your final thesis is submitted (${m.thesisSubmitted}), so enter the date you passed the defense under Milestones — the submission comes after it (§3.4; Academic Code §6.1.8)` }];
-    } else if (failedOn !== undefined && retakeDue !== undefined) {
-      if (ctx.today <= retakeDue) {
-        status = 'in_progress';
-        // Conditional, as the Code is (policy review round 3, P3-ac-5b-6.1-3):
-        // "unless the program recommends a retake".
-        parts = [`Thesis defense failed ${failedOn} — one retake, if the program recommends it`, { note: retakeRule }, ...alternative];
-        deadline = openDeadline(retakeDue, ctx.today, `Retake due by ${deadlineTermLabel(retakeDue)} (approximate)`);
-      } else {
-        status = 'unmet';
-        parts = [`Thesis defense failed ${failedOn}, and no retake is recorded`, { note: `${retakeRule}; talk to the DGS` }, ...alternative];
-        deadline = { date: retakeDue, approx: true, state: 'overdue', label: `Overdue — the retake was due by ${deadlineTermLabel(retakeDue)} (approximate)` };
-      }
-    } else {
-      status = 'unmet';
-      parts = ['Not yet passed', ...alternative, ...noteOf(defendGpaNote(ctx)), ...examNote];
-    }
-    // The readers' faculty status (CSE §3.4; DGS Handbook §10.3.8 — policy
-    // review 2026-10-04, P2-dh-10-19): 'no' or 'not sure' puts the question
-    // in the review request and the rule on the row; a passed defense then
-    // reads Conditionally met (needs_dgs_review) until the DGS confirms the
-    // approval. Before the defense the row stays In progress — "Conditionally
-    // met" would say a defense not yet held is satisfied. Unanswered on the
-    // thesis route, the question is pointed to until the defense is dated.
-    const readers = thesisReadersRouted(ctx);
-    if (readers) {
-      if (status === 'met') status = 'needs_dgs_review';
-      parts.push({ note: `${READERS_RULE} — this is in the review request; ask the DGS` });
-    } else if (option === 'thesis' && m.thesisReadersTtt === undefined && !m.thesisDefensePassed && !m.thesisSubmitted) {
-      parts.push({ note: 'Once your two readers are nominated, answer under Milestones whether both are tenured or tenure-track CSE faculty and neither is your advisor (§3.4)' });
-    }
-    const defenseRow: RequirementResult = {
-      id: 'ms.thesis.defense',
-      group: PROJECT_THESIS,
-      title: 'Thesis accepted and oral defense passed (thesis option)',
-      status,
-      ...(lateDefense ? { statusLabel: 'Eligibility at risk' } : {}),
-      ...joinedDetail(parts),
-      ...(deadline ? { deadline } : {}),
-      citation: { section: '§3.4', quote },
-    };
-    // A dated defense is read against §2.2's GPA bar and §3.3's five years —
-    // with either number missing from the sheet it cannot read Met (item 1).
-    rows.push(m.thesisDefensePassed ? heldForMissingParams(defenseRow, ctx, ['gpa_min', 'ms_time_limit_years']) : defenseRow);
-  }
-
-  // The final thesis to the Graduate School (policy review 2026-10-04,
-  // P2-ac-5b-6.1-15 and P2-dh-3.21-3.24-23; DGS: "Apply the suggested
-  // handling"). Academic Code §6.1.8: "the master's candidate who is
-  // completing a thesis must submit it to the Graduate School on or before the
-  // deadline published in the Graduate School calendar"; CSE §3.4: "After the
-  // readers approve the thesis, the candidate should submit the thesis
-  // electronically"; DGS Handbook §3.21.3/§3.22.5: formal submission only after
-  // a successful defense and all requested changes. The Ph.D.'s
-  // phd.dissertation.submitted row, on the thesis route: the last requirement,
-  // so the five-year row closes on it. Also on an undecided route once a
-  // thesis defense is dated and no project report is (red-team RT-035,
-  // 2026-12-10): the defense satisfies both §3.4 rows there (F4, 2026-09-12),
-  // but a candidate completing a thesis still submits it — without the row
-  // the five years closed on the defense and the page read all-satisfied.
-  const thesisUnderway = option === 'undecided' && m.thesisDefensePassed !== undefined && m.projectReportAccepted === undefined;
-  if (option === 'thesis' || thesisUnderway) {
-    const submitted = m.thesisSubmitted;
-    const lateSubmission = late(submitted);
-    // The order of the dates (red-team RT-037, 2026-12-10; the Ph.D.'s
-    // P3-cse-4b-3 extended to §3.4 — "After the readers approve the thesis,
-    // the candidate should submit the thesis electronically"): a submission
-    // dated before the defense goes to the ADGS with "check both dates", late
-    // or not (one of them is likely mistyped).
-    const submittedBeforeDefense = !!(submitted && m.thesisDefensePassed && submitted < m.thesisDefensePassed);
-    const orderNote: DetailPart[] = submittedBeforeDefense
-      ? [{ note: `The submission date is before the defense date (${m.thesisDefensePassed}) — the defense comes first (§3.4; Academic Code §6.1.8); check both dates, and confirm with the DGS if both are right` }]
-      : [];
-    const submittedRow: RequirementResult = {
-      id: 'ms.thesis.submitted',
-      group: PROJECT_THESIS,
-      title: 'Final thesis submitted to the Graduate School (thesis option)',
-      shortTitle: 'Thesis submitted',
-      status: submitted ? (lateSubmission || submittedBeforeDefense ? 'needs_dgs_review' : 'met') : m.thesisDefensePassed ? 'in_progress' : 'unmet',
-      ...(submitted && lateSubmission ? { statusLabel: 'Eligibility at risk' } : {}),
-      ...joinedDetail(
-        submitted
-          ? lateSubmission
-            ? [`Submitted ${submitted}${lateFact}`, lateRule, ...orderNote]
-            : [`Submitted ${submitted}`, ...orderNote]
-          : m.thesisDefensePassed
-            ? [
-                'Defense passed — not submitted yet',
-                { note: 'Make the changes the committee asked for, then submit the final thesis electronically, in the Graduate School’s format, by the Graduate School calendar’s deadline for the graduation you want (Academic Code §6.1.8; CSE §3.4; DGS Handbook §3.21.3); enter the date under Milestones once it is submitted' },
-              ]
-            : ['Not started', { note: 'The submission comes after the thesis defense (§3.4)' }],
-      ),
-      citation: {
-        section: 'Academic Code §6.1.8',
-        quote: 'The master’s candidate who is completing a thesis must submit it to the Graduate School on or before the deadline published in the Graduate School calendar.',
-      },
-    };
-    // Read against §3.3's five years (item 1).
-    rows.push(submitted ? heldForMissingParams(submittedRow, ctx, ['ms_time_limit_years']) : submittedRow);
-  }
-
-  if (option === 'project' || option === 'undecided') {
-    // §3.4: "The project report and deliverables must be accepted and approved
-    // by the advisor to satisfy the project requirement."
-    const quote =
-      'The project report and deliverables must be accepted and approved by the advisor to satisfy the project requirement.';
-    const lateReport = late(m.projectReportAccepted);
-    const reportRow: RequirementResult = {
-      id: 'ms.project.report',
-      group: PROJECT_THESIS,
-      title: 'Project report accepted by the advisor (project option)',
-      status: m.projectReportAccepted || eitherDone ? (lateReport || beforeForfeiture(ctx, m.projectReportAccepted) ? 'needs_dgs_review' : 'met') : 'unmet',
-      ...(lateReport ? { statusLabel: 'Eligibility at risk' } : {}),
-      ...joinedDetail(
-        m.projectReportAccepted
-          ? [
-              `Project report accepted ${m.projectReportAccepted}${lateReport ? lateFact : ''}${beforeForfeiture(ctx, m.projectReportAccepted) ? ` — ${forfeitFact(ctx)}` : ''}`,
-              ...(beforeForfeiture(ctx, m.projectReportAccepted) ? [{ note: forfeitNote(ctx) }] : []),
-              lateReport ? lateRule : formNote,
-            ]
-          : eitherDone
-            ? [`Not needed — thesis defense passed ${m.thesisDefensePassed}`, ...alternative]
-            : ['Not yet accepted', { note: 'The written project report and deliverables must be accepted and approved by your advisor (§3.4)' }, ...alternative, ...examNote],
-      ),
-      citation: { section: '§3.4', quote },
-    };
-    // Read against §3.3's five years (item 1).
-    rows.push(m.projectReportAccepted ? heldForMissingParams(reportRow, ctx, ['ms_time_limit_years']) : reportRow);
-  }
-  return rows;
 }

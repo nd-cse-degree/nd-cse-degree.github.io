@@ -1,6 +1,6 @@
 {
   "name": "life-phd-after-nd-mscse-finished",
-  "description": "Whole degree (item 3, 2026-10-11): a student who finished the Notre Dame MSCSE (Fall 2020 – Spring 2021, awarded Spring 2021) and then the Ph.D. (entry Fall 2021, finished Spring 2025). The MSCSE coursework is Ph.D. coursework, not transfer credit (one graduate program); no MSCSE along the way. Every requirement met; the DGS confirms this end state.",
+  "description": "Whole degree (item 3, 2026-10-11): a student who finished the Notre Dame MSCSE (Fall 2020 – Spring 2021, awarded Spring 2021) and then the Ph.D. (entry Fall 2021, finished Spring 2025). The MSCSE coursework is Ph.D. coursework, not transfer credit (one graduate program); no MSCSE along the way. Every requirement met; the DGS confirms this end state. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component, the Oral Candidacy Exam, admission to candidacy and the time limit. The rows for the RCR training, the dissertation defense and the dissertation’s submission are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2025-06-01",
   "rules": {
     "base": "default"
@@ -291,32 +291,23 @@
       "status": "met"
     },
     "phd.qualifier.research": {
-      "status": "met",
-      "deadlineState": "done"
-    },
-    "phd.rcr": {
-      "status": "met"
+      "status": "not_applicable",
+      "dueLabel": "Was due by mid-Spring 2023 — 18 months after you entered the program (approximate)"
     },
     "phd.candidacy": {
-      "status": "met",
-      "deadlineState": "done",
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Spring 2025 — your semester 8 (approximate)",
       "detailIncludes": [
         "the MSCSE you finished before it does not count toward the eight"
       ]
     },
     "phd.candidacyAdmission": {
-      "status": "met",
-      "deadlineState": "done"
-    },
-    "phd.dissertation.defense": {
-      "status": "met"
-    },
-    "phd.dissertation.submitted": {
-      "status": "met"
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Spring 2025 — your semester 8 (approximate)"
     },
     "phd.timeLimit": {
-      "status": "met",
-      "deadlineState": "done"
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2029 — the 8-year limit (approximate)"
     },
     "shared.approvals": {
       "status": "not_applicable"

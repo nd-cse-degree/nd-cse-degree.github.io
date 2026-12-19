@@ -1,5 +1,5 @@
 // §2 requirements shared by both programs.
-import { GPA_RANGE, formatValue, inRange, rangeSpan, usableGpa } from '../ranges.ts';
+import { GPA_RANGE, formatValue, inRange, rangeSpan } from '../ranges.ts';
 import { coursesNeedingDgsReviewFor } from '../review.ts';
 import { openDeadline } from '../status.ts';
 import { endOfTerm, normalizeEntryTerm, termLabel } from '../term.ts';
@@ -31,22 +31,6 @@ export function gpaText(gpa: number): string {
   // Exponent form ("1e-7") is a value within a millionth of 0: toFixed is exact enough there.
   const three = m ? `${m[1]}.${((m[2] ?? '') + '000').slice(0, 3)}` : gpa.toFixed(3); // "2.900", "2.996", "3.500"
   return three.endsWith('0') ? three.slice(0, -1) : three; // at least two decimals, as a transcript prints them
-}
-
-/** §2.2 for a defense ALREADY dated (policy review 2026-10-03, P1-gpa-10 —
- * mirroring the candidacy row): "A student whose cumulative GPA is below 3.0
- * may not defend their thesis or dissertation." A defense date entered while
- * the cumulative GPA is below the minimum is not a met row: the row goes to
- * the DGS with this sentence. Empty when it does not apply — no minimum in
- * the sheet, no usable GPA (an off-scale figure gates nothing, R1), or a GPA
- * at or above it. The M.S. project route is not gated: §2.2 names the thesis
- * and the dissertation only. */
-export function defendedBelowGpaNote(ctx: Ctx): string {
-  const min = ctx.params.number('gpa_min');
-  const gpa = usableGpa(ctx.student.gpa);
-  return min !== undefined && gpa !== undefined && gpa < min
-    ? ` You show a ${gpaText(gpa)} GPA — §2.2 requires a cumulative GPA of ${gpaMinText(min)} or higher to defend; confirm with the DGS that the defense could be held.`
-    : '';
 }
 
 /** A first-semester student who has not finished a semester yet has no
@@ -273,7 +257,7 @@ export function coAdvisorReviewFlag(ctx: Ctx): string | undefined {
  * Conditionally met; this row is In progress instead — nothing about it is
  * satisfied yet, and Conditionally met says a requirement is (the standing
  * rule for needs_dgs_review). Being scored, it keeps the headline from
- * reading "All automatically checkable items are currently satisfied". */
+ * reading "Every requirement this page checks is currently satisfied". */
 export function goodStandingRow(ctx: Ctx): RequirementResult | undefined {
   const due = ctx.student.probationLetterDeadline;
   if (due === undefined) return undefined;
@@ -407,8 +391,9 @@ export function msCandidacyApplicationRow(ctx: Ctx, args: { group: string; ready
                 ? `A Ph.D. student receiving a master’s degree applies for master’s degree candidacy too (DGS Handbook §3.21.1): ${how}`
                 : // What is in hand, not "its conditions" (policy review round 3,
                   // P3-dh-10-1): the Code's other condition on the thesis option
-                  // is the program's approval of the thesis, tracked in its rows.
-                  `Your GPA and credits are in hand — a cumulative GPA of 3.0 or better and 30 credits, counting this semester’s (DGS Handbook §3.21.1)${args.thesis ? '. The Academic Code’s other condition is the program’s approval of your thesis (Academic Code §6.1.6), tracked in the thesis rows above' : ''}: ${how}`,
+                  // is the program's approval of the thesis — a step the page
+                  // does not check since 2026-12-19 (its rows went that day).
+                  `Your GPA and credits are in hand — a cumulative GPA of 3.0 or better and 30 credits, counting this semester’s (DGS Handbook §3.21.1)${args.thesis ? '. The Academic Code’s other condition is the program’s approval of your thesis (Academic Code §6.1.6), which this page does not check' : ''}: ${how}`,
             },
           ],
     ),

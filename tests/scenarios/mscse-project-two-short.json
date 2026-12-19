@@ -1,6 +1,6 @@
 {
   "name": "mscse-project-two-short",
-  "description": "MSCSE project-option student with 18 of 24 regular credits (two 3-credit courses short); the 6 project credits are done.",
+  "description": "MSCSE project-option student with 18 of 24 regular credits (two 3-credit courses short); the 6 project credits are done. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. The rows for the project report are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2027-10-01",
   "rules": { "base": "default" },
   "student": {
@@ -27,7 +27,6 @@
     "ms.credits.regular": { "status": "unmet", "detailIncludes": ["18 of 24"] },
     "ms.credits.project": { "status": "met" },
     "ms.credits.total": { "status": "unmet", "detailIncludes": ["24 of 30"] },
-    "ms.project.report": { "status": "unmet" },
-    "ms.timeLimit": { "status": "in_progress" }
+    "ms.timeLimit": { "status": "not_applicable", "dueLabel": "Due before Fall 2031 — the 5-year limit (approximate)" }
   }
 }

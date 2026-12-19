@@ -1,6 +1,6 @@
 {
   "name": "phd-oce-before-candidacy-admission",
-  "description": "Policy review P2-dh-3.21-3.24-16 (DGS 2026-10-04: “OCE and doctoral candidacy are two different things. One can pass OCE first and then enter the doctoral candidacy later. Passing OCE is one of the requirements of doctoral candidacy.”). A Fall 2024 entrant passes the Oral Candidacy Exam in semester 3 with the coursework, the GPA and the RCR training done, but only three full-time semesters: the OCE row is Met, and the admission-to-candidacy row waits for the fourth consecutive full-time semester (DGS Handbook §3.22.3). It used to read the exam date as the admission itself.",
+  "description": "Policy review P2-dh-3.21-3.24-16 (DGS 2026-10-04: “OCE and doctoral candidacy are two different things. One can pass OCE first and then enter the doctoral candidacy later. Passing OCE is one of the requirements of doctoral candidacy.”). A Fall 2024 entrant passes the Oral Candidacy Exam in semester 3 with the coursework, the GPA and the RCR training done, but only three full-time semesters: the OCE row is Met, and the admission-to-candidacy row waits for the fourth consecutive full-time semester (DGS Handbook §3.22.3). It used to read the exam date as the admission itself. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam and admission to candidacy. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-01-15",
   "rules": { "base": "default" },
   "student": {
@@ -24,12 +24,8 @@
     "attestations": {}
   },
   "expect": {
-    "phd.candidacy": { "status": "met", "detailIncludes": ["Oral Candidacy Exam (OCE) passed 2025-12-10", "one of the conditions for admission to doctoral candidacy"] },
-    "phd.candidacyAdmission": {
-      "status": "in_progress",
-      "detailIncludes": ["Oral Candidacy Exam (OCE): passed 2025-12-10", "4 consecutive full-time semesters: 3 so far (Fall 2024–Fall 2025)", "Coursework: 24 of 24 regular-course credits complete", "Cumulative GPA of 3.0 or better: 3.70", "Responsible Conduct of Research and ethics training: done 2025-09-01"],
-      "detailExcludes": ["Every condition is met"]
-    },
+    "phd.candidacy": { "status": "not_applicable", "dueLabel": "Due by the end of Spring 2028 — your semester 8 (approximate)", "detailIncludes": ["one of the conditions for admission to doctoral candidacy"] },
+    "phd.candidacyAdmission": { "status": "not_applicable", "dueLabel": "Due by the end of Spring 2028 — your semester 8 (approximate)" },
     "phd.residency": { "status": "in_progress" }
   }
 }

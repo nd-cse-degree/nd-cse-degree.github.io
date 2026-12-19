@@ -105,7 +105,7 @@ describe('next steps (DGS 2026-09-27)', () => {
     // until then one "Send the processing request (2 items)".
     assert.deepEqual(nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 0 }, requests: { transfer: 2, qualifier: true, masters: true } }).map((x) => [x.key, x.text, x.href]), [
       ['transfer.send', 'Send the credit transfer request (2 courses) — the Grad Admin submits it to the Graduate School.', '#grad-admin'],
-      ['qualifier.send', 'Ask the Grad Admin to record your qualifier’s completion — its course components are complete (§4.4).', '#grad-admin'],
+      ['qualifier.send', 'Ask the Grad Admin to record your qualifier’s completed course components (§4.4).', '#grad-admin'],
       ['masters.send', 'Send the MSCSE along the way request — the Grad Admin processes the award (§4.5).', '#grad-admin'],
       ['advisor-summary', 'Send the summary to your advisor whenever you like.', undefined],
     ]);
@@ -124,7 +124,7 @@ describe('next steps (DGS 2026-09-27)', () => {
     // request per errand since 2026-12-19 — until then one step said both).
     const both = steps({ transfer: 2, qualifier: true, firstSemesterDone: false });
     assert.equal(both.find((x) => x.key === 'transfer.send')?.waiting, true);
-    assert.deepEqual(both.find((x) => x.key === 'qualifier.send'), { key: 'qualifier.send', text: 'Ask the Grad Admin to record your qualifier’s completion — its course components are complete (§4.4).', href: '#grad-admin' });
+    assert.deepEqual(both.find((x) => x.key === 'qualifier.send'), { key: 'qualifier.send', text: 'Ask the Grad Admin to record your qualifier’s completed course components (§4.4).', href: '#grad-admin' });
     // The first semester complete, or nothing known: as before.
     for (const input of [{ transfer: 2, firstSemesterDone: true }, { transfer: 2 }]) {
       assert.deepEqual(step(input), { key: 'transfer.send', text: 'Send the credit transfer request (2 courses) — the Grad Admin submits it to the Graduate School.', href: '#grad-admin' }, JSON.stringify(input));
@@ -194,14 +194,19 @@ describe('the advisor step and the review request’s other items (P3-cse-1-2-2)
     assert.deepEqual(st.map((x) => x.text), ['Send the review request: 2 items need the DGS’s decision.', 'Send the summary to your advisor whenever you like.']);
     assert.equal(st[0]?.covers, undefined, 'no course rows to cover');
   });
-  // P3-emails-4 (3) (DGS 2026-10-07: option (a)): the page lists the step the advisor email's to-do carries.
-  it('the MSCSE thesis topic not yet approved: a step to propose it; approved, none', () => {
-    const r = { ...report([row('shared.advisor', 'met'), row('ms.thesis.topic', 'unmet')]), program: 'mscse' } as AuditReport;
-    const st = steps(r);
-    const topic = st.find((x) => /thesis topic/.test(x.text));
-    assert.equal(topic?.text, 'Propose your thesis topic, with your advisor’s approval, for the program’s approval (Academic Code §6.1.7).');
-    assert.deepEqual(topic?.covers, ['ms.thesis.topic']);
-    assert.equal(steps({ ...report([row('shared.advisor', 'met'), row('ms.thesis.topic', 'met')]), program: 'mscse' } as AuditReport).some((x) => /thesis topic/.test(x.text)), false);
+  // The thesis topic's step (P3-emails-4 (3), DGS 2026-10-07) went on
+  // 2026-12-19 with the thesis rows: what comes after the coursework is a
+  // date under "Dates to keep in mind", and a date line feeds no step.
+  it('an MSCSE thesis record has no step about the thesis topic, the defense or the submission — the engine’s own rows', () => {
+    const rules = buildRules();
+    const s = phdStudent({ program: 'mscse', msOption: 'thesis', background: ANSWERED, entryTerm: { season: 'fall', year: 2025 }, gpa: 3.5, courses: [ndCourse('CSE 60641', { term: { season: 'fall', year: 2025 } })], milestones: { advisorIdentified: '2025-10-01', advisorName: 'Prof. Example', advisorTtt: 'yes' } });
+    for (const today of ['2026-02-01', '2031-02-01']) {
+      const r = audit(s, rules, today);
+      assert.equal(r.requirements.some((x) => x.id.startsWith('ms.thesis.')), false);
+      const st = nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 0 } });
+      assert.equal(st.some((x) => /thesis topic|defen[sc]e|submit your thesis|time limit/i.test(x.text)), false, JSON.stringify(st.map((x) => x.text)));
+      assert.equal(st.some((x) => (x.covers ?? []).includes('ms.timeLimit')), false);
+    }
   });
   it('the MSCSE thesis option says “thesis advisor”', () => {
     const r = { ...report([row('shared.advisor', 'cannot_evaluate')]), program: 'mscse' } as AuditReport;

@@ -1,6 +1,6 @@
 {
   "name": "phd-qualifier-prior-rules-too-early",
-  "description": "DGS 2026-09-21: the prior-rules qualifier attestation is for the third year on. A second-year record with the box ticked (entry Fall 2025, today 2026-09-21: semester 3) keeps the current qualifier requirements and gets a warning.",
+  "description": "DGS 2026-09-21: the prior-rules qualifier attestation is for the third year on. A second-year record with the box ticked (entry Fall 2025, today 2026-09-21: semester 3) keeps the current qualifier requirements and gets a warning. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-09-21",
   "rules": {
     "base": "default"
@@ -25,7 +25,8 @@
       "status": "unmet"
     },
     "phd.qualifier.research": {
-      "status": "in_progress"
+      "status": "not_applicable",
+      "dueLabel": "Due by mid-Spring 2027 — 18 months after you entered the program (approximate)"
     }
   }
 }

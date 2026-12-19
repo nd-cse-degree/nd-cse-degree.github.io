@@ -98,13 +98,16 @@ describe('processingItems', () => {
     assert.deepEqual(items.transfers.map((t) => `${t.courseId}:${t.state}`), ['CS 50300:pre-approved']);
     assert.equal(items.msAlongTheWay, false, 'no M.S. coursework at Notre Dame yet');
     // The qualifier's completion (P3-cse-4a-3 (a), 2026-10-07): the course
-    // components are complete, the research component is not.
+    // components are complete. The card counts those alone since 2026-12-19
+    // (DGS: the research component is a date the page does not check), so it
+    // reads Met with no research result on the record.
     assert.equal(items.qualifierFormDue, true);
     const q = report.requirements.find((r) => r.id === 'phd.qualifier')!;
-    assert.notEqual(q.status, 'met', 'the research component is still open');
+    assert.equal(q.status, 'met');
+    assert.equal(report.requirements.find((r) => r.id === 'phd.qualifier.research')!.deadlineOnly, true);
     // "Ask the Grad Admin to record" since 2026-12-19 — §4.4 names no form
     // ("file the qualifier completion form with the Grad Admin" until then).
-    assert.match(q.detail, /The qualifier’s course components are complete — ask the Grad Admin to record them now \(§4\.4\); the research component has its own form, which your advisor files \(§4\.4\.3\)/);
+    assert.match(q.detail, /^2 of 2 parts done\. .*The research component is your advisor’s to decide; its date is under “Dates to keep in mind” \(§4\.4\.3\)\. Remember to ask the Grad Admin to record the completed course components \(§4\.4\)\.$/);
     // One request per errand (DGS 2026-12-19): two are ready, and the chip
     // counts requests — the two milestone dates (advisor, OCE) open nothing.
     assert.deepEqual(items.ready, { transfer: true, qualifier: true, masters: false });
@@ -121,15 +124,15 @@ describe('processingItems', () => {
       masters: [],
     });
     // Each request's own evidence (DGS 2026-12-19): the qualifier's rows in
-    // the order printed; the transfer's evidence is its own tables.
+    // the order printed; the transfer's evidence is its own tables. The
+    // research component is a date line, and a date line is never evidence.
     assert.deepEqual(items.evidence.qualifier.map((t) => `${t.id}:${t.word}`), [
-      'phd.qualifier:Overdue',
+      'phd.qualifier:Met',
       'phd.qualifier.core.os:Met',
       'phd.qualifier.core.algorithms:Met',
       'phd.qualifier.core.architecture:Met',
       'phd.qualifier.categories:Met',
       'phd.credits.nd:Met',
-      'phd.qualifier.research:Overdue',
     ]);
     assert.deepEqual(items.evidence.transfer, []);
     assert.deepEqual(items.evidence.masters, []);
@@ -153,9 +156,10 @@ describe('processingItems', () => {
     assert.equal(row('shared.gpa').heading, 'Cumulative GPA of at least 3.0 (§2.2)');
     assert.deepEqual(row('shared.gpa').lines, ['Evidence: cumulative GPA 3.50.']);
     assert.deepEqual(row('shared.advisor').lines, ['Evidence: advisor Prof. Example; date 2026-09-10, as I entered it.']); // the student's own statement (item 6, 2026-10-11)
-    const oce = requirementTables(report, s, rules, ['phd.candidacy']).rows[0]!;
-    assert.equal(oce.heading, `${OCE_FULL} passed (§4.5)`);
-    assert.deepEqual(oce.lines, ['Evidence: date 2029-04-01, as I entered it.']);
+    // A date the page does not check builds no table — it is never printed
+    // as a requirement's standing (the exam's own row did until 2026-12-19).
+    assert.deepEqual(requirementTables(report, s, rules, ['phd.candidacy', 'phd.candidacyAdmission', 'phd.qualifier.research', 'phd.timeLimit']).rows, []);
+    assert.ok(!rows.some((t) => report.requirements.find((r) => r.id === t.id)?.deadlineOnly), 'no date line among the tables');
     // A row the record does not have, or one that does not apply, is left out.
     assert.deepEqual(requirementTables(report, s, rules, ['ms.residency', 'phd.cap.fourk', 'shared.gpa']).rows.map((t) => t.id), ['shared.gpa']);
   });
@@ -319,15 +323,15 @@ describe('gradAdminRequests', () => {
     );
     assert.equal((qualifier.text.match(/CSE 60876\t/g) ?? []).length, 1, 'a course prints once, not under every row it feeds');
     // The qualifier's rows (a [WORD] tag per row in plain text): lines, not
-    // filler tables (DGS 2026-09-28) — what meets a row, or its progress
-    // re-voiced for an email. A deadline that has passed is flagged.
+    // filler tables (DGS 2026-09-28) — what meets a row. Every row is Met by
+    // the time the request is offered, and the research component — a date
+    // the page does not check — is not among them (DGS 2026-12-19).
     has(
       qualifier.text,
       [
         '',
-        '[OVERDUE] Qualifying examination — all components',
-        '    !! DEADLINE PASSED: Overdue — was due by the end of Spring 2028 (approximate)',
-        '    Progress: 2 of 3 parts done — still open: the research component.',
+        '[MET] Qualifying examination — course components',
+        '    Evidence: 2 of 2 parts done.',
         '',
         '[MET] Core knowledge: Operating Systems',
         '    Evidence: CSE 60641 (in the course table above).',
@@ -344,16 +348,13 @@ describe('gradAdminRequests', () => {
         '[MET] At least 9 credits of regular courses taken at Notre Dame',
         '    Evidence: CSE 60111, CSE 60641, CSE 60321, CSE 60427, CSE 60535, CSE 60762, CSE 60770, CSE 60876 (in the course table above).',
         '',
-        '[OVERDUE] Research component: a significant research contribution',
-        '    !! DEADLINE PASSED: Overdue — the deadline was mid-Spring 2028 — 18 months after entry (approximate)',
-        '',
         'ABOUT THIS RECORD',
         '- Program: Ph.D., entered Fall 2026',
       ].join('\n'),
     );
     // Nothing of the other errand; no row the qualifier does not rest on
     // (until 2026-12-19 every requirement's standing followed).
-    assert.doesNotMatch(qualifier.text, /Transfer of Credits|CS 50300|Purdue|MY STANDING|MILESTONE DATES, FOR THE RECORD|Cumulative GPA of|Research Seminar|Dissertation|doctoral candidacy|within 8 years/i);
+    assert.doesNotMatch(qualifier.text, /Transfer of Credits|CS 50300|Purdue|MY STANDING|MILESTONE DATES, FOR THE RECORD|Cumulative GPA of|Research Seminar|Dissertation|doctoral candidacy|within 8 years|\[OVERDUE\]|DEADLINE|Research component:|Dates to keep in mind|Oral Candidacy/i);
     assert.doesNotMatch(qualifier.text, /Three votes of four|requires both seminars/, 'no note of a card’s Relevant Policies');
 
     // ---- What holds of every request.
@@ -384,7 +385,8 @@ describe('gradAdminRequests', () => {
     // HTML: the page's pill colours inline (mail clients keep no stylesheet).
     // One bordered block per requirement (DGS 2026-09-28, evening), the evidence inside it.
     assert.match(qualifier.html, /<div style="[^"]*border-left:4px solid #10693f;background:#f7f8fa"><p style="margin:0"><span style="[^"]*background:#e4f2ea;color:#10693f">Met<\/span> <strong>Core knowledge: Operating Systems<\/strong><\/p><p style="margin:4px 0 0">Evidence: CSE 60641 \(in the course table above\)\.<\/p><\/div>/);
-    assert.match(qualifier.html, /<span style="[^"]*background:#fbe9e7;color:#a81e14">Overdue<\/span> <strong>Qualifying examination[^<]*<\/strong><\/p><p style="[^"]*background:#fbe9e7[^"]*"><strong>Deadline passed:<\/strong> Overdue — was due by the end of Spring 2028 \(approximate\)<\/p>/);
+    assert.match(qualifier.html, /<span style="[^"]*background:#e4f2ea;color:#10693f">Met<\/span> <strong>Qualifying examination — course components<\/strong><\/p><p style="margin:4px 0 0">Evidence: 2 of 2 parts done\.<\/p><\/div>/);
+    assert.doesNotMatch(qualifier.html, /Overdue|Deadline passed|Research component:/);
     assert.equal(selfCheckFileName('mscse', '2026-10-21'), 'cse-degree-audit-mscse-2026-10-21.json'); // the day checked in the name (U24)
   });
 
@@ -400,7 +402,9 @@ describe('gradAdminRequests', () => {
     // The row itself still reads as the page shows it.
     const rows = allTables(audit(bare, rules, opts.todayIso), bare, rules).rows;
     assert.deepEqual(rows.find((t) => t.id === 'shared.gpa')?.lines, ['Evidence: cumulative GPA 3.50.']);
-    assert.deepEqual(rows.find((t) => t.id === 'phd.dissertation.defense')?.word, 'Not started');
+    // …and what the page does not check has no row to print at all.
+    assert.equal(rows.some((t) => /^phd\.(dissertation|rcr|candidacy|timeLimit)|^phd\.qualifier\.research$/.test(t.id)), false, JSON.stringify(rows.map((t) => t.id)));
+    assert.equal(rows.find((t) => t.id === 'phd.qualifier')?.word, 'Overdue', 'a row the page checks keeps its word');
   });
 });
 

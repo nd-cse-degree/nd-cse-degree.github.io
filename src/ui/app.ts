@@ -1081,8 +1081,9 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         student.msOption = inferred;
         notices.push(
           inferred === 'project'
-            ? 'Project or thesis option set to “M.S. project” from your record (a Master’s project course or an accepted project report). Change it under Milestones if that is wrong.'
-            : 'Project or thesis option set to “M.S. thesis” from your record (thesis direction or a defense). Change it under Milestones if that is wrong.',
+            ? // The courses alone since 2026-12-19 (mscse.ts inferMsOption): no project-report or defense date is entered any more.
+              'Project or thesis option set to “M.S. project” from your record (a Master’s project course). Change it under Milestones if that is wrong.'
+            : 'Project or thesis option set to “M.S. thesis” from your record (thesis direction). Change it under Milestones if that is wrong.',
         );
       }
     }
@@ -3613,49 +3614,11 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
           ),
         ),
       );
-      if (opt !== 'project') {
-        card.append(
-          // Academic Code §6.1.7 (policy review 2026-10-04, P2-ac-5b-6.1-14).
-          dateField('Thesis topic approved — proposed with your advisor’s approval (Academic Code §6.1.7)', 'thesisTopicApproved'),
-          // The readers' faculty status (CSE §3.4; DGS Handbook §10.3.8 —
-          // policy review 2026-10-04, P2-dh-10-19): on the thesis route only,
-          // behind a selector until the readers exist, so nobody answers
-          // "Not sure" before there is anyone to be sure about; "no" or "not
-          // sure" goes to the DGS.
-          ...(opt === 'thesis'
-            ? [
-                rareFold(
-                  'thesis-readers',
-                  'Have your two thesis readers been nominated?',
-                  m.thesisReadersTtt !== undefined,
-                  fieldset(
-                    'Are both readers tenured or tenure-track CSE faculty, and is neither of them your advisor? (§3.4)',
-                    radios('milestone.thesisReadersTtt', [['yes', 'Yes'], ['no', 'No'], ['unsure', 'Not sure']], m.thesisReadersTtt ?? '', (v) =>
-                      update((s) => void (s.milestones.thesisReadersTtt = v as 'yes' | 'no' | 'unsure')),
-                    ),
-                    'inline',
-                  ),
-                ),
-              ]
-            : []),
-          dateField('Thesis defense passed (§3.4)', 'thesisDefensePassed'),
-          // A failed first attempt (Academic Code §6.1.5: one retake, by the
-          // end of the following semester) — uncommon, so behind a selector
-          // (policy review 2026-10-04, P2-ac-5b-6.1-12).
-          rareFold('thesis-failed', 'Did you fail a thesis defense attempt?', !!m.thesisDefenseFailed, dateField('Thesis defense failed — the first attempt (Academic Code §6.1.5)', 'thesisDefenseFailed')),
-          // The final thesis to the Graduate School (Academic Code §6.1.8 —
-          // policy review 2026-10-04, P2-ac-5b-6.1-15): wherever the engine
-          // asks for it — the thesis route, or an undecided one with a dated
-          // defense (red-team RT-035) — once the defense is dated (or a date
-          // is already on file).
-          ...(report.requirements.some((r) => r.id === 'ms.thesis.submitted') && (m.thesisDefensePassed || m.thesisSubmitted)
-            ? [dateField('Final thesis submitted to the Graduate School (Academic Code §6.1.8)', 'thesisSubmitted')]
-            : []),
-        );
-      }
-      if (opt !== 'thesis') {
-        card.append(dateField('Project report accepted by advisor (§3.4)', 'projectReportAccepted'));
-      }
+      // No thesis or project date boxes since 2026-12-19 (DGS: the page
+      // checks the course-relevant requirements; what comes after shows its
+      // date only): the thesis topic, the readers question, the defense's
+      // pass and fail, the final thesis and the project report are named on
+      // the "Dates to keep in mind" line instead. A saved file keeps the dates.
       // The master's candidacy application (Academic Code §6.1.6; policy
       // review 2026-10-04) — every MSCSE student files it in the end.
       // Shown once the application is due (the row appears) or dated (DGS
@@ -3664,61 +3627,26 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         card.append(dateField('Application for Admission to Master’s Degree Candidacy submitted to the Graduate School (Academic Code §6.1.6)', 'msCandidacyApplied'));
       }
     } else {
-      // Milestones appear once they are under way (DGS 2026-10-04: "Show the
-      // entries only when they are in progress"): a date field whose row reads
-      // Not started stays hidden until a date is on file — nothing on file is
-      // ever hidden. The OCE waits for its coursework (DGS 2026-10-05), so does
-      // its field, and the date the qualifier’s completion was recorded appears with it.
-      const notStarted = (id: string): boolean => {
-        const r = report.requirements.find((x) => x.id === id);
-        return r !== undefined && r.status === 'unmet' && /^Not started\b/.test(r.detail);
-      };
-      const oceOpen = !notStarted('phd.candidacy');
+      // Two dates remain for the Ph.D. (DGS 2026-12-19: the page checks the
+      // course-relevant requirements; what comes after shows its date only).
+      // The Oral Candidacy Exam's is a plain fact — it opens the MSCSE along
+      // the way and the semester of graduation — offered once the exam's
+      // coursework is complete or completing (the exam line's courseworkReady;
+      // DGS 2026-10-05: the OCE waits for its coursework) or once a date is on
+      // file, and the date the qualifier's completion was recorded appears
+      // with it or once the qualifier is met. The research component's pass
+      // and fail, the RCR training, the admission to candidacy, the defense
+      // and the dissertation's submission have no box any more: each is named
+      // under "Dates to keep in mind". A saved file keeps those dates.
+      const oceOpen = report.requirements.some((r) => r.id === 'phd.candidacy' && r.courseworkReady === true);
       const qualifierDone = report.requirements.some((r) => r.id === 'phd.qualifier' && r.status === 'met');
-      // A field that does not apply is not shown (DGS 2026-10-05: "When
-      // something is 'does not apply', hide it") — the research qualifier of a
-      // student who passed the examination under the earlier requirements —
-      // unless a date is already on file.
-      const applies = (key: MilestoneDateKey): boolean => !!student.milestones[key] || !/^Does not apply\b/.test(report.milestoneDeadlines?.[key]?.basis ?? '');
       card.append(
-        ...(applies('researchQualifierPassed') ? [dateField('Research qualifier passed — advisor filed the form (§4.4.3)', 'researchQualifierPassed')] : []),
-        // A FAIL within the 18 months starts the DGS committee's window, six
-        // months in the handbook (§4.4.3; policy review 2026-10-03) — the
-        // Parameters row research_qualifier_remediation_months since 2026-12-11.
-        ...(applies('researchQualifierFailed')
-          ? [rareFold('rq-failed', 'Did the advisor file a research-qualifier fail?', !!m.researchQualifierFailed, dateField('Research qualifier failed — the advisor filed a fail (§4.4.3)', 'researchQualifierFailed'))]
-          : []),
         // "(DGS office)" dropped (trim review 2026-09-18, P-51): the handbook's
         // phrase for the desk the page calls the Grad Admin, one card above
         // "two people, two jobs"; phd.ts and the advisor summary already read this way.
         ...(m.qualifierFormFiled || qualifierDone || oceOpen ? [dateField('Qualifier completion recorded by the Grad Admin (§4.4)', 'qualifierFormFiled')] : []),
-        // Academic Code §6.2.4; a candidacy condition per the DGS Handbook §3.22.3
-        // (2026-10-03). Part of the candidacy card since 2026-10-04, so shown
-        // once that card is under way (DGS 2026-10-05: "hide it until it
-        // becomes 'in progress'") — or once dated.
-        ...(m.rcrTrainingCompleted || !notStarted('phd.candidacyAdmission') ? [dateField('Ethics workshop and Responsible Conduct of Research training completed (Graduate School)', 'rcrTrainingCompleted')] : []),
         ...(m.candidacyPassed || oceOpen ? [dateField('Oral Candidacy Exam (OCE) passed (§4.5)', 'candidacyPassed')] : []),
       );
-      // §4.6 opens "After satisfying the above requirements": nobody has a
-      // dissertation date without an OCE date, so the admission and
-      // dissertation fields appear once the OCE is dated — or when a loaded record already
-      // carries either date, so nothing on file is ever hidden (trim review
-      // 2026-09-18, P-64). No readers'-approval date since 2026-10-04 (DGS:
-      // the committee approves the dissertation and passes the defense at the
-      // same time — "Only the 'dissertation defense passed' is needed").
-      if (m.candidacyPassed || m.candidacyAdmitted || m.defensePassed || m.dissertationSubmitted) {
-        card.append(
-          // Admission to candidacy is the Graduate School's own step after the
-          // OCE (DGS 2026-10-04: "OCE and doctoral candidacy are two different
-          // things"), so it appears with the fields that follow the OCE.
-          dateField('Admitted to doctoral candidacy by the Graduate School (Academic Code §6.2.9)', 'candidacyAdmitted'),
-          dateField('Dissertation defense passed (§4.7)', 'defensePassed'),
-          // The official submission is the last requirement inside the eight
-          // years (Academic Code §6.2.6/§6.2.12; policy review 2026-10-03) —
-          // shown once the defense is dated (DGS 2026-10-04: in progress only).
-          ...(m.defensePassed || m.dissertationSubmitted ? [dateField('Final dissertation submitted to the Graduate School (Academic Code §6.2.12)', 'dissertationSubmitted')] : []),
-        );
-      }
       // Whether the student wants the MSCSE along the way (DGS 2026-10-11,
       // question 3a: option (b)) — asked once the record qualifies, or once
       // ticked; then its candidacy application (DGS Handbook §3.21.1;
@@ -3789,12 +3717,12 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // The DGS's answers that belong to no one course (policy review round 4;
     // DGS 2026-10-11: option (a) of P4-ac-2 and P4-phd-5) — each shown only
     // while it is the question, or once ticked: the examinations held before
-    // an interruption of five years or more (Academic Code §5.5), and an
-    // Oral Candidacy Exam whose coursework was short at the exam (§4.5).
-    // Offered while the engine has an examination from before the interruption
-    // to release — a dated exam or a qualifier passed under the earlier rules —
-    // not for any date, the advisor's included (policy review round 5; DGS
-    // 2026-10-14).
+    // an interruption of five years or more (Academic Code §5.5). Offered
+    // while the engine has an examination from before the interruption to
+    // release — since 2026-12-19 only a qualifier passed under the earlier
+    // rules; the dated exams are not checked any more (policy review round 5;
+    // DGS 2026-10-14). The tick "The DGS confirmed my Oral Candidacy Exam —
+    // the coursework short at the exam" left with the exam's checking.
     if (examsTickOffered(report, student)) {
       card.append(attestation('The DGS and the Graduate School ruled that my examinations from before the interruption stand (Academic Code §5.5)', a.examsBeforeInterruptionStand, (v, s) => (s.attestations.examsBeforeInterruptionStand = v)));
     }
@@ -3803,10 +3731,6 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // 2026-12-11, question 10): they count either way; the tick ends the question.
     if (mscseInterruptionTickOffered(report, student)) {
       card.append(attestation('The DGS ruled that my Notre Dame MSCSE courses from before the interruption inside it stand (Academic Code §5.5)', a.mscseBeforeInterruptionStand, (v, s) => (s.attestations.mscseBeforeInterruptionStand = v)));
-    }
-    const oce = report.requirements.find((r) => r.id === 'phd.candidacy');
-    if (student.program === 'phd' && (oce?.courseworkReview !== undefined || a.oceConfirmedByDgs === true)) {
-      card.append(attestation('The DGS confirmed my Oral Candidacy Exam (OCE) — the coursework short at the exam (§4.5)', a.oceConfirmedByDgs, (v, s) => (s.attestations.oceConfirmedByDgs = v)));
     }
     // §5.2 criterion 5 — the Graduate School's approval — recorded here once
     // the Grad Admin has processed the transfer (policy review 2026-10-03);

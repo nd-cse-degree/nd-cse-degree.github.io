@@ -1,6 +1,6 @@
 {
   "name": "phd-qualifier-specialization-after-four-semesters",
-  "description": "Policy review round 3, P3-cse-4a-2 (DGS 2026-10-06: “Apply the handling with option A”). §4.4: \"Students must complete all three components of the qualifier requirement within four (4) semesters of starting; the DGS may extend the deadline on a case-by-case basis.\" Entered Fall 2024, so the four semesters end with Spring 2026; no extension on record. The research qualifier passed on time; the third specialization course, CSE 60535, was taken in Fall 2026 and graded A. The qualifier used to read Complete with the completion-form reminder; now the specialization and the qualifier are Conditionally met, waiting for the DGS to confirm an extension.",
+  "description": "Policy review round 3, P3-cse-4a-2 (DGS 2026-10-06: “Apply the handling with option A”). §4.4: \"Students must complete all three components of the qualifier requirement within four (4) semesters of starting; the DGS may extend the deadline on a case-by-case basis.\" Entered Fall 2024, so the four semesters end with Spring 2026; no extension on record. The research qualifier passed on time; the third specialization course, CSE 60535, was taken in Fall 2026 and graded A. The qualifier used to read Complete with the completion-form reminder; now the specialization and the qualifier are Conditionally met, waiting for the DGS to confirm an extension. [2026-12-19: the card counts two parts — core knowledge and specialization; the research component is a date line.]",
   "today": "2027-01-20",
   "rules": {
     "base": "default"
@@ -88,7 +88,7 @@
     "phd.qualifier": {
       "status": "needs_dgs_review",
       "detailIncludes": [
-        "3 of 3 parts done — 1 after the deadline, waiting for the DGS"
+        "2 of 2 parts done — 1 after the deadline, waiting for the DGS"
       ],
       "detailExcludes": [
         "Remember to file",

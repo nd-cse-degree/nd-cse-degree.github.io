@@ -102,7 +102,6 @@ export const NUMBER_KINDS: Readonly<Record<string, NumberKind>> = {
   category_courses_required: 'courses',
   category_distinct_groups_required: 'groups',
   research_qualifier_deadline_months: 'months',
-  research_qualifier_remediation_months: 'months',
   candidacy_deadline_semester: 'semesters',
   gpa_min: 'gpa',
 };
@@ -125,7 +124,6 @@ const ZERO_EFFECT: Readonly<Record<string, string>> = {
   phd_transfer_window_years: 'no course is recent enough to transfer',
   qualifier_deadline_semesters: 'the deadline it sets falls at entry',
   research_qualifier_deadline_months: 'the deadline it sets falls at entry',
-  research_qualifier_remediation_months: 'the committee’s window after a failed research component closes on the day of the fail',
   candidacy_deadline_semester: 'the deadline it sets falls at entry',
 };
 

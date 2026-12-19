@@ -18,7 +18,10 @@ export interface ScenarioFile {
   today: string;
   rules: { base: 'default'; patch?: RulesPatch };
   student: Student;
-  expect: Record<string, { status: string; statusLabel?: string; detailIncludes?: string[]; detailExcludes?: string[] }>;
+  /** Per requirement id. `dueLabel` (2026-12-19) is a date line's own words —
+   * "Due by the end of Spring 2030 — your semester 8 (approximate)" — or null
+   * for a line that shows no date; such a row's status is `not_applicable`. */
+  expect: Record<string, { status: string; statusLabel?: string; detailIncludes?: string[]; detailExcludes?: string[]; dueLabel?: string | null }>;
   /** The §3.5 / §3.6 track notes the report must carry, by section (2026-09-10). */
   expectTracks?: string[];
   /** Requirement ids that must NOT be in the report at all — a row the student

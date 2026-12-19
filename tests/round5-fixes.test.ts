@@ -403,33 +403,38 @@ describe('22: the one-credit gap', () => {
       milestones: { advisorIdentified: '2024-10-01', advisorName: 'Prof. Example', advisorTtt: 'yes', rcrTrainingCompleted: '2025-09-15' },
     });
     // CSE 40567 waiting for §4.2's approval, patched back from the live `yes` (red-team RT-247).
-    const c = audit(s, buildRules(phdCaseByCase(['CSE 40567'], { parameters: { phd_regular_credits_min: '22' } })), '2026-04-01').requirements.find((r) => r.id === 'phd.candidacyAdmission')!;
+    // On the exam's date line since 2026-12-19 (the admission's card until then).
+    const c = audit(s, buildRules(phdCaseByCase(['CSE 40567'], { parameters: { phd_regular_credits_min: '22' } })), '2026-04-01').requirements.find((r) => r.id === 'phd.candidacy')!;
     assert.match(c.detail, /still needed: 1 more regular-course credit \(it can be satisfied by CSE 40567 if the DGS approves it\)/);
   });
 });
 
-// 23, 32: the advisor email's time-limit item.
+// 23, 32: the advisor email and the time limit. Since 2026-12-19 (DGS) the
+// limit is a date the page shows and does not check, so the email has no item
+// about it — no "Ask the DGS about the time limit", no "Enter the missing date
+// … so the time limit can be checked", no extension asked of the DGS.
 describe('23, 32: the time limit in the advisor email', async () => {
   const { actionItems } = await import('../src/ui/advisor-summary.ts');
-  it('23: past the eight years, finished in time, only the research date blank — no extension asked of the DGS', () => {
-    const sc = loadScenario('phd-defense-dated-without-research-date');
-    const s = structuredClone(sc.student);
-    s.milestones = { ...s.milestones, defensePassed: '2029-04-15', dissertationSubmitted: '2029-04-30' };
-    const report = audit(s, buildRules(sc.rules.patch), '2029-09-15');
-    assert.equal(report.requirements.find((r) => r.id === 'phd.timeLimit')!.status, 'cannot_evaluate');
-    const todo = actionItems(report);
-    assert.ok(!todo.dgs.some((d) => /eligibility extension|dissertation completion status/.test(d)), JSON.stringify(todo.dgs));
-    assert.ok(!todo.student.some((d) => /^Ask the DGS about the time limit/.test(d)), JSON.stringify(todo.student));
-    assert.ok(todo.student.includes('Enter the missing date or value the cards name, so the time limit can be checked (§4.3).'), JSON.stringify(todo.student));
+  const ABOUT_THE_LIMIT = /time limit can be checked|^Ask the DGS about the time limit|eligibility extension|dissertation completion status|extended my time limit/;
+  it('23: past the eight years, with or without the defense dated in an older file — nothing about the limit', () => {
+    const sc = loadScenario('clock-phd-8-year-limit-after');
+    for (const milestones of [sc.student.milestones, { ...sc.student.milestones, defensePassed: '2029-04-15', dissertationSubmitted: '2029-04-30' }]) {
+      const report = audit({ ...structuredClone(sc.student), milestones }, buildRules(sc.rules.patch), '2029-09-15');
+      const limit = report.requirements.find((r) => r.id === 'phd.timeLimit')!;
+      assert.equal(limit.deadlineOnly, true);
+      assert.equal(limit.dueLine?.passed, true);
+      const todo = actionItems(report);
+      for (const d of [...todo.student, ...todo.advisor, ...todo.dgs, ...todo.gradAdmin]) assert.doesNotMatch(d, ABOUT_THE_LIMIT, d);
+    }
   });
-  // Verification, emails-1: held only by another row's missing sheet number
-  // (since 2026-11-03, emails-2, only when nothing else is open).
-  it('23: a limit held only by a missing sheet number asks nothing of the student', () => {
+  // Verification, emails-1: a sheet number missing for another row is the
+  // DGS's to add; the student is asked for nothing (since 2026-11-03, emails-2).
+  it('23: a missing sheet number asks nothing of the student', () => {
     const sc = loadScenario('phd-finished-past-the-limit-one-blank');
     const report = audit(sc.student, buildRules(sc.rules.patch), sc.today);
-    assert.equal(report.requirements.find((r) => r.id === 'phd.timeLimit')!.status, 'cannot_evaluate');
+    assert.equal(report.requirements.find((r) => r.id === 'phd.timeLimit')!.dueLine?.passed, true);
     const todo = actionItems(report);
-    assert.ok(!todo.student.some((d) => /^Enter the missing date or value/.test(d)), JSON.stringify(todo.student));
+    assert.deepEqual(todo.student, []);
     assert.ok(todo.dgs.some((d) => /^Add the missing parameter/.test(d)), JSON.stringify(todo.dgs));
   });
   // Verification, emails-4: a heading that names the Ph.D. keeps its period.
@@ -442,24 +447,32 @@ describe('23, 32: the time limit in the advisor email', async () => {
     assert.match(item, /before I entered the Ph\.D\. in Fall 2026; /, item);
     assert.doesNotMatch(item, /Ph\.D;/);
   });
-  // Verification, emails-5: one item per §5.5 question.
-  it('24: the examinations item is the one §5.5 question on the exams', () => {
+  // Verification, emails-5, as it stands since 2026-12-19: the examinations
+  // from before a readmission are dates the page does not check, so the DGS's
+  // list holds the §5.5 question for each COURSE and none for the exams.
+  it('24: a readmission after five years — the courses are the DGS’s to decide; no item on the examinations', () => {
     const sc = loadScenario('phd-readmitted-exams-before-gap');
     const dgs = actionItems(audit(sc.student, buildRules(sc.rules.patch), sc.today)).dgs;
-    assert.ok(dgs.some((d) => /My examinations from before my readmission/.test(d)), JSON.stringify(dgs));
-    assert.ok(!dgs.some((d) => /^Rule on my Oral Candidacy Exam|^Confirm the late research-component result/.test(d)), JSON.stringify(dgs));
+    assert.ok(dgs.some((d) => /^Decide on CSE 60641 — taken before an interruption of five years or more \(readmitted Fall 2024\) — Academic Code §5\.5 forfeits the credit unless the DGS and the Graduate School rule otherwise\.$/.test(d)), JSON.stringify(dgs));
+    assert.ok(!dgs.some((d) => /My examinations from before my readmission|^Rule on my Oral Candidacy Exam|^Confirm the late research-component result/.test(d)), JSON.stringify(dgs));
   });
-  it('32: an MSCSE past the limit with the candidacy application open says “every counted requirement”', () => {
+  it('32: an MSCSE past the limit with the candidacy application open — the application’s item names the passed limit, for the student and the Grad Admin', () => {
     const sc = loadScenario('mscse-last-course-after-the-limit');
     const todo = actionItems(audit(sc.student, buildRules(sc.rules.patch), sc.today));
-    assert.ok(todo.student.some((d) => /^Confirm with the DGS whether the Graduate School extended my time limit — every counted requirement is complete, but the last one came after the limit/.test(d)), JSON.stringify(todo.student));
+    const CLAUSE = ' — the MSCSE’s time limit (§3.3) passed at the start of Fall 2026 (approximate); an extension is the Graduate School’s to grant.';
+    assert.ok(todo.student.includes(`Ask the Grad Admin to submit the Application for Admission to Master’s Degree Candidacy by the Graduate School calendar’s deadline (Academic Code §6.1.6)${CLAUSE}`), JSON.stringify(todo.student));
+    assert.ok(todo.gradAdmin.includes(`Submit my Application for Admission to Master’s Degree Candidacy to the Graduate School (Academic Code §6.1.6)${CLAUSE}`), JSON.stringify(todo.gradAdmin));
+    assert.ok(!todo.student.some((d) => /^Confirm with the DGS whether the Graduate School extended my time limit/.test(d)), JSON.stringify(todo.student));
+    assert.deepEqual(todo.dgs, []);
   });
 });
 
 // 24: the review request's other items reach the DGS's list.
 describe('24: “Nothing is pending” never beside a review-request item', async () => {
   const { actionItems, advisorSummary } = await import('../src/ui/advisor-summary.ts');
-  for (const [name, head] of [['mscse-thesis-readers-not-ttt', 'Thesis readers'], ['mscse-semester-below-graduate-level', 'Fewer than 3 credits at the 60000 level or higher in a full-time semester'], ['mscse-summer-session-only-time-limit', 'Time limit']] as const) {
+  // The thesis readers' and the summer-session-only items left the review
+  // request on 2026-12-19 with the rows that raised them.
+  for (const [name, head] of [['mscse-thesis-coadvisor-not-ttt', 'Co-advisor’s approval'], ['mscse-semester-below-graduate-level', 'Fewer than 3 credits at the 60000 level or higher in a full-time semester'], ['mscse-readmitted-after-missed-semester', 'Readmission']] as const) {
     it(name, () => {
       const sc = loadScenario(name);
       const report = audit(sc.student, buildRules(sc.rules.patch), sc.today);
@@ -476,14 +489,20 @@ describe('24: “Nothing is pending” never beside a review-request item', asyn
 describe('25, 26, 27: emails and Next steps', async () => {
   const { msLimitPassedClause, advisorSummary } = await import('../src/ui/advisor-summary.ts');
   const { nextSteps } = await import('../src/ui/next-steps.ts');
-  it('25: no “time limit passed” clause while the time limit cannot be evaluated', () => {
+  // The clause follows the limit's date alone since 2026-12-19 (the row's
+  // Overdue or "Eligibility at risk" until then): said once the date has
+  // passed, never before it, and never when the sheet's number is missing —
+  // there is no date to compare then.
+  it('25: the “time limit passed” clause follows the date, and needs one', () => {
     const sc = loadScenario('life-mscse-thesis-finished');
     const s = structuredClone(sc.student);
     delete s.milestones.msCandidacyApplied;
-    delete s.milestones.advisorTtt;
-    const report = audit(s, buildRules(sc.rules.patch), '2030-01-15');
-    assert.equal(report.requirements.find((r) => r.id === 'ms.timeLimit')!.status, 'cannot_evaluate');
-    assert.equal(msLimitPassedClause(report), '');
+    const clauseAt = (today: string, patch: Parameters<typeof buildRules>[0] = sc.rules.patch) => msLimitPassedClause(audit(s, buildRules(patch), today));
+    const limit = audit(s, buildRules(sc.rules.patch), '2026-01-15').requirements.find((r) => r.id === 'ms.timeLimit')!.dueLine!;
+    assert.equal(limit.passed, false);
+    assert.equal(clauseAt('2026-01-15'), '');
+    assert.match(clauseAt('2040-01-15'), /^ — the MSCSE’s time limit \(§3\.3\) passed at the start of Fall 20\d\d \(approximate\); an extension is the Graduate School’s to grant$/);
+    assert.equal(clauseAt('2040-01-15', { parameters: { ms_time_limit_years: null } }), '');
   });
   it('26: a “no” advisor answer does not skip the earlier-degrees wait', () => {
     const s = phdStudent({ courses: [transferCourse('CS 59999', 'Unlisted', { term: fall(2024), degreeLevel: 'masters' })], milestones: { advisorIdentified: '2026-09-01', advisorName: 'Prof. X', advisorTtt: 'no' } });
@@ -547,13 +566,20 @@ describe('36: test gaps', async () => {
     const sc = loadScenario('phd-nd-mscse-and-masters-elsewhere-window');
     assert.match(transferRuleText(sc.student, buildRules(sc.rules.patch), sc.today, false), /within 5 years before your admission to the Notre Dame MSCSE \(Fall 2016 or later\)/);
   });
-  it('P4-phd-7: overdue with only the research left', () => {
+  // The qualifier card counts the course components since 2026-12-19: with
+  // only the research component left it is Met, past its four semesters or
+  // not, and the one item is the recording.
+  it('P4-phd-7: past the four semesters with only the research left — Met, and no item about the research component', () => {
     const s = phdStudent({ entryTerm: fall(2024), gpa: 3.8, courses: [ndCourse('CSE 60641', { term: fall(2024) }), ndCourse('CSE 60111', { term: spring(2025) }), ndCourse('CSE 60321', { term: spring(2025) })], milestones: { advisorName: 'Prof. X', advisorTtt: 'yes' } });
     const report = audit(s, rules, '2026-10-11');
-    assert.equal(report.requirements.find((r) => r.id === 'phd.qualifier')!.qualifierCourseComponentsDone, true);
+    const q = report.requirements.find((r) => r.id === 'phd.qualifier')!;
+    assert.equal(q.status, 'met');
+    assert.equal(q.qualifierCourseComponentsDone, true);
+    assert.notEqual(q.deadline?.state, 'overdue');
     const todo = actionItems(report);
-    assert.ok(todo.student.some((t) => /^Complete the research component of the qualifier — the deadline \(the end of Spring 2026\) has passed; ask the DGS about an extension \(§4\.4\)\.$/.test(t)), JSON.stringify(todo.student));
-    assert.ok(!todo.student.some((t) => /remaining qualifier components|all three qualifier components/.test(t)));
+    assert.ok(!todo.student.some((t) => /research component|remaining qualifier|all three qualifier components|ask the DGS about an extension/.test(t)), JSON.stringify(todo.student));
+    assert.ok(todo.student.includes('Ask the Grad Admin to record my qualifier’s completed course components (§4.4).'), JSON.stringify(todo.student));
+    assert.ok(!todo.dgs.some((t) => /extend/.test(t)), JSON.stringify(todo.dgs));
   });
   it('P4-mscse-3: the research credits finished after the five years hold the award too', () => {
     const term = (season: 'fall' | 'spring', year: number) => ({ season, year });

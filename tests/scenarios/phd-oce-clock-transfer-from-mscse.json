@@ -1,6 +1,6 @@
 {
   "name": "phd-oce-clock-transfer-from-mscse",
-  "description": "Started in the Notre Dame MSCSE in Fall 2022 and transferred into the Ph.D. without finishing it: the \u00a74.5 eighth semester is counted from the MSCSE start (DGS 2026-09-26), so in Fall 2026 (semester 9) the OCE is overdue and the row says whose clock it is.",
+  "description": "Started in the Notre Dame MSCSE in Fall 2022 and transferred into the Ph.D. without finishing it: the §4.5 eighth semester is counted from the MSCSE start (DGS 2026-09-26), so in Fall 2026 (semester 9) the OCE is overdue and the row says whose clock it is. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-10-01",
   "rules": {
     "base": "default"
@@ -47,13 +47,7 @@
     }
   },
   "expect": {
-    "phd.candidacy": {
-      "status": "unmet",
-      "detailIncludes": [
-        "Overdue",
-        "counted from Fall 2022, when you started the MSCSE"
-      ]
-    },
+    "phd.candidacy": { "status": "not_applicable", "dueLabel": "Was due by the end of Spring 2026 — your semester 8 (approximate)", "detailIncludes": ["counted from Fall 2022, when you started the MSCSE"] },
     "phd.msAlongTheWay": {
       "status": "not_applicable"
     }

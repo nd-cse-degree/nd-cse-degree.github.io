@@ -1,6 +1,6 @@
 {
   "name": "phd-oce-gate-core-pending-undergrad",
-  "description": "Policy review round 3, P3-cse-4b-2 (DGS 2026-10-06: “Apply the suggested handling”), already fixed by the 2026-10-06 ruling “Treat both as not done”. 24 Notre Dame regular-course credits, Operating Systems and Architecture passed, the specialization met; the only Algorithms course is an undergraduate CS 380 Design and Analysis of Algorithms from a previous university that the DGS has not reviewed. §4.5: \"All coursework for the Ph.D. must be completed (or in progress the same semester) before the candidacy exam can be taken\". The OCE gate used to count the pending core area as done and opened the OCE; it now stays Not started and names the DGS’s decision.",
+  "description": "Policy review round 3, P3-cse-4b-2 (DGS 2026-10-06: “Apply the suggested handling”), already fixed by the 2026-10-06 ruling “Treat both as not done”. 24 Notre Dame regular-course credits, Operating Systems and Architecture passed, the specialization met; the only Algorithms course is an undergraduate CS 380 Design and Analysis of Algorithms from a previous university that the DGS has not reviewed. §4.5: \"All coursework for the Ph.D. must be completed (or in progress the same semester) before the candidacy exam can be taken\". The OCE gate used to count the pending core area as done and opened the OCE; it now stays Not started and names the DGS’s decision. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of admission to candidacy. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-10-06",
   "rules": {
     "base": "default"
@@ -147,12 +147,8 @@
       ]
     },
     "phd.candidacyAdmission": {
-      "status": "unmet",
-      "detailIncludes": [
-        "Not started.",
-        "Core knowledge: 2 of 3 areas done — Algorithms: waiting for the DGS (CS 380)",
-        "still needed: the DGS’s decision on CS 380"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2028 — your semester 8 (approximate)"
     }
   }
 }

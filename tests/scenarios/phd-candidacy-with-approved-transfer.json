@@ -1,6 +1,6 @@
 {
   "name": "phd-candidacy-with-approved-transfer",
-  "description": "§4.5 conditions candidacy readiness on the 24 regular-course credits being complete (or in progress), drawn from ctx.alloc.regular — which is origin-agnostic. A DGS-pre-approved §5.2 transfer course (Purdue CS 50300, ruled transferable in the ExternalCourses tab, ticked 'transfer approved') supplies the last 3 of 24, and candidacy reads met. Since 2026-12-17 (DGS) the credit row reads “Met if the Graduate School approves”: it reaches its minimum only with the transfer credit, which the Graduate School has not approved yet (no tick under Approvals).",
+  "description": "§4.5 conditions candidacy readiness on the 24 regular-course credits being complete (or in progress), drawn from ctx.alloc.regular — which is origin-agnostic. A DGS-pre-approved §5.2 transfer course (Purdue CS 50300, ruled transferable in the ExternalCourses tab, ticked 'transfer approved') supplies the last 3 of 24, and candidacy reads met. Since 2026-12-17 (DGS) the credit row reads “Met if the Graduate School approves”: it reaches its minimum only with the transfer credit, which the Graduate School has not approved yet (no tick under Approvals). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam. Status words above for those rows are the earlier behaviour.]",
   "today": "2028-06-01",
   "rules": {
     "base": "default"
@@ -117,10 +117,8 @@
       ]
     },
     "phd.candidacy": {
-      "status": "met",
-      "detailIncludes": [
-        "Oral Candidacy Exam (OCE) passed"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2030 — your semester 8 (approximate)"
     }
   },
   "expectCourseLines": {

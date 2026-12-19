@@ -1,6 +1,6 @@
 {
   "name": "mscse-option-not-inferred-from-withdrawn-thesis-direction",
-  "description": "Red-team RT-262 (2026-12-10): no route chosen, and the only route signal is a CSE 68901 the student withdrew from (W — no credit). A row that earns nothing toward this MSCSE says nothing about its route, so the route stays undecided: the advisor row stays Met (the thesis advisor's faculty-status question is not asked) and both §3.4 rows keep the “Either route” note.",
+  "description": "Red-team RT-262 (2026-12-10): no route chosen, and the only route signal is a CSE 68901 the student withdrew from (W — no credit). A row that earns nothing toward this MSCSE says nothing about its route, so the route stays undecided: the advisor row stays Met (the thesis advisor's faculty-status question is not asked) and both §3.4 rows keep the “Either route” note. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. The rows for the thesis defense and the project report are gone; the undecided route now shows in the time-limit line, which names both options. Status words above for those rows are the earlier behaviour.]",
   "today": "2027-12-10",
   "rules": {
     "base": "default"
@@ -106,20 +106,13 @@
     "shared.advisor": {
       "status": "met"
     },
-    "ms.thesis.defense": {
-      "status": "unmet",
+    "ms.timeLimit": {
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2031 — the 5-year limit (approximate)",
       "detailIncludes": [
-        "Either route satisfies §3.4"
-      ]
-    },
-    "ms.project.report": {
-      "status": "unmet",
-      "detailIncludes": [
-        "Either route satisfies §3.4"
+        "Project option: the written project report",
+        "Thesis option: with your advisor’s approval"
       ]
     }
-  },
-  "expectAbsent": [
-    "ms.thesis.submitted"
-  ]
+  }
 }

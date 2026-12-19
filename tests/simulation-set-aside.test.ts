@@ -84,8 +84,18 @@ describe('simulated Spring 2027 with a plan graded through Spring 2029 (Q24, opt
     assert.ok(!report.warnings.some((w) => /usually a typo/.test(w)), report.warnings.join(' | '));
   });
 
-  it('milestone dates still count: the project report accepted in April 2029 is Met', () => {
-    assert.equal(audit(p.student, rules, today).requirements.find((r) => r.id === 'ms.project.report')!.status, 'met');
+  // Only courses are set aside: the plan's copy keeps every milestone as
+  // entered — the ones the page reads (the advisor card is Met on its dated
+  // identification) and an older file's ones it no longer reads (the project
+  // report's date, a date the page shows and does not check since 2026-12-19),
+  // so saving the plan writes them back.
+  it('milestone dates are not set aside: the advisor’s date still counts, and a date the page no longer reads stays on the record', () => {
+    assert.deepEqual(p.student.milestones, student.milestones);
+    assert.equal(p.student.milestones.projectReportAccepted, '2029-04-20');
+    const report = audit(p.student, rules, today);
+    assert.equal(report.requirements.find((r) => r.id === 'shared.advisor')!.status, 'met');
+    assert.equal(report.requirements.some((r) => r.id === 'ms.project.report'), false);
+    assert.equal(report.requirements.find((r) => r.id === 'ms.timeLimit')!.title, 'Project report accepted — all MSCSE requirements complete');
   });
 
   it('the coursework table gets a line for every row of the plan, by the plan’s row number', () => {

@@ -1,6 +1,6 @@
 {
   "name": "phd-oce-confirmed-by-dgs",
-  "description": "Policy review round 4, P4-phd-5 (DGS 2026-10-11: option (a)). The student of phd-along-the-way-waits-with-oce after the DGS confirmed the exam could be taken, ticked under Approvals (“The DGS confirmed my Oral Candidacy Exam”): the OCE reads Met with the confirmation named, and the MSCSE along the way reads Met and goes to the Grad Admin.",
+  "description": "Policy review round 4, P4-phd-5 (DGS 2026-10-11: option (a)). The student of phd-along-the-way-waits-with-oce after the DGS confirmed the exam could be taken, ticked under Approvals (“The DGS confirmed my Oral Candidacy Exam”): the OCE reads Met with the confirmation named, and the MSCSE along the way reads Met and goes to the Grad Admin. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-06-01",
   "rules": {
     "base": "default"
@@ -140,10 +140,8 @@
   },
   "expect": {
     "phd.candidacy": {
-      "status": "met",
-      "detailIncludes": [
-        "the DGS confirmed the exam could be taken, as you ticked under Approvals (§4.5)"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2028 — your semester 8 (approximate)"
     },
     "phd.msAlongTheWay": {
       "status": "met"

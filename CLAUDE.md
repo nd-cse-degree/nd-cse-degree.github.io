@@ -7,6 +7,19 @@ unofficial transcript PDF, parsed entirely in the browser — and the app report
 by requirement, whether they currently satisfy the **MSCSE** (Graduate Handbook §3) or **Ph.D.**
 (Graduate Handbook §4) degree requirements, with the handbook section cited next to every line.
 
+**It checks the course-relevant requirements only** (DGS 2026-12-19: "reduce its checking to
+course-relevant requirements. Things after OCE, e.g., dissertation, and all other requirements can
+remain on the app to show the deadline, but no active checking/monitoring are needed"). The steps
+after the coursework — the research component of the qualifier, the Oral Candidacy Exam, admission
+to candidacy, the defense and the dissertation, the MSCSE's thesis or project report, both time
+limits — are **date lines**: a title, when it is due and its policies, in the last group ("Dates to
+keep in mind"), with no status, no date box, no Next step, review item or to-do (the one date still
+entered is the day the OCE was passed — a plain fact under Milestones that opens the MSCSE along the
+way and the semester of graduation). Never turn one back
+into a checked row, and never read a date line's date to judge anything, without asking the DGS
+(`docs/CLAUDE-HANDOFF.md`, "What the page checks and what it only dates"). The advisor, with its
+tenured/tenure-track questions, stays fully checked (DGS: "TTT is important").
+
 **The app is built, tested, and in maintenance.** Before changing rule logic or architecture,
 read `docs/CLAUDE-HANDOFF.md` — the context capsule from the session that built it (non-obvious
 design decisions, invariants, and recipes for common maintenance asks). The humans' guide is

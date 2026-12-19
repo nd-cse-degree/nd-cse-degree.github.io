@@ -1,6 +1,6 @@
 {
   "name": "life-mscse-4plus1-finished",
-  "description": "Whole degree (item 3, 2026-10-11): a Notre Dame 4+1 MSCSE — admitted to the integrated program in the senior year (Fall 2025), bachelor’s awarded Spring 2026, MSCSE Fall 2026 to Spring 2027 by the project route. Two CSE 40000-level courses from the senior year are the six credits shared with the bachelor’s degree (§3.5), approved by the DGS. Every requirement met; the DGS confirms this end state.",
+  "description": "Whole degree (item 3, 2026-10-11): a Notre Dame 4+1 MSCSE — admitted to the integrated program in the senior year (Fall 2025), bachelor’s awarded Spring 2026, MSCSE Fall 2026 to Spring 2027 by the project route. Two CSE 40000-level courses from the senior year are the six credits shared with the bachelor’s degree (§3.5), approved by the DGS. Every requirement met; the DGS confirms this end state. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. The rows for the project report are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2027-06-01",
   "rules": {
     "base": "default"
@@ -185,15 +185,12 @@
     "ms.residency": {
       "status": "met"
     },
-    "ms.project.report": {
-      "status": "met"
-    },
     "shared.msCandidacy": {
       "status": "met"
     },
     "ms.timeLimit": {
-      "status": "met",
-      "deadlineState": "done"
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2031 — the 5-year limit (approximate)"
     },
     "shared.approvals": {
       "status": "not_applicable"

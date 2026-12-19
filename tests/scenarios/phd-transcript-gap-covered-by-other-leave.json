@@ -1,6 +1,6 @@
 {
   "name": "phd-transcript-gap-covered-by-other-leave",
-  "description": "Policy review round 4, P4-ac-3 (DGS 2026-10-11: option (a)). A Fall 2022 Ph.D. entrant with no registration in Fall 2024 and Spring 2025: one semester was an approved medical leave, the other an approved personal leave. The second count, “Semesters on an approved leave for another reason”, covers the gap, so no readmission is asked and the review request has no standing question; it moves no clock — the eight-year limit moves one semester, for the medical leave only. With the medical count alone the gap used to read as a missed semester needing readmission.",
+  "description": "Policy review round 4, P4-ac-3 (DGS 2026-10-11: option (a)). A Fall 2022 Ph.D. entrant with no registration in Fall 2024 and Spring 2025: one semester was an approved medical leave, the other an approved personal leave. The second count, “Semesters on an approved leave for another reason”, covers the gap, so no readmission is asked and the review request has no standing question; it moves no clock — the eight-year limit moves one semester, for the medical leave only. With the medical count alone the gap used to read as a missed semester needing readmission. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-10-05",
   "rules": {
     "base": "default"
@@ -103,7 +103,8 @@
   },
   "expect": {
     "phd.timeLimit": {
-      "status": "in_progress",
+      "status": "not_applicable",
+      "dueLabel": "Due by mid-Spring 2031 — the 8-year limit, extended (approximate)",
       "detailIncludes": [
         "extended by 1 semester on approved medical leave"
       ]

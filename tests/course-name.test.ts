@@ -85,8 +85,10 @@ describe('the result cards name courses with no number by their titles (red-team
     assert.match(JSON.stringify(row.shortDetailParts), /“Harbour Signals”, “Lantern Networks”/);
     assert.match(row.detail, /N\/A/);
   });
-  it('the candidacy card’s core line names the course waiting for the DGS by its title', () => {
-    const card = report.requirements.find((r) => r.id === 'phd.candidacyAdmission')!;
+  // The exam's coursework facts are on the Oral Candidacy Exam's date line
+  // since 2026-12-19 (the admission's card until then).
+  it('the exam line’s core line names the course waiting for the DGS by its title', () => {
+    const card = report.requirements.find((r) => r.id === 'phd.candidacy')!;
     assert.match(card.detail, /Algorithms: waiting for the DGS \(“Invented Algorithms”\)/);
     assert.doesNotMatch(card.detail, /waiting for the DGS \(N\/A\)/);
     // The row's own key stays the id (DGS 2026-12-07: pendingBy keeps it).

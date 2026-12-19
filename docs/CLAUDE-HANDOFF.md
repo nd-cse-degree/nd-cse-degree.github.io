@@ -2683,6 +2683,117 @@ note in this file still describes it. DECISIONS 2026-12-19 has the six rows.
   scenario's ready requests (on the saved copy of the live rules, where that scenario has only the
   qualifier ready).
 
+## What the page checks and what it only dates (DGS 2026-12-19) — the date lines
+
+Supersedes, wherever an older note in this file still describes them: the research component's
+row and its pass/fail dates, the RCR row, the Oral Candidacy Exam's and the admission's statuses
+(the “candidacy split”), the defense and dissertation rows and their date order, the time-limit
+rows' Complete / “Eligibility at risk” / Overdue, the MSCSE's thesis and project rows and the
+readers question, `ctx.atOce` (the coursework re-counted at the exam's date) and the review items
+those checks wrote. DECISIONS 2026-12-19 has the six rows (from “the steps after the coursework
+are dates only”).
+
+- **The rule.** The DGS: “reduce its checking to course-relevant requirements. Things after OCE …
+  can remain on the app to show the deadline, but no active checking/monitoring are needed.” The
+  page checks courses, credits, the GPA, the advisor (with the tenured/tenure-track questions —
+  the DGS kept that row on purpose), residency, good standing, the qualifier's COURSE components,
+  transfer credit, the MSCSE along the way's own conditions and the master's candidacy
+  application. Everything after is a date the page shows. **Do not add a status, a date box or a
+  to-do back for one of those steps without the DGS.**
+- **A date line** is built by `dateLine(ctx, { id, group, title, due, missing, facts, notes,
+  citation })` (src/engine/requirements/context.ts): `status: 'not_applicable'`,
+  `deadlineOnly: true`, and the date in **`dueLine: { date, approx, label, passed }` — never in
+  `deadline`**. That one choice is what keeps every reader of `r.deadline` (the pill's Overdue,
+  “due soon”, the next-deadline line, the deadline chips in the emails, Next steps) from alerting on
+  a step the page cannot see. The label is “Due <by> — <basis>” and, once `pastDeadline(today,
+  date)`, “Was due …”; it ends with “(approximate)” as every dated card does. The group is
+  `DATES_GROUP`, drawn last. Verdict: `date {<label>}` (src/engine/verdict.ts), so every computed
+  date stays pinned in tests/verdicts.json.
+- **The five:** `researchComponentLine`, `oceLine`, `admissionLine`, `phdTimeLimitLine` (phd.ts) and
+  `msTimeLimitLine` (mscse.ts); the two limits share `timeLimitLine` (context.ts), which still does
+  all the arithmetic — `timeLimitDate`, the leave/accommodation/cohort shifts and their notes, the
+  Graduate School's extension, the summer-session-only seven years as a stated fact. The exam's and
+  the admission's share `eighthSemester` and `eighthSemesterNotes`. **The arithmetic was not
+  simplified**: a leave, an accommodation, the Spring 2020 cohort, a transfer from the MSCSE, a
+  readmission and an extension move these dates exactly as they moved the checked rows.
+- **What is still read from the record:** `milestones.candidacyPassed` only — a plain fact shown on
+  the exam's line (“Passed on …, as you entered it”), read by the MSCSE along the way
+  (`msAlongTheWayRow`) and by `graduationInSight`. The exam's line also carries the coursework the
+  exam waits for (`oceReadiness`: regular credits, core knowledge, specialization — condition marks,
+  and `courseworkReady`, which is what offers the date box). Nothing else on a line is judged: the
+  admission's conditions are `{ note, pageOnly }` sentences.
+- **Missing sheet number:** `missing: [key]` → no `dueLine`, a `{ warn }` part naming the key, and
+  one DGS to-do in the advisor summary (only when no date can be shown). A sentence on a line never
+  types a number the sheet does not give (`regularCreditsPhrase`; “the program's minimum”).
+- **On the page** (src/ui/report.ts): `dateLineCard` — title, the label as a plain chip
+  (`.d-dateline`), `factsNode`, the Relevant Policies fold with the “Does this look wrong?” line
+  (which names it “Date: …”, report-problem.ts). `doesNotApply` lets `deadlineOnly` rows through;
+  `scoredRows`, `attentionRows`, `nextSteps`, `actionItems`, the review request and the Grad Admin
+  requests all skip them — `tests/dates-only.test.ts` proves it over every scenario by comparing
+  each with the same report minus its date lines. The dial's all-met headline
+  is “Every requirement this page checks is currently satisfied”, with `notCheckedLine(program)`
+  under it. The advisor summary lists the lines once, untagged, under “DATES TO KEEP IN MIND (NOT
+  CHECKED BY THE DEGREE SELF-CHECK)”.
+- **The one exception, kept on purpose:** `msLimitPassedClause(report)` (src/ui/email-why.ts) reads
+  `ms.timeLimit`'s `dueLine.passed` to say, beside the master's candidacy application, that the
+  MSCSE's limit has passed (DGS 2026-10-11, P4-mscse-2 option (b)). The application is a checked
+  row; the clause is the only reader of a line's date. Do not add a second without a decision.
+- **The qualifier card** (`qualifierUmbrellaRow`): children are the core areas and the
+  specialization row, plus the nine-credits row; the research component is not a child. Title
+  “Qualifying examination — course components”; `qualifierCourseComponentsDone` is what makes the
+  Grad Admin's qualifier request ready, and that request always says “course components”
+  (grad-admin-request.ts) — it must never claim the whole examination.
+- **Saved files:** the twelve dates and answers the page stopped reading are
+  `UNREAD_MILESTONE_KEYS` (src/engine/types.ts); `validateStudent` keeps a real one on the record
+  (it is saved back) and drops one that is no date without a notice. `oceConfirmedByDgs` is unread
+  too. Never delete these fields from a record on load. `npm run reproduce` on a file saved before
+  2026-12-19 lists “rows the page no longer checks” apart from real differences
+  (`ROWS_REMOVED_2026_12_19`, `splitDifferences`, scripts/dev/reproduce-version.mts).
+- **Retired key:** `research_qualifier_remediation_months` (`RETIRED_PARAMETER_KEYS`,
+  src/data/types.ts): ignored, with a warning in the sheet sync's log telling the DGS the row can be
+  deleted (students see the diagnostics box only when the sheet has an error).
+- **A sheet text a line still quotes:** the optional, display-only `candidacy_form_deadlines` row —
+  this year's Graduate School dates for the candidacy application — in the last sentence of the
+  admission line's Relevant Policies (`admissionLine`), as the card did, and on the master's
+  candidacy application card. It dropped out of the line while the card was being taken apart and
+  was put back (tests/dates-only.test.ts pins it): when a card becomes a date line, carry every
+  sheet-driven sentence across and diff the old and new `detail` of one scenario per row.
+- **What a removed card said that a student still needs:** the RCR training's card is gone, and its
+  practical guidance — two 90-minute sessions, best taken in the first year; CITI modules do not
+  replace the workshop (DGS Handbook §6.3.1) — is the sentence after the one that names the training
+  among the admission line's Relevant Policies (`admissionPolicyNotes`; pinned in
+  tests/candidacy-admission.test.ts). Found by dumping every scenario's rows before and after and
+  reading what text had no home any more; do the same when another card goes.
+- **The exam's title on the page:** the engine titles its line “Oral Candidacy Exam (OCE)”, and the
+  page's first-mention rule would shorten that to “OCE” whenever the dial or a card above names the
+  exam first. `applyFirstMentionRule` (src/ui/first-mention.ts) therefore skips
+  `.req-date .req-title`, as it skips `.group-head` (DGS 2026-10-06, “Spell out OCE here” — said of
+  the group heading that stood over the exam's card until its group went): a date line's title is
+  read on its own, keeps the full name and is not counted as the first mention. The DOM walker has
+  no unit test (no DOM in node); tests/dates-only.test.ts pins the selector and the card's two
+  classes, and drive-app.mjs reads the title in each browser.
+- **The line under an all-met dial, and why the rule skips it too (`.not-checked-line`):** the dial
+  is drawn TWICE — `renderSummary` (`.summary-mobile`, first in the document, shown on a phone,
+  `display: none` on a wide screen) and the report's own scorehead (hidden on a phone). The
+  first-mention rule walks text nodes in document order whether or not they are laid out, so a
+  sentence in the dial that names the exam gave the full name to the copy nobody sees on a desktop
+  and “the OCE” to the dial on screen (seen in Chrome, 2026-12-19, the day the line arrived — the
+  dial had never named the exam before). The line keeps the full name in both and is not counted.
+  **Anything else added to `dial()`, `meters()` or the summary's first Next step that names the
+  exam needs the same care**; `checkAllMetPhd` (drive-app.mjs) reads what a reader meets first on
+  screen — text that is laid out, in document order — at a wide and at a phone width.
+- **“Not started”:** no checked row is an unmet “Not started” stage any more (they were the exam,
+  the admission, the defense and the submissions). Only the MSCSE along the way reads it, through
+  `statusLabel` on a `not_applicable` row. `isNotStarted`, the `req-notstarted` stripe and the
+  dial's “not started” key are still in src/ui/report.ts and the CSS for a checked stage that may
+  come; the browser driver no longer expects to find one.
+- **Adding a date line** (the DGS asks to show another deadline): a builder returning
+  `dateLine(...)` in the program's row list, the id in `REQUIREMENT_IDS` (audit.ts) and in the list
+  at the top of tests/dates-only.test.ts, a scenario, and the wording numbered for the DGS. **Turning
+  a checked row into a date line:** run `npm run verdicts` first and show the DGS every move on a row
+  that stays checked — the 2026-12-19 change moved 82 of them through rows that depended on the
+  removed checks.
+
 ## Invariants — keep these true
 
 1. `npm test` and `npm run build` green before anything merges; `npm run e2e` for UI changes.
@@ -2727,6 +2838,10 @@ note in this file still describes it. DECISIONS 2026-12-19 has the six rows.
    row reads, so a Parameters edit stays the whole change. Only the Graduate School's own numbers
    (README § A5b) and quoted handbook sentences are literal. `tests/sheet-numbers-in-sentences.test.ts`
    runs every scenario under a tightened sheet and fails on a typed handbook number.
+11. A step the page does not check is a date line and nothing else (DGS 2026-12-19): no status, no
+   deadline alert, no date box, no Next step, no review item, no to-do, no place in a request to the
+   Grad Admin — its date lives in `dueLine`, never in `deadline`. `tests/dates-only.test.ts` runs
+   every scenario and fails on any of these. A saved file keeps the dates the page stopped reading.
 
 ## How to verify like the original session did
 

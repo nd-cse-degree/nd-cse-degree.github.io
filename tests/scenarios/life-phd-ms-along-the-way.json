@@ -1,6 +1,6 @@
 {
   "name": "life-phd-ms-along-the-way",
-  "description": "Whole degree, mid-way (item 3, 2026-10-11): the same Ph.D. in January 2024, after the OCE (Fall 2023) and admission to candidacy, having applied for master’s candidacy — the MSCSE along the way is met and in the Grad Admin’s processing request; the dissertation is ahead. The DGS confirms this state.",
+  "description": "Whole degree, mid-way (item 3, 2026-10-11): the same Ph.D. in January 2024, after the OCE (Fall 2023) and admission to candidacy, having applied for master’s candidacy — the MSCSE along the way is met and in the Grad Admin’s processing request; the dissertation is ahead. The DGS confirms this state. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component, the Oral Candidacy Exam, admission to candidacy and the time limit. The rows for the RCR training, the dissertation defense and the dissertation’s submission are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2024-01-20",
   "rules": {
     "base": "default"
@@ -243,25 +243,16 @@
       "status": "met"
     },
     "phd.qualifier.research": {
-      "status": "met",
-      "deadlineState": "done"
-    },
-    "phd.rcr": {
-      "status": "met"
+      "status": "not_applicable",
+      "dueLabel": "Was due by mid-Spring 2023 — 18 months after you entered the program (approximate)"
     },
     "phd.candidacy": {
-      "status": "met",
-      "deadlineState": "done"
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2025 — your semester 8 (approximate)"
     },
     "phd.candidacyAdmission": {
-      "status": "met",
-      "deadlineState": "done"
-    },
-    "phd.dissertation.defense": {
-      "status": "unmet"
-    },
-    "phd.dissertation.submitted": {
-      "status": "unmet"
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2025 — your semester 8 (approximate)"
     },
     "phd.msAlongTheWay": {
       "status": "met",
@@ -273,8 +264,8 @@
       "status": "met"
     },
     "phd.timeLimit": {
-      "status": "in_progress",
-      "deadlineState": "upcoming"
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2029 — the 8-year limit (approximate)"
     },
     "shared.approvals": {
       "status": "not_applicable"

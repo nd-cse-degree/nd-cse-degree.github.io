@@ -171,7 +171,17 @@ export interface CourseEntry {
 export type ImportedField = 'course' | 'title' | 'credits' | 'term' | 'grade' | 'level';
 export const IMPORTED_FIELDS: readonly ImportedField[] = ['course', 'title', 'credits', 'term', 'grade', 'level'];
 
-/** ISO dates (YYYY-MM-DD), all optional — milestones are dates, not checkboxes. */
+/** ISO dates (YYYY-MM-DD), all optional — milestones are dates, not checkboxes.
+ *
+ * NOT READ SINCE 2026-12-19 (DGS: the page checks the course-relevant
+ * requirements; the steps after the coursework are dates it shows and does
+ * not check) — the fields listed in UNREAD_MILESTONE_KEYS below. The page has
+ * no box for them and no rule reads them. They stay in the type because a
+ * file saved before then carries them: it loads as before (state.ts checks
+ * each date) and they are written back on save, so nothing a student entered
+ * is lost (tests/dates-only.test.ts). `candidacyPassed` is still entered: the
+ * Oral Candidacy Exam's date line and the MSCSE along the way show it as the
+ * student entered it. */
 export interface Milestones {
   advisorIdentified?: string;
   advisorName?: string;
@@ -238,6 +248,23 @@ export interface Milestones {
    * review 2026-10-04, P2-dh-3.21-3.24-2, -4, P2-dh-front-1-2-2). */
   msCandidacyApplied?: string;
 }
+
+/** The milestone fields the page stopped reading on 2026-12-19 (see
+ * Milestones): kept on the record, shown and checked nowhere. */
+export const UNREAD_MILESTONE_KEYS: readonly (keyof Milestones)[] = [
+  'researchQualifierPassed',
+  'researchQualifierFailed',
+  'candidacyAdmitted',
+  'rcrTrainingCompleted',
+  'defensePassed',
+  'dissertationSubmitted',
+  'thesisTopicApproved',
+  'thesisReadersTtt',
+  'thesisDefensePassed',
+  'thesisSubmitted',
+  'thesisDefenseFailed',
+  'projectReportAccepted',
+];
 
 /** A transfer course's acceptance on the Notre Dame record (CourseEntry.ndPosted). */
 export interface NdPosting {
@@ -346,10 +373,11 @@ export interface Attestations {
    * Code §5.5; red-team RT-271, DGS 2026-12-11, question 10: answer (c)) —
    * they count either way; the tick ends the question in the review request. */
   mscseBeforeInterruptionStand?: boolean;
-  /** The DGS confirmed the Oral Candidacy Exam whose coursework was short at
-   * the exam (§4.5, as of the exam's semester — P3-cse-4b-1): the exam, the
-   * admission card and the MSCSE along the way stop waiting (policy review
-   * round 4, P4-phd-5; DGS 2026-10-11: option (a)). */
+  /** NOT READ SINCE 2026-12-19: the DGS confirmed the Oral Candidacy Exam
+   * whose coursework was short at the exam (§4.5, as of the exam's semester —
+   * P3-cse-4b-1; policy review round 4, P4-phd-5; DGS 2026-10-11: option (a)).
+   * The exam is a date the page shows and does not check, so nothing waits on
+   * it and the page has no tick for it; a file that carries the answer keeps it. */
   oceConfirmedByDgs?: boolean;
   /** The Ph.D. student wants the MSCSE awarded along the way (DGS 2026-10-11,
    * question 3a: option (b)). CSE §3.1: Ph.D. students "may also be awarded"
@@ -704,10 +732,8 @@ export interface RequirementResult {
   title: string;
   status: Status;
   /** Overrides the pill's WORDING for this row only — the status, the score and
-   * the dashboard counts are untouched (W-CS2, DGS 2026-09-18). One row uses
-   * it: a dissertation defended after §4.3's eight-year limit reads
-   * "Eligibility at risk", because the shared "Conditionally met" would promise
-   * a degree whose eligibility may be forfeit. */
+   * the dashboard counts are untouched (W-CS2, DGS 2026-09-18): e.g. the
+   * MSCSE along the way reads "Qualifies" until the student asks for it. */
   statusLabel?: string;
   /** Informational rows (e.g. MSCSE-along-the-way) are excluded from the score. */
   informational?: boolean;
@@ -717,12 +743,24 @@ export interface RequirementResult {
    * list too. Everything else (feeds, emails, the qualifier's own logic) is
    * unchanged. */
   unscored?: true;
-  /** Shown INSIDE another row's card, not as a card of its own (DGS
-   * 2026-10-04: the RCR training and the OCE "seem to overlap" with admission
-   * to candidacy — "Can they be merged into one card?"). The row stays in the
-   * report for the emails and the milestone dates; it is unscored, and the
-   * parent's card carries its facts and notes. */
-  mergedInto?: string;
+  /** A date the page shows and does not check (DGS 2026-12-19: "Things after
+   * OCE, e.g., dissertation, and all other requirements can remain on the app
+   * to show the deadline, but no active checking/monitoring are needed"): the
+   * research component, the Oral Candidacy Exam, admission to candidacy and the
+   * time limit. Its status is `not_applicable`, so it is never scored, never
+   * "open" and never asked about; the card draws `dueLine` in place of a pill. */
+  deadlineOnly?: true;
+  /** `phd.candidacy` only: the coursework the Oral Candidacy Exam waits for is
+   * complete or completing this semester (CSE §4.5; DGS 2026-10-05) — the
+   * Milestones card offers the exam's date box from then on. */
+  courseworkReady?: true;
+  /** A date line's date (`deadlineOnly`). A field of its own, not `deadline`,
+   * so no reader of `deadline` can call it Overdue, count it as due soon or
+   * pick it as the next deadline: the page does not know whether the step is
+   * done. `passed` only changes the words ("Due by …" / "Was due by …"). Absent
+   * when the rules sheet is missing the number the date is computed from —
+   * the row then names the key (never a default). */
+  dueLine?: { date: string; approx: boolean; label: string; passed: boolean };
   /** An allowance — §3.2 / §4.2's caps, §3.5's shared credits — not a
    * requirement (DGS 2026-09-27): drawn as a meter with no pill, never counted
    * in the headline. Under Coursework since 2026-10-27, after its requirement
@@ -769,24 +807,6 @@ export interface RequirementResult {
    * list (DGS request 2026-09-04). A part may itself carry a lead sentence
    * plus enumerated items — rendered as a nested (two-layer) list. `detail`
    * stays the joined prose — the advisor summary and tests keep using it. */
-  /** phd.candidacy only: what the coursework lacked at a dated OCE — "15 of 24
-   * regular-course credits and no Algorithms core-knowledge course" — when the
-   * DGS must confirm the exam could be taken (CSE §4.5; policy review round 3,
-   * P3-cse-4b-1, DGS 2026-10-06). The admission card holds "apply now" while
-   * it is set (Decision 2 (a)), and the advisor summary asks about it. */
-  courseworkReview?: string;
-  /** phd.candidacyAdmission only: the admission is dated and goes to the DGS
-   * only because the OCE it rests on waits for the DGS's confirmation of the
-   * coursework at the exam (red-team RT-005, 2026-12-10) — the advisor
-   * summary's OCE item is then the one question, not a second “confirm my
-   * admission”. */
-  waitsForOce?: true;
-  /** phd.candidacy only: the OCE was passed after its deadline — set beside
-   * any other question (`completedLate` is set only when lateness is the
-   * only one), so the advisor email can ask the DGS about each: the late
-   * pass, the coursework at the exam, a pass before a readmission (policy
-   * review round 3, P3-text-ui-3). */
-  passedLate?: true;
   detailParts?: DetailPart[];
   /** The same statements with the §4.4.1 / §4.4.2 names shortened, for the
    * page only (DGS 2026-09-08). The report renders these when they are here;

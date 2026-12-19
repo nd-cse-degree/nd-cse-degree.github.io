@@ -150,12 +150,7 @@ describe('the results page names no grade (DGS 2026-11-22)', () => {
       ['CSE 60111 (B-), CSE 60321 (C) are below the B floor — retake them or take another course (§4.4.2)', 'CSE 60111, CSE 60321: grades below the B floor — retake them or take another course (§4.4.2)'],
       ['Cumulative GPA 3.50 meets the 3.0 minimum', 'Cumulative GPA meets the 3.0 minimum'],
       ['Cumulative GPA 2.996 is below the 3.0 minimum', 'Cumulative GPA is below the 3.0 minimum'],
-      ['Cumulative GPA of 3.0 or better: 3.60', 'Cumulative GPA of 3.0 or better: yes'],
-      ['Cumulative GPA of 3.0 or better: 2.80 — below it', 'Cumulative GPA of 3.0 or better: below it'],
       // As the card prints it, with its full stop (red-team RT-157: the stop hid the figure from the rule).
-      ['Cumulative GPA of 3.0 or better: 3.70.', 'Cumulative GPA of 3.0 or better: yes.'],
-      ['Cumulative GPA of 3.0 or better: 3.705.', 'Cumulative GPA of 3.0 or better: yes.'],
-      ['Cumulative GPA of 3.0 or better: 2.80 — below it.', 'Cumulative GPA of 3.0 or better: below it.'],
       ['Cumulative GPA 3.85.', 'Cumulative GPA.'],
       ['Your transcript shows a semester GPA below 2.0 (Fall 2025: 1.80, Spring 2026: 1.905).', 'Your transcript shows a semester GPA below 2.0 (Fall 2025, Spring 2026).'],
       ['Its grade-point average reads 3.333.', 'Its grade-point average reads —.'],
@@ -163,7 +158,6 @@ describe('the results page names no grade (DGS 2026-11-22)', () => {
       ['The minimum GPA is 3.0.', 'The minimum GPA is 3.0.'],
       ['GPA on the 0.00–4.00 scale.', 'GPA on the 0.00–4.00 scale.'],
       ['GPA: 2.64 cr counted (§2.2).', 'GPA: 2.64 cr counted (§2.2).'],
-      ['Admitted to doctoral candidacy 2026-05-01. You show a 2.80 GPA — §2.2 requires a 3.0 for admission to candidacy; confirm your admission with the DGS.', 'Admitted to doctoral candidacy 2026-05-01. Your cumulative GPA is below the minimum — §2.2 requires a 3.0 for admission to candidacy; confirm your admission with the DGS.'],
       ['Your transcript shows a semester GPA below 2.0 (Fall 2025: 1.80) — the Academic Code lists this as a ground for dismissal', 'Your transcript shows a semester GPA below 2.0 (Fall 2025) — the Academic Code lists this as a ground for dismissal'],
       ['not counted — withdrawn (W) — earns no credit; it still counts as a registration for that semester’s full-time status (Academic Code §3.3)', 'not counted — earns no credit; it still counts as a registration for that semester’s full-time status (Academic Code §3.3)'],
       ['failed — earns no credit (DGS decision 2026-08-31)', 'not counted — earns no credit (DGS decision 2026-08-31)'],
@@ -201,9 +195,13 @@ describe('the results page names no grade (DGS 2026-11-22)', () => {
       // Proof the record reaches the sentences (the page shows them all).
       const expected =
         program === 'phd'
-          ? ['is below the B floor', 'withdrawn (W)', 'audited (V)', 'failed — earns no credit', 'Incomplete (I)', 'graded I (Incomplete)', 'graded S (pass/fail)', 'mark “85”', 'A U in research', 'Cumulative GPA 2.80', 'semester GPA below', 'courses alone average 3.12', 'You show a 2.80 GPA', "grade 'Q'"]
-          : ['withdrawn (W)', 'audited (V)', 'failed — earns no credit', 'Incomplete (I)', 'Cumulative GPA 2.80', 'You show a 2.80 GPA'];
+          ? ['is below the B floor', 'withdrawn (W)', 'audited (V)', 'failed — earns no credit', 'Incomplete (I)', 'graded I (Incomplete)', 'graded S (pass/fail)', 'mark “85”', 'A U in research', 'Cumulative GPA 2.80', 'semester GPA below', 'courses alone average 3.12', "grade 'Q'"]
+          : ['withdrawn (W)', 'audited (V)', 'failed — earns no credit', 'Incomplete (I)', 'Cumulative GPA 2.80'];
       for (const e of expected) assert.ok(all.includes(e), `${program}: the record should bring “${e}”`);
+      // The record's older dates (an admission, a defense below the GPA
+      // minimum) bring no sentence with the student's GPA in it any more: the
+      // steps after the coursework are dates the page does not check (DGS 2026-12-19).
+      assert.doesNotMatch(all, /You show an? \d|or better: \d/, program);
       const leaked = texts.map((t) => ({ t, l: leaks(withoutGrades(t)) })).filter((x) => x.l.length > 0);
       assert.deepEqual(leaked, [], `${program}: grades left in the file`);
     }

@@ -1,6 +1,6 @@
 {
   "name": "mscse-undecided-project-inferred",
-  "description": "Red-team F4 (2026-09-12): the student never chose a §3.4 route, but the record shows it — two terms of CSE 68902 and an accepted project report. The engine reads the project route off the record: the project-report row is met and the thesis-defense row is not shown at all. (The page also pre-fills the radio and says so.)",
+  "description": "Red-team F4 (2026-09-12): the student never chose a §3.4 route, but the record shows it — two terms of CSE 68902 and an accepted project report. The engine reads the project route off the record: the project-report row is met and the thesis-defense row is not shown at all. (The page also pre-fills the radio and says so.) [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. The rows for the project report are gone; the route read off the record now shows in the time-limit line, which names the project option only. Status words above for those rows are the earlier behaviour.]",
   "today": "2028-06-01",
   "rules": { "base": "default" },
   "student": {
@@ -26,7 +26,6 @@
   },
   "expect": {
     "ms.credits.project": { "status": "met" },
-    "ms.project.report": { "status": "met" }
-  },
-  "expectAbsent": ["ms.thesis.defense"]
+    "ms.timeLimit": { "status": "not_applicable", "dueLabel": "Due before Fall 2031 — the 5-year limit (approximate)", "detailIncludes": ["Project option: the written project report"], "detailExcludes": ["Thesis option"] }
+  }
 }

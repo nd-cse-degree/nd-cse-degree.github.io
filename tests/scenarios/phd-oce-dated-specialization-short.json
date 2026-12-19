@@ -1,6 +1,6 @@
 {
   "name": "phd-oce-dated-specialization-short",
-  "description": "Policy review round 4, P4-phd-4 (2026-10-11). CSE §4.5: \"All coursework for the Ph.D. must be completed (or in progress the same semester) before the candidacy exam can be taken\" — the qualifier's specialization courses included (P3-cse-4b-1). A Fall 2024 entrant has the 24 regular-course credits and all three core areas by Spring 2025, but only one specialization course at B or better, and passes the OCE in Fall 2025; the specialization is finished in Spring 2026. The OCE waits for the DGS (Conditionally met). With a specialization number missing from the Parameters tab the exam's check could not read the specialization and the OCE used to read Met — now it cannot be evaluated (tests/missing-parameter-never-passes.test.ts runs every key across this student).",
+  "description": "Policy review round 4, P4-phd-4 (2026-10-11). CSE §4.5: \"All coursework for the Ph.D. must be completed (or in progress the same semester) before the candidacy exam can be taken\" — the qualifier's specialization courses included (P3-cse-4b-1). A Fall 2024 entrant has the 24 regular-course credits and all three core areas by Spring 2025, but only one specialization course at B or better, and passes the OCE in Fall 2025; the specialization is finished in Spring 2026. The OCE waits for the DGS (Conditionally met). With a specialization number missing from the Parameters tab the exam's check could not read the specialization and the OCE used to read Met — now it cannot be evaluated (tests/missing-parameter-never-passes.test.ts runs every key across this student). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-06-01",
   "rules": {
     "base": "default"
@@ -127,11 +127,8 @@
   },
   "expect": {
     "phd.candidacy": {
-      "status": "needs_dgs_review",
-      "detailIncludes": [
-        "Oral Candidacy Exam (OCE) passed 2025-12-10",
-        "At the exam (Fall 2025) you show the specialization courses not complete"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2028 — your semester 8 (approximate)"
     },
     "phd.qualifier.categories": {
       "status": "met"

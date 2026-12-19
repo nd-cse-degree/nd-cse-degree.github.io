@@ -19,10 +19,11 @@ describe('the advisor email never says “under Milestones” (P3-emails-4)', ()
     }
   });
   it('a fact before the instruction is kept', () => {
+    // An invented row (no requirement has this id): the re-voicing is what is checked.
     const row = {
-      id: 'phd.rcr',
-      group: 'Candidacy',
-      title: 'Responsible Conduct of Research training',
+      id: 'example.row',
+      group: 'Example',
+      title: 'An example requirement',
       status: 'unmet' as const,
       detail: '',
       detailParts: ['Not yet', { note: 'A condition of admission to candidacy (DGS Handbook §3.22.3); enter the date under Milestones once all are done' }],
@@ -32,13 +33,17 @@ describe('the advisor email never says “under Milestones” (P3-emails-4)', ()
     const advisor = { ...row, id: 'shared.advisor', detailParts: ['No advisor entered', { note: 'Enter your advisor under Milestones. A student who is not under the supervision of a faculty advisor may be subject to dismissal from the program (§2.3)' }] };
     assert.equal(whyFor(advisor), 'No advisor entered. A student who is not under the supervision of a faculty advisor may be subject to dismissal from the program (§2.3).');
   });
-  it('an open thesis topic asks the advisor for the approval the Academic Code requires', () => {
-    const sc = allScenarios().find((x) => x.student.program === 'mscse' && x.student.msOption === 'thesis' && !x.student.milestones.thesisTopicApproved && !x.student.milestones.thesisDefensePassed);
-    assert.ok(sc, 'a thesis-option scenario with the topic open');
-    const todo = actionItems(audit(sc.student, buildRules(sc.rules.patch), sc.today));
-    assert.ok(todo.student.includes('Propose my thesis topic, with my advisor’s approval, for the program’s approval (Academic Code §6.1.7).'), JSON.stringify(todo.student));
-    assert.ok(todo.advisor.includes('Approve my thesis topic proposal (Academic Code §6.1.7).'), JSON.stringify(todo.advisor));
-    assert.ok(!todo.dgs.some((t) => /topic/.test(t)), 'who gives the program’s approval is open (HANDBOOK-REVISIONS item 13)');
+  // The thesis topic's items (student: propose it; advisor: approve it) went
+  // on 2026-12-19 with the thesis rows — the thesis is a date the page shows
+  // and does not check, and a date line gives no one a to-do.
+  it('an MSCSE thesis record: no to-do about the thesis topic, the readers, the defense or the submission, for anyone', () => {
+    const theses = allScenarios().filter((x) => x.student.program === 'mscse' && x.student.msOption === 'thesis');
+    assert.ok(theses.length >= 3, 'thesis-option scenarios, with the topic open and approved');
+    assert.ok(theses.some((x) => !x.student.milestones.thesisTopicApproved) && theses.some((x) => x.student.milestones.thesisTopicApproved || x.student.milestones.thesisDefensePassed), 'with and without the older dates');
+    for (const sc of theses) {
+      const todo = actionItems(audit(sc.student, buildRules(sc.rules.patch), sc.today));
+      for (const item of [...todo.student, ...todo.advisor, ...todo.dgs, ...todo.gradAdmin]) assert.doesNotMatch(item, /thesis topic|readers?\b|defen[sc]e|submit my thesis|thesis (?:is|was) submitted/i, `${sc.name}: ${item}`);
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 {
   "name": "phd-leave-before-entry-or-twice",
-  "description": "Red-team RT-014 (2026-12-10): a medical-leave semester dated before the entry term, or entered for two leaves, is not a usable semester for the Oral Candidacy Exam deadline. Until then such a leave was dropped without a word. Entered Fall 2022; three leaves entered: Fall 2024, Fall 2024 again, and Fall 2021 (before entry). Only Fall 2024 moves the eighth semester (to Fall 2026, semester 9); the card names the repeated semester and the one before entry and asks the student to correct them. The eight-year limit counts every leave, as before (DECISIONS 2026-10-05).",
+  "description": "Red-team RT-014 (2026-12-10): a medical-leave semester dated before the entry term, or entered for two leaves, is not a usable semester for the Oral Candidacy Exam deadline. Until then such a leave was dropped without a word. Entered Fall 2022; three leaves entered: Fall 2024, Fall 2024 again, and Fall 2021 (before entry). Only Fall 2024 moves the eighth semester (to Fall 2026, semester 9); the card names the repeated semester and the one before entry and asks the student to correct them. The eight-year limit counts every leave, as before (DECISIONS 2026-10-05). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam and the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-10-03",
   "rules": {
     "base": "default"
@@ -125,7 +125,8 @@
   },
   "expect": {
     "phd.candidacy": {
-      "status": "in_progress",
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Fall 2026 — your semester 9 (the eighth, extended) (approximate)",
       "detailIncludes": [
         "Semester 8 is counted as semester 9 — extended by 1 semester on approved medical leave before it",
         "Your medical leave semester Fall 2021 is before your entry term (Fall 2022) — correct it under Your standing; until then it is not counted here",
@@ -133,7 +134,8 @@
       ]
     },
     "phd.timeLimit": {
-      "status": "in_progress",
+      "status": "not_applicable",
+      "dueLabel": "Due by mid-Spring 2032 — the 8-year limit, extended (approximate)",
       "detailIncludes": [
         "extended by 3 semesters on approved medical leave"
       ]

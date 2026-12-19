@@ -1,6 +1,6 @@
 {
   "name": "mscse-thesis-defense-below-gpa-floor",
-  "description": "Policy review 2026-10-03 (P1-gpa-10): the MSCSE thesis defense under the same §2.2 bar — “may not defend their thesis or dissertation”. A thesis defense dated while the cumulative GPA is 2.9 goes to the ADGS (the MSCSE tab’s wording) instead of reading Met, inside the five-year limit; mscse-project-report-below-gpa-floor shows the project route is not gated.",
+  "description": "Policy review 2026-10-03 (P1-gpa-10): the MSCSE thesis defense under the same §2.2 bar — “may not defend their thesis or dissertation”. A thesis defense dated while the cumulative GPA is 2.9 goes to the ADGS (the MSCSE tab’s wording) instead of reading Met, inside the five-year limit; mscse-project-report-below-gpa-floor shows the project route is not gated. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. The rows for the thesis defense are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-06-01",
   "rules": {
     "base": "default"
@@ -125,16 +125,6 @@
       "status": "unmet",
       "detailIncludes": [
         "2.90"
-      ]
-    },
-    "ms.thesis.defense": {
-      "status": "needs_dgs_review",
-      "detailIncludes": [
-        "Thesis defense passed 2026-04-01",
-        "You show a 2.90 GPA — §2.2 requires a cumulative GPA of 3.0 or higher to defend; confirm with the ADGS that the defense could be held."
-      ],
-      "detailExcludes": [
-        "forfeiture"
       ]
     }
   }

@@ -1,6 +1,6 @@
 {
   "name": "phd-fresh",
-  "description": "A brand-new Ph.D. student with nothing entered: coursework rows unmet, deadline rows show due-by dates, and no GPA yet — the first semester, no grade posted (DGS 2026-10-14; it read cannot be evaluated before). Since 2026-10-04 (DGS: the OCE can be scheduled at the earliest in the semester the qualifier is expected to be complete) the OCE and admission read Not started here.",
+  "description": "A brand-new Ph.D. student with nothing entered: coursework rows unmet, deadline rows show due-by dates, and no GPA yet — the first semester, no grade posted (DGS 2026-10-14; it read cannot be evaluated before). Since 2026-10-04 (DGS: the OCE can be scheduled at the earliest in the semester the qualifier is expected to be complete) the OCE and admission read Not started here. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit, the research component and the Oral Candidacy Exam. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-09-01",
   "rules": {
     "base": "default"
@@ -52,7 +52,8 @@
       "status": "in_progress"
     },
     "phd.timeLimit": {
-      "status": "in_progress"
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2034 — the 8-year limit (approximate)"
     },
     "phd.qualifier": {
       "status": "unmet"
@@ -61,16 +62,15 @@
       "status": "unmet"
     },
     "phd.qualifier.research": {
-      "status": "in_progress",
+      "status": "not_applicable",
+      "dueLabel": "Due by mid-Spring 2028 — 18 months after you entered the program (approximate)",
       "detailIncludes": [
         "Research-Qualifier"
       ]
     },
     "phd.candidacy": {
-      "status": "unmet",
-      "detailIncludes": [
-        "Not started"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2030 — your semester 8 (approximate)"
     },
     "phd.msAlongTheWay": {
       "status": "not_applicable"

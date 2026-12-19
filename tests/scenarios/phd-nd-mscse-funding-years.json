@@ -1,6 +1,6 @@
 {
   "name": "phd-nd-mscse-funding-years",
-  "description": "DGS Handbook §4.1 (funding needs “academic good standing (i.e., GPA of 3.0 or higher, a dissertation proposal approved within eight semesters, graduate enrollment at Notre Dame fewer than eight years)”) — policy review 2026-10-04, P2-dh-4-5-1; DGS: apply the suggested handling, with “whether the MSCSE years count is not the DGS’s call. It’s the graduate school’s call.” A Ph.D. student who finished the Notre Dame MSCSE before entering the Ph.D.: the eight-year row keeps counting the degree from the Ph.D. entry and says, as a note, that funding counts total graduate enrollment at Notre Dame and that whether the MSCSE years count is the Graduate School’s call.",
+  "description": "DGS Handbook §4.1 (funding needs “academic good standing (i.e., GPA of 3.0 or higher, a dissertation proposal approved within eight semesters, graduate enrollment at Notre Dame fewer than eight years)”) — policy review 2026-10-04, P2-dh-4-5-1; DGS: apply the suggested handling, with “whether the MSCSE years count is not the DGS’s call. It’s the graduate school’s call.” A Ph.D. student who finished the Notre Dame MSCSE before entering the Ph.D.: the eight-year row keeps counting the degree from the Ph.D. entry and says, as a note, that funding counts total graduate enrollment at Notre Dame and that whether the MSCSE years count is the Graduate School’s call. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-03-01",
   "rules": {
     "base": "default"
@@ -41,7 +41,8 @@
   },
   "expect": {
     "phd.timeLimit": {
-      "status": "in_progress",
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2032 — the 8-year limit (approximate)",
       "detailIncludes": [
         "whether the CSE Ph.D. is separate from the CSE MSCSE, and so whether those years count, is the Graduate School’s call",
         "The degree’s own eight years count from your Ph.D. entry"

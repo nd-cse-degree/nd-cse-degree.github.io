@@ -42,6 +42,16 @@ describe('scenarios', () => {
         // "Overdue" and the deadline alert hang on.
         const wantDeadline = (exp as { deadlineState?: string }).deadlineState;
         if (wantDeadline !== undefined) assert.equal(row.deadline?.state ?? 'none', wantDeadline, `deadline state of ${id}`);
+        // `dueLabel` (2026-12-19): a date line — a date the page shows and does
+        // not check (the research component, the Oral Candidacy Exam, admission
+        // to candidacy, the time limit). Its own words, exactly, so every
+        // computed date stays pinned; null for a line that shows no date. Such
+        // a row has no status to speak of and never a `deadline` of its own.
+        if ('dueLabel' in exp) {
+          assert.equal(row.deadlineOnly, true, `${id} should be a date line`);
+          assert.equal(row.deadline, undefined, `a date line carries no deadline state (${id})`);
+          assert.equal(row.dueLine?.label ?? null, exp.dueLabel, `the date line of ${id}`);
+        }
         // `deadlineLabelIncludes` (2026-10-07): the chip's words.
         const wantLabel = (exp as { deadlineLabelIncludes?: string }).deadlineLabelIncludes;
         if (wantLabel !== undefined) assert.ok((row.deadline?.label ?? '').includes(wantLabel), `deadline label of ${id}: ${row.deadline?.label}`);

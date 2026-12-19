@@ -1,6 +1,6 @@
 {
   "name": "mscse-project-finished-application-open",
-  "description": "Red-team RT-307 (2026-12-10): life-mscse-project-finished with the Application for Admission to Master’s Degree Candidacy not yet submitted. Every counted requirement is met — the application row is not counted (DECISIONS 2026-10-04), so the dial reads 8/8 — while the application row reads Not yet and the 5-year card says every counted requirement is complete with the application still open (DECISIONS 2026-10-14, round 5 item 32). The page's headline, its subline and the advisor summary's subject say the same (src/ui/report.ts mastersApplicationOpen; tests/processing-promise.test.ts, tests/advisor-summary.test.ts).",
+  "description": "Red-team RT-307 (2026-12-10): life-mscse-project-finished with the Application for Admission to Master’s Degree Candidacy not yet submitted. Every counted requirement is met — the application row is not counted (DECISIONS 2026-10-04), so the dial reads 8/8 — while the application row reads Not yet and the 5-year card says every counted requirement is complete with the application still open (DECISIONS 2026-10-14, round 5 item 32). The page's headline, its subline and the advisor summary's subject say the same (src/ui/report.ts mastersApplicationOpen; tests/processing-promise.test.ts, tests/advisor-summary.test.ts). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. The rows for the project report are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-06-01",
   "rules": {
     "base": "default"
@@ -166,20 +166,12 @@
     "ms.residency": {
       "status": "met"
     },
-    "ms.project.report": {
-      "status": "met",
-      "detailIncludes": [
-        "Project report accepted 2026-04-28"
-      ]
-    },
     "shared.msCandidacy": {
       "status": "unmet"
     },
     "ms.timeLimit": {
-      "status": "met",
-      "detailIncludes": [
-        "Every counted requirement is complete within the 5-year limit"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2029 — the 5-year limit (approximate)"
     },
     "shared.approvals": {
       "status": "not_applicable"

@@ -1,6 +1,6 @@
 {
   "name": "phd-readmitted-candidacy-calendar",
-  "description": "Policy review round 3, P3-ac-6.2-app-1 (DGS 2026-10-06: “The clock counts by calendar semesters regardless of the gap. However, exceptions can be approved by the graduate school when requested by the DGS.”). A Ph.D. student entered Fall 2021, was enrolled to Spring 2023, withdrew, and was readmitted Fall 2024. The eighth semester for the Oral Candidacy Exam and admission to candidacy is counted on the calendar from Fall 2021, the semesters away included: Spring 2025, overdue on 2025-10-05. Both candidacy rows say so and name the exception the DGS can request; the review request asks the DGS whether to request it.",
+  "description": "Policy review round 3, P3-ac-6.2-app-1 (DGS 2026-10-06: “The clock counts by calendar semesters regardless of the gap. However, exceptions can be approved by the graduate school when requested by the DGS.”). A Ph.D. student entered Fall 2021, was enrolled to Spring 2023, withdrew, and was readmitted Fall 2024. The eighth semester for the Oral Candidacy Exam and admission to candidacy is counted on the calendar from Fall 2021, the semesters away included: Spring 2025, overdue on 2025-10-05. Both candidacy rows say so and name the exception the DGS can request; the review request asks the DGS whether to request it. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam and admission to candidacy. Status words above for those rows are the earlier behaviour; the review request no longer asks about the deadline, so the lines name the exception without saying it does.]",
   "today": "2025-10-05",
   "rules": {
     "base": "default"
@@ -59,20 +59,18 @@
   },
   "expect": {
     "phd.candidacy": {
-      "status": "unmet",
-      "deadlineState": "overdue",
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Spring 2025 — your semester 8 (approximate)",
       "detailIncludes": [
-        "Counted in calendar semesters from Fall 2021, the semesters you were away before your readmission in Fall 2024 included (DGS 2026-10-06); the Graduate School can approve an exception when the DGS requests one (Academic Code §1), and your review request asks"
-      ]
+        "Counted in calendar semesters from Fall 2021, the semesters you were away before your readmission in Fall 2024 included (DGS 2026-10-06); the Graduate School can approve an exception when the DGS requests one (Academic Code §1)"
+      ],
+      "detailExcludes": ["review request asks"]
     },
     "phd.candidacyAdmission": {
-      "status": "unmet",
-      "deadlineState": "overdue",
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Spring 2025 — your semester 8 (approximate)",
       "detailIncludes": [
         "Counted in calendar semesters from Fall 2021, the semesters you were away before your readmission in Fall 2024 included (DGS 2026-10-06)"
-      ],
-      "detailExcludes": [
-        "Oral Candidacy Exam (OCE): Counted in calendar semesters"
       ]
     }
   }

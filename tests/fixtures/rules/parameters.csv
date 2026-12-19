@@ -26,7 +26,6 @@ category_courses_required,3,§4.4.2,
 category_distinct_groups_required,3,§4.4.2,
 category_min_grade,B,§4.4.2,
 research_qualifier_deadline_months,18,§4.4.3,
-research_qualifier_remediation_months,6,§4.4.3,the DGS's committee's window after a failed research component
 candidacy_deadline_semester,8,§4.5,before the end of the eighth semester
 gpa_min,3,§2.2,
 cse_subject_codes,CS; CSCI; COMPSCI; CSE; CMSC; EECS; CSYE; ECE; 198; 332; 601,"§3.2, §4.2",Subject codes that mean a CSE course on ANOTHER university's transcript. 4.2 (and 3.2 for the MSCSE) caps credits from outside CSE at nine wherever they were taken. ECE is listed on purpose: the department reads 'a department other than CSE' as 'outside computing' (DGS 2026-10-04). A code not listed here counts against those nine; a ticked is_cse override box in ExternalCourses makes one course a CSE course whatever its code. Blank or missing = a transferred course with no tick in its is_cse override box is held for the DGS (it cannot be placed inside or outside CSE; 2026-10-03). A number is the subject of a school:subject:course code - Rutgers' 16:198:507 is subject 198, Computer Science, and 14:332:345 subject 332, Electrical and Computer Engineering (DGS 2026-10-16).

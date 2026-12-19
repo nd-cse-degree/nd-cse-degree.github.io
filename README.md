@@ -23,6 +23,19 @@ programmer**. Everything that changes from year to year — which courses count,
 core/specialization tags, every numeric threshold — lives in the Google Sheet. The code encodes
 only the handbook's *structure* and changes only when the handbook does.
 
+**What the page checks, and what it only dates (DGS 2026-12-19).** The page checks the
+course-relevant requirements: the credits and their allowances, transfer credit, the qualifier's
+course components (core knowledge, specialization, nine Notre Dame credits), the GPA, the
+residency, the advisor, the MSCSE along the way and the master's candidacy application. The steps
+after the coursework are **dates it shows and does not check** — one group at the end of the
+results, "Dates to keep in mind": the research component of the qualifier, the Oral Candidacy
+Exam, admission to doctoral candidacy and the eight-year limit (which names the defense and the
+dissertation's submission) on the Ph.D. tab; the five-year limit (which names the thesis or the
+project report) on the MSCSE tab. A date line has a title, when it is due and its policies — no
+status, no "Overdue", no Next step, no review item — and the student enters no date for it. The
+one exception is the date the Oral Candidacy Exam was passed, kept under Milestones as a plain
+fact because the MSCSE along the way and the semester of graduation start from it.
+
 ```
 Google Sheet (you edit)  ──publish-to-web CSV──►  static web page (student's browser)
          │                                                ▲
@@ -192,8 +205,8 @@ a DGS cannot change them, and a sheet row would suggest otherwise (DGS rulings 2
 
 | Number | Where it comes from | Where it lives in the code |
 |---|---|---|
-| Admission to doctoral candidacy by the end of the **8th** semester | DGS Handbook §3.22.3; Academic Code §5.7.3 | `ADMISSION_DEADLINE_SEMESTER`, `src/engine/requirements/phd.ts` |
-| **4** consecutive full-time semesters before admission to candidacy | DGS Handbook §3.22.3 | `ADMISSION_FULL_TIME_SEMESTERS`, `src/engine/requirements/phd.ts` |
+| Admission to doctoral candidacy by the end of the **8th** semester — the date of the "Admission to doctoral candidacy" date line (shown, not checked, since 2026-12-19) | DGS Handbook §3.22.3; Academic Code §5.7.3 | `ADMISSION_DEADLINE_SEMESTER`, `src/engine/requirements/phd.ts` |
+| **Four** consecutive full-time semesters before admission to candidacy — a sentence among that line's Relevant Policies since 2026-12-19; nothing counts them there (the residency card counts §4.3's own four from the sheet) | DGS Handbook §3.22.3 | `admissionPolicyNotes`, `src/engine/requirements/phd.ts` |
 | At most **15** credits of graduate courses in a fall or spring, **10** in a summer | Academic Code §3.8; DGS Handbook §3.9 | `SEMESTER_GRADUATE_CREDITS_MAX`, `SUMMER_CREDITS_MAX`, `src/engine/allocate.ts` |
 | At least **3** graduate-level credits in a full-time semester | Academic Code §4.1 | `GRADUATE_LEVEL_CREDITS_MIN`, `src/engine/requirements/residency.ts` |
 | At most **12** credits earned in non-degree status | Academic Code §2.3 | `NON_DEGREE_CREDITS_MAX`, `src/engine/allocate.ts` |
@@ -205,10 +218,10 @@ a DGS cannot change them, and a sheet row would suggest otherwise (DGS rulings 2
 | One more year and a 9th semester for students enrolled in **Spring 2020** or earlier | Academic Code Appendix A | `COVID_COHORT_LAST_ENTRY`, `src/engine/requirements/context.ts` |
 | Credit from before an interruption of **five years** or more is forfeited — counted from the end of the last Notre Dame term to the start of the readmission term (2026-10-05) | Academic Code §5.5 | `ACADEMIC_CODE_FORFEIT_YEARS`, `src/engine/allocate.ts` (readmission) |
 | Probation: a cumulative GPA below **3.0** in any two semesters, or a **U** in research in two consecutive semesters; dismissal grounds: a semester GPA below **2.5**, below **3.0** in two consecutive semesters, or **three** consecutive U grades in research | Academic Code §5.7.3, §5.8 | `PROBATION_CUMULATIVE_GPA`, `DISMISSAL_TERM_GPA`, `DISMISSAL_TWO_TERMS_GPA`, `PROBATION_RESEARCH_U`, `DISMISSAL_RESEARCH_U`, `src/engine/audit.ts` |
-| The master's examination by the end of the term after the coursework; after a fail, **one** retake by the end of the following semester | Academic Code §6.1.5 | `src/engine/requirements/mscse.ts` (optionRows) |
-| Dissertation completion status: up to **two semesters** after the eighth year (Academic Code), **one year**, renewable **once** (DGS Handbook) — an extension the student enters is noted beyond one year and sent to the DGS beyond two | Academic Code §6.2.6.1; DGS Handbook §3.19 | `extensionNotes`, `extensionReviewFlag`, `src/engine/requirements/context.ts` |
-| **Seven** years for a master's student attending summer session only (the app routes a record whose every Notre Dame term is a summer session to the ADGS) | Academic Code §6.1.4; DGS Handbook §3.19, §3.21.1 | `SUMMER_ONLY_MS_TIME_LIMIT_YEARS`, `src/engine/requirements/mscse.ts` |
-| Tuition scholarships through the **8th** year (doctoral) and the **5th** year (master's) — a note on the time-limit row | DGS Handbook §4.2.6 | `TUITION_SCHOLARSHIP_LAST_YEAR`, `src/engine/requirements/context.ts` |
+| The master's examination by the end of the term after the coursework; after a fail, **one** retake by the end of the following semester — sentences among the MSCSE time-limit line's Relevant Policies since 2026-12-19; no defense date is entered or checked | Academic Code §6.1.5 | `msTimeLimitLine`, `src/engine/requirements/mscse.ts` |
+| Dissertation completion status: up to **two semesters** after the eighth year (Academic Code), **one year**, renewable **once** (DGS Handbook) — an extension the student enters moves the time-limit line's date; it is noted beyond one year, and beyond two the note says to confirm it with the DGS (a review item until 2026-12-19) | Academic Code §6.2.6.1; DGS Handbook §3.19 | `extensionNotes`, `src/engine/requirements/context.ts` |
+| **Seven** years for a master's student attending summer session only — stated as a fact on the MSCSE time-limit line of a record whose every Notre Dame term is a summer session; whether it applies is the ADGS's to confirm (a review item until 2026-12-19) | Academic Code §6.1.4; DGS Handbook §3.19, §3.21.1 | `SUMMER_ONLY_MS_TIME_LIMIT_YEARS`, `src/engine/requirements/mscse.ts` |
+| Tuition scholarships through the **8th** year (doctoral) and the **5th** year (master's) — a note on the time-limit line | DGS Handbook §4.2.6 | `TUITION_SCHOLARSHIP_LAST_YEAR`, `src/engine/requirements/context.ts` |
 
 (The two credit factors were Parameters rows from 2026-09-12 until the DGS moved them into the code
 on 2026-10-04; both rows were deleted from the live sheet the same day, and a sheet that has a

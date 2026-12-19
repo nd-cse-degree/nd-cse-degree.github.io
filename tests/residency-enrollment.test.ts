@@ -128,8 +128,8 @@ describe('the Ph.D. residency row names the Code’s “normally” where a run 
 });
 
 describe('the semester of graduation, once every requirement is met (P1-residency-enrollment-c6)', () => {
-  const fake = (met: number, scored: number): AuditReport =>
-    ({ program: 'phd', requirements: [], courseLines: [], summary: { met, conditional: 0, scored }, warnings: [], tracks: [], reviewFlags: [] }) as unknown as AuditReport;
+  const fake = (met: number, scored: number, program: 'phd' | 'mscse' = 'mscse', graduation?: AuditReport['graduation']): AuditReport =>
+    ({ program, requirements: [], courseLines: [], summary: { met, conditional: 0, scored }, warnings: [], tracks: [], reviewFlags: [], graduation }) as unknown as AuditReport;
   const input = (report: AuditReport, student: Student = phdStudent()) => ({ report, student, review: { unlisted: 0, caseByCase: 0 } });
 
   it('is a next step only when every scored requirement is met', () => {
@@ -140,6 +140,18 @@ describe('the semester of graduation, once every requirement is met (P1-residenc
       GRADUATION_SEMESTER_STEP,
       'Register for at least one credit hour (a zero-credit course in a summer session) and complete ND Roll Call in the semester you graduate (Academic Code §3.7; DGS Handbook §3.23.1).',
     );
+  });
+
+  // DGS 2026-12-19: the page checks a Ph.D. student's courses, so the record
+  // reads "every requirement met" once the coursework is — years before the
+  // dissertation. The general reminder is therefore the MSCSE's; a Ph.D.
+  // student gets theirs once the semester of graduation is entered.
+  it('a Ph.D. record with everything met and no semester of graduation entered has no such step; with the semester entered, it has', () => {
+    assert.equal(nextSteps(input(fake(12, 12, 'phd'))).some((s) => s.key === 'graduation'), false);
+    const named = nextSteps(input(fake(12, 12, 'phd', { term: spring(2030), registeredCredits: 1, registered: true, incompletes: [] })));
+    assert.ok(named.some((s) => s.text === 'Complete ND Roll Call in Spring 2030, the semester you graduate — you are registered for it (Academic Code §3.7).'), JSON.stringify(named.map((s) => s.text)));
+    const notRegistered = nextSteps(input(fake(3, 12, 'phd', { term: spring(2030), registeredCredits: 0, registered: false, incompletes: [] })));
+    assert.ok(notRegistered.some((s) => /^Register for at least one credit hour in Spring 2030 and complete ND Roll Call/.test(s.text)), JSON.stringify(notRegistered.map((s) => s.text)));
   });
 
   // The section belongs to the MSCSE's master's request since 2026-12-19: a
@@ -201,26 +213,31 @@ describe('a registered semester counts toward residence once it begins (red-team
     assert.doesNotMatch(res.detail, /restarts the run/);
   });
 
-  it('…and admission to candidacy waits for it too: no “apply now”', () => {
+  // Admission to candidacy is a date the page shows and does not check (DGS
+  // 2026-12-19): its line names the four semesters as a condition and never
+  // judges them — no "3 so far", and no "apply now" before or after.
+  it('…admission to candidacy names the four semesters as a condition and judges nothing', () => {
     const s = record(nextSpring(9));
     const r = audit(s, rules, '2026-12-10');
     const adm = row(r, 'phd.candidacyAdmission');
-    assert.match(adm.detail, /4 consecutive full-time semesters: 3 so far \(Fall 2025–Fall 2026\)/);
-    assert.doesNotMatch(adm.detail, /Every condition is met/);
+    assert.equal(adm.deadlineOnly, true);
+    assert.match(adm.detail, /Four consecutive semesters at full-time status in the program — at least 9 credit hours each fall and spring/);
+    assert.doesNotMatch(adm.detail, /so far|Every condition is met|apply now/);
     // (The application itself is no longer sent to the Grad Admin through the
     // app, before or after — DGS 2026-12-19.)
     const ga = gradAdminAll(r, s, rules, { todayIso: '2026-12-10', entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 3.6 });
     assert.equal([...ga.actions, ...ga.lines].some((a) => /Doctoral Candidacy/i.test(a)), false, JSON.stringify(ga.actions));
   });
 
-  it('once the semester begins it counts, and the card says to apply', () => {
+  it('once the semester begins it counts; the admission’s line reads the same as before', () => {
     const s = record(nextSpring(9));
     const r = audit(s, rules, '2027-01-15');
     const res = row(r, 'phd.residency');
     assert.equal(res.status, 'met');
     assert.deepEqual(res.satisfiedBy, ['Fall 2025', 'Spring 2026', 'Fall 2026', 'Spring 2027']);
     assert.doesNotMatch(res.detail, /Not begun yet/);
-    assert.match(row(r, 'phd.candidacyAdmission').detail, /Every condition is met: apply now/);
+    assert.equal(row(r, 'phd.candidacyAdmission').detail, row(audit(s, rules, '2026-12-10'), 'phd.candidacyAdmission').detail);
+    assert.doesNotMatch(row(r, 'phd.candidacyAdmission').detail, /Every condition is met|apply now/);
     const ga = gradAdminAll(r, s, rules, { todayIso: '2027-01-15', entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 3.6 });
     assert.equal([...ga.actions, ...ga.lines].some((a) => /Doctoral Candidacy/i.test(a)), false, JSON.stringify(ga.actions));
   });

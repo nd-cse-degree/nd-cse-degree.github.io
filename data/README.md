@@ -84,15 +84,16 @@ about where it waives a minimum, closes a window or moves a deadline (red-team R
 `NUMBER_KINDS` in `src/data/params.ts`). The quarter and trimester factors of §5.2's pro-rata conversion
 (0.66 and 0.88, the DGS Handbook's §3.14 table) were rows here from 2026-09-12 and moved into the
 code on 2026-10-04 (DGS). The six credits shared with a bachelor's degree (`ms_bs_double_count_credits_max`) moved into the code on 2026-10-07 (DGS; `BS_SHARED_CREDITS_MAX`). Three more rows were PARKED — kept in the tab, read by nothing:
-`ms_thesis_readers_min` (§3.4's two readers; no reader count is checked, the thesis row checks the
-defense), `candidacy_committee_additional_members_min` (§4.5's three voting members beyond the
+`ms_thesis_readers_min` (§3.4's two readers; no reader count is checked — and since 2026-12-19 the
+thesis is a date the page shows and does not check), `candidacy_committee_additional_members_min` (§4.5's three voting members beyond the
 advisor; the committee is not counted — DGS 2026-10-04) and `phd_senior_grad_credits_max` (6, the
 allowance §3.5 once sized for a 4+1's junior/senior-year 6xxxx courses transferring into the Ph.D.;
 withdrawn 2026-09-10 when the DGS took §5.2 to the Graduate School, whose answer made that coursework
 count in full rather than as transfer credit). The DGS had all five rows deleted from the live sheet on
-2026-10-04 ("remove any rows that are not needed any more"). A sheet that carries one again is told
-the row is no longer read and why (`RETIRED_PARAMETER_KEYS`, `src/data/types.ts`); git history keeps
-the old rows (`data/snapshot.json`).
+2026-10-04 ("remove any rows that are not needed any more"). A sixth row was retired on 2026-12-19:
+`research_qualifier_remediation_months` (its entry in the table below says why). A sheet that carries
+one again is told the row is no longer read and why (`RETIRED_PARAMETER_KEYS`, `src/data/types.ts`);
+git history keeps the old rows (`data/snapshot.json`).
 
 | `key` | `value` | `handbook_section` | `notes` |
 |---|---|---|---|
@@ -115,7 +116,7 @@ the old rows (`data/snapshot.json`).
 | `category_distinct_groups_required` | 3 | §4.4.2 | |
 | `category_min_grade` | `B` | §4.4.2 | |
 | `research_qualifier_deadline_months` | 18 | §4.4.3 | |
-| `research_qualifier_remediation_months` | 6 | §4.4.3 | the DGS’s committee’s window after a failed research component (“forming a final judgement on the case within 6 months”): a pass recorded within it is on time. Read only once a fail is recorded; with the row missing, such a student’s research row reads “cannot evaluate” (red-team RT-250; DGS 2026-12-11) |
+| `research_qualifier_remediation_months` | — | §4.4.3 | **Retired 2026-12-19 — delete the row; not read if kept.** It was the DGS’s committee’s window after a failed research component (“forming a final judgement on the case within 6 months”), read from 2026-12-11 (red-team RT-250) while the page checked the research component. Since 2026-12-19 (DGS) the research component is a date the page shows and does not check: no pass or fail is entered, so nothing reads the window. A sheet that still carries the row gets a warning in the sync’s log (`RETIRED_PARAMETER_KEYS`). |
 | `candidacy_deadline_semester` | 8 | §4.5 | before the end of the eighth semester |
 | `gpa_min` | 3.0 | §2.2 | |
 | `ms_total_credits_min` | 30 | §3.2 | |
@@ -135,7 +136,7 @@ the old rows (`data/snapshot.json`).
 | `contact_adgs_email` | adingler@nd.edu | | |
 | `contact_grad_admin_name` | Cari White | | The Graduate Program Administrator ("Grad Admin" on the pages) — review requests are emailed to this person AND the DGS. |
 | `contact_grad_admin_email` | csalmons@nd.edu | | |
-| `candidacy_form_deadlines` | — | Academic Code §6.2.9 | **Display only, optional (2026-10-03).** This year's Graduate School deadlines for the application-for-candidacy form, as free text (e.g. `fall: Oct 1; spring: Mar 1`). Quoted in the candidacy rows' sentence "Admission to candidacy also needs the Graduate School's application form, submitted through the Grad Admin by the Graduate School calendar's deadline" — missing or blank, the sentence names the calendar without dates. |
+| `candidacy_form_deadlines` | — | Academic Code §6.2.9 | **Display only, optional (2026-10-03).** This year's Graduate School deadlines for the application-for-candidacy form, as free text (e.g. `fall: Oct 1; spring: Mar 1`). Quoted where the page names the Graduate School calendar's deadline for a candidacy application — the master's candidacy application card (and its sentence on the MSCSE along the way card), and, under Relevant Policies, the "Admission to doctoral candidacy" date line. Missing or blank, the sentence names the calendar without dates. |
 
 Add rows freely; the app ignores a key it does not know (a warning in the sheet sync's log) and
 reports a missing engine key as an error in its diagnostics box — the affected requirement then

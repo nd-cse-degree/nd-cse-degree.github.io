@@ -1,6 +1,6 @@
 {
   "name": "phd-no-advisor-past-eight-years",
-  "description": "CSE §2.3 (“Students who are not under the supervision of a faculty advisor may be subject to dismissal from the program”) with DGS Handbook §3.17, and DGS Handbook §4.2.6 (“All doctoral students in good standing are eligible for tuition scholarships through the 8th year”) — policy review 2026-10-04, P2-dh-3.14-3.20-23 and P2-dh-4-5-4; DGS: “Apply suggested handling”. A Ph.D. student entered Fall 2017 with no advisor on record in Fall 2026: the advisor row says what being without an advisor can lead to, and the eight-year row that the Graduate School’s tuition scholarships run through the 8th year — notes only, no status change.",
+  "description": "CSE §2.3 (“Students who are not under the supervision of a faculty advisor may be subject to dismissal from the program”) with DGS Handbook §3.17, and DGS Handbook §4.2.6 (“All doctoral students in good standing are eligible for tuition scholarships through the 8th year”) — policy review 2026-10-04, P2-dh-3.14-3.20-23 and P2-dh-4-5-4; DGS: “Apply suggested handling”. A Ph.D. student entered Fall 2017 with no advisor on record in Fall 2026: the advisor row says what being without an advisor can lead to, and the eight-year row that the Graduate School’s tuition scholarships run through the 8th year — notes only, no status change. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-10-04",
   "rules": {
     "base": "default"
@@ -27,9 +27,9 @@
       ]
     },
     "phd.timeLimit": {
-      "status": "unmet",
+      "status": "not_applicable",
+      "dueLabel": "Was due before Fall 2026 — the 8-year limit, extended (approximate)",
       "detailIncludes": [
-        "Overdue — the 8-year limit passed",
         "eligible for Graduate School tuition scholarships through the 8th year (DGS Handbook §4.2.6)"
       ]
     }

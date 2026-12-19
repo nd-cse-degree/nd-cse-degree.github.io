@@ -73,9 +73,13 @@ describe('the alert on the page and in the Grad Admin request', () => {
     const third = rows('2026-09-28').find((x) => x.id === 'phd.qualifier.core.os')!;
     assert.equal(third.deadline?.state, 'due_soon');
     assert.equal(pillLabel(third), 'In progress · due next semester');
-    // The research component keeps its own, earlier, §4.4.3 deadline.
+    // The research component keeps its own, earlier, §4.4.3 date — as a date
+    // the page shows and does not check (DGS 2026-12-19): no alert, no state.
     const research = rows('2026-09-28').find((x) => x.id === 'phd.qualifier.research')!;
-    assert.match(research.deadline?.label ?? '', /18 months after entry/);
+    assert.equal(research.dueLine?.label, 'Due by mid-Spring 2027 — 18 months after you entered the program (approximate)');
+    assert.equal(research.deadline, undefined);
+    assert.equal(isDueSoon(research), false);
+    assert.equal(rows('2027-08-20').find((x) => x.id === 'phd.qualifier.research')!.dueLine?.label, 'Was due by mid-Spring 2027 — 18 months after you entered the program (approximate)');
     // A met component has no chip; the DGS's one-semester extension moves the components' deadline with the umbrella's.
     const withOs = audit(phdStudent({ entryTerm: { season: 'fall', year: 2025 }, attestations: { qualifierExtensionGranted: true }, courses: [{ courseId: 'CSE 60641', credits: 3, term: { season: 'fall', year: 2025 }, grade: 'A', origin: 'nd' }] }), rules, '2027-08-20').requirements;
     assert.equal(withOs.find((x) => x.id === 'phd.qualifier.core.os')!.status, 'met');
@@ -93,21 +97,24 @@ describe('the alert on the page and in the Grad Admin request', () => {
     assert.equal(isDueSoon(late), false);
   });
 
-  // A request to the Grad Admin carries only the rows it rests on since
-  // 2026-12-19 (until then every requirement's standing, with a count of the
-  // near deadlines in its opening): the qualifier's request shows the
-  // qualifier and its parts, and a deadline this semester is highlighted there.
-  it('the qualifier request highlights a near deadline in plain text and in HTML', () => {
+  // A request to the Grad Admin carries only the rows it rests on (DGS
+  // 2026-12-19). The qualifier's request is offered once its course
+  // components are complete, and the card counts those alone, so every row in
+  // it is Met and none states a deadline — the research component's date, a
+  // date the page does not check, is not in it. (The alert in an email, plain
+  // text and HTML, is pinned on the advisor summary: tests/advisor-summary.test.ts.)
+  it('the qualifier request states no deadline: its rows are Met, and the research component’s date is not in it', () => {
     const sc = loadScenario('clock-phd-research-qualifier-18-months-before');
     const r = buildRules(sc.rules.patch);
-    const built = gradAdminAll(audit(sc.student, r, sc.today), sc.student, r, { todayIso: sc.today, entryTerm: 'Fall 2021', priorStudy: 'No prior graduate study', gpa: sc.student.gpa });
+    const report = audit(sc.student, r, sc.today);
+    assert.equal(report.requirements.find((x) => x.id === 'phd.qualifier.research')!.dueLine?.passed, false);
+    const built = gradAdminAll(report, sc.student, r, { todayIso: sc.today, entryTerm: 'Fall 2021', priorStudy: 'No prior graduate study', gpa: sc.student.gpa });
     assert.deepEqual(built.items.ready, { transfer: false, qualifier: true, masters: false });
     const { text, html } = built.requests.qualifier!;
     // The heading is the title alone — no handbook sections (DGS 2026-10-28).
-    assert.match(text, /\n\[IN PROGRESS\] Qualifying examination — all components\n    !! DEADLINE THIS SEMESTER: Due by the end of Spring 2023 \(approximate\)\n/);
-    assert.match(html, /<strong>Deadline this semester:<\/strong> Due by the end of Spring 2023 \(approximate\)<\/p>/);
-    // A met part states no deadline; nothing after the qualifier is in the request.
+    assert.match(text, /\n\[MET\] Qualifying examination — course components\n    Evidence: 2 of 2 parts done\.\n/);
     assert.match(text, /\n\[MET\] Core knowledge: Algorithms\n    Evidence: /);
-    assert.doesNotMatch(text, /doctoral candidacy|dissertation|deadlines? in this semester or the next/i);
+    assert.doesNotMatch(text, /DEADLINE|Deadline:|\[IN PROGRESS\]|\[OVERDUE\]|18 months|doctoral candidacy|dissertation|deadlines? in this semester or the next/i);
+    assert.doesNotMatch(html, /Deadline (?:this|next) semester|Deadline passed|18 months/);
   });
 });

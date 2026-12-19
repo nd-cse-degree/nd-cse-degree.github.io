@@ -1,6 +1,6 @@
 {
   "name": "phd-covid-cohort-through-nd-mscse",
-  "description": "Policy review round 3, P3-ac-6.2-app-2 (DGS 2026-10-07: option (a), \"Yes, automatically, from the record\"). Academic Code Appendix A covers \"Students enrolled during the spring 2020 semester\". This student was in the Notre Dame MSCSE then (graduate courses from Fall 2018, the MSCSE conferred Spring 2020) and entered the Ph.D. in Fall 2020, so the Ph.D. entry term alone (Item 15) missed them. They get the cohort's nine years (A.5: due before Fall 2029) and the ninth-semester candidacy deadline (A.4), so an OCE passed on 2024-11-15, in semester 9, is on time. A master's conferred in Spring 2019 would not qualify (tests/milestone-deadlines.test.ts).",
+  "description": "Policy review round 3, P3-ac-6.2-app-2 (DGS 2026-10-07: option (a), \"Yes, automatically, from the record\"). Academic Code Appendix A covers \"Students enrolled during the spring 2020 semester\". This student was in the Notre Dame MSCSE then (graduate courses from Fall 2018, the MSCSE conferred Spring 2020) and entered the Ph.D. in Fall 2020, so the Ph.D. entry term alone (Item 15) missed them. They get the cohort's nine years (A.5: due before Fall 2029) and the ninth-semester candidacy deadline (A.4), so an OCE passed on 2024-11-15, in semester 9, is on time. A master's conferred in Spring 2019 would not qualify (tests/milestone-deadlines.test.ts). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit and the Oral Candidacy Exam. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-10-05",
   "rules": {
     "base": "default"
@@ -157,16 +157,15 @@
   },
   "expect": {
     "phd.timeLimit": {
-      "status": "in_progress",
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2029 — the 8-year limit, extended (approximate)",
       "detailIncludes": [
         "extended by one year for students enrolled in Spring 2020 (Academic Code Appendix A)"
       ]
     },
     "phd.candidacy": {
-      "status": "met",
-      "detailIncludes": [
-        "Oral Candidacy Exam (OCE) passed 2024-11-15"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Fall 2024 — your semester 9 (the eighth, extended) (approximate)"
     }
   }
 }

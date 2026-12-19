@@ -1,6 +1,6 @@
 {
   "name": "phd-specialization-retake-below-floor",
-  "description": "Red-team RT-029 (DGS 2026-12-11, Q4 option 1): CSE 60111 passed with a B- in Fall 2025 — Ph.D. credit, but below §4.4.2's B floor — and retaken in Fall 2026. The retake counts in progress for the specialization and the OCE's coursework gate (§4.4.2: 'retake that same course to replace the grade'; §4.5: 'or in progress the same semester'); the B- keeps its credits until the retake has a grade. Before the fix the page read exactly as for a student taking nothing: the specialization advised 'retake it or take another course' and the candidacy card stayed Not started. (CSE 60771, CSE 60774 and CSE 60121 are not on the test sheet, so the admission waits on their credits; its specialization line reads in progress.)",
+  "description": "Red-team RT-029 (DGS 2026-12-11, Q4 option 1): CSE 60111 passed with a B- in Fall 2025 — Ph.D. credit, but below §4.4.2's B floor — and retaken in Fall 2026. The retake counts in progress for the specialization and the OCE's coursework gate (§4.4.2: 'retake that same course to replace the grade'; §4.5: 'or in progress the same semester'); the B- keeps its credits until the retake has a grade. Before the fix the page read exactly as for a student taking nothing: the specialization advised 'retake it or take another course' and the candidacy card stayed Not started. (CSE 60771, CSE 60774 and CSE 60121 are not on the test sheet, so the admission waits on their credits; its specialization line reads in progress.) [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of admission to candidacy. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-12-10",
   "rules": {
     "base": "default"
@@ -156,14 +156,8 @@
       ]
     },
     "phd.candidacyAdmission": {
-      "status": "unmet",
-      "detailIncludes": [
-        "Specialization courses: in progress — complete at the end of Fall 2026"
-      ],
-      "detailExcludes": [
-        "the specialization courses (",
-        "still needed: the specialization courses"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2029 — your semester 8 (approximate)"
     }
   }
 }

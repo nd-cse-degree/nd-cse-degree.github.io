@@ -109,29 +109,28 @@ describe('the dashboard tells the three states apart (R2)', () => {
   });
 });
 
-describe('the one row that must not read "Conditionally met" (W-CS2)', () => {
-  it('a defense past §4.3’s limit overrides the pill', () => {
-    const late = reports.find(({ name }) => name === 'phd-defense-after-the-eight-year-limit')!;
-    const row = late.report.requirements.find((r) => r.id === 'phd.dissertation.defense')!;
-    assert.equal(row.status, 'needs_dgs_review', 'the status — and so the dashboard count — is unchanged');
-    assert.equal(row.statusLabel, 'Eligibility at risk');
-    assert.match(row.detail, /forfeiture of degree eligibility/);
-  });
-
-  it('a defense inside the limit carries no override', () => {
-    for (const { report } of reports) {
+// W-CS2 (2026-09-12) made a defense past §4.3's limit read "Eligibility at
+// risk" instead of "Conditionally met", and the 2026-10-03 policy review put
+// the same pill on the submissions and the two time-limit rows. All of those
+// rows became dates the page shows and does not check on 2026-12-19 (DGS), so
+// the pill is gone with them: a date line has no pill at all.
+describe('pill overrides: only the rows that are meant to carry one do', () => {
+  it('“Eligibility at risk” is no row’s pill, and a date line never carries a pill override', () => {
+    for (const { name, report } of reports) {
       for (const r of report.requirements) {
-        if (r.id !== 'phd.dissertation.defense') continue;
-        if (r.status !== 'needs_dgs_review') assert.equal(r.statusLabel, undefined, r.detail.slice(0, 80));
+        assert.notEqual(r.statusLabel, 'Eligibility at risk', `${name} → ${r.id}`);
+        if (r.deadlineOnly) {
+          assert.equal(r.statusLabel, undefined, `${name} → ${r.id}`);
+          assert.equal(r.status, 'not_applicable', `${name} → ${r.id}`);
+        }
       }
     }
   });
 
-  it('only the rows that are meant to override their pill do', () => {
-    // Two, each for a stated reason: the §4.7 defense past §4.3's limit
-    // ("Eligibility at risk", W-CS2), and a cap nobody has drawn on yet ("Not
-    // used yet", blue-team B4 — "Does not apply" read as an exemption from a
-    // limit that does apply). Anything else appearing here is a bug.
+  it('the overrides that remain, each for a stated reason', () => {
+    // A cap nobody has drawn on yet ("Not used yet", blue-team B4 — "Does not
+    // apply" read as an exemption from a limit that does apply). Anything
+    // else appearing here that is not listed below is a bug.
     const overridden = new Map<string, Set<string>>();
     for (const { report } of reports) {
       for (const r of report.requirements) {
@@ -143,32 +142,23 @@ describe('the one row that must not read "Conditionally met" (W-CS2)', () => {
     // "Waiting for the DGS" (ADGS on the M.S. tab) while a course is
     // unreviewed — an allowance has nothing to "meet" — and the along-the-way
     // MSCSE reads "Not started" until the OCE.
-    // …and, since 2026-10-03 (policy review): "Eligibility at risk" also on the
-    // Ph.D.'s official submission, the MSCSE's thesis defense and project
-    // report, and the two time-limit rows, each when its date is after the
-    // degree's limit; "Graduate School approval pending" on the transfer row
-    // once the DGS has decided and only §5.2's criterion 5 is left.
-    // …and, since 2026-10-04: the MSCSE's final thesis submission (Academic
-    // Code §6.1.8), the master's counterpart of the Ph.D.'s.
+    // …and, since 2026-10-03 (policy review): "Graduate School approval
+    // pending" on the transfer row once the DGS has decided and only §5.2's
+    // criterion 5 is left.
     // …and, since 2026-10-11 (DGS, question 3a: option (b)): the along-the-way
     // MSCSE reads "Qualifies" while the record qualifies but the student has
     // not asked for the master's.
-    // …and, since 2026-12-10 (red-team RT-011): the research component reads
-    // "Waiting for the DGS" when it failed, the committee's six months are
-    // over and no pass is recorded — nothing satisfied, no approval pending —
-    // and so does the qualifier card while that part alone holds it there.
     // …and, since 2026-12-17 (DGS): "Met if the Graduate School approves" on
     // the four credit-minimum rows when only transfer credit the Graduate
     // School has not approved yet reaches the minimum.
-    const allowed = ['Eligibility at risk', 'Not started', 'Not used yet', 'Waiting for the ADGS', 'Waiting for the DGS', 'Graduate School approval pending', 'Qualifies', 'Met if the Graduate School approves'];
-    for (const label of overridden.keys()) assert.ok(allowed.includes(label), label);
-    for (const id of overridden.get('Eligibility at risk') ?? []) assert.ok(['phd.dissertation.defense', 'phd.dissertation.submitted', 'ms.thesis.defense', 'ms.thesis.submitted', 'ms.project.report', 'phd.timeLimit', 'ms.timeLimit'].includes(id), id);
-    assert.ok((overridden.get('Eligibility at risk') ?? new Set()).has('phd.dissertation.defense'));
+    // (Gone on 2026-12-19: "Eligibility at risk", and "Waiting for the DGS" on
+    // the research component and on the qualifier card it held, RT-011.)
+    const allowed = ['Not started', 'Not used yet', 'Waiting for the ADGS', 'Waiting for the DGS', 'Graduate School approval pending', 'Qualifies', 'Met if the Graduate School approves'];
+    assert.deepEqual([...overridden.keys()].sort(), [...allowed].sort());
     for (const id of overridden.get('Not used yet') ?? []) assert.match(id, /\.cap\./, id);
     for (const id of overridden.get('Not started') ?? []) assert.equal(id, 'phd.msAlongTheWay');
     for (const id of overridden.get('Qualifies') ?? []) assert.equal(id, 'phd.msAlongTheWay');
-    for (const id of overridden.get('Waiting for the DGS') ?? []) assert.match(id, /\.transfer$|^phd\.qualifier(\.research)?$/, id);
-    for (const id of [...(overridden.get('Waiting for the ADGS') ?? []), ...(overridden.get('Graduate School approval pending') ?? [])]) assert.match(id, /\.transfer$/, id);
+    for (const id of [...(overridden.get('Waiting for the DGS') ?? []), ...(overridden.get('Waiting for the ADGS') ?? []), ...(overridden.get('Graduate School approval pending') ?? [])]) assert.match(id, /\.transfer$/, id);
     for (const id of overridden.get('Met if the Graduate School approves') ?? []) assert.match(id, /^(phd|ms)\.credits\.(total|regular)$/, id);
     assert.ok((overridden.get('Met if the Graduate School approves') ?? new Set()).size > 0, 'a scenario pins the Graduate School condition');
   });

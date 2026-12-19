@@ -50,6 +50,18 @@ export function shortenAfterFirst(text: string, re: RegExp = OCE_RE, short: stri
  * headings (DGS 2026-10-06: "Spell out OCE here" — the heading over the
  * candidacy cards read "OCE and candidacy"; a heading is read on its own, so
  * it keeps the full name and is not counted as the first mention either),
+ * a date line's title (2026-12-19: the exam's line stands under "Dates to
+ * keep in mind", with no heading over it that names the exam any more — its
+ * title is that label now, and would otherwise read "OCE" alone),
+ * the line under an all-met dial that says what the page does not check
+ * (`.not-checked-line`, 2026-12-19: the dial is drawn twice — in the report
+ * and, first in the document, in the summary a phone shows at the top — and
+ * only one of the two is on screen at any width; counted in document order,
+ * the copy took the full name and the dial on a desktop screen read "the
+ * OCE, candidacy and the dissertation are not checked here" with the name
+ * spelled out only where nobody could see it. The line is the report's
+ * opening statement: it keeps the full name in both, and is not the first
+ * mention either),
  * the print-only header, and form values (`select`, `textarea`). */
 /** The page's own strings were written for one decider; for an MSCSE student
  * every standalone "DGS" on the page is the ADGS (DGS 2026-09-11). Skips the
@@ -87,7 +99,7 @@ export function applyFirstMentionRule(root: ParentNode, re: RegExp = OCE_RE, sho
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const value = node.nodeValue;
     if (!value || !test.test(value)) continue;
-    if (node.parentElement?.closest('details.glossary, .group-head, .print-header, select, textarea, script, style')) continue;
+    if (node.parentElement?.closest('details.glossary, .group-head, .req-date .req-title, .not-checked-line, .print-header, select, textarea, script, style')) continue;
     if (seen) {
       node.nodeValue = value.replace(every, short);
     } else {

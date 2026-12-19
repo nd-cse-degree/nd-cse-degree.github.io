@@ -1,6 +1,6 @@
 {
   "name": "phd-mscse-transfer-funding-clock",
-  "description": "DGS Handbook §4.1 (“Students progressing from a master’s degree to a Ph.D. degree within the same program will not have their funding eligibility reset”) — policy review 2026-10-04, P2-dh-4-5-3; DGS: “Apply the suggested handling”. A student who started the CSE MSCSE in Fall 2022 and transferred into the Ph.D. without finishing it: the eight-year row now says funding years count from Fall 2022 too, as the degree clocks do.",
+  "description": "DGS Handbook §4.1 (“Students progressing from a master’s degree to a Ph.D. degree within the same program will not have their funding eligibility reset”) — policy review 2026-10-04, P2-dh-4-5-3; DGS: “Apply the suggested handling”. A student who started the CSE MSCSE in Fall 2022 and transferred into the Ph.D. without finishing it: the eight-year row now says funding years count from Fall 2022 too, as the degree clocks do. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2025-03-01",
   "rules": {
     "base": "default"
@@ -43,7 +43,8 @@
   },
   "expect": {
     "phd.timeLimit": {
-      "status": "in_progress",
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2030 — the 8-year limit (approximate)",
       "detailIncludes": [
         "does not reset funding eligibility (DGS Handbook §4.1), so your funding years count from Fall 2022, when you started the MSCSE"
       ]

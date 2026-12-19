@@ -1,11 +1,13 @@
 // The report's Next steps list (policy review round 3, P3-chg-phd-2; DGS
-// 2026-10-06: "Apply the suggested handling"). Since the OCE and admission
-// cards were merged (2026-10-04) the OCE's own row is unscored, and the list
-// dropped it — an overdue OCE, a probation and funding trigger (Academic Code
-// §6.2.8), was on nobody's list, while "Final dissertation submitted — Not
-// started" was on every Ph.D. student's, first semester included. Now an OCE
-// overdue or due this or next semester is listed (admission still waits for a
-// dated OCE), and a final submission is no step before its defense is dated.
+// 2026-10-06: "Apply the suggested handling"). From 2026-10-06 an Oral
+// Candidacy Exam overdue or due this or next semester was listed, and a final
+// submission was no step before its defense was dated.
+//
+// Since 2026-12-19 (DGS: the page checks the course-relevant requirements;
+// what comes after shows its date only) none of these is a step at all: the
+// exam, admission to candidacy, the dissertation and the MSCSE's thesis are
+// dates under "Dates to keep in mind", and a date line is never a Next step,
+// however far past its date. This file pins that, and the rows that still are.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
@@ -34,22 +36,21 @@ function ready(entry: number, milestones: Milestones = {}): Student {
 }
 const listed = (s: Student, today: string): string[] => attentionRows(audit(s, rules, today)).map((r) => r.id);
 
-describe('Next steps: the OCE when it is due, the submission only after the defense', () => {
-  it('an overdue OCE is listed (Fall 2022 entrant, 2026-10-05); admission and the submission are not', () => {
-    const rows = attentionRows(audit(ready(2022), rules, '2026-10-05'));
-    const ids = rows.map((r) => r.id);
-    assert.ok(ids.includes('phd.candidacy'), JSON.stringify(ids));
-    const at = ids.indexOf('phd.candidacy');
-    assert.ok(rows.slice(0, at).every((r) => r.deadline?.state === 'overdue' || r.status === 'cannot_evaluate'), 'only another overdue row or a missing input comes before it');
-    assert.ok(!ids.includes('phd.candidacyAdmission'), 'admission waits for a dated OCE (2026-10-04)');
-    assert.ok(!ids.includes('phd.dissertation.submitted'));
-    const oce = audit(ready(2022), rules, '2026-10-05').requirements.find((r) => r.id === 'phd.candidacy')!;
-    assert.equal(oce.deadline?.state, 'overdue');
+describe('Next steps: a date the page does not check is never a step', () => {
+  it('an exam past its eighth semester is not listed (Fall 2022 entrant, 2026-10-05); nor is admission', () => {
+    const report = audit(ready(2022), rules, '2026-10-05');
+    const oce = report.requirements.find((r) => r.id === 'phd.candidacy')!;
+    assert.equal(oce.dueLine?.label, 'Was due by the end of Spring 2026 — your semester 8 (approximate)');
+    assert.equal(oce.deadline, undefined);
+    const ids = attentionRows(report).map((r) => r.id);
+    for (const id of ['phd.candidacy', 'phd.candidacyAdmission', 'phd.qualifier.research', 'phd.timeLimit']) assert.ok(!ids.includes(id), `${id}: ${JSON.stringify(ids)}`);
+    assert.ok(!attentionRows(report).some((r) => r.deadlineOnly));
   });
-  it('an OCE due next semester is listed too (Fall 2023 entrant, seventh semester)', () => {
+  it('an exam due next semester is not listed either (Fall 2023 entrant, seventh semester)', () => {
     const report = audit(ready(2023), rules, '2026-10-05');
-    assert.equal(report.requirements.find((r) => r.id === 'phd.candidacy')!.deadline?.state, 'due_soon');
-    assert.ok(attentionRows(report).some((r) => r.id === 'phd.candidacy'));
+    assert.equal(report.requirements.find((r) => r.id === 'phd.candidacy')!.dueLine?.label, 'Due by the end of Spring 2027 — your semester 8 (approximate)');
+    assert.ok(!attentionRows(report).some((r) => r.deadlineOnly));
+    assert.ok(!nextSteps({ report, student: ready(2023), review: { unlisted: 0, caseByCase: 0 } }).some((x) => /Oral Candidacy|OCE|candidacy exam/i.test(x.text)));
   });
   it('an OCE years away is not a step; nor is the submission for a first-semester student', () => {
     const first = phdStudent({ entryTerm: fall(2026), gpa: 3.6, courses: [ndCourse('CSE 60641', { term: fall(2026), grade: 'IP' })] });
@@ -81,7 +82,7 @@ describe('Next steps: the OCE when it is due, the submission only after the defe
       attentionRows(report, covered(plain)).map((r) => r.id),
     );
   });
-  it('the MSCSE thesis: no submission step before the thesis defense', () => {
+  it('the MSCSE thesis: no row and no step for the defense or the submission, before the limit or after it', () => {
     const thesis: Student = phdStudent({
       program: 'mscse',
       msOption: 'thesis',
@@ -91,9 +92,14 @@ describe('Next steps: the OCE when it is due, the submission only after the defe
       courses: [ndCourse('CSE 60641', { term: fall(2025) })],
       milestones: { advisorIdentified: '2025-10-01', advisorName: 'Prof. Example' },
     });
-    const report = audit(thesis, rules, '2026-10-05');
-    assert.equal(report.requirements.find((r) => r.id === 'ms.thesis.submitted')?.status, 'unmet');
-    assert.ok(!attentionRows(report).some((r) => r.id === 'ms.thesis.submitted'));
+    for (const today of ['2026-10-05', '2031-10-05']) {
+      const report = audit(thesis, rules, today);
+      assert.equal(report.requirements.some((r) => r.id.startsWith('ms.thesis.')), false);
+      const limit = report.requirements.find((r) => r.id === 'ms.timeLimit')!;
+      assert.equal(limit.title, 'Thesis defended and submitted — all MSCSE requirements complete');
+      assert.equal(limit.dueLine?.passed, today > '2030-08-31');
+      assert.ok(!attentionRows(report).some((r) => r.deadlineOnly || r.id === 'ms.timeLimit'), today);
+    }
   });
 });
 

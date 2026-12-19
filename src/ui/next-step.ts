@@ -205,7 +205,6 @@ const CONTROL: Partial<Record<StepKey, (doc: Document, step: NextStep) => Elemen
   'advisor.name': (d) => d.querySelector('[data-key="milestone.advisorName"]'),
   'advisor.tenure': (d) => firstUnanswered(d.querySelector('[data-key^="milestone.advisorTtt."]')?.closest('fieldset') ?? null),
   'advisor.approved': (d) => d.querySelector('[data-key^="attest.my-advisor-approved-my-coursework"]'),
-  'thesis.topic': (d) => d.querySelector('[data-key="milestone.thesisTopicApproved"]'),
   // Each request has its own button since 2026-12-19.
   'transfer.send': (d) => d.querySelector('[data-key="gradadmin.transfer"]'),
   'qualifier.send': (d) => d.querySelector('[data-key="gradadmin.qualifier"]'),

@@ -195,14 +195,12 @@ const GRADE_RULES: [RegExp, string | ((...m: string[]) => string)][] = [
   [/\bgrade '[^']*' is not recognized/g, 'its grade is not recognized'],
   [/\bunrecognized grade '[^']*'/g, 'unrecognized grade'],
   // ---- the GPA ----
-  // shared.ts: "You show a 2.80 GPA — §2.2 requires …".
-  [re(String.raw`\bYou show an? ${NUM} GPA — `), 'Your cumulative GPA is below the minimum — '],
-  // phd.ts candidacy checklist: "Cumulative GPA of 3.0 or better: 3.50" / ": 2.80 — below it".
-  [re(String.raw`(GPA of ${NUM} or better): ${NUM} — below it`), '$1: below it'],
-  // "Not followed by a digit, or by a dot and a digit": a figure that ends a
-  // sentence ("…: 3.70." — the card adds the stop) is caught, and "3.705" is
-  // still read whole (red-team RT-157).
-  [re(String.raw`(GPA of ${NUM} or better): ${NUM}(?!\d|\.\d)`), '$1: yes'],
+  // (Three rules went on 2026-12-19 with the sentences they masked — the
+  // defense's and the admission's GPA checks, "You show a 2.80 GPA — …" and
+  // the candidacy checklist's "Cumulative GPA of 3.0 or better: 3.50": those
+  // steps are dates the page shows and does not check, and their lines state
+  // the rule, never the student's figure. The sweep in
+  // tests/results-page.test.ts fails if a new sentence brings a figure back.)
   // shared.ts: "this program’s courses alone average 3.12, on the other side of the minimum".
   [re(String.raw`\bcourses alone average ${NUM}, on the other side`), 'courses alone fall on the other side'],
   // shared.ts, phd.ts: "your transcript’s cumulative GPA is 2.95, on the other side …", "Your cumulative GPA is 2.80, below …".

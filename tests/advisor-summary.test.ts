@@ -160,16 +160,19 @@ describe('advisor summary: deadlines on the rows that have them', () => {
     ...report,
     requirements: [
       ...report.requirements,
+      // Rows the page checks against a deadline (since 2026-12-19 the research
+      // component, the Oral Candidacy Exam and the time limit are date lines,
+      // with no deadline state — see "the dates the page does not check" below).
       {
-        ...req('phd.qualifier.research', 'Research component: a significant research contribution', 'unmet', 'Overdue — talk to your advisor and the DGS.', 'Qualifying examination — §4.4', '§4.4.3'),
+        ...req('phd.seminar', '2 credits of Research Seminar in year one', 'unmet', 'CSE 63801: not yet. CSE 63802: not yet. Overdue — talk to your advisor and the DGS.'),
         deadline: { date: '2028-02-15', approx: true, state: 'overdue', label: 'Overdue' },
       },
       {
-        ...req('phd.candidacy', 'Oral Candidacy Exam (OCE) passed', 'in_progress', '', 'Oral Candidacy Exam (OCE) — §4.5', '§4.5'),
-        deadline: { date: '2030-05-31', approx: true, state: 'upcoming', label: 'Due by the end of Spring 2030 — semester 8 (2030-05-31) (approximate)' },
+        ...req('phd.qualifier', 'Qualifying examination — course components', 'in_progress', '', 'Qualifying examination — §4.4', '§4.4'),
+        deadline: { date: '2030-05-31', approx: true, state: 'upcoming', label: 'Due by the end of Spring 2030 (2030-05-31) (approximate)' },
       },
       {
-        ...req('done', 'Something already done', 'met', 'Done.', 'Oral Candidacy Exam (OCE) — §4.5', '§4.5'),
+        ...req('done', 'Something already done', 'met', 'Done.', 'Qualifying examination — §4.4', '§4.4'),
         deadline: { date: '2027-01-01', approx: true, state: 'done', label: 'Complete' },
       },
     ],
@@ -179,15 +182,19 @@ describe('advisor summary: deadlines on the rows that have them', () => {
 
   it('subject line adds the passed deadline; the deadline is a line of its own under the row, "!!" when passed (the Grad Admin request’s style, 2026-09-28); semesters, never dates', () => {
     assert.match(text, /^Subject: Degree self-check — Ph\.D\., entered Fall 2026 — 4 requirements in progress, 1 deadline passed\n/);
-    assert.match(text, /\nQUALIFYING EXAMINATION — §4\.4\n  \[OVERDUE\] Research component: a significant research contribution \(§4\.4\.3\)\n      !! DEADLINE PASSED: was due during Spring 2028\n/);
+    assert.match(text, /\n  \[OVERDUE\] 2 credits of Research Seminar in year one \(§4\.2\)\n      !! DEADLINE PASSED: was due during Spring 2028\n/);
     // The next open deadline is named up top (DGS 2026-09-28) — the passed one is not "next".
-    assert.match(text, /\nNext deadline: Oral Candidacy Exam \(OCE\) passed \(§4\.5\) — Due by the end of Spring 2030\.\n\nACTION REQUESTED/);
-    assert.match(text, /\nOCE — §4\.5\n  \[IN PROGRESS\] OCE passed \(§4\.5\)\n      Deadline: Due by the end of Spring 2030\n  \[MET\] Something already done \(§4\.5\)\n      Why: Done\.\n/, 'a far deadline is stated without the alert; the full OCE name went to the next-deadline line');
+    assert.match(text, /\nNext deadline: Qualifying examination — course components \(§4\.4\) — Due by the end of Spring 2030\.\n\nACTION REQUESTED/);
+    assert.match(text, /\nQUALIFYING EXAMINATION — §4\.4\n  \[IN PROGRESS\] Qualifying examination — course components \(§4\.4\)\n      Deadline: Due by the end of Spring 2030\n  \[MET\] Something already done \(§4\.4\)\n      Why: Done\.\n/, 'a far deadline is stated without the alert');
     for (const dueLine of text.split('\n').filter((l: string) => /\bdue\b/i.test(l))) {
       assert.doesNotMatch(dueLine, /\d{4}-\d{2}-\d{2}/, `no ISO date in a deadline line: ${dueLine}`);
     }
     assert.doesNotMatch(text, /\(approximate\)/, 'said once in the footnote');
     assert.match(text, /^Deadlines are counted from Fall 2026 and given by semester; they are approximate — the Graduate School calendar sets the exact dates\.$/m);
+    // The same line in the HTML: a red box for a passed deadline (pinned on
+    // the qualifier request until 2026-12-19, whose rows are all Met now).
+    assert.match(html, /<strong>Deadline passed:<\/strong> was due during Spring 2028<\/p>/);
+    assert.match(html, /<p style="[^"]*background:#fbe9e7[^"]*"><strong>Deadline passed:<\/strong>/);
   });
 
   it('a transfer from the unfinished MSCSE: the footer names the term the qualifying exam counts from (policy review round 3, P3-text-ui-8)', () => {
@@ -196,8 +203,8 @@ describe('advisor summary: deadlines on the rows that have them', () => {
   });
 
   it('HTML: the deadline box inside the row’s block — red when passed, plain when far off', () => {
-    assert.ok(html.includes(htmlRequirementBlock({ word: 'Overdue', color: 'red', title: 'Research component: a significant research contribution', section: '§4.4.3', deadline: { text: 'was due during Spring 2028', alert: 'passed' } })), html);
-    assert.ok(html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: 'OCE passed', section: '§4.5', deadline: { text: 'Due by the end of Spring 2030', alert: undefined } })), html);
+    assert.ok(html.includes(htmlRequirementBlock({ word: 'Overdue', color: 'red', title: '2 credits of Research Seminar in year one', section: '§4.2', lines: ['CSE 63801: not yet. CSE 63802: not yet.'], deadline: { text: 'was due during Spring 2028', alert: 'passed' } })), html);
+    assert.ok(html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: 'Qualifying examination — course components', section: '§4.4', deadline: { text: 'Due by the end of Spring 2030', alert: undefined } })), html);
     assert.ok(html.includes('<p style="margin:6px 0 0"><strong>Deadline:</strong> Due by the end of Spring 2030</p></div>'));
   });
 
@@ -207,26 +214,111 @@ describe('advisor summary: deadlines on the rows that have them', () => {
       requirements: [
         ...report.requirements,
         {
-          ...req('phd.qualifier', 'Qualifying examination — all components', 'in_progress', '1 of 3 parts done.', 'Qualifying examination — §4.4', '§4.4'),
+          ...req('phd.qualifier', 'Qualifying examination — course components', 'in_progress', '1 of 2 parts done.', 'Qualifying examination — §4.4', '§4.4'),
           deadline: { date: '2027-05-31', approx: true, state: 'due_soon', horizon: 'next', label: 'Due by the end of Spring 2027 (approximate)' },
         },
       ],
     };
     const r = advisorSummary(soon, opts);
     assert.match(r.text, /\n1 of 4 requirements met · 3 in progress · 1 conditionally met · 1 deadline in this semester or the next\.\n/);
-    assert.match(r.text, /\n  \[IN PROGRESS\] Qualifying examination — all components \(§4\.4\)\n      !! DEADLINE NEXT SEMESTER: Due by the end of Spring 2027\n      Why: 1 of 3 parts done\.\n/);
-    assert.ok(r.html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: 'Qualifying examination — all components', section: '§4.4', lines: ['1 of 3 parts done.'], deadline: { text: 'Due by the end of Spring 2027', alert: 'next' } })), r.html);
-    assert.ok(r.html.includes(' (§4.4)</p><p style="margin:6px 0 0;padding:4px 8px;background:#ffe3c9;color:#8a3a00;border-left:4px solid #e0863a"><strong>Deadline next semester:</strong> Due by the end of Spring 2027</p><p style="margin:4px 0 0">1 of 3 parts done.</p></div>'), 'the box sits right under the title, the why after it, all inside the block');
-    assert.match(r.text, /\nNext deadline: Qualifying examination — all components \(§4\.4\) — Due by the end of Spring 2027 \(next semester\)\.\n/);
+    assert.match(r.text, /\n  \[IN PROGRESS\] Qualifying examination — course components \(§4\.4\)\n      !! DEADLINE NEXT SEMESTER: Due by the end of Spring 2027\n      Why: 1 of 2 parts done\.\n/);
+    assert.ok(r.html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: 'Qualifying examination — course components', section: '§4.4', lines: ['1 of 2 parts done.'], deadline: { text: 'Due by the end of Spring 2027', alert: 'next' } })), r.html);
+    assert.ok(r.html.includes(' (§4.4)</p><p style="margin:6px 0 0;padding:4px 8px;background:#ffe3c9;color:#8a3a00;border-left:4px solid #e0863a"><strong>Deadline next semester:</strong> Due by the end of Spring 2027</p><p style="margin:4px 0 0">1 of 2 parts done.</p></div>'), 'the box sits right under the title, the why after it, all inside the block');
+    assert.match(r.text, /\nNext deadline: Qualifying examination — course components \(§4\.4\) — Due by the end of Spring 2027 \(next semester\)\.\n/);
     assert.doesNotMatch(r.text, /\(approximate\)/, 'said once in the footnote');
   });
 
-  it('to-dos: the passed research deadline asks the advisor to decide and the DGS to rule on an extension', () => {
+  it('to-dos: the seminar and the qualifier’s course components, each with its deadline', () => {
     const todo = actionItems(withDeadlines);
-    assert.ok(todo.student.includes('Pass the research component of the qualifier — the deadline (Spring 2028) has passed (§4.4.3).'));
-    assert.ok(todo.student.includes('Take the Oral Candidacy Exam (OCE) by the end of Spring 2030 (§4.5).'));
-    assert.ok(todo.advisor.includes('Determine whether I have passed the research component and file the Research-Qualifier form (§4.4.3).'));
-    assert.ok(todo.dgs.includes('Decide whether to extend the research-component deadline (§4.4.3).'));
+    assert.ok(todo.student.includes('Take CSE 63801 and CSE 63802 — the research seminar (§4.2).'), JSON.stringify(todo.student));
+    assert.ok(todo.student.includes('Complete the qualifier’s course components (core knowledge and specialization) by the end of Spring 2030 (§4.4).'), JSON.stringify(todo.student));
+  });
+});
+
+// The dates the page shows and does not check (DGS 2026-12-19: "Things after
+// OCE, e.g., dissertation, and all other requirements can remain on the app to
+// show the deadline, but no active checking/monitoring are needed."): one
+// block after the standing list — the title, its section and the line's own
+// words in the student's voice — and no status word, no deadline alert, no
+// "next deadline" and no to-do for any of them.
+describe('advisor summary: the dates the page does not check', () => {
+  const sOpts = { todayIso: '2026-10-04', entryTerm: 'Fall 2026', priorStudy: 'No prior graduate degree' };
+  const phd = audit(phdStudent(), buildRules(), '2026-10-04');
+  const { text, html } = advisorSummary(phd, sOpts);
+  const block = text.slice(text.indexOf('\nDATES TO KEEP IN MIND'), text.indexOf('\nWHAT I NEED TO DO'));
+
+  it('Ph.D.: four lines, each with its title, its section and when it is due — in the first person, “approximate” left to the footnote', () => {
+    assert.equal(
+      block,
+      [
+        '',
+        'DATES TO KEEP IN MIND (NOT CHECKED BY THE DEGREE SELF-CHECK)',
+        '  Research component of the qualifier (§4.4.3)',
+        '      Due by mid-Spring 2028 — 18 months after I entered the program',
+        '  Oral Candidacy Exam (OCE) (§4.5)',
+        '      Due by the end of Spring 2030 — my semester 8',
+        '      The OCE can be scheduled in the semester my coursework is complete or in its last semester — still needed: 24 more regular-course credits, an Operating Systems core-knowledge course, an Algorithms core-knowledge course, a Computer Architecture core-knowledge course and the specialization courses',
+        '  Admission to doctoral candidacy (Academic Code §6.2.9)',
+        '      Due by the end of Spring 2030 — my semester 8',
+        '  Dissertation defended and submitted — all Ph.D. requirements complete (§4.3)',
+        '      Due before Fall 2034 — the 8-year limit',
+        '',
+      ].join('\n'),
+    );
+    assert.doesNotMatch(text, /\(approximate\)/, 'said once in the footnote');
+    assert.match(text, /^Deadlines are counted from Fall 2026 and given by semester; they are approximate — the Graduate School calendar sets the exact dates\.$/m);
+  });
+
+  it('the block comes after the standing list and before the to-dos, in the HTML too', () => {
+    const order = ['\nMY STANDING, REQUIREMENT BY REQUIREMENT', '\nDATES TO KEEP IN MIND (NOT CHECKED BY THE DEGREE SELF-CHECK)', '\nWHAT I NEED TO DO'].map((h) => text.indexOf(h));
+    assert.ok(order.every((i) => i >= 0), `all present: ${order}`);
+    assert.deepEqual([...order].sort((a, b) => a - b), order);
+    assert.ok(html.indexOf('Dates to keep in mind (not checked by the degree self-check)') > html.indexOf('My standing, requirement by requirement'));
+    assert.ok(html.indexOf('Dates to keep in mind (not checked by the degree self-check)') < html.indexOf('What I need to do'));
+  });
+
+  it('no status word, no alert, never “next deadline”, never counted — before the date and long after it', () => {
+    for (const today of ['2026-10-04', '2029-03-01', '2040-01-15']) {
+      const report = audit(phdStudent(), buildRules(), today);
+      const t = advisorSummary(report, { ...sOpts, todayIso: today }).text;
+      const b = t.slice(t.indexOf('\nDATES TO KEEP IN MIND'), t.indexOf('\nWHAT I NEED TO DO'));
+      assert.doesNotMatch(b, /\[[A-Z ]+\]|!! |DEADLINE|Overdue|Why:/, today);
+      const next = /^Next deadline: (.*)$/m.exec(t)?.[1] ?? '';
+      assert.doesNotMatch(next, /Research component|Oral Candidacy Exam|Admission to doctoral candidacy|Dissertation/, today);
+      const counted = Number(/(\d+) of (\d+) requirements met/.exec(t)![2]);
+      assert.equal(counted, report.summary.scored, today);
+    }
+    const past = advisorSummary(audit(phdStudent(), buildRules(), '2040-01-15'), { ...sOpts, todayIso: '2040-01-15' }).text;
+    assert.match(past, /\n  Dissertation defended and submitted — all Ph\.D\. requirements complete \(§4\.3\)\n      Was due before Fall 2034 — the 8-year limit\n/);
+  });
+
+  it('no to-do for any of them: not for the student, the advisor, the DGS or the Grad Admin', () => {
+    for (const today of ['2026-10-04', '2029-03-01', '2040-01-15']) {
+      const todo = actionItems(audit(phdStudent(), buildRules(), today));
+      for (const item of [...todo.student, ...todo.advisor, ...todo.dgs, ...todo.gradAdmin])
+        assert.doesNotMatch(item, /research component|Research-Qualifier|Oral Candidacy Exam|\bOCE\b|candidacy|dissertation|Defend|time limit|Complete all requirements|RCR/i, `${today}: ${item}`);
+    }
+  });
+
+  it('the exam’s date, once entered, is said as the student entered it', () => {
+    const s = phdStudent({ milestones: { advisorName: 'Prof. X', advisorTtt: 'yes', candidacyPassed: '2029-04-01' } });
+    const t = advisorSummary(audit(s, buildRules(), '2029-05-01'), { ...sOpts, todayIso: '2029-05-01' }).text;
+    assert.match(t, /\n  Oral Candidacy Exam \(OCE\) \(§4\.5\)\n      Due by the end of Spring 2030 — my semester 8\n      Passed on 2029-04-01, as I entered it\n/);
+  });
+
+  it('MSCSE: one line, named for the route', () => {
+    const ms: Student = { schemaVersion: 1, program: 'mscse', msOption: 'thesis', entryTerm: { season: 'fall', year: 2026 }, priorMs: 'none', courses: [], milestones: {}, attestations: {} };
+    const t = advisorSummary(audit(ms, buildRules(), '2026-10-04'), sOpts).text;
+    assert.match(t, /\nDATES TO KEEP IN MIND \(NOT CHECKED BY THE DEGREE SELF-CHECK\)\n  Thesis defended and submitted — all MSCSE requirements complete \(§3\.3\)\n      Due before Fall 2031 — the 5-year limit\n\nWHAT I NEED TO DO\n/);
+    for (const item of Object.values(actionItems(audit(ms, buildRules(), '2026-10-04'))).flat()) assert.doesNotMatch(item, /thesis topic|Defend the thesis|project report|readers|time limit/i, item);
+  });
+
+  it('a number missing from the rules sheet: the line says so, and the DGS’s list holds the fix', () => {
+    const report = audit(phdStudent(), buildRules({ parameters: { phd_time_limit_years: null } }), '2026-10-04');
+    const t = advisorSummary(report, sOpts).text;
+    assert.match(t, /\n  Dissertation defended and submitted — all Ph\.D\. requirements complete \(§4\.3\)\n      This date cannot be shown — the rules sheet is missing 'phd_time_limit_years'\. Ask the DGS to add it to the Parameters tab\n/);
+    assert.deepEqual(actionItems(report).dgs, ["Add the missing parameter 'phd_time_limit_years' to the rules sheet — without it a date under “Dates to keep in mind” cannot be shown."]);
+    assert.doesNotMatch(t, /Nothing is pending with the DGS/);
   });
 });
 
@@ -239,15 +331,13 @@ describe('actionItems: the rest of the rules', () => {
         req('shared.advisor', 'Under continuous advisor supervision', 'unmet', 'No advisor entered — was expected by your first semester. Talk to the DGS.', 'Basic requirements — §2.2–2.3', '§2.3'),
         req('phd.seminar', '2 credits of Research Seminar in year one', 'in_progress', 'CSE 63801: done. CSE 63802: not yet.'),
         req('phd.residency', 'Four consecutive full-time semesters of residence', 'in_progress', 'Longest consecutive full-time run so far: 1 of 4 semesters.', 'Residence and time — §4.3', '§4.3'),
-        req('phd.timeLimit', 'All requirements complete within 8 years', 'cannot_evaluate', "Cannot evaluate — the rules sheet is missing 'phd_time_limit_years'. Ask the DGS to add it to the Parameters tab", 'Residence and time — §4.3', '§4.3'),
+        req('phd.credits.total', '60 total credits of courses and research', 'cannot_evaluate', "Cannot evaluate — the rules sheet is missing 'phd_total_credits_min'. Ask the DGS to add it to the Parameters tab", 'Coursework — §4.2', '§4.2'),
         {
           ...req('phd.qualifier.categories', 'Three specialization courses from three distinct groups, each B or higher', 'in_progress', '', 'Qualifying examination — §4.4', '§4.4.2'),
           detailParts: ['2 of 3 groups covered (3 courses passed); the 1 in progress would complete it', 'CSE 60111 (B-) is below the B floor — retake it or take another course (§4.4.2)'],
         },
         req('phd.qualifier.core.os', 'Core knowledge: Operating Systems', 'needs_dgs_review', 'CS 50300 (Purdue) — not yet reviewed by the DGS.', 'Qualifying examination — §4.4', '§4.4.1'),
         req('phd.qualifier.core.algorithms', 'Core knowledge: Algorithms', 'unmet', 'No course yet.', 'Qualifying examination — §4.4', '§4.4.1'),
-        req('phd.candidacy', 'Oral Candidacy Exam (OCE) passed', 'met', 'Oral Candidacy Exam (OCE) passed 2029-04-01.', 'Oral Candidacy Exam (OCE) — §4.5', '§4.5'),
-        req('phd.dissertation.defense', 'Dissertation defense passed', 'unmet', 'Not yet.', 'Dissertation and defense — §4.7', '§4.7'),
         {
           ...req('shared.approvals', 'Courses still to be approved or processed', 'needs_dgs_review', '', 'Approvals', '§3.2/§4.2/§5.2'),
           informational: true,
@@ -271,7 +361,6 @@ describe('actionItems: the rest of the rules', () => {
       'Register full-time for 3 more consecutive semesters (§4.3).',
       'Pass a course that covers Algorithms — core knowledge (§4.4.1).',
       'Retake or replace CSE 60111 (B-) — a specialization course below the grade floor (§4.4.2).',
-      'Defend the dissertation (§4.7).',
       'Send the DGS the review request for CS 51000, CSE 60999.',
     ]);
     assert.deepEqual(todo.advisor, ['Approve my coursework (§4.2).']); // the degree's own section only (2026-09-11)
@@ -280,14 +369,13 @@ describe('actionItems: the rest of the rules', () => {
       // In the DGS's own words (2026-09-28): a §5.2 recommendation, a row to enter.
       'Recommend the transfer credit for CS 51000 (§5.2).',
       'Enter CSE 60999 in the course rules — it is not listed yet (§4.2).',
-      "Add the missing parameter 'phd_time_limit_years' to the rules sheet so all requirements complete within 8 years can be checked.",
+      "Add the missing parameter 'phd_total_credits_min' to the rules sheet so 60 total credits of courses and research can be checked.",
     ]);
     assert.deepEqual(todo.gradAdmin, []);
     // The MSCSE keeps §2.3's M.S. wording.
     assert.ok(actionItems({ ...r, program: 'mscse' }).student.includes('Identify a thesis or project advisor (§2.3).'));
-    // Dissertation items appear only because candidacy is met here.
-    const early = { ...r, requirements: r.requirements.map((x) => (x.id === 'phd.candidacy' ? { ...x, status: 'in_progress' as const, detail: '' } : x)) };
-    assert.ok(!actionItems(early).student.some((s) => /dissertation/i.test(s)));
+    // No item for the dissertation, the defense or the time limit (DGS 2026-12-19).
+    assert.ok(!todo.student.some((s) => /dissertation|Defend|time limit/i.test(s)));
     // Empty lists say so in the email. Every requirement met, the student's
     // list holds the semester of graduation's step, as Next steps do (red-team
     // RT-312); with nothing due it says "Nothing at the moment".
@@ -298,39 +386,31 @@ describe('actionItems: the rest of the rules', () => {
     assert.match(text, /^Subject: Degree self-check — M\.S\. in CSE, entered Fall 2026 — all checked requirements met\n/);
   });
 
-  it('M.S. rows: project report (student + advisor), thesis defense, one full-time semester', () => {
+  it('M.S. rows: the credits and one full-time semester; nothing for the thesis or the project (DGS 2026-12-19)', () => {
     const r: AuditReport = {
       program: 'mscse',
       requirements: [
         req('ms.credits.regular', '24 credit hours of regular courses', 'in_progress', '18 of 24 credits complete.', 'Coursework — §3.2', '§3.2'),
         req('ms.residency', 'One full-time semester of residence', 'unmet', 'No full-time term yet — a term counts once its entered credits reach 9 (§2.1.2), or mark a research-heavy term as full-time.', 'Residence and time — §3.3', '§3.3'),
-        req('ms.project.report', 'Project report accepted and approved by the advisor', 'unmet', 'Not yet: the written project report and deliverables must be accepted and approved by your advisor (§3.4).', 'M.S. project or thesis — §3.4', '§3.4'),
-        req('ms.thesis.defense', 'Thesis defense passed', 'unmet', 'Not yet passed.', 'M.S. project or thesis — §3.4', '§3.4'),
+        // The time limit as the engine builds it: a date line, named for the route.
+        {
+          ...req('ms.timeLimit', 'Thesis defended and submitted, or project report accepted — all MSCSE requirements complete', 'not_applicable', '', 'Dates to keep in mind — not checked on this page', '§3.3'),
+          deadlineOnly: true as const,
+          dueLine: { date: '2031-08-15', approx: true, passed: false, label: 'Due before Fall 2031 — the 5-year limit (approximate)' },
+        },
       ],
       courseLines: [],
-      summary: { met: 0, conditional: 0, scored: 4 },
+      summary: { met: 0, conditional: 0, scored: 2 },
       warnings: [], tracks: [],
     };
-    // Both rows open: the undecided shape, where either milestone satisfies
-    // both (F4) — one item, and no project report asked of the advisor
-    // (red-team RT-313).
     const todo = actionItems(r);
-    assert.deepEqual(todo.student, [
-      'Complete 6 more credits of regular courses (§3.2).',
-      'Register full-time for one semester (or one summer session) (§3.3).',
-      'Choose the M.S. project or the M.S. thesis option and complete it — either satisfies the requirement (§3.4).',
-    ]);
+    assert.deepEqual(todo.student, ['Complete 6 more credits of regular courses (§3.2).', 'Register full-time for one semester (or one summer session) (§3.3).']);
     assert.deepEqual(todo.advisor, []);
     assert.deepEqual(todo.dgs, []);
     assert.deepEqual(todo.gradAdmin, []);
-    // One route's row: its own items.
-    const only = (id: string) => actionItems({ ...r, requirements: r.requirements.filter((x) => x.id !== id) });
-    const project = only('ms.thesis.defense');
-    assert.deepEqual(project.student.slice(2), ['Complete the project report and deliverables (§3.4).']);
-    assert.deepEqual(project.advisor, ['Accept and approve the project report and deliverables (§3.4).']);
-    const thesis = only('ms.project.report');
-    assert.deepEqual(thesis.student.slice(2), ['Defend the thesis (§3.4).']);
-    assert.deepEqual(thesis.advisor, []);
+    // The same line past its date: still nothing to do, for anyone.
+    const past = actionItems({ ...r, requirements: r.requirements.map((x) => (x.id === 'ms.timeLimit' ? { ...x, dueLine: { date: '2031-08-15', approx: true, passed: true, label: 'Was due before Fall 2031 — the 5-year limit (approximate)' } } : x)) });
+    assert.deepEqual(past, todo);
   });
 });
 
@@ -389,12 +469,12 @@ describe('to-dos: the Grad Admin list (2026-09-06 evening)', () => {
     group,
     citation: { section, quote: '' },
   });
-  it('a pre-approved transfer is the Grad Admin’s to process, not the DGS’s to decide; the MSCSE and the qualifier’s completion are the Grad Admin’s too', () => {
+  it('a pre-approved transfer is the Grad Admin’s to process, not the DGS’s to decide; the MSCSE and the qualifier’s completed course components are the Grad Admin’s too', () => {
     const r: AuditReport = {
       program: 'phd',
       requirements: [
-        { ...req('phd.qualifier', 'Qualifying examination — all components', 'met', 'Three components complete. Remember to ask the Grad Admin to record the qualifier’s completion (§4.4)', 'Qualifying examination — §4.4', '§4.4'), qualifierCourseComponentsDone: true },
-        { ...req('phd.msAlongTheWay', 'MSCSE awarded along the way', 'met', 'OCE passed 2029-04-01, with 24 regular course credits and 6 research credits completed at Notre Dame.', 'Oral Candidacy Exam (OCE) — §4.5', '§4.5'), informational: true },
+        { ...req('phd.qualifier', 'Qualifying examination — course components', 'met', '2 of 2 parts done. Remember to ask the Grad Admin to record the completed course components (§4.4)', 'Qualifying examination — §4.4', '§4.4'), qualifierCourseComponentsDone: true },
+        { ...req('phd.msAlongTheWay', 'MSCSE awarded along the way', 'met', 'OCE passed 2029-04-01, as you entered it, with 24 regular course credits and 6 research credits completed at Notre Dame.', 'MSCSE along the way — §4.5', '§4.5'), informational: true },
         {
           ...req('shared.approvals', 'Courses still to be approved or processed', 'needs_dgs_review', '', 'Approvals', '§3.2/§4.2/§5.2'),
           detailParts: [
@@ -417,12 +497,12 @@ describe('to-dos: the Grad Admin list (2026-09-06 evening)', () => {
     const todo = actionItems(r, { courses: ['CS 50300'], recorded: false, firstSemesterDone: true });
     assert.deepEqual(todo.gradAdmin, [
       'Process the MSCSE awarded along the way (§3.1, §4.5).',
-      'Record the completed qualifier once my request arrives (§4.4).',
+      'Record the qualifier’s completed course components once my request arrives (§4.4).',
       'Submit the Transfer of Credits request to the Graduate School for CS 50300 — recommended by the DGS (§5.2).',
     ]);
     assert.deepEqual(todo.dgs, ['Recommend the transfer credit for CS 77777 (§5.2).']);
     assert.ok(todo.student.includes('Send the Grad Admin the MSCSE along the way request (§3.1, §4.5).'), JSON.stringify(todo.student));
-    assert.ok(todo.student.includes('Ask the Grad Admin to record my qualifier’s completion (§4.4).'), JSON.stringify(todo.student));
+    assert.ok(todo.student.includes('Ask the Grad Admin to record my qualifier’s completed course components (§4.4).'), JSON.stringify(todo.student));
     assert.ok(todo.student.includes('Send the Grad Admin the credit transfer request for CS 50300 (§5.2) — before the semester my degree is conferred.'), JSON.stringify(todo.student));
     // The doctoral candidacy application is not sent through the app (DGS 2026-12-19).
     assert.ok(![...todo.student, ...todo.gradAdmin].some((t) => /Doctoral Candidacy/i.test(t)));
@@ -460,37 +540,41 @@ describe('a lapsed Incomplete in the advisor email (P3-emails-7)', () => {
   });
 });
 
-// Every requirement complete, the last one after the time limit: the card
-// reads "Eligibility at risk" and asks for the DGS, so the email must not say
-// "Complete all requirements" or "Nothing is pending with the DGS" (policy
-// review round 4, P4-phd-1 and P4-mscse-1; DGS 2026-10-11).
-describe('a time limit completed late in the advisor email (P4-phd-1)', () => {
+// A record finished after the time limit (policy review round 4, P4-phd-1 and
+// P4-mscse-1; DGS 2026-10-11) read "Eligibility at risk" and asked for the
+// DGS. Since 2026-12-19 the limit is a date the page shows and does not check:
+// the defense's and the submission's dates are not read, so the email says
+// when the limit was and asks no one for anything about it.
+describe('the time limit in the advisor email: a date, whatever an older file dates after it', () => {
   const emailOf = (report: AuditReport) => advisorSummary(report, { todayIso: '2030-01-15', entryTerm: 'Fall 2021', priorStudy: 'No earlier graduate program' }).text;
-  it('Ph.D.: defense and submission after the eight years', () => {
+  it('Ph.D.: a defense and a submission dated after the eight years change nothing', () => {
     const sc = loadScenario('life-phd-finished');
     const s = structuredClone(sc.student);
+    const plain = audit(s, buildRules(sc.rules.patch), '2030-01-15');
     s.milestones.defensePassed = '2029-10-01';
     s.milestones.dissertationSubmitted = '2029-10-20';
     const report = audit(s, buildRules(sc.rules.patch), '2030-01-15');
+    assert.deepEqual(report.requirements, plain.requirements);
     const row = report.requirements.find((r) => r.id === 'phd.timeLimit')!;
-    assert.equal(row.statusLabel, 'Eligibility at risk');
-    const todo = actionItems(report);
-    assert.ok(!todo.student.some((t) => /^Complete all requirements/.test(t)), JSON.stringify(todo.student));
-    assert.ok(todo.student.some((t) => /^Confirm with the DGS whether the Graduate School extended my time limit/.test(t)), JSON.stringify(todo.student));
-    assert.ok(todo.dgs.some((t) => /dissertation completion status or an eligibility extension/.test(t)), JSON.stringify(todo.dgs));
-    assert.doesNotMatch(emailOf(report), /Nothing is pending with the DGS/);
+    assert.equal(row.statusLabel, undefined);
+    assert.equal(row.dueLine?.passed, true);
+    assert.deepEqual(actionItems(report), { student: [], advisor: [], dgs: [], gradAdmin: [] });
+    const text = emailOf(report);
+    assert.match(text, /\n  Dissertation defended and submitted — all Ph\.D\. requirements complete \(§4\.3\)\n      Was due before Fall 20\d\d — the 8-year limit/);
+    assert.doesNotMatch(text, /Eligibility at risk|Complete all requirements|extended my time limit/);
   });
-  it('MSCSE: the thesis after the five years', () => {
-    const sc = loadScenario('mscse-thesis-after-the-limit');
-    const report = audit(sc.student, buildRules(sc.rules.patch), sc.today);
-    assert.equal(report.requirements.find((r) => r.id === 'ms.timeLimit')!.statusLabel, 'Eligibility at risk');
+  it('MSCSE: the same for a thesis dated after the five years', () => {
+    const sc = loadScenario('life-mscse-thesis-finished');
+    const s = structuredClone(sc.student);
+    const plain = audit(s, buildRules(sc.rules.patch), '2032-01-15');
+    s.milestones.thesisDefensePassed = '2031-10-01';
+    s.milestones.thesisSubmitted = '2031-10-20';
+    const report = audit(s, buildRules(sc.rules.patch), '2032-01-15');
+    assert.deepEqual(report.requirements, plain.requirements);
+    assert.equal(report.requirements.find((r) => r.id === 'ms.timeLimit')!.statusLabel, undefined);
     const todo = actionItems(report);
-    assert.ok(!todo.student.some((t) => /^Complete all requirements/.test(t)), JSON.stringify(todo.student));
-    assert.ok(todo.dgs.some((t) => /^Confirm whether the Graduate School extended the student’s time limit, or advise the student on an eligibility extension/.test(t)), JSON.stringify(todo.dgs));
-    // The MSCSE email names the ADGS (decisionWording): match either, and
-    // check the ADGS's list is there (round 5, item 36).
-    assert.doesNotMatch(emailOf(report), /Nothing is pending with the A?DGS\b/);
-    assert.match(emailOf(report), /\nWHAT THE ADGS NEEDS TO DO\n/);
+    assert.ok(![...todo.student, ...todo.dgs].some((t) => /time limit|eligibility extension|Complete all requirements/.test(t)), JSON.stringify(todo));
+    assert.match(advisorSummary(report, { todayIso: '2032-01-15', entryTerm: 'Fall 2024', priorStudy: 'No earlier graduate program' }).text, /\n  Thesis defended and submitted — all MSCSE requirements complete \(§3\.3\)\n      Was due before Fall 20\d\d — the 5-year limit/);
   });
 });
 
@@ -510,19 +594,24 @@ describe('a dual-degree shared course in the advisor email (P4-ac-5)', () => {
   it('the email names the Graduate School', () => {
     const text = advisorSummary(report, { todayIso: sc.today, entryTerm: 'Fall 2024', priorStudy: 'No earlier graduate program' }).text;
     assert.doesNotMatch(text, /waiting for a DGS decision \(CSE 60641\)|the DGS’s decision on CSE 60641/);
-    assert.match(text, /waiting for the Graduate School’s approval of (?:your|my) dual-degree plan of study/);
+    // On the exam's date line since 2026-12-19, and in my own to-dos.
+    assert.match(text, /still needed: 3 more regular-course credits \(all of them can be satisfied by CSE 60641 if the Graduate School approves my dual-degree plan of study\)/);
+    assert.match(text, /\n- Get the Graduate School’s approval of my dual-degree plan of study, which counts CSE 60641 toward both degrees \(DGS Handbook §2\.9\)\.\n/);
   });
 });
 
 // A research seminar passed after the first year is done late: the DGS
-// confirms it, and the eight-year row is complete — before and after the
-// eight years (policy review round 4, P4-phd-2; DGS 2026-10-12).
+// confirms it — before the eight years and after them, when the time limit
+// reads "Was due" and asks for nothing (policy review round 4, P4-phd-2; DGS
+// 2026-10-12; a date line since 2026-12-19).
 describe('a research seminar taken after the first year (P4-phd-2)', () => {
   const sc = loadScenario('phd-seminar-late-everything-else-done');
   for (const today of [sc.today, '2030-01-15']) {
     it(`seen ${today}`, () => {
       const report = audit(sc.student, buildRules(sc.rules.patch), today);
-      assert.equal(report.requirements.find((r) => r.id === 'phd.timeLimit')!.status, 'met');
+      const limit = report.requirements.find((r) => r.id === 'phd.timeLimit')!;
+      assert.equal(limit.deadlineOnly, true);
+      assert.equal(limit.dueLine?.label, `${today === '2030-01-15' ? 'Was due' : 'Due'} before Fall 2029 — the 8-year limit (approximate)`);
       const todo = actionItems(report);
       assert.ok(todo.dgs.includes('Confirm my research seminar taken after the first year (§4.2).'), JSON.stringify(todo.dgs));
       assert.ok(!todo.student.some((t) => /^Complete all requirements|^Ask the DGS about the time limit/.test(t)), JSON.stringify(todo.student));
@@ -566,30 +655,36 @@ describe('a lapsed Incomplete, Spring 2020 cohort (P4-ac-1)', () => {
 });
 
 // Recording the qualifier's completion follows the course components
-// (P3-cse-4a-3 (a)); with only the research component late or open, nothing
-// ties the request to it any more (policy review round 4, P4-phd-7; DGS
-// 2026-10-12). "Ask the Grad Admin to record" since 2026-12-19 — §4.4 names
-// no form ("file the qualifier completion form" until then).
+// (P3-cse-4a-3 (a); policy review round 4, P4-phd-7; DGS 2026-10-12). "Ask the
+// Grad Admin to record" since 2026-12-19 — §4.4 names no form — and since the
+// same day the research component is a date the page does not check: a date
+// entered for it in an older file is not read, and nothing about it is a to-do.
 describe('recording the qualifier and the research component (P4-phd-7)', () => {
   const T = (season: 'fall' | 'spring', year: number) => ({ season, year });
-  it('research passed late, the courses on time: the late note does not hold the request', () => {
-    const s = phdStudent({ entryTerm: T('fall', 2024), gpa: 3.8, courses: [ndCourse('CSE 60641', { term: T('fall', 2024) }), ndCourse('CSE 60111', { term: T('spring', 2025) }), ndCourse('CSE 60321', { term: T('spring', 2025) })] });
-    s.milestones = { advisorName: 'Prof. X', advisorTtt: 'yes', researchQualifierPassed: '2026-05-01' };
-    const q = audit(s, buildRules(), '2026-10-11').requirements.find((r) => r.id === 'phd.qualifier')!;
+  it('the courses on time: Met, with the reminder — whatever an older file says of the research component', () => {
+    const base = () => phdStudent({ entryTerm: T('fall', 2024), gpa: 3.8, courses: [ndCourse('CSE 60641', { term: T('fall', 2024) }), ndCourse('CSE 60111', { term: T('spring', 2025) }), ndCourse('CSE 60321', { term: T('spring', 2025) })] });
+    const qualifierOf = (milestones: Student['milestones']) => audit({ ...base(), milestones }, buildRules(), '2026-10-11').requirements.find((r) => r.id === 'phd.qualifier')!;
+    const q = qualifierOf({ advisorName: 'Prof. X', advisorTtt: 'yes' });
+    assert.equal(q.status, 'met', q.detail);
     assert.equal(q.qualifierCourseComponentsDone, true, q.detail);
-    assert.equal(q.completedLate, true, q.detail);
-    assert.match(q.detail, /the DGS confirms the extension\./);
-    assert.doesNotMatch(q.detail, /then ask the Grad Admin to record/);
-    assert.match(q.detail, /The qualifier’s course components are complete — ask the Grad Admin to record them now \(§4\.4\)/);
+    assert.equal(q.completedLate, undefined, q.detail);
+    assert.match(q.detail, /^2 of 2 parts done\./);
+    assert.match(q.detail, /Remember to ask the Grad Admin to record the completed course components \(§4\.4\)/);
+    assert.doesNotMatch(q.detail, /the DGS confirms the extension/);
+    // Passed late, failed, or passed after a fail in an older file: the same card.
+    for (const dates of [{ researchQualifierPassed: '2026-05-01' }, { researchQualifierFailed: '2026-05-01' }, { researchQualifierFailed: '2026-03-01', researchQualifierPassed: '2026-09-01' }])
+      assert.deepEqual(qualifierOf({ advisorName: 'Prof. X', advisorTtt: 'yes', ...dates }), q);
   });
-  it('research still open in its 18 months: no “Complete all three qualifier components”', () => {
+  it('the research component is no to-do: not “Complete all three qualifier components”, not “Pass the research component”', () => {
     const s = phdStudent({ gpa: 3.8, courses: [ndCourse('CSE 60641', { term: T('fall', 2026) }), ndCourse('CSE 60111', { term: T('fall', 2026) }), ndCourse('CSE 60321', { term: T('spring', 2027) })] });
     s.milestones = { advisorName: 'Prof. X', advisorTtt: 'yes' };
     const report = audit(s, buildRules(), '2027-06-01');
     assert.equal(report.requirements.find((r) => r.id === 'phd.qualifier')!.qualifierCourseComponentsDone, true);
     const todo = actionItems(report);
-    assert.ok(!todo.student.some((t) => /^Complete all three qualifier components/.test(t)), JSON.stringify(todo.student));
-    assert.ok(todo.student.some((t) => /^Pass the research component of the qualifier/.test(t)), JSON.stringify(todo.student));
+    assert.ok(!todo.student.some((t) => /^Complete all three qualifier components|research component/.test(t)), JSON.stringify(todo.student));
+    assert.ok(!todo.advisor.some((t) => /research component|Research-Qualifier/.test(t)), JSON.stringify(todo.advisor));
+    assert.ok(todo.student.includes('Ask the Grad Admin to record my qualifier’s completed course components (§4.4).'), JSON.stringify(todo.student));
+    assert.deepEqual(todo.gradAdmin, ['Record the qualifier’s completed course components once my request arrives (§4.4).']);
   });
 });
 
@@ -709,9 +804,19 @@ describe('advisor summary: the semester of graduation (RT-312)', () => {
     return { sc, s: change(structuredClone(sc.student)) };
   };
   const todoOf = (s: Student, patch: Parameters<typeof buildRules>[0], today: string) => actionItems(audit(s, buildRules(patch), today)).student;
-  it('every requirement met: register and complete ND Roll Call', () => {
-    const { sc, s } = student('life-phd-finished');
-    assert.ok(todoOf(s, sc.rules.patch, '2026-06-01').includes('Register for at least one credit hour (a zero-credit course in a summer session) and complete ND Roll Call in the semester I graduate (Academic Code §3.7; DGS Handbook §3.23.1).'));
+  const GENERAL = 'Register for at least one credit hour (a zero-credit course in a summer session) and complete ND Roll Call in the semester I graduate (Academic Code §3.7; DGS Handbook §3.23.1).';
+  it('MSCSE, every requirement met and no semester named: register and complete ND Roll Call', () => {
+    const { sc, s } = student('life-mscse-thesis-finished', (s) => ({ ...s, graduationTerm: undefined }));
+    assert.ok(todoOf(s, sc.rules.patch, '2026-06-01').includes(GENERAL));
+  });
+  // A Ph.D. record reads all-met once its coursework is — the exam and the
+  // dissertation are dates, not checks — years before graduation (DGS
+  // 2026-12-19): the reminder waits for the semester of graduation.
+  it('Ph.D., every checked requirement met: nothing until the semester of graduation is entered', () => {
+    const { sc, s } = student('life-phd-finished', (s) => ({ ...s, graduationTerm: undefined }));
+    assert.deepEqual(todoOf(s, sc.rules.patch, '2026-06-01'), []);
+    const named = { ...s, graduationTerm: { season: 'spring' as const, year: 2027 } };
+    assert.deepEqual(todoOf(named, sc.rules.patch, '2026-06-01'), ['Register for at least one credit hour in Spring 2027 and complete ND Roll Call — the Graduate School confers my degree only then (Academic Code §3.7; DGS Handbook §3.23.1).']);
   });
   it('an I in the graduation semester: made final, and no Roll Call line beside it', () => {
     const { sc, s } = student('life-mscse-thesis-finished', (s) => ({ ...s, graduationTerm: { season: 'spring', year: 2026 }, courses: [...s.courses, { courseId: 'CSE 60868', credits: 3, term: { season: 'spring', year: 2026 }, grade: 'I', origin: 'nd' } as CourseEntry] }));

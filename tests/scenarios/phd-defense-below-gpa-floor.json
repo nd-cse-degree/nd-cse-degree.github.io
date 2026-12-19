@@ -1,6 +1,6 @@
 {
   "name": "phd-defense-below-gpa-floor",
-  "description": "Policy review 2026-10-03 (P1-gpa-10, DGS: apply the suggested fix): §2.2 — “A student whose cumulative GPA is below 3.0 may not defend their thesis or dissertation.” Until now a defense DATE entered while the GPA was below 3.0 read Met with no note (only the unmet row carried the “may not defend” gate, fixture gpa-floor). Mirroring the candidacy row (whose GPA gate is the dated admission’s since 2026-10-04, when the OCE and admission to candidacy became two rows — so the admission here goes to the DGS too), the dated defense now goes to the DGS and says why, inside the eight-year limit — so the pill is the ordinary “Conditionally met”, not the late-defense “Eligibility at risk”. (2026-10-06, P3-cse-4b-1: the last two courses sit in Fall 2028 and Spring 2029, so the coursework is complete or in progress at the Spring 2029 OCE — the dated OCE is checked as of the exam’s semester.)",
+  "description": "Policy review 2026-10-03 (P1-gpa-10, DGS: apply the suggested fix): §2.2 — “A student whose cumulative GPA is below 3.0 may not defend their thesis or dissertation.” Until now a defense DATE entered while the GPA was below 3.0 read Met with no note (only the unmet row carried the “may not defend” gate, fixture gpa-floor). Mirroring the candidacy row (whose GPA gate is the dated admission’s since 2026-10-04, when the OCE and admission to candidacy became two rows — so the admission here goes to the DGS too), the dated defense now goes to the DGS and says why, inside the eight-year limit — so the pill is the ordinary “Conditionally met”, not the late-defense “Eligibility at risk”. (2026-10-06, P3-cse-4b-1: the last two courses sit in Fall 2028 and Spring 2029, so the coursework is complete or in progress at the Spring 2029 OCE — the dated OCE is checked as of the exam’s semester.) [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam and admission to candidacy. The rows for the dissertation defense are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2031-12-01",
   "rules": {
     "base": "default"
@@ -178,28 +178,13 @@
         "2.80"
       ]
     },
-    "phd.dissertation.defense": {
-      "status": "needs_dgs_review",
-      "detailIncludes": [
-        "Defense passed 2031-11-10.",
-        "You show a 2.80 GPA — §2.2 requires a cumulative GPA of 3.0 or higher to defend; confirm with the DGS that the defense could be held."
-      ],
-      "detailExcludes": [
-        "forfeiture"
-      ]
-    },
     "phd.candidacy": {
-      "status": "met",
-      "detailExcludes": [
-        "GPA"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Spring 2030 — your semester 8 (approximate)"
     },
     "phd.candidacyAdmission": {
-      "status": "needs_dgs_review",
-      "detailIncludes": [
-        "Admitted to doctoral candidacy 2029-05-01",
-        "You show a 2.80 GPA — §2.2 requires a 3.0 for admission to candidacy; confirm your admission with the DGS"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Spring 2030 — your semester 8 (approximate)"
     }
   }
 }

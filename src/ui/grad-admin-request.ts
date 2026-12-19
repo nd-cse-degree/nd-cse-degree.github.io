@@ -58,19 +58,13 @@ import { courseName, courseNameWithTitle } from '../data/external.ts';
 
 export { selfCheckFileName } from './state.ts';
 
-/** Which milestone date a dated requirement row rests on. */
+/** Which milestone date a dated requirement row rests on. The rows for the
+ * research component, the Oral Candidacy Exam, the admission to candidacy,
+ * the defenses, the submissions, the RCR training and the MSCSE's thesis and
+ * project were here until 2026-12-19: those are date lines or gone, and no
+ * request prints them. */
 const ROW_MILESTONE: Record<string, keyof Milestones> = {
   'shared.advisor': 'advisorIdentified',
-  'phd.qualifier.research': 'researchQualifierPassed',
-  'phd.candidacy': 'candidacyPassed',
-  'phd.candidacyAdmission': 'candidacyAdmitted',
-  'phd.dissertation.defense': 'defensePassed',
-  'phd.dissertation.submitted': 'dissertationSubmitted',
-  'phd.rcr': 'rcrTrainingCompleted',
-  'ms.thesis.topic': 'thesisTopicApproved',
-  'ms.thesis.defense': 'thesisDefensePassed',
-  'ms.thesis.submitted': 'thesisSubmitted',
-  'ms.project.report': 'projectReportAccepted',
   'shared.msCandidacy': 'msCandidacyApplied',
 };
 
@@ -495,8 +489,8 @@ export function processingItems(report: AuditReport, student: Student, rules: Ru
   const msAlongTheWay = byId.get('phd.msAlongTheWay')?.status === 'met' && byId.get('phd.msAlongTheWay')?.statusLabel !== 'Qualifies';
   // A pass attested under the earlier rules (2026-09-21) was recorded back then; nothing to ask.
   // Once the qualifier's course components are complete (P3-cse-4a-3; DGS
-  // 2026-10-07: option (a)) — not the whole qualifier, whose research part
-  // has the advisor's own form (§4.4.3).
+  // 2026-10-07: option (a)) — the research part has the advisor's own form
+  // (§4.4.3) and is not checked by the page (DGS 2026-12-19).
   const qualifierFormDue = byId.get('phd.qualifier')?.qualifierCourseComponentsDone === true && !student.milestones.qualifierFormFiled && student.attestations.qualifierPassedUnderPriorRules !== true;
   // The master's candidacy application (Academic Code §6.1.6; 2026-10-04):
   // its row appears once the GPA and credits are in hand and stays open until dated.
@@ -505,17 +499,19 @@ export function processingItems(report: AuditReport, student: Student, rules: Ru
   // follows it are not processed in the app.)
   // The rows each request shows as its evidence, in the order it prints them
   // (DGS 2026-12-19): the qualifier, its parts, then §4.2's nine Notre Dame
-  // credits and the research component, which the advisor's form covers; for
-  // the master's degree, the award's own row with the OCE and the GPA
+  // credits; for the master's degree, the award's own row — which states the
+  // Oral Candidacy Exam's date as the student entered it — and the GPA
   // (Ph.D.), or the GPA and the 30 credits the application rests on (MSCSE).
+  // A date line (the research component, the exam itself) is never evidence:
+  // the page does not check it.
   const tables = (ids: readonly string[]) => requirementTables(report, student, rules, ids, classified);
-  const qualifierIds = ['phd.qualifier', ...report.requirements.filter((r) => r.id.startsWith('phd.qualifier.core.')).map((r) => r.id), 'phd.qualifier.categories', 'phd.credits.nd', 'phd.qualifier.research'];
+  const qualifierIds = ['phd.qualifier', ...report.requirements.filter((r) => r.id.startsWith('phd.qualifier.core.')).map((r) => r.id), 'phd.qualifier.categories', 'phd.credits.nd'];
   const mastersReady = msAlongTheWay || msCandidacyDue;
   const qualifierTables = qualifierFormDue ? tables(qualifierIds) : undefined;
   const evidence: Record<GradAdminRequestKind, StandingTable[]> = {
     transfer: [],
     qualifier: qualifierTables?.rows ?? [],
-    masters: mastersReady ? tables(report.program === 'phd' ? ['phd.msAlongTheWay', 'phd.candidacy', 'shared.gpa'] : ['shared.gpa', 'ms.credits.total']).rows : [],
+    masters: mastersReady ? tables(report.program === 'phd' ? ['phd.msAlongTheWay', 'shared.gpa'] : ['shared.gpa', 'ms.credits.total']).rows : [],
   };
   // The master's degree rests on the coursework as a whole, which its own
   // rows do not list (the along-the-way row gives totals): its course table
@@ -548,7 +544,10 @@ export function processingItems(report: AuditReport, student: Student, rules: Ru
       (t) =>
         `${closedWindow !== undefined ? 'Check whether the Transfer of Credits request was sent before ' + termLabel(closedWindow) + ', the semester I plan to graduate in, for' : 'Submit the Transfer of Credits request to the Graduate School for'} ${courseNameWithTitle(t)} (${t.institution ?? 'another university'}, ${t.termText}) — transfer ${transferAmount(t)}${why(t)}; ${recommendedBy(t)} (§5.2).`,
     ),
-    qualifier: qualifierFormDue ? [`Record the completion of my ${byId.get('phd.qualifier')?.status === 'met' ? 'qualifying examination' : 'qualifier’s course components'} — the courses are listed below (§4.4).`] : [],
+    // Always the course components (DGS 2026-12-19): the page does not check
+    // the research component, so it never asks to record "the qualifying
+    // examination" as a whole (it did until then, once the research row was met).
+    qualifier: qualifierFormDue ? ['Record the completion of my qualifier’s course components — the courses are listed below (§4.4).'] : [],
     masters: [
       ...(msAlongTheWay ? ['Process the MSCSE along the way — the self-check, which is the DGS’s review of the award (§3.1), shows its requirements met (§4.5).'] : []),
       // The 30 credits are DGS Handbook §3.21.1's, the application Academic Code
@@ -872,15 +871,17 @@ export function gradAdminRequests(
   // handbook names no form, so the request asks the Grad Admin to record the
   // completion and to say if one is needed (docs/HANDBOOK-REVISIONS.md).
   if (items.ready.qualifier) {
-    const whole = report.requirements.find((r) => r.id === 'phd.qualifier')?.status === 'met';
-    const researchDone = report.requirements.find((r) => r.id === 'phd.qualifier.research')?.status === 'met';
+    // Always the course components (DGS 2026-12-19): the page no longer
+    // checks the research component, so it never says the whole examination
+    // is complete ("…completed the Ph.D. qualifying examination" until then,
+    // once the research row was met too).
     const opening: RequestOpening = {
-      ask: whole ? 'I am asking you to record that I have completed the Ph.D. qualifying examination.' : 'I am asking you to record that I have completed the course components of the Ph.D. qualifying examination.',
+      ask: 'I am asking you to record that I have completed the course components of the Ph.D. qualifying examination.',
       whyLabel: WHY_LABEL,
       why:
         `the department asks students to notify the office when they complete the qualifier’s course requirement, and you keep the official record. The degree self-check shows the course components complete: ${qualifierCourseComponents(report)}. ` +
         // The research component has the advisor's own form (§4.4.3).
-        `${researchDone ? 'The research component is complete too — my advisor filed its form.' : 'The research component is separate — my advisor files its own form.'} The DGS is in cc.`,
+        'The research component is separate — my advisor files its own form. The DGS is in cc.',
       next: 'you check the courses listed below against my record and record the completion. If you need a form or anything else from me, please tell me; if it is already recorded, a short reply is enough. I then enter the date in the degree self-check.',
     };
     requests.qualifier = assemble('qualifier', `Qualifier completion to record (degree self-check) — ${history}`, opening, [`${ALL_TRANSCRIPTS_ATTACHED}.`], evidenceSections('qualifier', 'Courses that complete the qualifier’s course components'));
@@ -923,7 +924,10 @@ export function gradAdminRequests(
       ? {
           ask: 'I would like to receive the MSCSE that Ph.D. students can be awarded along the way, and I am asking you to process it.',
           whyLabel: WHY_LABEL,
-          why: 'the degree self-check shows the requirements for the MSCSE along the way met — the Oral Candidacy Exam (OCE) passed and the M.S. coursework completed at Notre Dame — and you process the award. The DGS is in cc.',
+          // The exam's date is the student's own statement since 2026-12-19
+          // (the page does not check the OCE), so the sentence says who says
+          // what: the student passed it; the self-check shows the coursework.
+          why: 'I have passed the Oral Candidacy Exam (OCE) — the date below is as I entered it — and the degree self-check shows the M.S. coursework for the MSCSE along the way completed at Notre Dame; you process the award. The DGS is in cc.',
           next: items.msCandidacyDue
             ? 'you start my Application for Admission to Master’s Degree Candidacy with the Graduate School, which every master’s degree needs, and process the award. Please tell me the deadline and anything you need from me. I then enter the application’s date in the degree self-check.'
             : 'you process the award; my Application for Admission to Master’s Degree Candidacy is already submitted. Please tell me if you need anything from me.',

@@ -8,6 +8,11 @@
 // form reminder — while a late research pass (2026-09-13) and a late seminar
 // (2026-10-04) go to the DGS. Now a late course-based component does too,
 // judged by the semester it was FIRST complete.
+//
+// Since 2026-12-19 (DGS) the qualifier card counts the two course parts only:
+// the research component is a date the page shows and does not check, so a
+// research result — on time, late or failed — in an older saved file moves
+// nothing here.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
@@ -58,8 +63,8 @@ describe('a specialization completed after the four semesters (P3-cse-4a-2, opti
     assert.equal(q.status, 'needs_dgs_review');
     assert.equal(q.completedLate, true);
     assert.equal(q.deadline?.label, 'Completed after the deadline — waiting for the DGS');
-    assert.match(q.detail, /^3 of 3 parts done — 1 after the deadline, waiting for the DGS\./);
-    assert.match(q.detail, /Completed after the deadline: specialization \(§4\.4\.2\) in Fall 2026 — the DGS confirms the extension; then ask the Grad Admin to record the qualifier’s completion \(§4\.4\)/);
+    assert.match(q.detail, /^2 of 2 parts done — 1 after the deadline, waiting for the DGS\./);
+    assert.match(q.detail, /Completed after the deadline: specialization \(§4\.4\.2\) in Fall 2026 — the DGS confirms the extension; then ask the Grad Admin to record the completed course components \(§4\.4\)/);
     assert.doesNotMatch(q.detail, /Remember to (?:file|ask)|Overdue/);
     assert.match(report.milestoneDeadlines?.qualifierFormFiled?.basis ?? '', /^No deadline of its own — every part is done, some after the deadline; once the DGS confirms the extension, ask the Grad Admin to record the completion \(§4\.4\)$/);
     const dgs = actionItems(report).dgs;
@@ -126,11 +131,12 @@ describe('a core area completed after the four semesters', () => {
     assert.ok(dgs.includes('Confirm that you extended my qualifier deadline — I completed the Algorithms core-knowledge course in Fall 2026 after it (§4.4).'), JSON.stringify(dgs));
     assert.ok(!dgs.some((d) => /named in the review request/.test(d)), JSON.stringify(dgs));
   });
-  it('the OCE gate counts it as done coursework (§4.5): the lateness is the qualifier’s question', () => {
+  it('the exam’s line counts it as done coursework (§4.5): the lateness is the qualifier’s question', () => {
     const { find } = rowsOf(lateAlgorithms(), '2027-01-20');
-    const admission = find('phd.candidacyAdmission');
-    assert.doesNotMatch(admission.detail, /^Not started/);
-    assert.equal(find('phd.candidacy').status, 'in_progress');
+    const oce = find('phd.candidacy');
+    assert.equal(oce.courseworkReady, true);
+    assert.match(oce.detail, /^Coursework for the exam: Regular-course credits: 24 of 24 complete \(transferred regular-course credits count\); Core knowledge: done; Specialization courses: done\./);
+    assert.doesNotMatch(oce.detail, /still needed|after the four semesters|Completed after the deadline/);
   });
   it('a core course from before the Ph.D. is on time', () => {
     const s = lateAlgorithms();
@@ -140,18 +146,27 @@ describe('a core area completed after the four semesters', () => {
   });
 });
 
-describe('a late research pass after the four semesters (the umbrella follows the component)', () => {
-  it('the qualifier waits for the DGS instead of reading Overdue', () => {
+describe('a research result in an older file moves nothing (DGS 2026-12-19: the research component is a date only)', () => {
+  it('a research pass dated after the four semesters: the qualifier is Met on its course components, and nothing is asked of the DGS', () => {
     const s = record(ndCourse('CSE 60868', { term: spring(2026) }));
-    s.milestones = { ...s.milestones, researchQualifierPassed: '2026-09-01' };
-    const { report, find } = rowsOf(s, '2027-01-20');
-    assert.equal(find('phd.qualifier.research').status, 'needs_dgs_review');
+    const dated = structuredClone(s);
+    dated.milestones = { ...dated.milestones, researchQualifierPassed: '2026-09-01' };
+    const { report, find } = rowsOf(dated, '2027-01-20');
+    const research = find('phd.qualifier.research');
+    assert.equal(research.deadlineOnly, true);
+    assert.equal(research.dueLine?.label, 'Was due by mid-Spring 2026 — 18 months after you entered the program (approximate)');
     const q = find('phd.qualifier');
-    assert.equal(q.status, 'needs_dgs_review');
-    assert.match(q.detail, /Completed after the deadline: the research component \(§4\.4\.3\) — the DGS confirms the extension/);
+    assert.equal(q.status, 'met');
+    assert.equal(q.completedLate, undefined);
+    assert.equal(q.deadline?.label, 'Complete');
+    assert.match(q.detail, /^2 of 2 parts done\. /);
+    assert.doesNotMatch(q.detail, /Completed after the deadline/);
     const dgs = actionItems(report).dgs;
-    assert.ok(dgs.some((d) => d.startsWith('Confirm the late research-component result')), JSON.stringify(dgs));
-    assert.ok(!dgs.some((d) => d.startsWith('Confirm that you extended my qualifier deadline')), JSON.stringify(dgs));
+    assert.ok(!dgs.some((d) => /research-component|extended my qualifier deadline/.test(d)), JSON.stringify(dgs));
+    // …and the record reads the same with no research date at all, or a fail.
+    for (const milestones of [{ ...s.milestones, researchQualifierPassed: undefined }, { ...s.milestones, researchQualifierPassed: undefined, researchQualifierFailed: '2026-03-01' }]) {
+      assert.deepEqual(audit({ ...structuredClone(s), milestones }, rules, '2027-01-20').requirements, report.requirements);
+    }
   });
 });
 

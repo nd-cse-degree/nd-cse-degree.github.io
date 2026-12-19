@@ -1,6 +1,6 @@
 {
   "name": "gpa-floor",
-  "description": "Cumulative GPA below 3.0: the §2.2 floor is unmet and the defense rows carry the 'may not defend' gate note. Since 2026-10-03 (P1-gpa-8) the coursework comes before the EXAM (§4.5), the 3.0 before ADMISSION to candidacy (§2.2) — and since 2026-10-04 (DGS: “OCE and doctoral candidacy are two different things”) the 3.0 is on the admission row, not the OCE row. Since 2026-10-04 (DGS: the OCE can be scheduled at the earliest in the semester the qualifier is expected to be complete) the OCE and admission read Not started here.",
+  "description": "Cumulative GPA below 3.0: the §2.2 floor is unmet and the defense rows carry the 'may not defend' gate note. Since 2026-10-03 (P1-gpa-8) the coursework comes before the EXAM (§4.5), the 3.0 before ADMISSION to candidacy (§2.2) — and since 2026-10-04 (DGS: “OCE and doctoral candidacy are two different things”) the 3.0 is on the admission row, not the OCE row. Since 2026-10-04 (DGS: the OCE can be scheduled at the earliest in the semester the qualifier is expected to be complete) the OCE and admission read Not started here. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam and admission to candidacy. The rows for the dissertation defense are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2027-01-10",
   "rules": {
     "base": "default"
@@ -37,26 +37,13 @@
         "below the 3.0"
       ]
     },
-    "phd.dissertation.defense": {
-      "status": "unmet",
-      "detailIncludes": [
-        "may not defend"
-      ]
-    },
     "phd.candidacy": {
-      "status": "unmet",
-      "detailIncludes": [
-        "Not started"
-      ],
-      "detailExcludes": [
-        "GPA"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2030 — your semester 8 (approximate)"
     },
     "phd.candidacyAdmission": {
-      "status": "unmet",
-      "detailIncludes": [
-        "Not started"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2030 — your semester 8 (approximate)"
     }
   }
 }

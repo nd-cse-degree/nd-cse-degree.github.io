@@ -1,6 +1,6 @@
 {
   "name": "phd-residency-semester-not-begun",
-  "description": "Red-team RT-002: a Fall 2025 entrant in the third semester (today 2026-12-10) with next semester's research registration (Spring 2027, 9 credits In progress) already on the record and the OCE passed. CSE §4.3's full-time status for four consecutive semesters is a status held, so Spring 2027 counts once it begins: residency In progress, 3 of 4, the semester named as not begun; admission to candidacy reads 3 so far, no 'apply now' (DECISIONS 2026-12-10).",
+  "description": "Red-team RT-002: a Fall 2025 entrant in the third semester (today 2026-12-10) with next semester's research registration (Spring 2027, 9 credits In progress) already on the record and the OCE passed. CSE §4.3's full-time status for four consecutive semesters is a status held, so Spring 2027 counts once it begins: residency In progress, 3 of 4, the semester named as not begun; admission to candidacy reads 3 so far, no 'apply now' (DECISIONS 2026-12-10). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of admission to candidacy. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-12-10",
   "rules": {
     "base": "default"
@@ -165,13 +165,8 @@
       ]
     },
     "phd.candidacyAdmission": {
-      "status": "in_progress",
-      "detailIncludes": [
-        "4 consecutive full-time semesters: 3 so far (Fall 2025–Fall 2026)"
-      ],
-      "detailExcludes": [
-        "Every condition is met"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2029 — your semester 8 (approximate)"
     }
   }
 }

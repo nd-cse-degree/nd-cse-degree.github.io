@@ -274,10 +274,10 @@ export const DISPLAY_PARAMETER_KEYS = [
   // the sync's log, like any key the app does not read (red-team RT-243).
 ] as const;
 
-/** Keys the sheet once carried and the app no longer reads. All five rows were
- * deleted from the live Parameters tab on 2026-10-04 (DGS: "remove any rows
- * that are not needed any more"); a sheet that carries one again is told why,
- * rather than "unknown key". Two are Graduate School numbers that now live in
+/** Keys the sheet once carried and the app no longer reads. The first five rows
+ * were deleted from the live Parameters tab on 2026-10-04 (DGS: "remove any
+ * rows that are not needed any more"); a sheet that carries one again is told
+ * why, rather than "unknown key". Two are Graduate School numbers that now live in
  * the code beside their source (DGS 2026-10-04: the sheet "only governs the
  * data/parameters that can be controlled/adjusted at the department level";
  * README § A5b). Three had been PARKED — kept in the sheet, read by nothing:
@@ -293,10 +293,17 @@ export const DISPLAY_PARAMETER_KEYS = [
 export const RETIRED_PARAMETER_KEYS: Readonly<Record<string, string>> = {
   quarter_credit_factor: 'the quarter factor (0.66) is the Graduate School’s — the DGS Handbook’s §3.14 pro-rata table — and has lived in the code since 2026-10-04 (README § A5b)',
   trimester_credit_factor: 'the trimester factor (0.88) is the Graduate School’s — the DGS Handbook’s §3.14 pro-rata table — and has lived in the code since 2026-10-04 (README § A5b)',
-  ms_thesis_readers_min: 'no reader count is checked; the thesis row checks the defense (DGS 2026-10-04)',
+  ms_thesis_readers_min: 'no reader count is checked (DGS 2026-10-04)',
   candidacy_committee_additional_members_min: 'the candidacy committee is not counted (DGS 2026-10-04: “The app doesn’t need to count the number of committee members”)',
   phd_senior_grad_credits_max: 'the Graduate School’s answer made a 4+1’s pre-bachelor’s 60000-level coursework count in full, not as transfer credit, so there is no allowance to size (data/README.md, Tab Parameters)',
   ms_bs_double_count_credits_max: 'the six credits shared with a bachelor’s degree are the Graduate School’s — Academic Code §4.6 — and have lived in the code since 2026-10-07 (README § A5b)',
+  // §4.4.3: "If the student fails the research qualifier, the DGS will form a
+  // committee composed of three faculty members. … forming a final judgement
+  // on the case within 6 months." A Parameters row from 2026-12-11 (red-team
+  // RT-250) until 2026-12-19, when the research component became a date the
+  // page shows and does not check: no pass or fail is entered any more, so
+  // nothing reads the committee's window.
+  research_qualifier_remediation_months: 'the research component of the qualifier is a date the page shows and does not check, so no pass or fail is entered and the committee’s window after a fail is not read (DGS 2026-12-19)',
 };
 
 /** Parameter keys the app reads. Anything else in the sheet is ignored with a
@@ -341,14 +348,9 @@ export const KNOWN_PARAMETER_KEYS = [
   'category_distinct_groups_required',
   'category_min_grade',
   'research_qualifier_deadline_months',
-  // §4.4.3: "If the student fails the research qualifier, the DGS will form a
-  // committee composed of three faculty members. … This committee will be
-  // responsible for determining whether a remediation plan is viable,
-  // executing such a plan, and forming a final judgement on the case within 6
-  // months." The committee's window after a fail; a pass recorded within it is
-  // on time. A department number, so a Parameters row (red-team RT-250; DGS
-  // 2026-12-11, Q21 option 2) — read only once a fail is recorded.
-  'research_qualifier_remediation_months',
+  // (`research_qualifier_remediation_months`, §4.4.3's six months after a
+  // failed research component, was read here from 2026-12-11 to 2026-12-19 —
+  // RETIRED_PARAMETER_KEYS: the research component is a date line now.)
   'candidacy_deadline_semester',
   'gpa_min',
   // The subject codes that mean "a CSE course" on ANOTHER university's

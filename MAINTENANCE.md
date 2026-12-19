@@ -60,10 +60,12 @@ one — red-team RT-242.)
 
 ## Sheet items (all clear as of 2026-09-03)
 
-Since 2026-12-11 the Parameters tab also needs `research_qualifier_remediation_months` (`6`, §4.4.3: the
-DGS's committee's window after a failed research component — red-team RT-250, the DGS's pick). It is an
-engine key: without it, the research row of a student with a recorded fail reads "cannot evaluate", and
-the diagnostics box names the key. The row goes into the sheet before the app that reads it is deployed.
+The Parameters row `research_qualifier_remediation_months` (`6`, §4.4.3: the DGS's committee's window
+after a failed research component — red-team RT-250) was an engine key from 2026-12-11 to 2026-12-19.
+It is retired: since 2026-12-19 (DGS) the page checks the course-relevant requirements only, the
+research component is a date it shows and does not check, and nothing reads the window. **Delete the
+row from the sheet** when convenient — the page ignores it either way, and until then the sheet sync's
+log carries one warning that says so (students never see it).
 
 The one-time setup is done: the seven Parameters rows the engine needs are in the sheet, and the
 three mistyped `Courses` rows (`CSE 98900`, `CSE 68900`, `CSE 87701`) are fixed. `CSE 44901` was
@@ -438,7 +440,11 @@ last edit (see "Sync" below).
   name, and a file saved before the rewrite names one no clone has since: reproduce says so and
   lists the rewritten commits of that date as candidates (red-team RT-245). The second rewrite, of
   2026-12-19, renamed ten commits of 2026-12-17 to 2026-12-19; a file saved in those days is answered
-  the same way.
+  the same way. A file saved before the page stopped checking the steps after the coursework
+  (2026-12-19) holds verdicts for rows that are date lines now, or gone: reproduce lists those
+  apart — "N row(s) the page no longer checks", what the page showed then and what it shows now —
+  and exits 1 only when a row the page still checks reads differently (`differenceLines`,
+  `scripts/dev/reproduce-version.mts`).
 - **Browsers** (cross-browser review, 2026-10-10). The pages are built for Vite's default floor —
   no `build.target` in `vite.config.ts`, so Safari 14, Chrome 87, Firefox 78 — and verified in
   Chrome, Safari's engine (WebKit) and Firefox; Edge, Opera, Brave and Samsung Internet are

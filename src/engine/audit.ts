@@ -11,36 +11,37 @@ import { decisionWording, decisionWordingDeep } from './decider.ts';
 import { beforeProgramStart } from './early-start.ts';
 import { normalizeEntryTerm, termIndex, termLabel, compareTerm, termOfDate, semesterSeq, startOfTerm } from './term.ts';
 import type { AuditReport, CourseEntry, GlossaryNumbers, Grade, RequirementResult, Student, Term, TermGpa } from './types.ts';
-import { awaitsGraduateSchool, beforeForfeiture, countWord, datedBeforeForfeiture, isCovidCohort, priorRulesQualifierHeld, type Ctx } from './requirements/context.ts';
+import { awaitsGraduateSchool, countWord, isCovidCohort, priorRulesQualifierHeld, type Ctx } from './requirements/context.ts';
 import { uncoveredRegistrationGaps } from './registration-gaps.ts';
 import { fullTimeTermRecords, graduateLevelFlag, sameTermDuplicate } from './requirements/residency.ts';
 import { transferCourseChecks } from '../data/course-checks.ts';
 import { courseName, hasNoCourseId, isNotreDameInstitution } from '../data/external.ts';
 import { coreTitleMatchesArea } from './core-title.ts';
 import { advisorReviewFlag, advisorRow, approvalsRow, coAdvisorReviewFlag, goodStandingRow, gpaRow, gpaText, noGpaYet } from './requirements/shared.ts';
-import { mscseRows, msTimeLimitRow, summerOnlyReviewFlag, thesisReadersReviewFlag } from './requirements/mscse.ts';
-import { extensionReviewFlag } from './requirements/context.ts';
-import { ADMISSION_DEADLINE_SEMESTER, alongTheWayWanted, eighthSemester, phdRows, phdTimeLimitRow, qualifierClockStart, qualifierPriorRulesEligible, readmissionGapCounted, specializationRetakesInProgress } from './requirements/phd.ts';
+import { mscseRows, msTimeLimitLine } from './requirements/mscse.ts';
+import { alongTheWayWanted, phdRows, phdTimeLimitLine, qualifierClockStart, qualifierPriorRulesEligible, specializationRetakesInProgress } from './requirements/phd.ts';
 import { msMilestoneDeadlines, phdMilestoneDeadlines } from './requirements/milestone-deadlines.ts';
 import { exactCredits, formatCredits } from './credits.ts';
-import { GRADE_POINTS, isAudit, isInProgress, isPassed, meetsGradeFloor, passesCreditFloor } from './grades.ts';
+import { GRADE_POINTS, isInProgress, isPassed, meetsGradeFloor, passesCreditFloor } from './grades.ts';
 
 /** Requirement id ↔ plan-inventory mapping (docs/DECISIONS.md, plan §1):
  *   shared.gpa=S1  shared.advisor=S2  shared.approvals=advisory
  *   ms.credits.total=M1  ms.credits.regular=M2  ms.credits.project=M3
  *   ms.cap.fourk=M4  ms.cap.noncse=M5  ms.residency=M6  ms.timeLimit=M7
- *   ms.thesis.topic=M8a (unscored, Academic Code §6.1.7 — 2026-10-04)
- *   ms.thesis.defense=M8  ms.project.report=M9
+ *   (M8a, M8, M9 — ms.thesis.topic, ms.thesis.defense, ms.thesis.submitted,
+ *   ms.project.report — removed 2026-12-19: the time-limit line names them)
  *   phd.credits.total=P1  phd.credits.regular=P2  phd.seminar=P3
  *   phd.cap.noncse=P4  phd.cap.fourk=P5  phd.credits.nd=P6  phd.transfer=P7
  *   phd.residency=P8  phd.timeLimit=P9  phd.qualifier=P10
  *   phd.qualifier.core.{os,algorithms,architecture}=P10a
  *   phd.qualifier.categories=P10b  phd.qualifier.research=P10c
  *   phd.candidacy=P11 (the OCE)  phd.candidacyAdmission=P11a (admission to
- *   candidacy, Academic Code §6.2.9 — DGS 2026-10-04)  (P12, the readers'
- *   approval phd.dissertation.approval, removed 2026-10-04 — the defense row
- *   stands for it)
- *   phd.dissertation.defense=P13  phd.msAlongTheWay=P14 */
+ *   candidacy, Academic Code §6.2.9 — DGS 2026-10-04)  phd.msAlongTheWay=P14
+ *   (P12 and P13 — phd.dissertation.approval, removed 2026-10-04, and
+ *   phd.dissertation.defense / .submitted — and phd.rcr, removed 2026-12-19.)
+ * Since 2026-12-19 (DGS) phd.qualifier.research, phd.candidacy,
+ * phd.candidacyAdmission, phd.timeLimit and ms.timeLimit are DATE LINES: a
+ * date shown and not checked (`deadlineOnly`, context.ts dateLine). */
 export const REQUIREMENT_IDS = [
   'shared.gpa',
   'shared.advisor',
@@ -57,10 +58,6 @@ export const REQUIREMENT_IDS = [
   'ms.transfer',
   'ms.residency',
   'ms.timeLimit',
-  'ms.thesis.topic',
-  'ms.thesis.defense',
-  'ms.thesis.submitted',
-  'ms.project.report',
   'phd.credits.total',
   'phd.credits.regular',
   'phd.credits.nd',
@@ -78,11 +75,8 @@ export const REQUIREMENT_IDS = [
   'phd.qualifier.core.architecture',
   'phd.qualifier.categories',
   'phd.qualifier.research',
-  'phd.rcr',
   'phd.candidacy',
   'phd.candidacyAdmission',
-  'phd.dissertation.defense',
-  'phd.dissertation.submitted',
   'phd.msAlongTheWay',
 ] as const;
 
@@ -295,40 +289,6 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
     params,
     ...(withoutWaitingTransfer !== undefined ? { withoutWaitingTransfer } : {}),
   };
-  // The record as it stood at a dated OCE (policy review round 3, P3-cse-4b-1;
-  // DGS 2026-10-06: "Decision 1: The exam's semester"). CSE §4.5: "All
-  // coursework for the Ph.D. must be completed (or in progress the same
-  // semester) before the candidacy exam can be taken." Courses after the
-  // exam's semester are left out, and the exam semester's own courses read as
-  // in progress whatever their final grade — they were in progress when the
-  // exam was taken, so a later W or F does not flag a legitimate exam, and a
-  // course registered later does not hide a short one. The same
-  // classification and allocation run on it ("today" being the exam date).
-  const oceDate = student.program === 'phd' ? student.milestones.candidacyPassed : undefined;
-  if (oceDate !== undefined) {
-    const examTerm = termOfDate(oceDate);
-    // Whether a readmission came after five years or more away is a fact of
-    // the whole record, decided once (red-team RT-253): Academic Code §5.5,
-    // "Credit for any course or examination will be forfeited if the student
-    // interrupts his or her program of study for five years or more", the gap
-    // running from the end of the last Notre Dame term before the readmission
-    // (DECISIONS 2026-10-05). The copy cut at the exam would put that term at
-    // the exam's own semester and read a short gap as a long one; a shorter
-    // gap holds nothing (DECISIONS 2026-11-03), so the copy carries the
-    // readmission only when the whole record's gap is long.
-    const { readmittedTerm, ...withoutReadmission } = student;
-    const asOfExam: Student = {
-      ...(readmittedTerm !== undefined && ctx.forfeitBefore !== undefined ? student : withoutReadmission),
-      courses: student.courses
-        .filter((c) => compareTerm(c.term, examTerm) <= 0)
-        .map((c) => (compareTerm(c.term, examTerm) === 0 && !isAudit(c.grade) ? { ...c, grade: 'IP' as Grade } : c)),
-    };
-    const atExam = classify(asOfExam, rules, oceDate).classified;
-    const atExamAlloc = allocate(atExam, [...baseCapSpecs, ...registrationCaps(overMaxTerms(atExam, asOfExam, entry))], allocOptions);
-    // (Without the main allocation's counterfactual: it belongs to that allocation.)
-    const { withoutWaitingTransfer: _notAtExam, ...base } = ctx;
-    ctx.atOce = { ...base, student: asOfExam, today: oceDate, alloc: atExamAlloc, classified: atExam };
-  }
   const reviewFlags: string[] = [];
   // The examinations from before an interruption of five years or more, for the page's Approvals tick (below).
   let examsBeforeInterruption: string[] = [];
@@ -393,13 +353,6 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
   // written request and approval.
   const coAdvisorFlag = coAdvisorReviewFlag(ctx);
   if (coAdvisorFlag) reviewFlags.push(decisionWording(student.program, coAdvisorFlag));
-  // MSCSE thesis readers who are not both tenured or tenure-track CSE faculty,
-  // or one of them the advisor, or the student is not sure (CSE §3.4; DGS
-  // Handbook §10.3.8 — policy review 2026-10-04, P2-dh-10-19): the DGS's prior
-  // approval. The request goes to the ADGS, so it says ADGS.
-  const readersFlag = thesisReadersReviewFlag(ctx);
-  if (readersFlag) reviewFlags.push(decisionWording(student.program, readersFlag));
-
   if (normalized) {
     // Admissions are in fall and spring only (DGS 2026-10-03); a student who
     // starts in the summer is an early-start student whose official
@@ -513,13 +466,13 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
     // says only what still waits: the courses, the examinations, or that the
     // DGS has ruled, as ticked.
     const long = ctx.forfeitBefore !== undefined;
-    const m = student.milestones;
     // A shorter readmission holds no course (DGS 2026-11-03).
     const coursesHeld = long && classified.some((c) => !c.superseded && c.interrupted === true);
-    const examsHeld =
-      long &&
-      ((student.program === 'phd' && student.attestations.qualifierPassedUnderPriorRules === true && priorRulesQualifierHeld(ctx)) ||
-        [m.researchQualifierPassed, m.candidacyPassed, m.thesisDefensePassed, m.projectReportAccepted].some((d) => beforeForfeiture(ctx, d)));
+    // The one examination the page still tracks (DGS 2026-12-19): the
+    // qualifier passed under the earlier requirements. The research
+    // component, the Oral Candidacy Exam and the MSCSE's defense and project
+    // report are not checked any more, so their dates are not read here.
+    const examsHeld = long && student.program === 'phd' && student.attestations.qualifierPassedUnderPriorRules === true && priorRulesQualifierHeld(ctx);
     const ruled = classified.some((c) => !c.superseded && c.dgsHoldTicked === true) || (long && student.attestations.examsBeforeInterruptionStand === true);
     const longClause =
       coursesHeld && examsHeld
@@ -580,52 +533,18 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
         ),
       );
     }
-    // The candidacy deadline keeps the gap (policy review round 3,
-    // P3-ac-6.2-app-1; DGS 2026-10-06: "The clock counts by calendar semesters
-    // regardless of the gap. However, exceptions can be approved by the
-    // graduate school when requested by the DGS."). While the Oral Candidacy
-    // Exam or admission to candidacy is still to come, the DGS is asked whether
-    // to request the Graduate School's exception; the rows name the deadline.
-    // Only the deadlines the time away precedes (red-team RT-254, 2026-12-10).
-    const oceSem = ctx.params.number('candidacy_deadline_semester');
-    const oceGap = !m.candidacyPassed && oceSem !== undefined ? readmissionGapCounted(ctx, oceSem) : undefined;
-    const admissionGap = !m.candidacyAdmitted ? readmissionGapCounted(ctx, ADMISSION_DEADLINE_SEMESTER) : undefined;
-    const gap = oceGap ?? admissionGap;
-    if (gap !== undefined) {
-      const open = [
-        ...(oceGap !== undefined ? [{ what: 'the Oral Candidacy Exam', term: eighthSemester(ctx, oceSem!).term }] : []),
-        ...(admissionGap !== undefined ? [{ what: 'admission to candidacy', term: eighthSemester(ctx, ADMISSION_DEADLINE_SEMESTER).term }] : []),
-      ];
-      const same = open.length === 2 && compareTerm(open[0]!.term, open[1]!.term) === 0;
-      const deadlines = same
-        ? `my deadline for the Oral Candidacy Exam and admission to candidacy, the end of ${termLabel(open[0]!.term)}, counts`
-        : `my ${open.length === 1 ? 'deadline' : 'deadlines'}, ${open.map((o) => `the end of ${termLabel(o.term)} for ${o.what}`).join(' and ')}, ${open.length === 1 ? 'counts' : 'count'}`;
-      if (open.length > 0) {
-        reviewFlags.push(
-          decisionWording(
-            student.program,
-            `Candidacy deadline after my readmission: ${deadlines} the semesters I was away before my readmission in ${termLabel(gap)} (Academic Code §6.2.8; DGS Handbook §3.22.3; DGS 2026-10-06). Please decide whether to ask the Graduate School for an exception.`,
-          ),
-        );
-      }
-    }
     // The examinations from before an interruption of five years or more
     // (Academic Code §5.5: "Credit for any course or examination will be
     // forfeited …"; P3-ac-5a-3, DGS 2026-10-05) — each row waits for the DGS,
     // and the request names them.
     if (ctx.forfeitBefore !== undefined) {
-      const m = student.milestones;
       // Every examination from before the interruption, whatever the DGS
       // ruled — the page offers the Approvals tick from this list (policy
       // review round 5; DGS 2026-10-14: it was offered for any date, the
       // advisor's included) — and those still held: none once the tick is on.
-      examsBeforeInterruption = [
-        ...(student.program === 'phd' && student.attestations.qualifierPassedUnderPriorRules === true ? ['the qualifying examination I passed under the earlier requirements'] : []),
-        ...(datedBeforeForfeiture(ctx, m.researchQualifierPassed) ? [`the research qualifier (passed ${m.researchQualifierPassed})`] : []),
-        ...(datedBeforeForfeiture(ctx, m.candidacyPassed) ? [`the Oral Candidacy Exam (passed ${m.candidacyPassed})`] : []),
-        ...(datedBeforeForfeiture(ctx, m.thesisDefensePassed) ? [`the thesis defense (passed ${m.thesisDefensePassed})`] : []),
-        ...(datedBeforeForfeiture(ctx, m.projectReportAccepted) ? [`the project report (accepted ${m.projectReportAccepted})`] : []),
-      ];
+      // Since 2026-12-19 the qualifier passed under the earlier requirements
+      // is the only one: the other examinations are not checked any more.
+      examsBeforeInterruption = student.program === 'phd' && student.attestations.qualifierPassedUnderPriorRules === true ? ['the qualifying examination I passed under the earlier requirements'] : [];
       const exams = student.attestations.examsBeforeInterruptionStand === true ? [] : examsBeforeInterruption;
       if (exams.length > 0) {
         const list = exams.length === 1 ? exams[0]! : `${exams.slice(0, -1).join(', ')} and ${exams[exams.length - 1]!}`;
@@ -841,58 +760,10 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
   if (standing) rows.push(standing);
   rows.push(...(student.program === 'mscse' ? mscseRows(ctx) : phdRows(ctx)));
 
-  // The time-limit row is "met" only when everything else already is — and it
-  // must be able to tell "not finished" from "cannot be judged yet" (red-team
-  // 2026-09-13): a blank rules-sheet cell elsewhere used to make a student who
-  // had finished everything read "Overdue — the 8-year limit passed".
-  // The qualifier's five parts and the allowances are shown but not counted
-  // (DGS 2026-09-27): the headline used to count the qualifier six times and
-  // grow by one when an allowance was first drawn on.
-  const isScored = (r: RequirementResult) => !r.informational && !r.unscored && !r.allowance && r.status !== 'not_applicable';
-  // The OCE and the ethics training are shown inside the admission card since
-  // 2026-10-04 and leave the headline, but they are still requirements: the
-  // eight-year row reads them too, so it cannot say "complete" while either
-  // date is blank (policy review round 3, P3-ac-6.2-app-4; the invariant of
-  // P2-dh-6-9-1, 2026-10-04).
-  // Good standing is a condition of conferral with its own card (Academic
-  // Code §5.7.1; scored so the headline never reads all-satisfied on
-  // probation, DGS 2026-10-04), not a requirement to complete inside the
-  // limit: the time-limit rows leave it out (red-team RT-255, 2026-12-10) — a
-  // finished record on probation read In progress, and past the limit Overdue.
-  const otherRows = rows.filter((r) => r.id !== 'shared.goodStanding' && (isScored(r) || (r.mergedInto !== undefined && r.status !== 'not_applicable')));
-  // A requirement completed AFTER the limit reads "Eligibility at risk" rather
-  // than met (policy review 2026-10-03) — for the time-limit row it is still
-  // complete, so that row can say the same thing instead of "Overdue".
-  // So is a milestone done late against its OWN deadline only (a late OCE or
-  // admission to candidacy, 2026-10-04): the §4.3 question is whether
-  // everything was done within the limit.
-  const completeOrLate = (r: RequirementResult) => r.status === 'met' || (r.status === 'needs_dgs_review' && (r.statusLabel === 'Eligibility at risk' || r.completedLate === true));
-  const others = {
-    allMet: otherRows.every(completeOrLate),
-    // Past the limit, a blank holds the row at Cannot evaluate only when the
-    // blanks are all that stand between the record and complete (DGS
-    // 2026-11-03, the round-5 question “emails-2”: “Read Overdue whenever
-    // another requirement is unmet or in progress”): beside a row plainly
-    // unmet, in progress or waiting for the DGS the limit was missed whatever
-    // the blank turns out to be.
-    onlyBlanksLeft: otherRows.some((r) => r.status === 'cannot_evaluate') && otherRows.every((r) => completeOrLate(r) || r.status === 'cannot_evaluate'),
-    // The master's candidacy application is uncounted (2026-10-04), so the
-    // MSCSE card must not say "all requirements are complete" while it is
-    // open (policy review round 3, P3-dh-3.21-3.24-1). The MSCSE's own card
-    // only: on a Ph.D. record the open application is the optional MSCSE
-    // along the way's, not a requirement of the Ph.D. the card is about.
-    mastersApplicationOpen: student.program === 'mscse' && rows.some((r) => r.id === 'shared.msCandidacy' && r.status === 'unmet'),
-  };
-  rows.push(student.program === 'mscse' ? msTimeLimitRow(ctx, others) : phdTimeLimitRow(ctx, others));
-  // A summer-session-only record past the five years and inside the seven
-  // (Academic Code §6.1.4 — policy review 2026-10-04, P2-dh-3.21-3.24-3): the
-  // review request asks the DGS whether the seven years apply.
-  const summerFlag = summerOnlyReviewFlag(ctx, others);
-  if (summerFlag) reviewFlags.push(decisionWording(student.program, summerFlag));
-  // A Graduate School extension longer than it grants (DGS Handbook §3.19 —
-  // policy review 2026-10-04, P2-ac-6.2-app-7): the DGS confirms it.
-  const extensionFlag = extensionReviewFlag(ctx);
-  if (extensionFlag) reviewFlags.push(extensionFlag);
+  // The degree's time limit, last: a date line since 2026-12-19 (DGS) — the
+  // date only, read against nothing. Until then it was "met" once every other
+  // row was, which is why it was built here, after them.
+  rows.push(student.program === 'mscse' ? msTimeLimitLine(ctx) : phdTimeLimitLine(ctx));
   // A leave beside an unfinished Ph.D. residency run (policy review
   // 2026-10-04, P2-ac-5a-3; DGS: "Apply the suggested handling"): the run
   // restarts after a leave — the reading recorded 2026-08-31 — but the
@@ -905,9 +776,18 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
     );
   }
   rows.push(approvalsRow(ctx));
+  // The dates the page shows and does not check come last, after everything
+  // it checks (DGS 2026-12-19: "one short group of date lines at the end of
+  // the results"). A stable sort: every other row keeps its place.
+  rows.sort((a, b) => Number(a.deadlineOnly === true) - Number(b.deadlineOnly === true));
   // The deadline beside each date in the Milestones card (DGS 2026-10-04).
   const milestoneDeadlines = student.program === 'phd' ? phdMilestoneDeadlines(ctx, rows) : msMilestoneDeadlines(ctx);
 
+  // The qualifier's parts and the allowances are shown but not counted (DGS
+  // 2026-09-27: the headline used to count the qualifier six times and grow
+  // by one when an allowance was first drawn on); a date line is
+  // `not_applicable`, so it is never counted either (DGS 2026-12-19).
+  const isScored = (r: RequirementResult) => !r.informational && !r.unscored && !r.allowance && r.status !== 'not_applicable';
   const scored = rows.filter(isScored);
   // Conditional satisfaction gets its own number (interface review R2,
   // 2026-09-18): the dashboard could not tell "satisfied, pending a signature"
@@ -1154,13 +1034,14 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
 
   // When the semester of graduation is worth asking (DGS 2026-10-05: "Let's
   // show it only when it matters"): the Ph.D. once the OCE is passed — the
-  // dissertation is what is left — and the MSCSE once its total credits are
-  // complete or in progress.
+  // dissertation is what is left (the exam's date is the one date after the
+  // coursework the page still takes, 2026-12-19) — and the MSCSE once its
+  // total credits are complete or in progress.
   const m = student.milestones;
   const msTotal = params.number('ms_total_credits_min');
   const graduationInSight =
     student.program === 'phd'
-      ? !!(m.candidacyPassed || m.candidacyAdmitted || m.defensePassed || m.dissertationSubmitted)
+      ? !!m.candidacyPassed
       : msTotal !== undefined && ctx.alloc.total.definite + ctx.alloc.total.in_progress >= msTotal;
 
   // The degree's decider, said once at the boundary (2026-09-11): for an

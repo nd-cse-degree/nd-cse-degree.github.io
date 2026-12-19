@@ -1,6 +1,6 @@
 {
   "name": "mscse-readmitted-entry-semester",
-  "description": "Red-team RT-296 (2026-12-10): an MSCSE record whose readmission term is its entry term — the page questions such a term rather than refusing it (an admitted student who did not enrol at once may record one). No time away falls inside the five-year limit, so the warning does not say it is included, nor that the student was away less than five years.",
+  "description": "Red-team RT-296 (2026-12-10): an MSCSE record whose readmission term is its entry term — the page questions such a term rather than refusing it (an admitted student who did not enrol at once may record one). No time away falls inside the five-year limit, so the warning does not say it is included, nor that the student was away less than five years. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2024-04-10",
   "rules": {
     "base": "default"
@@ -53,7 +53,8 @@
   },
   "expect": {
     "ms.timeLimit": {
-      "status": "in_progress"
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2028 — the 5-year limit (approximate)"
     }
   },
   "expectWarnings": [

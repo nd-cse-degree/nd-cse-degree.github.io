@@ -6,8 +6,11 @@
 // telling a student whose only course that semester is the retake that no
 // course was entered (Academic Code §3.7; DGS Handbook §3.23.1). The
 // full-time record already counted it (policy review 2026-10-03, Item 20).
-// Now all three ask residency.ts's one question: only a same-term duplicate
-// is dropped.
+// Now all ask residency.ts's one question: only a same-term duplicate is
+// dropped. (The candidacy card's "Registered this semester" line went on
+// 2026-12-19 with the admission's checking — admission to candidacy is a date
+// the page shows and does not check — so the semester-of-graduation check
+// and the full-time record are the two that remain.)
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
@@ -72,25 +75,5 @@ describe('the semester of graduation counts a retake (Academic Code §3.7)', () 
   it('a withdrawn retake is still not a registration for graduation', () => {
     const withdrawn = mscse([...earlier, ndCourse('CSE 60111', { term: fall(2025), grade: 'C' }), ndCourse('CSE 60111', { term: fall(2026), grade: 'W' })]);
     assert.equal(audit(withdrawn, rules, TODAY).graduation?.registered, false);
-  });
-});
-
-describe('the candidacy card’s "Registered this semester" counts a retake', () => {
-  it('a retake of a C as the only course this semester: its credits are entered', () => {
-    // A Fall 2026 entrant with the 24 regular credits over four semesters, a C
-    // in CSE 60111 among them, retaking it in Fall 2028 as the only course.
-    const REGULAR = ['CSE 60641', 'CSE 60111', 'CSE 60321', 'CSE 60427', 'CSE 60535', 'CSE 60762', 'CSE 60770', 'CSE 60876'];
-    const terms = [fall(2026), spring(2027), fall(2027), spring(2028)];
-    const s = phdStudent({
-      gpa: 3.4,
-      courses: [
-        ...REGULAR.map((id, i) => ndCourse(id, { term: terms[Math.floor(i / 2)]!, grade: id === 'CSE 60111' ? 'C' : 'A' })),
-        ndCourse('CSE 60111', { term: fall(2028), grade: 'IP' }),
-      ],
-      fullTimeTermOverrides: terms,
-      milestones: { advisorIdentified: '2026-10-01', advisorName: 'Prof. Example', advisorTtt: 'yes', rcrTrainingCompleted: '2027-09-15' },
-    });
-    const card = audit(s, rules, '2028-09-20').requirements.find((r) => r.id === 'phd.candidacyAdmission')!;
-    assert.match(card.detail, /Registered this semester \(Fall 2028\): 3 credits entered/);
   });
 });

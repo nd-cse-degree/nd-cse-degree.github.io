@@ -279,16 +279,34 @@ describe('a saved file cannot carry a milestone date the form could not hold (20
     const s = validateStudent(
       {
         ...studentWith(3.4),
-        milestones: { advisorName: 'Prof. Example', candidacyPassed: '2028-04-01', candidacyAdmitted: '', defensePassed: '2028-13-45', dissertationSubmitted: '05/01/2028', rcrTrainingCompleted: null },
+        milestones: { advisorName: 'Prof. Example', advisorIdentified: '2028-04-01', msCandidacyApplied: '', candidacyPassed: '2028-13-45', qualifierFormFiled: '05/01/2028', rcrTrainingCompleted: null },
       },
       refusals,
     );
-    assert.deepEqual(s.milestones, { advisorName: 'Prof. Example', candidacyPassed: '2028-04-01' });
+    assert.deepEqual(s.milestones, { advisorName: 'Prof. Example', advisorIdentified: '2028-04-01' });
     assert.deepEqual(
       refusals.map((r) => r.key),
-      ['milestone.defensePassed', 'milestone.dissertationSubmitted'],
+      ['milestone.qualifierFormFiled', 'milestone.candidacyPassed'],
     );
-    assert.equal(refusals[0]!.message, 'Dissertation defense passed: “2028-13-45” in the file is not a date (YYYY-MM-DD), so it was not loaded — enter it again under Milestones.');
+    assert.equal(refusals[1]!.message, 'Oral Candidacy Exam (OCE) passed: “2028-13-45” in the file is not a date (YYYY-MM-DD), so it was not loaded — enter it again under Milestones.');
+  });
+
+  // 2026-12-19: the page stopped reading the dates of the steps after the
+  // coursework and has no box for them. A real one stays on the record (an
+  // older file saves back what it held); one that is no date is dropped
+  // without a word — "enter it again under Milestones" would name a box the
+  // page no longer has.
+  it('a date the page no longer reads: kept when real, dropped silently when it is no date', () => {
+    const refusals: { key: string; text: string; message: string }[] = [];
+    const s = validateStudent(
+      {
+        ...studentWith(3.4),
+        milestones: { advisorName: 'Prof. Example', candidacyAdmitted: '2028-05-02', defensePassed: '2028-13-45', dissertationSubmitted: '05/01/2028', researchQualifierPassed: '0002-03-09', thesisReadersTtt: 'perhaps', projectReportAccepted: '2027-12-01' },
+      },
+      refusals,
+    );
+    assert.deepEqual(s.milestones, { advisorName: 'Prof. Example', candidacyAdmitted: '2028-05-02', projectReportAccepted: '2027-12-01' });
+    assert.deepEqual(refusals, []);
   });
 });
 

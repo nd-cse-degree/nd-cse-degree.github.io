@@ -16,6 +16,12 @@ The non-negotiables, spelled out in `CLAUDE.md`:
   key (README § A5b lists them). Quote the handbook sentence and its § above every requirement.
 - Never guess: unknown course, missing parameter, or unapproved item ⇒ "needs DGS review" or
   "cannot evaluate", never a silent default.
+- The page checks the course-relevant requirements only (DGS 2026-12-19). The steps after the
+  coursework — the research component, the Oral Candidacy Exam, admission to candidacy, the defense
+  and dissertation, the MSCSE's thesis or project report, both time limits — are date lines: shown,
+  never checked, with no status, date box, Next step, review item or to-do (only the day the OCE
+  was passed is still entered, as a plain fact). Do not turn one back into a checked row without
+  asking the DGS. The advisor stays fully checked.
 - Plan before non-trivial changes and ask the DGS every policy question you cannot settle from the
   handbook; record each answer in `docs/DECISIONS.md` (date, question, decision, who).
 - Ask before changing the sheet schema (column names, allowed values, parameter keys).

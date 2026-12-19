@@ -17,7 +17,7 @@ import { plural } from './email-html.ts'; // the one plural (W9, 2026-10-22): th
  * the next things to do"): a key that was on the list and is gone is a step
  * the student finished, and next-step.ts highlights the one after it. In the
  * order the steps are listed. */
-export const STEP_KEYS = ['standing.entry', 'standing.check', 'grades.update', 'earlier-degrees', 'transfer-term', 'coursework.degrees', 'review.send', 'advisor.faculty', 'dual-plan', 'advisor.name', 'advisor.tenure', 'advisor.approved', 'thesis.topic', 'review.wait', 'transfer.send', 'qualifier.send', 'ms-candidacy', 'masters.send', 'incomplete', 'graduation', 'advisor-summary', 'simulation'] as const;
+export const STEP_KEYS = ['standing.entry', 'standing.check', 'grades.update', 'earlier-degrees', 'transfer-term', 'coursework.degrees', 'review.send', 'advisor.faculty', 'dual-plan', 'advisor.name', 'advisor.tenure', 'advisor.approved', 'review.wait', 'transfer.send', 'qualifier.send', 'ms-candidacy', 'masters.send', 'incomplete', 'graduation', 'advisor-summary', 'simulation'] as const;
 export type StepKey = (typeof STEP_KEYS)[number];
 
 export interface NextStep {
@@ -145,7 +145,11 @@ export function graduationSemesterSteps(report: AuditReport): { key: 'incomplete
     out.push({ key: 'incomplete', text: `Have the I in ${gradIncompletes.join(', ')} made final before your degree is conferred — the Graduate School confers it only with no I grades in ${termLabel(g.term)}, the semester you graduate; otherwise move your graduation semester (DGS Handbook §3.23.1).` });
   if (g !== undefined && !g.registered)
     out.push({ key: 'graduation', text: `Register for at least one credit hour in ${termLabel(g.term)}${g.term.season === 'summer' ? ' (a zero-credit course is enough in a summer session)' : ''} and complete ND Roll Call — the Graduate School confers your degree only then (Academic Code §3.7; DGS Handbook §3.23.1).` });
-  else if (allRequirementsMet(report) && gradIncompletes.length === 0)
+  // With no semester named, the general reminder is the MSCSE's only (DGS
+  // 2026-12-19): a Ph.D. record reads all-met once its coursework is — the
+  // exam and the dissertation are dates now, not checks — which is years
+  // before graduation, so its reminder waits for the semester to be entered.
+  else if (allRequirementsMet(report) && gradIncompletes.length === 0 && (g !== undefined || report.program !== 'phd'))
     out.push({ key: 'graduation', text: g !== undefined ? `Complete ND Roll Call in ${termLabel(g.term)}, the semester you graduate — you are registered for it (Academic Code §3.7).` : GRADUATION_SEMESTER_STEP });
   return out;
 }
@@ -295,8 +299,8 @@ export function nextSteps(input: NextStepsInput): NextStep[] {
   // 2. The decisions the DGS has to make — the courses, two kinds (DGS
   // 2026-09-27); since policy review round 3 (P3-cse-1-2-2, DGS 2026-10-06)
   // also an advisor whose faculty status needs the DGS's approval and the
-  // review request's other items (report.reviewFlags: a readmission, the
-  // thesis readers, an extension …). Said as one step, so "Send the review
+  // review request's other items (report.reviewFlags: a readmission, a
+  // medical leave inside the residency run …). Said as one step, so "Send the review
   // request" is never on the list twice. Courses alone keep the 2026-09-27
   // sentences.
   const reviewCount = review.unlisted + review.caseByCase;
@@ -361,14 +365,6 @@ export function nextSteps(input: NextStepsInput): NextStep[] {
   else if (advisor?.status === 'cannot_evaluate')
     steps.push({ key: 'advisor.tenure', text: `Answer under Milestones whether your ${thesis ? 'thesis ' : ''}advisor is tenured or tenure-track CSE faculty (§2.3).`, href: '#milestones', covers: ['shared.advisor'] });
   if (hasCourses && !student.attestations.advisorApprovedPlan) steps.push({ key: 'advisor.approved', text: 'Confirm your advisor approved your coursework and tick the box under Approvals.', href: '#milestones' });
-  // The MSCSE thesis topic (policy review round 3, P3-emails-4 (3); DGS
-  // 2026-10-07: option (a)) — the step the advisor email's to-do already
-  // carries (Academic Code §6.1.7: "With the approval of his or her advisor,
-  // the student proposes a thesis topic for program approval"), so a student
-  // who reads only the page does not miss it.
-  const topic = report.requirements.find((r) => r.id === 'ms.thesis.topic');
-  if (topic !== undefined && topic.status !== 'met')
-    steps.push({ key: 'thesis.topic', text: 'Propose your thesis topic, with your advisor’s approval, for the program’s approval (Academic Code §6.1.7).', href: '#milestones', covers: ['ms.thesis.topic'] });
   // 4. After the DGS answers; and what the Grad Admin can already record.
   const approvals = report.requirements.find((r) => r.id === 'shared.approvals');
   // Once the semester of graduation has begun, the steps ask what the request,
@@ -418,7 +414,7 @@ export function nextSteps(input: NextStepsInput): NextStep[] {
   // The qualifier's completion (§4.4): "When the student has completed the
   // qualifier course requirement, they must notify the CSE DGS office by
   // filing the appropriate form."
-  if (requests.qualifier) steps.push({ key: 'qualifier.send', text: 'Ask the Grad Admin to record your qualifier’s completion — its course components are complete (§4.4).', href: '#grad-admin' });
+  if (requests.qualifier) steps.push({ key: 'qualifier.send', text: 'Ask the Grad Admin to record your qualifier’s completed course components (§4.4).', href: '#grad-admin' });
   // The master's candidacy application, once its conditions are in hand
   // (Academic Code §6.1.6 — policy review 2026-10-04, P2-dh-front-1-2-2).
   const applicationOpen = report.requirements.some((r) => r.id === 'shared.msCandidacy' && r.status === 'unmet');

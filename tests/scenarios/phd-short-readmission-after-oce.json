@@ -1,6 +1,6 @@
 {
   "name": "phd-short-readmission-after-oce",
-  "description": "Red-team RT-253 (2026-12-10). Entered Fall 2013, passed the Oral Candidacy Exam 2014-11-20 with all 24 regular-course credits done, last registered Fall 2017 and readmitted Fall 2020 — under three years away, so Academic Code §5.5's forfeiture does not apply and the earlier courses count (DECISIONS 2026-11-03). The at-exam copy of the record (P3-cse-4b-1) kept the readmission and measured its gap from the exam's own semester (Fall 2014 → Fall 2020, over five years), so every course up to the exam read as forfeited: “At the exam (Fall 2014) you show 0 of 24 regular-course credits”, the OCE waiting for the DGS and the MSCSE along the way only Conditionally met. The gap is a fact of the whole record, decided once.",
+  "description": "Red-team RT-253 (2026-12-10). Entered Fall 2013, passed the Oral Candidacy Exam 2014-11-20 with all 24 regular-course credits done, last registered Fall 2017 and readmitted Fall 2020 — under three years away, so Academic Code §5.5's forfeiture does not apply and the earlier courses count (DECISIONS 2026-11-03). The at-exam copy of the record (P3-cse-4b-1) kept the readmission and measured its gap from the exam's own semester (Fall 2014 → Fall 2020, over five years), so every course up to the exam read as forfeited: “At the exam (Fall 2014) you show 0 of 24 regular-course credits”, the OCE waiting for the DGS and the MSCSE along the way only Conditionally met. The gap is a fact of the whole record, decided once. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam. Status words above for those rows are the earlier behaviour.]",
   "today": "2020-10-15",
   "rules": {
     "base": "default"
@@ -222,10 +222,8 @@
   },
   "expect": {
     "phd.candidacy": {
-      "status": "met",
-      "detailExcludes": [
-        "At the exam"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Fall 2017 — your semester 9 (the eighth, extended) (approximate)"
     },
     "phd.msAlongTheWay": {
       "status": "met",

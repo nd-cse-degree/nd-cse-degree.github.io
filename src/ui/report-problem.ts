@@ -62,13 +62,15 @@ function href(to: Contact, subject: string, lines: readonly string[]): string | 
   return `mailto:${encodeURIComponent(wellFormed(address))}?subject=${encodeURIComponent(wellFormed(subject))}&body=${encodeURIComponent(wellFormed(lines.join('\n')))}`;
 }
 
-/** The result card's link. `pill` is the card's own status word. */
+/** The result card's link. `pill` is the card's own status word — for a date
+ * the page shows and does not check (DGS 2026-12-19), the date as the card
+ * words it, said once: its verdict is that same sentence. */
 export function requirementProblemHref(r: RequirementResult, pill: string, checkedWith: string, to: Contact = DGS): string | undefined {
   return href(to, `Self-check: this looks wrong — ${r.title} (${r.citation.section})`, [
     'The degree self-check shows something that looks wrong to me.',
     '',
-    `Requirement: ${r.title} (${r.citation.section}) — ${r.id}`,
-    `The page shows: ${pill} (${verdictOf(r)})`,
+    `${r.deadlineOnly ? 'Date' : 'Requirement'}: ${r.title} (${r.citation.section}) — ${r.id}`,
+    r.deadlineOnly ? `The page shows: ${pill} — a date the page shows and does not check` : `The page shows: ${pill} (${verdictOf(r)})`,
     checkedWith,
     '',
     'What looks wrong, and what I expected instead:',

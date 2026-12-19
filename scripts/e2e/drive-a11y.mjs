@@ -312,7 +312,10 @@ async function checkOpeningNotes(s, baseUrl) {
   const KEY = 'cse-degree-audit/v1/student';
   const record = exampleRecord('phd');
   record.courses[0].credits = 44;
-  record.milestones = { ...record.milestones, defensePassed: '2029-02-31', researchQualifierPassed: '0002-03-09' };
+  // Two dates the page reads — the advisor's box is always there — and one it
+  // stopped reading on 2026-12-19 (the defense's), which has no box and is
+  // dropped without a word.
+  record.milestones = { ...record.milestones, msCandidacyApplied: '2029-02-31', advisorIdentified: '0002-03-09', defensePassed: '2029-02-31' };
   const first = record.courses[0].courseId;
   await s.open(baseUrl);
   await s.evalJs(`localStorage.clear(); localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(record))})`);
@@ -332,8 +335,8 @@ async function checkOpeningNotes(s, baseUrl) {
   const read = () =>
     s.evalJs(`JSON.stringify((() => {
       const card = document.querySelector('[data-key="openingNotes.card"]');
-      const box = document.querySelector('[data-key="milestone.researchQualifierPassed"]');
-      const error = document.getElementById('milestone-researchQualifierPassed-error');
+      const box = document.querySelector('[data-key="milestone.advisorIdentified"]');
+      const error = document.getElementById('milestone-advisorIdentified-error');
       return {
         lines: card ? [...card.querySelectorAll('li')].map((li) => li.textContent) : null,
         inMain: !!card?.closest('main'),
@@ -342,9 +345,9 @@ async function checkOpeningNotes(s, baseUrl) {
     })())`).then(JSON.parse);
   const seen = await read();
   const credits = new RegExp('^' + first.replace(/ /g, '\\s') + ': The credits for one course must be between 0 and 15 \u2014 44 was not loaded');
-  const defense = 'Dissertation defense passed: \u201c2029-02-31\u201d in the file is not a date (YYYY-MM-DD), so it was not loaded \u2014 enter it again under Milestones.';
-  const qualifier = 'Research qualifier passed: \u201c0002-03-09\u201d in the file is not a date (YYYY-MM-DD), so it was not loaded \u2014 enter it again under Milestones.';
-  const listsAll = (lines) => Array.isArray(lines) && lines.length === 3 && credits.test(lines[0]) && lines.includes(defense) && lines.includes(qualifier);
+  const application = 'Master\u2019s candidacy application submitted: \u201c2029-02-31\u201d in the file is not a date (YYYY-MM-DD), so it was not loaded \u2014 enter it again under Milestones.';
+  const qualifier = 'Advisor identified: \u201c0002-03-09\u201d in the file is not a date (YYYY-MM-DD), so it was not loaded \u2014 enter it again under Milestones.';
+  const listsAll = (lines) => Array.isArray(lines) && lines.length === 3 && credits.test(lines[0]) && lines.includes(application) && lines.includes(qualifier) && !lines.some((l) => /defense/i.test(l));
   if (!listsAll(seen.lines) || !seen.inMain) throw new Error('what opening the page had to say is listed in one note in <main> once the notice closes (RT-180): ' + JSON.stringify(seen));
   if (!seen.box || seen.box.invalid !== 'true' || seen.box.message !== qualifier) throw new Error('a stored milestone date refused at load is marked at its box (RT-180): ' + JSON.stringify(seen.box));
   // A change re-renders the page: the note stays until dismissed.
@@ -895,7 +898,9 @@ async function checkNonDegreeUnanswered(s) {
  * part — is refused, never read as emptied (red-team RT-298, 2026-12-10).
  * One ArrowUp on the month of 2026-05-31 makes 06/31/2026, which the browser
  * reports as an empty value: the stored date was deleted and the research
- * qualifier row turned from Met to In progress. Now the record keeps the date
+ * qualifier row turned from Met to In progress (the box the finding used —
+ * gone since 2026-12-19; the check drives the advisor's date box, whose card
+ * reads Met on the date alone). Now the record keeps the date
  * and an error line under the box says so; a box emptied part by part still
  * removes the date; an impossible date typed into an empty box gets the line
  * too. Chrome reports these dates as impossible; another browser may move the
@@ -909,15 +914,15 @@ async function checkImpossibleDate(s) {
   const refusedOnLeaving = (seen) => separators && seen.bad && seen.line === null;
   const chromium = !process.env.E2E_BROWSER || process.env.E2E_BROWSER === 'chrome' || process.env.E2E_BROWSER === 'opera';
   const nd = (courseId, credits, season, year, grade) => ({ courseId, credits, term: { season, year }, grade, origin: 'nd' });
-  await loadExampleRecord(s, 'phd', { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2025 }, bachelorsAwarded: { season: 'spring', year: 2025 }, priorMs: 'none', background: { bachelors: 'elsewhere', graduate: 'none' }, probationLetterDeadline: '2028-02-29', milestones: { researchQualifierPassed: '2026-05-31' }, attestations: {}, courses: [nd('CSE 60641', 3, 'fall', 2025, 'A'), nd('CSE 63801', 1, 'fall', 2025, 'S'), nd('CSE 60321', 3, 'spring', 2026, 'A-'), nd('CSE 63802', 1, 'spring', 2026, 'S')] });
+  await loadExampleRecord(s, 'phd', { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2025 }, bachelorsAwarded: { season: 'spring', year: 2025 }, priorMs: 'none', background: { bachelors: 'elsewhere', graduate: 'none' }, probationLetterDeadline: '2028-02-29', milestones: { advisorIdentified: '2026-05-31', advisorTtt: 'yes' }, attestations: {}, courses: [nd('CSE 60641', 3, 'fall', 2025, 'A'), nd('CSE 63801', 1, 'fall', 2025, 'S'), nd('CSE 60321', 3, 'spring', 2026, 'A-'), nd('CSE 63802', 1, 'spring', 2026, 'S')] });
   await s.evalJs(`window.__dateErrors = []; window.addEventListener('error', (e) => window.__dateErrors.push(String(e.message)))`);
-  const BOX = '[data-key="milestone.researchQualifierPassed"]';
+  const BOX = '[data-key="milestone.advisorIdentified"]';
   const state = (sel, field) => s.evalJs(`JSON.stringify((() => {
     const b = document.querySelector('${sel}');
     const line = document.getElementById(b.dataset.key.replace(/[^\\w-]+/g, '-') + '-error');
     const r = JSON.parse(localStorage.getItem('cse-degree-audit/v1/student') ?? 'null');
     const rec = r && (r.student ?? r);
-    return { value: b.value, bad: b.validity.badInput, invalid: b.getAttribute('aria-invalid'), line: line && !line.classList.contains('hidden') ? line.textContent : null, stored: ${field}, pill: document.getElementById('req-phd-qualifier-research')?.querySelector('.pill')?.textContent.trim() ?? null };
+    return { value: b.value, bad: b.validity.badInput, invalid: b.getAttribute('aria-invalid'), line: line && !line.classList.contains('hidden') ? line.textContent : null, stored: ${field}, pill: document.getElementById('req-shared-advisor')?.querySelector('.pill')?.textContent.trim() ?? null };
   })())`).then(JSON.parse);
   const refusedOrMoved = (seen, onFile, where) => {
     if (seen.bad) {
@@ -930,14 +935,14 @@ async function checkImpossibleDate(s) {
   await s.evalJs(`(() => { const b = document.querySelector('${BOX}'); b.scrollIntoView({ block: 'center' }); b.focus(); })()`);
   await key(s, 'ArrowUp', 'ArrowUp', 38);
   await s.settle(200);
-  const stored = `rec?.milestones?.researchQualifierPassed ?? null`;
+  const stored = `rec?.milestones?.advisorIdentified ?? null`;
   const up = await state(BOX, stored);
   console.log('  ArrowUp on the month of 2026-05-31:', JSON.stringify(up));
   if (!refusedOnLeaving(up)) refusedOrMoved(up, '2026-05-31', 'ArrowUp on 05/31');
   else if (up.stored !== '2026-05-31') throw new Error('ArrowUp on 05/31: the record keeps its date while the box is changed (RT-298): ' + JSON.stringify(up));
-  if (up.bad && up.pill !== 'Met') throw new Error('the research qualifier row stays Met while its date is kept (RT-298): ' + JSON.stringify(up));
+  if (up.bad && up.pill !== 'Met') throw new Error('the advisor row stays Met while its date is kept (RT-298): ' + JSON.stringify(up));
   if (up.bad && !refusedOnLeaving(up)) await s.shotElement('date-refused', `.field.dated:has(${BOX})`);
-  await tabOut(s, 'milestone.researchQualifierPassed');
+  await tabOut(s, 'milestone.advisorIdentified');
   await s.settle(200);
   const left = await state(BOX, stored);
   refusedOrMoved(left, up.bad ? '2026-05-31' : up.stored, 'leaving the box');
@@ -949,7 +954,7 @@ async function checkImpossibleDate(s) {
     await key(s, 'Backspace', 'Backspace', 8);
     await key(s, 'ArrowRight', 'ArrowRight', 39);
   }
-  await tabOut(s, 'milestone.researchQualifierPassed');
+  await tabOut(s, 'milestone.advisorIdentified');
   await s.settle(300);
   const emptied = await state(BOX, stored);
   console.log('  the box emptied part by part:', JSON.stringify(emptied));
@@ -957,7 +962,7 @@ async function checkImpossibleDate(s) {
   // (c) An impossible date typed into the empty box, then Tab.
   await s.evalJs(`document.querySelector('${BOX}').focus()`);
   await typeKeys(s, separators ? '04/31/2026' : '04312026');
-  await tabOut(s, 'milestone.researchQualifierPassed');
+  await tabOut(s, 'milestone.advisorIdentified');
   await s.settle(200);
   const typed = await state(BOX, stored);
   console.log('  04/31/2026 typed into the empty box, then Tab:', JSON.stringify(typed));
@@ -986,7 +991,9 @@ async function checkImpossibleDate(s) {
 
 /** In simulation mode a milestone box has no latest date, and Chrome takes a
  * year of up to six digits (red-team RT-301, 2026-12-10): 202704-10-05 was
- * stored, the research deadlines read "Due by mid-Fall NaN", and a saved
+ * stored, the research deadlines read "Due by mid-Fall NaN" (in the research
+ * component's failed-result box — gone since 2026-12-19; the check drives the
+ * advisor's date box, left empty in this record), and a saved
  * plan was refused on load. Now a year of more than four digits is refused —
  * nothing reaches the plan, the text stays in its box with a line under it,
  * and it is still there after another change rebuilds the page. Typed with
@@ -997,25 +1004,25 @@ async function checkLongYear(s) {
   const separators = process.env.E2E_BROWSER === 'webkit' || process.env.E2E_BROWSER === 'safari';
   const chromium = !process.env.E2E_BROWSER || process.env.E2E_BROWSER === 'chrome' || process.env.E2E_BROWSER === 'opera';
   const nd = (courseId, title, season, year, grade) => ({ courseId, title, credits: 3, term: { season, year }, grade, origin: 'nd' });
-  await loadExampleRecord(s, 'phd', { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2025 }, bachelorsAwarded: { season: 'spring', year: 2025 }, priorMs: 'none', background: { bachelors: 'elsewhere', graduate: 'none' }, gpa: 3.8, milestones: { advisorIdentified: '2025-10-15', advisorName: 'Prof. Invented', advisorTtt: 'yes' }, attestations: {}, courses: [nd('CSE 60641', 'Graduate Operating Systems', 'fall', 2025, 'A'), nd('CSE 60111', 'Complexity and Algorithms', 'fall', 2025, 'A-'), nd('CSE 60321', 'Advanced Computer Architecture', 'spring', 2026, 'A'), nd('CSE 60535', 'Computer Vision', 'spring', 2026, 'B+'), nd('CSE 60770', 'Secure Software Engineering', 'fall', 2026, 'IP')] });
+  await loadExampleRecord(s, 'phd', { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2025 }, bachelorsAwarded: { season: 'spring', year: 2025 }, priorMs: 'none', background: { bachelors: 'elsewhere', graduate: 'none' }, gpa: 3.8, milestones: { advisorName: 'Prof. Invented', advisorTtt: 'yes' }, attestations: {}, courses: [nd('CSE 60641', 'Graduate Operating Systems', 'fall', 2025, 'A'), nd('CSE 60111', 'Complexity and Algorithms', 'fall', 2025, 'A-'), nd('CSE 60321', 'Advanced Computer Architecture', 'spring', 2026, 'A'), nd('CSE 60535', 'Computer Vision', 'spring', 2026, 'B+'), nd('CSE 60770', 'Secure Software Engineering', 'fall', 2026, 'IP')] });
   await s.evalJs(`document.querySelector('[data-key="tools.simulate"]').click()`);
   await s.waitFor(`document.querySelector('.simulation-banner')`);
   await s.settle();
-  const BOX = '[data-key="milestone.researchQualifierFailed"]';
-  await s.evalJs(`(() => { document.querySelector('[data-key="rare.rq-failed"]').open = true; const b = document.querySelector('${BOX}'); b.scrollIntoView({ block: 'center' }); b.focus(); })()`);
+  const BOX = '[data-key="milestone.advisorIdentified"]';
+  await s.evalJs(`(() => { const b = document.querySelector('${BOX}'); b.scrollIntoView({ block: 'center' }); b.focus(); })()`);
   await key(s, 'ArrowRight', 'ArrowRight', 39);
   await key(s, 'ArrowRight', 'ArrowRight', 39);
   await typeKeys(s, '202704');
   await key(s, 'ArrowLeft', 'ArrowLeft', 37);
   await key(s, 'ArrowLeft', 'ArrowLeft', 37);
   await typeKeys(s, '105');
-  await tabOut(s, 'milestone.researchQualifierFailed');
+  await tabOut(s, 'milestone.advisorIdentified');
   await s.settle(300);
   const read = () => s.evalJs(`JSON.stringify((() => {
     const b = document.querySelector('${BOX}');
-    const line = document.getElementById('milestone-researchQualifierFailed-error');
+    const line = document.getElementById('milestone-advisorIdentified-error');
     const sim = JSON.parse(localStorage.getItem('cse-degree-audit/v1/simulation') ?? 'null');
-    return { value: b.value, bad: b.validity.badInput, invalid: b.getAttribute('aria-invalid'), line: line && !line.classList.contains('hidden') ? line.textContent : null, stored: sim?.student?.milestones?.researchQualifierFailed ?? null, nan: document.body.textContent.includes('NaN') };
+    return { value: b.value, bad: b.validity.badInput, invalid: b.getAttribute('aria-invalid'), line: line && !line.classList.contains('hidden') ? line.textContent : null, stored: sim?.student?.milestones?.advisorIdentified ?? null, nan: document.body.textContent.includes('NaN') };
   })())`).then(JSON.parse);
   const typed = await read();
   console.log('  a six-digit year typed in simulation mode:', JSON.stringify(typed));
@@ -1042,11 +1049,11 @@ async function checkLongYear(s) {
     await key(s, 'Backspace', 'Backspace', 8);
     await key(s, 'ArrowRight', 'ArrowRight', 39);
   }
-  await tabOut(s, 'milestone.researchQualifierFailed');
+  await tabOut(s, 'milestone.advisorIdentified');
   await s.settle(300);
   await s.evalJs(`document.querySelector('${BOX}').focus()`);
   await typeKeys(s, separators ? '10/05/4' : '10054');
-  await tabOut(s, 'milestone.researchQualifierFailed');
+  await tabOut(s, 'milestone.advisorIdentified');
   await s.settle(300);
   const short = await read();
   console.log('  a one-digit year typed in simulation mode:', JSON.stringify(short));

@@ -7,6 +7,10 @@
 // every end-of-term deadline, keep their own day. A simulated later semester's
 // "today" is its first day (DECISIONS 2026-10-09), so a simulated Fall 2029
 // must read what the real page reads in Fall 2029.
+//
+// Since 2026-12-19 (DGS) the limits and the exam's semester are dates the page
+// shows and does not check: the same boundary decides "Due …" against "Was
+// due …" on their lines, and nothing reads Overdue or goes to the DGS.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
@@ -43,61 +47,64 @@ describe('pastDeadline', () => {
 describe('the eight-year limit on its own day', () => {
   const s = scenarioStudent('clock-phd-8-year-limit-after');
 
-  it('a simulated Fall 2029 reads Overdue, with the completion-status note', () => {
+  it('a simulated Fall 2029 reads “Was due before Fall 2029”, with the completion-status note; the day before, “Due”', () => {
     const today = simulationToday({ season: 'fall', year: 2029 }, '2026-12-10');
     assert.equal(today, '2029-08-15');
     const r = row(s, today, 'phd.timeLimit');
-    assert.equal(r.status, 'unmet');
-    assert.equal(r.deadline?.state, 'overdue');
+    assert.equal(r.dueLine?.label, 'Was due before Fall 2029 — the 8-year limit (approximate)');
+    assert.equal(r.dueLine?.passed, true);
+    assert.equal(r.status, 'not_applicable');
+    assert.equal(r.deadline, undefined);
     assert.match(r.detail, /dissertation completion status \(Academic Code §6\.2\.6\.1\)/);
+    const before = row(s, '2029-08-14', 'phd.timeLimit');
+    assert.equal(before.dueLine?.label, 'Due before Fall 2029 — the 8-year limit (approximate)');
+    assert.equal(before.dueLine?.passed, false);
   });
 
-  it('the Milestones card agrees: the defense box is overdue on that day, and a date on it is late', () => {
-    const d = audit(s, rules, '2029-08-15').milestoneDeadlines!;
-    assert.equal(d.defensePassed!.state, 'overdue');
-    assert.equal(d.dissertationSubmitted!.state, 'overdue');
-    const late = audit({ ...s, milestones: { ...s.milestones, defensePassed: '2029-08-15' } }, rules, '2029-09-01').milestoneDeadlines!;
-    assert.equal(late.defensePassed!.state, 'late');
-    const onTime = audit({ ...s, milestones: { ...s.milestones, defensePassed: '2029-08-14' } }, rules, '2029-09-01').milestoneDeadlines!;
-    assert.equal(onTime.defensePassed!.state, 'done');
-  });
-
-  it('a defense on that day goes to the DGS; the day before is inside the limit', () => {
-    const on = row({ ...s, milestones: { ...s.milestones, defensePassed: '2029-08-15' } }, '2029-09-01', 'phd.dissertation.defense');
-    assert.equal(on.status, 'needs_dgs_review');
-    assert.equal(on.statusLabel, 'Eligibility at risk');
-    const before = row({ ...s, milestones: { ...s.milestones, defensePassed: '2029-08-14' } }, '2029-09-01', 'phd.dissertation.defense');
-    assert.equal(before.status, 'met');
+  it('a defense dated on that day, or the day before, is not read: the same line, and no row or Milestones box for it', () => {
+    const plain = audit(s, rules, '2029-09-01');
+    for (const defensePassed of ['2029-08-14', '2029-08-15']) {
+      const dated = audit({ ...s, milestones: { ...s.milestones, defensePassed } }, rules, '2029-09-01');
+      assert.deepEqual(dated.requirements, plain.requirements);
+      assert.equal(dated.requirements.find((r) => r.id === 'phd.dissertation.defense'), undefined);
+      assert.equal(dated.milestoneDeadlines!.defensePassed, undefined);
+      assert.equal(dated.milestoneDeadlines!.dissertationSubmitted, undefined);
+    }
   });
 
   it('a limit one semester of leave moved to mid-term still includes its own day', () => {
     const leave = { ...s, leaveSemesters: 1 };
     const on = row(leave, '2030-02-15', 'phd.timeLimit');
-    assert.equal(on.status, 'in_progress');
-    assert.notEqual(on.deadline?.state, 'overdue');
-    assert.equal(row(leave, '2030-02-16', 'phd.timeLimit').status, 'unmet');
+    assert.equal(on.dueLine?.label, 'Due by mid-Spring 2030 — the 8-year limit, extended (approximate)');
+    assert.equal(row(leave, '2030-02-16', 'phd.timeLimit').dueLine?.label, 'Was due by mid-Spring 2030 — the 8-year limit, extended (approximate)');
   });
 
-  it('an end-of-term deadline keeps its own day: a candidacy exam on the last day of semester 8 is on time', () => {
+  it('an end-of-term date keeps its own day: the exam’s line reads “Due” on the last day of semester 8 and “Was due” the day after', () => {
+    const oce = (today: string) => row(phdStudent(), today, 'phd.candidacy').dueLine!;
+    assert.equal(oce('2030-05-31').label, 'Due by the end of Spring 2030 — your semester 8 (approximate)');
+    assert.equal(oce('2030-06-01').label, 'Was due by the end of Spring 2030 — your semester 8 (approximate)');
+    // The Milestones box beside the exam's date says the same and carries no state.
     const d = audit(phdStudent({ milestones: { candidacyPassed: '2030-05-31' } }), rules, '2030-06-15').milestoneDeadlines!;
-    assert.equal(d.candidacyPassed!.state, 'done');
+    assert.equal(d.candidacyPassed!.state, undefined);
   });
 });
 
 describe('the five-year limit on its own day', () => {
   const s = scenarioStudent('clock-ms-5-year-limit-after');
 
-  it('a simulated Fall 2029 reads Overdue', () => {
+  it('a simulated Fall 2029 reads “Was due before Fall 2029”; the day before, “Due”', () => {
     const r = row(s, simulationToday({ season: 'fall', year: 2029 }, '2026-12-10'), 'ms.timeLimit');
-    assert.equal(r.status, 'unmet');
-    assert.equal(r.deadline?.state, 'overdue');
+    assert.equal(r.dueLine?.label, 'Was due before Fall 2029 — the 5-year limit (approximate)');
+    assert.equal(r.deadline, undefined);
+    assert.equal(row(s, '2029-08-14', 'ms.timeLimit').dueLine?.label, 'Due before Fall 2029 — the 5-year limit (approximate)');
   });
 
-  it('a project report accepted on that day is after the limit', () => {
-    const on = row({ ...s, milestones: { ...s.milestones, projectReportAccepted: '2029-08-15' } }, '2029-09-01', 'ms.project.report');
-    assert.equal(on.status, 'needs_dgs_review');
-    assert.match(on.detail, /after the 5-year limit, which passed at the start of Fall 2029/);
-    const before = row({ ...s, milestones: { ...s.milestones, projectReportAccepted: '2029-08-14' } }, '2029-09-01', 'ms.project.report');
-    assert.equal(before.status, 'met');
+  it('a project report dated on that day, or the day before, is not read', () => {
+    const plain = audit(s, rules, '2029-09-01');
+    for (const projectReportAccepted of ['2029-08-14', '2029-08-15']) {
+      const dated = audit({ ...s, milestones: { ...s.milestones, projectReportAccepted } }, rules, '2029-09-01');
+      assert.deepEqual(dated.requirements, plain.requirements);
+      assert.equal(dated.requirements.find((r) => r.id === 'ms.project.report'), undefined);
+    }
   });
 });

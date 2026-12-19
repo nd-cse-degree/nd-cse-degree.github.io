@@ -6,7 +6,7 @@ import { canonicalCourseId } from '../data/assemble.ts';
 import { courseName, isNotreDameInstitution } from '../data/external.ts';
 import { formatDateLong } from '../data/rules-date.ts';
 import { COURSE_CREDITS_RANGE, GPA_RANGE, PRINTED_CREDITS_RANGE, SEMESTER_COUNT_RANGE, inRange, isUsableYear, rangeRefusal } from '../engine/ranges.ts';
-import { IMPORTED_FIELDS, type CourseEntry, type Season, type Student, type Term } from '../engine/types.ts';
+import { IMPORTED_FIELDS, UNREAD_MILESTONE_KEYS, type CourseEntry, type Season, type Student, type Term } from '../engine/types.ts';
 import { plural } from './email-html.ts';
 import { asksAlsoElsewhere, refileEarlyStartCourses, settleAnsweredPriorMs } from './prior-nd.ts';
 import { wellFormedStrings } from '../data/unicode.ts';
@@ -290,7 +290,9 @@ function validSemesterCount(v: unknown): number | undefined {
 }
 
 /** The milestone dates a saved file may carry, with the name its toast gives
- * each (the Milestones card's labels, shortened). */
+ * each (the Milestones card's labels, shortened). The ones the page stopped
+ * reading on 2026-12-19 are still listed: each is still checked on load, so
+ * the record never holds a string that is no date (validMilestones). */
 const MILESTONE_DATE_LABELS: Record<string, string> = {
   advisorIdentified: 'Advisor identified',
   researchQualifierPassed: 'Research qualifier passed',
@@ -353,7 +355,13 @@ export function isIsoDate(v: string): boolean {
  * silently; anything else that is not a real YYYY-MM-DD date is dropped and
  * reported. The advisor names are trimmed, and one of only spaces is dropped
  * — it is no name, and read "Advisor:." under a Met pill (red-team RT-151,
- * 2026-12-10); any key this version does not know passes through. */
+ * 2026-12-10); any key this version does not know passes through.
+ *
+ * A date the page stopped reading on 2026-12-19 (types.ts
+ * UNREAD_MILESTONE_KEYS — the defense, the research component …) is kept when
+ * it is a real date, so an older file saves back what it held; one that is no
+ * date is dropped WITHOUT a word: nothing reads it, and "enter it again under
+ * Milestones" would send the student to a box the page no longer has. */
 function validMilestones(raw: unknown, refusals: Refusal[]): Student['milestones'] {
   if (!raw || typeof raw !== 'object') return {};
   const out: Record<string, unknown> = { ...(raw as Record<string, unknown>) };
@@ -385,6 +393,7 @@ function validMilestones(raw: unknown, refusals: Refusal[]): Student['milestones
     if (typeof v === 'string' && isIsoDate(v)) continue;
     delete out[key];
     if (v === null || v === '') continue;
+    if ((UNREAD_MILESTONE_KEYS as readonly string[]).includes(key)) continue;
     refusals.push({ key: `milestone.${key}`, text: String(v), message: `${label}: “${String(v)}” in the file is not a date (YYYY-MM-DD), so it was not loaded — enter it again under Milestones.` });
   }
   return out as Student['milestones'];

@@ -570,6 +570,11 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
 .req.s-unmet.req-overdue { border-left-color: var(--bad); }
 .req.req-duesoon { border-left-color: var(--due-line); }
 .req.s-unmet.req-notstarted { border-left-color: var(--line); }
+/* A date the page shows and does not check (DGS 2026-12-19): no pill and no
+   state colour — a dotted navy stripe, so the card reads as a note beside the
+   checked ones — and the group's one-sentence introduction under its heading. */
+.req.req-date { border-left-color: var(--navy); border-left-style: dotted; }
+.group-intro { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
 
 /* Toasts stack in one fixed live region outside the page root (2026-09-06 evening):
    a plain message (4 s) and up to three Undo toasts that survive re-renders. */

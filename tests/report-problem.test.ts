@@ -19,15 +19,33 @@ const parts = (href: string) => {
 
 describe('the result card’s link', () => {
   it('names the requirement, what the page shows and what it was checked with', () => {
+    const sc = allScenarios().find((s) => s.name === 'phd-qualifier-components-overdue')!;
+    const report = audit(sc.student, buildRules(sc.rules.patch), sc.today);
+    const row = report.requirements.find((r) => r.id === 'phd.qualifier')!;
+    assert.equal(cardWord(row), 'Overdue');
+    const m = parts(requirementProblemHref(row, 'Overdue', CHECKED)!);
+    assert.equal(m.to, DGS.email);
+    assert.equal(m.subject, `Self-check: this looks wrong — ${row.title} (§4.4)`);
+    assert.ok(m.body.includes(`Requirement: ${row.title} (§4.4) — phd.qualifier\nThe page shows: Overdue (unmet [overdue])\n${CHECKED}\n`), m.body);
+    assert.ok(m.body.endsWith('What looks wrong, and what I expected instead:\n'));
+    // Nothing from the record: no course of the student's appears.
+    for (const c of sc.student.courses) assert.ok(!m.body.includes(c.courseId), c.courseId);
+  });
+
+  // A date the page shows and does not check (DGS 2026-12-19) has no status
+  // word: the email gives the date as the card words it, once, and says what
+  // kind of line it is.
+  it('a date line: the date as the card words it, said once, and named as a date the page does not check', () => {
     const sc = allScenarios().find((s) => s.name === 'clock-phd-candidacy-8th-semester-after')!;
     const report = audit(sc.student, buildRules(sc.rules.patch), sc.today);
     const row = report.requirements.find((r) => r.id === 'phd.candidacy')!;
-    const m = parts(requirementProblemHref(row, 'Overdue', CHECKED)!);
-    assert.equal(m.to, DGS.email);
-    assert.equal(m.subject, `Self-check: this looks wrong — ${row.title} (§4.5)`);
-    assert.ok(m.body.includes(`Requirement: ${row.title} (§4.5) — phd.candidacy\nThe page shows: Overdue (unmet [overdue])\n${CHECKED}\n`), m.body);
-    assert.ok(m.body.endsWith('What looks wrong, and what I expected instead:\n'));
-    // Nothing from the record: no course of the student's appears.
+    const label = row.dueLine!.label;
+    assert.match(label, /^Was due by the end of (?:Spring|Fall) \d{4} — your semester 8 \(approximate\)$/);
+    const m = parts(requirementProblemHref(row, label, CHECKED)!);
+    assert.equal(m.subject, 'Self-check: this looks wrong — Oral Candidacy Exam (OCE) (§4.5)');
+    assert.ok(m.body.includes(`Date: Oral Candidacy Exam (OCE) (§4.5) — phd.candidacy\nThe page shows: ${label} — a date the page shows and does not check\n${CHECKED}\n`), m.body);
+    assert.equal(m.body.split(label).length - 1, 1, 'the date is said once');
+    assert.doesNotMatch(m.body, /Overdue|unmet|not_applicable|date \{/);
     for (const c of sc.student.courses) assert.ok(!m.body.includes(c.courseId), c.courseId);
   });
 

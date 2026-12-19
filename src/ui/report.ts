@@ -85,7 +85,11 @@ export function isOverdue(r: RequirementResult): boolean {
   return r.status === 'unmet' && r.deadline?.state === 'overdue';
 }
 /** An unmet row whose stage has not begun — the engine leads its detail with
- * "Not started" (the dissertation rows before the OCE, DGS 2026-09-22). */
+ * "Not started" (DGS 2026-09-22). No row does since 2026-12-19: the stages
+ * that waited for an earlier one — the exam, admission to candidacy, the
+ * defense, the submissions — are date lines or gone, and the MSCSE along the
+ * way says "Not started" through `statusLabel` on a row that does not apply
+ * yet. Kept for a checked stage that may come. */
 export function isNotStarted(r: RequirementResult): boolean {
   return r.status === 'unmet' && /^Not started\b/.test(r.detail);
 }
@@ -149,7 +153,27 @@ function allowanceCount(report: AuditReport): number {
  * ("Not started") says something else, so both stay. The headline already
  * leaves these rows out (scoredRows). */
 export function doesNotApply(r: RequirementResult): boolean {
-  return r.status === 'not_applicable' && !r.allowance && r.statusLabel === undefined;
+  // A date line is `not_applicable` too — never scored — and has a card of
+  // its own (dateLineCard, DGS 2026-12-19).
+  return r.status === 'not_applicable' && !r.allowance && r.statusLabel === undefined && !r.deadlineOnly;
+}
+
+/** The sentence under the "Dates to keep in mind" heading (DGS 2026-12-19:
+ * the page checks the course-relevant requirements; the steps after them show
+ * their date only). */
+export const DATES_INTRO =
+  'This page checks your courses. The steps below are tracked by you, your advisor and the Grad Admin — the page shows when each is due and does not know whether it is done.';
+
+/** What the all-met headline leaves out, said under it (DGS 2026-12-19): the
+ * dial can read 12/12 before the Oral Candidacy Exam, since the steps after
+ * the coursework are dates now, not checks. The exam's name with its acronym,
+ * as every string writes it — and the page keeps it so: the first-mention
+ * rule leaves `.not-checked-line` alone (first-mention.ts says why — the dial
+ * is drawn twice, and the copy a desktop screen hides came first). */
+export function notCheckedLine(program: AuditReport['program']): string {
+  return program === 'phd'
+    ? 'The research component, the Oral Candidacy Exam (OCE), candidacy and the dissertation are not checked here — see “Dates to keep in mind”.'
+    : 'The thesis or project report is not checked here — see “Dates to keep in mind”.';
 }
 
 /** The warnings the student collapsed (2026-10-05), so a re-render keeps
@@ -252,7 +276,7 @@ function dial(report: AuditReport, untouched = false): HTMLElement {
     untouched
       ? el('div', { class: 'headline' }, 'Getting started — add your coursework to see where you stand')
       : scored > 0 && remaining === 0
-        ? el('div', { class: 'headline' }, mastersApplicationOpen(report) ? 'All counted requirements are currently satisfied — the Application for Admission to Master’s Degree Candidacy is still open' : 'All automatically checkable items are currently satisfied')
+        ? el('div', { class: 'headline' }, mastersApplicationOpen(report) ? 'All counted requirements are currently satisfied — the Application for Admission to Master’s Degree Candidacy is still open' : 'Every requirement this page checks is currently satisfied')
         : el(
             'div',
             { class: 'headline' },
@@ -267,10 +291,12 @@ function dial(report: AuditReport, untouched = false): HTMLElement {
   // to give in every other state is on the notice line above the report, in
   // the footer and in the print header (trim review 2026-09-18, P-10).
   const subline = remaining === 0 && scored > 0 ? el('div', { class: 'subline' }, allMetSubline(currentNext?.requestCount, mastersApplicationOpen(report))) : null;
+  // …and what "every requirement this page checks" leaves out (DGS 2026-12-19).
+  const notChecked = remaining === 0 && scored > 0 && !untouched ? el('div', { class: 'subline not-checked-line' }, notCheckedLine(report.program)) : null;
   // The coursework sentence under the headline on every record with courses
   // (DGS 2026-09-27; P-10's all-met sentence stays above it).
   const coursework = currentNext?.sentence && !untouched ? el('div', { class: 'subline coursework-line' }, currentNext.sentence) : null;
-  return el('div', { class: 'scorehead' }, svg, el('div', {}, headline, subline, coursework));
+  return el('div', { class: 'scorehead' }, svg, el('div', {}, headline, subline, notChecked, coursework));
 }
 
 function meters(report: AuditReport): HTMLElement {
@@ -429,9 +455,10 @@ function factsNode(r: RequirementResult): HTMLElement | null {
 
 function requirementCard(r: RequirementResult): HTMLElement {
   // A row may override the WORDING without changing its status or its place in
-  // the counts (W-CS2): the §4.7 defense past §4.3's limit reads "Eligibility
-  // at risk", since "Conditionally met" would promise a degree that may be
-  // forfeit.
+  // the counts (W-CS2): the MSCSE along the way reads "Qualifies" while the
+  // student has not asked for it, a transfer "Waiting for the DGS". (The
+  // first one, "Eligibility at risk" for a defense past §4.3's limit, went on
+  // 2026-12-19 with the defense's row.)
   const pill = statusPill(r);
   // WHAT IS SATISFIED BY WHAT, and nothing else, on the card (DGS 2026-10-03:
   // "In those cards, only need to show what are satisfied by what. Other
@@ -498,6 +525,32 @@ function requirementCard(r: RequirementResult): HTMLElement {
     chips.childElementCount > 0 ? chips : null,
     detailNode,
     contribNode,
+    more,
+  );
+}
+
+/** A date the page shows and does not check (DGS 2026-12-19: "Things after
+ * OCE, e.g., dissertation, and all other requirements can remain on the app to
+ * show the deadline, but no active checking/monitoring are needed"): the
+ * title, when it is due, the row's facts, and Relevant Policies. No status
+ * pill and no state colour — the page does not know whether the step is done,
+ * so it never says Overdue or "due soon"; a passed date reads "Was due …". */
+function dateLineCard(r: RequirementResult): HTMLElement {
+  const notes = notesOf(r);
+  const more = el(
+    'details',
+    { class: 'req-more', 'data-key': `more.${r.id}` },
+    el('summary', {}, 'Relevant Policies'),
+    notes.length > 0 ? el('ul', { class: 'req-notes' }, ...notes.map((n) => el('li', {}, sentence(n)))) : null,
+    r.citation.quote !== '' ? el('p', { class: 'rule-quote' }, el('span', { class: 'rule-source' }, sourceName(r.citation.section)), `: “${r.citation.quote}”`) : null,
+    problemLine(r, r.dueLine?.label ?? 'No date shown'),
+  );
+  return el(
+    'div',
+    { class: 'req req-date', id: reqAnchorId(r.id) },
+    el('div', { class: 'req-head' }, el('h4', { class: 'req-title' }, r.title)),
+    r.dueLine ? el('div', { class: 'req-chips' }, el('span', { class: 'chip deadline d-dateline' }, r.dueLine.label)) : null,
+    factsNode(r),
     more,
   );
 }
@@ -806,20 +859,24 @@ export function renderReport(report: AuditReport, untouched = false, next?: Next
     const sub = rows.filter((r) => r.id.split('.').length > 2 && r.id.startsWith('phd.qualifier.'));
     // No card for a row that does not apply (DGS 2026-10-05), and no heading
     // for a group left empty by it.
-    if (!rows.some((r) => !r.mergedInto && !doesNotApply(r))) continue;
+    if (!rows.some((r) => !doesNotApply(r))) continue;
     // The section reference after the dash is a citation: it lives in each
     // card's Details now (DGS 2026-10-03). The copied messages keep it.
     panel.append(el('h3', { class: 'group-head' }, group.replace(/ — (?:§|Academic Code|DGS Handbook).*$/, '')));
+    // The date lines' group says what it is, once, under its heading (DGS 2026-12-19).
+    if (rows.some((r) => r.deadlineOnly)) panel.append(el('p', { class: 'group-intro' }, DATES_INTRO));
     // §4.4.1's areas draw as one card, where the first of them stood (DGS 2026-10-27).
-    const core = rows.filter((r) => r.id.startsWith('phd.qualifier.core.') && !r.mergedInto && !doesNotApply(r));
+    const core = rows.filter((r) => r.id.startsWith('phd.qualifier.core.') && !doesNotApply(r));
     // The allowances come after the group's requirement cards, and those not
     // used yet wait in a fold at its end (DGS 2026-10-27).
     const unused = rows.filter((r) => r.allowance && r.status === 'not_applicable');
     const ordered = [...rows.filter((r) => !r.allowance), ...rows.filter((r) => r.allowance && !unused.includes(r))];
     for (const r of ordered) {
-      // Shown inside its parent's card (DGS 2026-10-04): no card of its own,
-      // but its anchor lands on the parent so a link to it still arrives.
-      if (r.mergedInto || doesNotApply(r)) continue;
+      if (doesNotApply(r)) continue;
+      if (r.deadlineOnly) {
+        panel.append(dateLineCard(r));
+        continue;
+      }
       if (core.includes(r)) {
         if (r === core[0]) {
           const card = coreKnowledgeCard(core);
@@ -829,7 +886,6 @@ export function renderReport(report: AuditReport, untouched = false, next?: Next
         continue;
       }
       const card = requirementCard(r);
-      for (const child of report.requirements.filter((x) => x.mergedInto === r.id)) card.prepend(el('span', { id: reqAnchorId(child.id), class: 'merged-anchor' }));
       if (sub.includes(r)) card.classList.add('req-sub');
       panel.append(card);
     }
@@ -849,49 +905,15 @@ export function attentionRows(report: AuditReport, covered: ReadonlySet<string> 
   // research qualifier due in eighteen months, and left the qualifying
   // examination out altogether because it classifies as in_progress.
   const ORDER: Status[] = ['cannot_evaluate', 'needs_dgs_review', 'unmet'];
-  /** Rows nothing can be done about yet. Most say so in their own detail — the
+  /** Rows nothing can be done about yet say so in their own detail — the
    * engine writes "Not yet available: …" wherever a requirement names its own
-   * precondition. The dissertation defense does not, so it is named here: a
-   * student cannot defend a dissertation before the §4.5 candidacy exam it
-   * comes after — nor be admitted to candidacy before it (DGS 2026-10-04).
-   * (The readers' approval was a row here too until it was removed on
-   * 2026-10-04.) This is a PRESENTATION judgement about what belongs on a
-   * to-do list, not a rule — the rows stay in the report, with their
-   * verdicts unchanged. */
-  const AFTER_CANDIDACY = ['phd.dissertation.defense'];
-  // The final submission comes after the defense (Academic Code §6.2.12,
-  // §6.1.8; §4.7, §3.4): its row reads "Not started" (status unmet) exactly
-  // while the defense is undated, and is no step until then — it used to sit
-  // on every Ph.D. student's list, first semester included (policy review
-  // round 3, P3-chg-phd-2; DGS 2026-10-06). Once the defense is dated the row
-  // is in progress and follows the ordinary rules.
-  const AFTER_DEFENSE = ['phd.dissertation.submitted', 'ms.thesis.submitted'];
-  // The MSCSE's last steps — the thesis defense, the project report — are no
-  // step until due this or next semester, or overdue (a retake after a failed
-  // defense): they have no deadline before then (UI review, 2026-10-08; like
-  // the dissertation defense above). The report cards are unchanged, and the
-  // thesis topic keeps its own step (P3-emails-4).
-  const MS_FINAL = ['ms.thesis.defense', 'ms.project.report'];
-  const candidacyPassed = report.requirements.some((r) => r.id === 'phd.candidacy' && r.status === 'met');
-  // Admission waits only for the OCE to be DATED: a late pass (or one the DGS
-  // must confirm for coursework) still leaves the application to make — as the
-  // advisor summary says (2026-10-04; the Grad Admin's request carried the
-  // application until 2026-12-19, when the OCE and what follows left the app's requests).
-  const oceOpen = report.requirements.some((r) => r.id === 'phd.candidacy' && (r.status === 'in_progress' || r.status === 'unmet'));
-  const unreachable = (r: RequirementResult): boolean =>
-    /^(?:Not yet available:|You can take the exam once)/.test(r.detail) ||
-    (AFTER_CANDIDACY.includes(r.id) && !candidacyPassed) ||
-    (AFTER_DEFENSE.includes(r.id) && r.status === 'unmet') ||
-    (MS_FINAL.includes(r.id) && r.status !== 'met' && !(r.deadline?.state === 'due_soon' || r.deadline?.state === 'overdue')) ||
-    (r.id === 'phd.candidacyAdmission' && oceOpen);
-  // The OCE's own row is merged into the admission card and unscored (DGS
-  // 2026-10-04), so the filter below dropped it — and while it is open the
-  // admission row is held back too, so an overdue OCE, a probation and
-  // funding trigger (Academic Code §6.2.8), was on nobody's list. An OCE
-  // overdue or due this or next semester is listed itself, linking into the
-  // merged card; admission still waits for a dated OCE (P3-chg-phd-2).
-  const oceDue = (r: RequirementResult): boolean =>
-    r.id === 'phd.candidacy' && r.status !== 'met' && (r.deadline?.state === 'due_soon' || r.deadline?.state === 'overdue');
+   * precondition. This is a PRESENTATION judgement about what belongs on a
+   * to-do list, not a rule — the rows stay in the report, with their verdicts
+   * unchanged. (Until 2026-12-19 the Oral Candidacy Exam, the admission to
+   * candidacy, the defenses and the final submissions were named here, each
+   * held back until its turn: they are date lines now — `not_applicable`, so
+   * never on this list.) */
+  const unreachable = (r: RequirementResult): boolean => /^(?:Not yet available:|You can take the exam once)/.test(r.detail);
   const DEADLINE_RANK: Record<string, number> = { overdue: 0, due_soon: 1, upcoming: 3, done: 4 };
   const rank = (r: RequirementResult): number => {
     const byDeadline = r.deadline ? DEADLINE_RANK[r.deadline.state] ?? 3 : undefined;
@@ -902,7 +924,7 @@ export function attentionRows(report: AuditReport, covered: ReadonlySet<string> 
   };
   return report.requirements
     .filter((r) => {
-      if (r.informational || (r.unscored && !oceDue(r)) || unreachable(r) || covered.has(r.id)) return false;
+      if (r.informational || r.unscored || unreachable(r) || covered.has(r.id)) return false;
       // Actions, not progress (DGS 2026-09-27): a credit threshold that is
       // simply not reached yet leaves — the meters show it — unless its
       // deadline is close; a missing input, a decision waiting, a passed or
@@ -940,7 +962,9 @@ export function attentionRows(report: AuditReport, covered: ReadonlySet<string> 
  * full ranked list returns the moment anything is entered. */
 function attentionList(report: AuditReport, untouched = false): HTMLElement | null {
   if (untouched) {
-    const counted = scoredRows(report);
+    // …and the date lines after them (DGS 2026-12-19): the degree requires
+    // those steps too, though the page only shows when each is due.
+    const counted = [...scoredRows(report), ...report.requirements.filter((r) => r.deadlineOnly)];
     if (counted.length === 0) return null;
     return el(
       'section',
@@ -1134,10 +1158,11 @@ export function glossaryEntries(program: 'mscse' | 'phd', summerFullTimeCredits?
     ['Overdue', `The handbook’s deadline has passed — talk to the ${program === 'mscse' ? 'ADGS' : 'DGS'}.`, ''],
     // The deadline alert (DGS 2026-09-28): one semester's notice, in the pill's own colour.
     ['Due this semester · Due next semester', 'The handbook’s deadline for that row falls in the current semester or the one after — plan for it now.', ''],
-    // Each tab's own example: an M.S. student has no candidacy exam and no
-    // dissertation (red-team RT-042, 2026-12-10; ms.thesis.submitted: the
-    // submission comes after the thesis defense, §3.4).
-    ['Not started', program === 'mscse' ? 'A stage that begins after an earlier one, such as the final thesis submission after the thesis defense.' : 'A stage that begins after an earlier one, such as the dissertation after the candidacy exam.', ''],
+    // The one row that still reads it (DGS 2026-12-19): the Ph.D.'s MSCSE
+    // along the way before the Oral Candidacy Exam is dated. The MSCSE tab has
+    // none since its thesis and project rows went, so no entry there (the
+    // dissertation and the final thesis submission were the examples until then).
+    ...(program === 'phd' ? ([['Not started', 'A stage that begins after an earlier one, such as the MSCSE along the way after the Oral Candidacy Exam.', '']] as [string, string, string][]) : []),
     // "Does not apply" rows are not shown since 2026-10-05 (DGS), so only the allowance's word is left.
     ['Not used yet', 'An allowance you have not drawn on yet.', ''],
     // Which document a section is from (DGS 2026-10-03) — the masthead says

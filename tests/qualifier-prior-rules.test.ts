@@ -50,12 +50,18 @@ describe('qualifier passed under the earlier requirements (DGS 2026-09-21)', () 
     const report = audit(moved({ season: 'fall', year: 2026 }), buildRules(), '2026-12-11');
     assert.ok(report.warnings.some((w) => w.includes('you transferred into the Ph.D. in Fall 2026 and are not yet in your third year of it')), report.warnings.join('\n'));
     assert.notEqual(report.requirements.find((r) => r.id === 'phd.qualifier')?.status, 'met');
-    for (const r of report.requirements.filter((r) => r.id.startsWith('phd.qualifier.'))) assert.notEqual(r.status, 'not_applicable', r.id);
+    // The parts the page checks all still apply; the research component is a
+    // date the page shows and does not check (DGS 2026-12-19), and with the
+    // box ignored its date is shown, counted from the transfer.
+    for (const r of report.requirements.filter((r) => r.id.startsWith('phd.qualifier.') && !r.deadlineOnly)) assert.notEqual(r.status, 'not_applicable', r.id);
+    assert.equal(report.requirements.find((r) => r.id === 'phd.qualifier.research')?.dueLine?.label, 'Due by mid-Spring 2028 — 18 months after your transfer into the Ph.D. (approximate)');
   });
   it('from the fifth semester after the move the box stands', () => {
     const report = audit(moved({ season: 'fall', year: 2026 }), buildRules(), '2028-09-15');
     assert.equal(report.warnings.filter((w) => /third year/.test(w)).length, 0);
     assert.equal(report.requirements.find((r) => r.id === 'phd.qualifier')?.status, 'met');
+    // Passed under the earlier requirements: no date is left to keep in mind for the research component.
+    assert.equal(report.requirements.find((r) => r.id === 'phd.qualifier.research'), undefined);
   });
   it('with the semester of the move not entered, the box counts from the MSCSE start and the card says so', () => {
     const report = audit(moved(), buildRules(), '2026-12-11');

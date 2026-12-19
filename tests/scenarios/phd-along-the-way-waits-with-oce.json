@@ -1,6 +1,6 @@
 {
   "name": "phd-along-the-way-waits-with-oce",
-  "description": "Policy review round 4, P4-phd-5 and P4-ac-4 (DGS 2026-10-11: option (a)). The student of phd-oce-dated-specialization-short — OCE passed in Fall 2025 with the specialization short at the exam, waiting for the DGS — with six research credits too, so the MSCSE along the way's credits are all earned at Notre Dame. The award is earned “on successfully passing the candidacy exam” (§4.5), so it now waits with the exam (Conditionally met) and leaves the processing request; it used to read Met and go to the Grad Admin with “no further DGS step”.",
+  "description": "Policy review round 4, P4-phd-5 and P4-ac-4 (DGS 2026-10-11: option (a)). The student of phd-oce-dated-specialization-short — OCE passed in Fall 2025 with the specialization short at the exam, waiting for the DGS — with six research credits too, so the MSCSE along the way's credits are all earned at Notre Dame. The award is earned “on successfully passing the candidacy exam” (§4.5), so it now waits with the exam (Conditionally met) and leaves the processing request; it used to read Met and go to the Grad Admin with “no further DGS step”. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam. Status words above for those rows are the earlier behaviour.] [2026-12-19: the award takes the Oral Candidacy Exam’s date as the student entered it — the page no longer checks the exam, so the hold for coursework short at the exam is gone; the award’s own checks (credits earned at Notre Dame, the GPA, the master’s limit) stay.]",
   "today": "2026-06-01",
   "rules": {
     "base": "default"
@@ -137,15 +137,17 @@
   },
   "expect": {
     "phd.candidacy": {
-      "status": "needs_dgs_review",
-      "detailIncludes": [
-        "the specialization courses not complete"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2028 — your semester 8 (approximate)"
     },
     "phd.msAlongTheWay": {
-      "status": "needs_dgs_review",
+      "status": "met",
+      "statusLabel": "Qualifies",
       "detailIncludes": [
-        "which waits for the DGS — its coursework was short at the exam (§4.5)"
+        "Oral Candidacy Exam (OCE) passed 2025-12-10, as you entered it"
+      ],
+      "detailExcludes": [
+        "waits for the DGS"
       ]
     }
   }

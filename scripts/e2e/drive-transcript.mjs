@@ -1582,7 +1582,8 @@ export async function driveTranscript(s, baseUrl, pdfs) {
 
   // The §3.4 route is read off the record (DGS 2026-09-12, red-team F4): a
   // Master's project course added while "Undecided" sets the option to
-  // project, with a toast, and the thesis rows leave the report.
+  // project, with a toast, and the date line names the project report only
+  // (the thesis rows it once removed left the page on 2026-12-19).
   {
     await s.evalJs(`(() => {
       const o = document.querySelector('[data-key="course.new.origin"]'); o.value = 'nd'; o.dispatchEvent(new Event('change'));
@@ -1594,9 +1595,14 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     await s.waitFor(`document.querySelector('[data-key="standing.msOption.project"]')?.checked === true`);
     const optToast = await s.evalJs(`document.querySelector('.toast.auto-notice')?.textContent ?? ''`);
     if (!/set to “M.S. project” from your record/.test(optToast)) throw new Error('pre-filling the option must be announced: ' + optToast);
-    const thesisRow = await s.evalJs(`!![...document.querySelectorAll('#report *')].find(e => /Thesis defense/.test(e.textContent ?? '') && e.children.length === 0)`);
-    if (thesisRow) throw new Error('with the project route read off the record the thesis-defense row must not show');
-    console.log('  CSE 68902 added while undecided → option pre-filled to project (toast shown), thesis rows gone');
+    // The thesis and project milestones are one line under "Dates to keep in
+    // mind" since 2026-12-19 (a date the page shows and does not check): with
+    // the project route read off the record it names the project report only.
+    const lastStep = await s.evalJs(`document.querySelector('#req-ms-timeLimit .req-title')?.textContent ?? ''`);
+    if (lastStep !== 'Project report accepted — all MSCSE requirements complete') throw new Error('with the project route read off the record the last step’s line names the project report only: ' + JSON.stringify(lastStep));
+    const thesisRow = await s.evalJs(`!![...document.querySelectorAll('#report *')].find(e => /Thesis defense|Thesis defended/.test(e.textContent ?? '') && e.children.length === 0)`);
+    if (thesisRow) throw new Error('with the project route read off the record no thesis step must show');
+    console.log('  CSE 68902 added while undecided → option pre-filled to project (toast shown), the last step’s line names the project report only');
     await s.evalJs(`[...document.querySelectorAll('table.courses tr')].find(tr => tr.querySelector('.cid')?.textContent === 'CSE 68902').querySelector('button.remove').click()`);
     await s.waitFor(`![...document.querySelectorAll('table.courses .cid')].some(e => e.textContent === 'CSE 68902')`);
     await s.evalJs(`document.querySelector('[data-key="standing.msOption.undecided"]').click()`);

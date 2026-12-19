@@ -35,11 +35,15 @@ describe('the GPA card in the first semester, before any grade', () => {
   });
 
   // Review of the change: the 0.00 still read as a GPA below the minimum on
-  // the defense and candidacy checks and in the emails' other lines.
+  // the defense and candidacy checks and in the emails' other lines. (Those
+  // checks went on 2026-12-19; the defense's GPA rule is now one standing
+  // sentence on the time-limit line, the same for every record — it reads no
+  // one's GPA, so it is set aside here.)
+  const DEFENSE_RULE = 'A student whose cumulative GPA is below 3.0 may not defend (§2.2)';
   it('that 0.00 is no GPA on any row or in either email', () => {
     const s = newStudent({ gpa: 0, milestones: { advisorIdentified: '2026-09-01', advisorName: 'Prof. Example', advisorTtt: 'yes', defensePassed: '2026-10-01' } });
     const report = audit(s, rules, '2026-10-14');
-    for (const r of report.requirements) assert.doesNotMatch(r.detail, /\b0\.00\b|GPA[^.]*below/, r.id);
+    for (const r of report.requirements) assert.doesNotMatch(r.detail.replace(DEFENSE_RULE, ''), /\b0\.00\b|GPA[^.]*below/, r.id);
     const email = advisorSummary(report, { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'No prior graduate degree', gpa: 0 });
     assert.doesNotMatch(email.text, /\b0\.00\b/);
     const request = gradAdminAll(report, s, rules, { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'No prior graduate degree', gpa: 0 });
@@ -83,7 +87,7 @@ describe('the GPA card in the first semester, before any grade', () => {
     const email = advisorSummary(report, { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'No prior graduate degree' });
     assert.doesNotMatch(email.text, /no GPA yet/);
   });
-  it('a 0.00 carries no §2.2 note on a defense row that is not dated yet, Ph.D. or MSCSE', () => {
+  it('a 0.00 reads as a blank GPA on every row, Ph.D. or MSCSE — the defense’s §2.2 rule is the same standing sentence on the time-limit line either way', () => {
     const blankVsZero = (over: Partial<Student>) => {
       const zero = audit(newStudent({ ...over, gpa: 0 }), rules, '2026-10-14');
       const blank = audit(newStudent({ ...over, gpa: undefined }), rules, '2026-10-14');
@@ -91,7 +95,11 @@ describe('the GPA card in the first semester, before any grade', () => {
     };
     for (const over of [{}, { program: 'mscse' as const, msOption: 'undecided' as const }, { program: 'mscse' as const, msOption: 'thesis' as const }]) {
       const { zero, blank } = blankVsZero(over);
-      for (const r of zero.requirements) assert.doesNotMatch(r.detail, /below 3\.0 may not defend|\b0\.00\b/, `${JSON.stringify(over)} ${r.id}`);
+      for (const r of zero.requirements) assert.doesNotMatch(r.detail, /\b0\.00\b/, `${JSON.stringify(over)} ${r.id}`);
+      assert.deepEqual(zero.requirements, blank.requirements, JSON.stringify(over));
+      const limit = zero.requirements.find((r) => r.id.endsWith('.timeLimit'))!;
+      assert.equal(limit.detail.split(DEFENSE_RULE).length - 1, 1, 'said once, as a rule');
+      assert.ok((limit.detailParts ?? []).some((p) => typeof p === 'object' && 'note' in p && p.note === DEFENSE_RULE), 'a policy note, behind Relevant Policies');
       const opts = { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'No prior graduate degree' };
       assert.equal(advisorSummary(zero, { ...opts, gpa: 0 }).text, advisorSummary(blank, opts).text, JSON.stringify(over));
     }

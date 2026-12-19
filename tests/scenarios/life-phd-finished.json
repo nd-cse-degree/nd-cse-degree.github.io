@@ -1,6 +1,6 @@
 {
   "name": "life-phd-finished",
-  "description": "Whole degree (item 3, 2026-10-11): a Ph.D. from entry (Fall 2021) to the end (Spring 2026) — the year-one seminars, the qualifier’s three components on time, the OCE in the fifth semester, admission to candidacy, the defense and the submission inside eight years, 24 regular credits and 60 in all. The student did not ask for the MSCSE along the way: the record qualifies (“Qualifies”), and nothing goes to the Grad Admin (DGS 2026-10-11, question 3a: option (b)). Every requirement met; the DGS confirms this end state.",
+  "description": "Whole degree (item 3, 2026-10-11): a Ph.D. from entry (Fall 2021) to the end (Spring 2026) — the year-one seminars, the qualifier’s three components on time, the OCE in the fifth semester, admission to candidacy, the defense and the submission inside eight years, 24 regular credits and 60 in all. The student did not ask for the MSCSE along the way: the record qualifies (“Qualifies”), and nothing goes to the Grad Admin (DGS 2026-10-11, question 3a: option (b)). Every requirement met; the DGS confirms this end state. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component, the Oral Candidacy Exam, admission to candidacy and the time limit. The rows for the RCR training, the dissertation defense and the dissertation’s submission are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-06-01",
   "rules": {
     "base": "default"
@@ -294,28 +294,16 @@
       "status": "met"
     },
     "phd.qualifier.research": {
-      "status": "met",
-      "deadlineState": "done"
-    },
-    "phd.rcr": {
-      "status": "met"
+      "status": "not_applicable",
+      "dueLabel": "Was due by mid-Spring 2023 — 18 months after you entered the program (approximate)"
     },
     "phd.candidacy": {
-      "status": "met",
-      "deadlineState": "done"
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Spring 2025 — your semester 8 (approximate)"
     },
     "phd.candidacyAdmission": {
-      "status": "met",
-      "deadlineState": "done"
-    },
-    "phd.dissertation.defense": {
-      "status": "met"
-    },
-    "phd.dissertation.submitted": {
-      "status": "met",
-      "detailIncludes": [
-        "Submitted 2026-04-30"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Spring 2025 — your semester 8 (approximate)"
     },
     "phd.msAlongTheWay": {
       "status": "met",
@@ -325,8 +313,8 @@
       "statusLabel": "Qualifies"
     },
     "phd.timeLimit": {
-      "status": "met",
-      "deadlineState": "done"
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2029 — the 8-year limit (approximate)"
     },
     "shared.approvals": {
       "status": "not_applicable"

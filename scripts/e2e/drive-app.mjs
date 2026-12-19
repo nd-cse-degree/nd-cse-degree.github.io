@@ -783,19 +783,25 @@ async function checkFarEarlyEntryYear(s, baseUrl) {
 /** The MSCSE tab's explanations use MSCSE examples (red-team RT-042,
  * 2026-12-10): the glossary's "Not started" and the probation hint named the
  * candidacy exam and the dissertation, which an M.S. student does not have.
- * The Ph.D. tab keeps its examples. Invented records. */
+ * The Ph.D. tab keeps its examples. Since 2026-12-19 only the Ph.D. tab has
+ * a row that can read "Not started" (the MSCSE along the way — the thesis's
+ * and the dissertation's rows are dates the page shows and does not check),
+ * so only its glossary defines the word. Invented records. */
 async function checkMscseExamples(s, baseUrl) {
   const text = () => s.evalJs(`document.body.textContent`);
   await s.open(baseUrl);
   await loadExampleRecord(s, 'mscse');
   const ms = await text();
   const problems = [];
-  if (!ms.includes('such as the final thesis submission after the thesis defense.')) problems.push('the MSCSE glossary gives an MSCSE example of Not started');
+  const NOT_STARTED = 'A stage that begins after an earlier one, such as the MSCSE along the way after the Oral Candidacy Exam.';
+  if (ms.includes('A stage that begins after an earlier one')) problems.push('the MSCSE glossary defines no Not started: no MSCSE row can read it');
   if (!ms.includes('(the five-year limit, say)')) problems.push('the MSCSE probation hint gives an MSCSE deadline');
-  for (const phd of ['the dissertation after the candidacy exam', 'the candidacy exam by the end of next semester, say']) if (ms.includes(phd)) problems.push('the MSCSE tab names a Ph.D. stage: ' + phd);
+  for (const phd of ['the dissertation after the candidacy exam', 'the candidacy exam by the end of next semester, say', 'after the Oral Candidacy Exam']) if (ms.includes(phd)) problems.push('the MSCSE tab names a Ph.D. stage: ' + phd);
   await loadExampleRecord(s, 'phd');
   const phdText = await text();
-  for (const phd of ['such as the dissertation after the candidacy exam.', '(the candidacy exam by the end of next semester, say)']) if (!phdText.includes(phd)) problems.push('the Ph.D. tab keeps its example: ' + phd);
+  for (const phd of [NOT_STARTED, '(the candidacy exam by the end of next semester, say)']) if (!phdText.includes(phd)) problems.push('the Ph.D. tab keeps its example: ' + phd);
+  // …and names no stage the page stopped checking as its example of one.
+  for (const gone of ['such as the dissertation after the candidacy exam', 'such as the final thesis submission after the thesis defense']) if (phdText.includes(gone) || ms.includes(gone)) problems.push('an example names a row the page no longer has: ' + gone);
   if (problems.length > 0) throw new Error('each tab’s own examples (RT-042): ' + problems.join('; '));
   console.log('  the MSCSE glossary and probation hint give MSCSE examples; the Ph.D. tab keeps its own');
   await s.evalJs(`localStorage.clear()`);
@@ -807,13 +813,14 @@ async function checkMscseExamples(s, baseUrl) {
  * whose candidacy application is dated has nothing to send, and the line
  * said "send the processing request before you file" beside a card of 0
  * items. Without the date, the application's request is the one ready
- * (one request per errand since 2026-12-19).
+ * (one request per errand since 2026-12-19). The record's project-report
+ * date is one the page stopped reading that day: it changes nothing here.
  * Invented record. */
 async function checkAllMetRequest(s, baseUrl) {
   const nd = (courseId, season, year, grade) => ({ courseId, credits: 3, term: { season, year }, grade, origin: 'nd' });
   const courses = [nd('CSE 60130', 'fall', 2025, 'A'), nd('CSE 60166', 'fall', 2025, 'A-'), nd('CSE 60171', 'fall', 2025, 'B+'), nd('CSE 60243', 'fall', 2025, 'A'), nd('CSE 60326', 'spring', 2026, 'A'), nd('CSE 60427', 'spring', 2026, 'B+'), nd('CSE 60431', 'spring', 2026, 'A-'), nd('CSE 60445', 'spring', 2026, 'A'), nd('CSE 68902', 'spring', 2026, 'S'), nd('CSE 68902', 'summer', 2026, 'S')];
   const record = (milestones) => ({ schemaVersion: 1, program: 'mscse', msOption: 'project', entryTerm: { season: 'fall', year: 2025 }, priorMs: 'none', bachelorsAwarded: { season: 'spring', year: 2025 }, background: { bachelors: 'elsewhere', graduate: 'none' }, gpa: 3.5, milestones: { advisorName: 'Prof. Invented', advisorTtt: 'yes', advisorIdentified: '2025-11-02', projectReportAccepted: '2026-08-05', ...milestones }, attestations: { advisorApprovedPlan: true }, courses });
-  const seen = () => s.evalJs(`JSON.stringify({ headline: document.querySelector('.audit .scorehead .headline')?.textContent ?? null, subline: document.querySelector('.audit .scorehead .subline:not(.coursework-line)')?.textContent ?? null })`).then(JSON.parse);
+  const seen = () => s.evalJs(`JSON.stringify({ headline: document.querySelector('.audit .scorehead .headline')?.textContent ?? null, subline: document.querySelector('.audit .scorehead .subline:not(.coursework-line):not(.not-checked-line)')?.textContent ?? null, notChecked: document.querySelector('.audit .scorehead .not-checked-line')?.textContent ?? null })`).then(JSON.parse);
   await s.open(baseUrl);
   await loadExampleRecord(s, 'mscse', record({ msCandidacyApplied: '2026-05-20' }));
   const none = await seen();
@@ -826,7 +833,12 @@ async function checkAllMetRequest(s, baseUrl) {
   await s.setViewport({ width: 1400, height: 1900 });
   if (phone !== one.headline) throw new Error('the phone summary reuses the dial’s headline (RT-307): ' + JSON.stringify(phone));
   console.log('  all met, nothing to process / the candidacy application to process:', JSON.stringify([none.subline, one.subline]));
-  if (none.headline !== 'All automatically checkable items are currently satisfied' || none.subline !== 'All automatic checks pass — the ADGS still confirms eligibility.') throw new Error('all met with nothing to process: no request named under the dial (RT-040): ' + JSON.stringify(none));
+  if (none.headline !== 'Every requirement this page checks is currently satisfied' || none.subline !== 'All automatic checks pass — the ADGS still confirms eligibility.') throw new Error('all met with nothing to process: no request named under the dial (RT-040): ' + JSON.stringify(none));
+  // What "every requirement this page checks" leaves out is said under it
+  // (DGS 2026-12-19: the steps after the coursework are dates the page shows
+  // and does not check) — in both states.
+  const NOT_CHECKED = 'The thesis or project report is not checked here — see “Dates to keep in mind”.';
+  if (none.notChecked !== NOT_CHECKED || one.notChecked !== NOT_CHECKED) throw new Error('the all-met headline says what the page does not check: ' + JSON.stringify([none.notChecked, one.notChecked]));
   // The application is open in `one`: not counted, so the dial reads every
   // counted row met, and the headline and its line say so (red-team RT-307).
   if (one.headline !== 'All counted requirements are currently satisfied — the Application for Admission to Master’s Degree Candidacy is still open') throw new Error('only the master’s candidacy application open: the headline names it (RT-307): ' + JSON.stringify(one));
@@ -834,6 +846,63 @@ async function checkAllMetRequest(s, baseUrl) {
   // …and it is the master's candidacy application's button that is active.
   const msReady = JSON.parse(await s.evalJs(`JSON.stringify({ chip: document.querySelector('#grad-admin .chip-note')?.textContent ?? '', masters: document.querySelector('[data-key="gradadmin.masters"]')?.getAttribute('aria-disabled') ?? 'active', transfer: document.querySelector('[data-key="gradadmin.transfer"]')?.getAttribute('aria-disabled') ?? 'active' })`));
   if (msReady.chip !== '1 request ready' || msReady.masters !== 'active' || msReady.transfer !== 'true') throw new Error('the open application makes its own button the one ready: ' + JSON.stringify(msReady));
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl);
+}
+
+/** A Ph.D. record with every checked requirement met (DGS 2026-12-19: the
+ * steps after the coursework are dates the page shows and does not check):
+ * the dial says so, the line under it says what it leaves out, and that line
+ * names the exam in full — in the report's dial AND in its copy in the
+ * summary a phone shows at the top of the page. One of the two is hidden at
+ * any width, and the copy comes first in the document: counted in document
+ * order, it took the full name, and the dial on a desktop screen read "the
+ * OCE, candidacy and the dissertation are not checked here" (seen in Chrome,
+ * 2026-12-19). So the reader's side is checked at both widths: the first
+ * mention ON SCREEN gives the full name with its acronym. The record is the
+ * invented one of the scenario "life-phd-finished"; its dates for the steps
+ * the page stopped reading (a defense, a submission) change nothing. */
+async function checkAllMetPhd(s, baseUrl) {
+  const student = JSON.parse(readFileSync(new URL('../../tests/scenarios/life-phd-finished.json', import.meta.url), 'utf8')).student;
+  await s.open(baseUrl);
+  await loadExampleRecord(s, 'phd', student);
+  const LINE = 'The research component, the Oral Candidacy Exam (OCE), candidacy and the dissertation are not checked here — see “Dates to keep in mind”.';
+  const read = () => s.evalJs(`JSON.stringify((() => {
+    const t = (sel) => document.querySelector(sel)?.textContent ?? null;
+    // The first mention of the exam a reader meets: text that is laid out
+    // (a hidden copy has no boxes), in document order, outside the glossary.
+    let first = null;
+    const w = document.createTreeWalker(document.querySelector('#app'), 4);
+    for (let n = w.nextNode(); n && first === null; n = w.nextNode()) {
+      const e = n.parentElement;
+      if (!e || e.closest('details.glossary, .print-header, select, textarea, script, style') || e.getClientRects().length === 0) continue;
+      const m = /Oral Candidacy Exam(?: \\(OCE\\))?|\\bOCE\\b/.exec(n.nodeValue);
+      if (m) first = { said: m[0], where: e.closest('[id], section, .scorehead')?.id || e.className || e.tagName, text: n.nodeValue.slice(0, 90) };
+    }
+    const box = document.querySelector('[data-key="milestone.candidacyPassed"]');
+    return {
+      headline: t('.audit .scorehead .headline'),
+      line: t('.audit .scorehead .not-checked-line'),
+      copy: t('.summary-mobile .not-checked-line'),
+      title: t('#req-phd-candidacy .req-title'),
+      box: (box?.labels?.[0] ?? box?.closest('label'))?.textContent ?? null,
+      first,
+    };
+  })())`).then(JSON.parse);
+  const wide = await read();
+  await s.shotElement('all-met-phd', '.audit .scorehead');
+  await s.setViewport({ width: 390, height: 900, mobile: true });
+  await s.evalJs(`for (const t of document.querySelectorAll('.toast-stack .toast')) t.remove()`);
+  const phone = await read();
+  await s.shotElement('phone-all-met-phd', '.summary-mobile');
+  await s.setViewport({ width: 1400, height: 1900 });
+  console.log('  all met, Ph.D.:', JSON.stringify({ headline: wide.headline, line: wide.line, title: wide.title, box: wide.box, firstOnScreen: wide.first, firstOnAPhone: phone.first }));
+  if (wide.headline !== 'Every requirement this page checks is currently satisfied') throw new Error('the finished Ph.D. record must read every checked requirement met (it is read with the live course rules — has a course of the record changed in the sheet?): ' + JSON.stringify(wide.headline));
+  if (wide.line !== LINE || wide.copy !== LINE) throw new Error('the line under the dial says what the page does not check, the exam named in full, in the dial and in its phone copy: ' + JSON.stringify([wide.line, wide.copy]));
+  if (wide.title !== 'Oral Candidacy Exam (OCE)') throw new Error('the exam’s date line is titled in full: ' + JSON.stringify(wide.title));
+  for (const [width, got] of [['a wide screen', wide], ['a phone', phone]]) {
+    if (got.first?.said !== 'Oral Candidacy Exam (OCE)') throw new Error(`on ${width} the first mention of the exam on screen gives its name and its acronym: ` + JSON.stringify(got.first));
+  }
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);
 }
@@ -892,7 +961,7 @@ async function checkThreeGradAdminRequests(s, baseUrl) {
     const OFFICIAL = 'The official transcript is separate: each university’s registrar sends it directly to the Graduate School.';
     const DIALOGS = {
       transfer: { title: 'Credit transfer request', subject: 'Credit transfer request (degree self-check) — Ph.D., entered Fall 2025', mail: 'Credit%20transfer%20request', steps: 5, has: [/\nI am asking you to start the transfer of the courses listed below to my Notre Dame record, so that they count toward my Ph\.D\.\n/, /\nACTION REQUESTED\n1\. Submit the Transfer of Credits request to the Graduate School for INFO 6902 /, /\n3\. Submit the Transfer of Credits request [^\n]+\n\nThank you!/, /\nTRANSFER CREDIT TO SUBMIT TO THE GRADUATE SCHOOL — RECOMMENDED BY THE DGS IN THE COURSE RULES\n/], not: /qualifying examination|along the way|Master’s Degree Candidacy|COURSES THAT COMPLETE/ },
-      qualifier: { title: 'Qualifier completion request', subject: 'Qualifier completion to record (degree self-check) — Ph.D., entered Fall 2025', mail: 'Qualifier%20completion%20to%20record', steps: 4, has: [/\nI am asking you to record that I have completed the Ph\.D\. qualifying examination\.\n/, /\nACTION REQUESTED\n1\. Record the completion of my qualifying examination — [^\n]+\n\nThank you!/, /\nCOURSES THAT COMPLETE THE QUALIFIER’S COURSE COMPONENTS\n/], not: /Transfer of Credits|TRANSFER CREDIT|along the way|Master’s Degree Candidacy/ },
+      qualifier: { title: 'Qualifier completion request', subject: 'Qualifier completion to record (degree self-check) — Ph.D., entered Fall 2025', mail: 'Qualifier%20completion%20to%20record', steps: 4, has: [/\nI am asking you to record that I have completed the course components of the Ph\.D\. qualifying examination\.\n/, /\nACTION REQUESTED\n1\. Record the completion of my qualifier’s course components — the courses are listed below\.\n\nThank you!/, /\nCOURSES THAT COMPLETE THE QUALIFIER’S COURSE COMPONENTS\n/], not: /Transfer of Credits|TRANSFER CREDIT|along the way|Master’s Degree Candidacy/ },
       masters: { title: 'MSCSE along the way request', subject: 'MSCSE along the way (degree self-check) — Ph.D., entered Fall 2025', mail: 'MSCSE%20along%20the%20way', steps: 4, has: [/\nI would like to receive the MSCSE that Ph\.D\. students can be awarded along the way, and I am asking you to process it\.\n/, /\nACTION REQUESTED\n1\. Process the MSCSE along the way — [^\n]+\n2\. Initiate my Application for Admission to Master’s Degree Candidacy — [^\n]+\n\nThank you!/, /\n\[MET\] MSCSE awarded along the way\n/], not: /Transfer of Credits|TRANSFER CREDIT|qualifying examination|COURSES THAT COMPLETE/ },
     };
     for (const [kind, want] of Object.entries(DIALOGS)) {
@@ -1433,6 +1502,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await checkStorageRefused(s, baseUrl);
   await checkResetClearsSimulation(s, baseUrl);
   await checkAllMetRequest(s, baseUrl);
+  await checkAllMetPhd(s, baseUrl);
   await checkThreeGradAdminRequests(s, baseUrl);
   await checkSummaryNamesReviewCourses(s, baseUrl);
   await checkMscseGradAdminReason(s, baseUrl);
@@ -1502,10 +1572,36 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   // it"). The example has no transfer course, so its transfer row is one.
   const hidden = JSON.parse(await s.evalJs(`JSON.stringify({
     pills: [...document.querySelectorAll('.req .pill')].filter((p) => p.textContent.trim() === 'Does not apply').length,
-    emptyHeads: [...document.querySelectorAll('h3.group-head')].filter((h) => !(h.nextElementSibling && h.nextElementSibling.classList.contains('req'))).map((h) => h.textContent),
+    emptyHeads: [...document.querySelectorAll('h3.group-head')].filter((h) => { let n = h.nextElementSibling; if (n?.classList.contains('group-intro')) n = n.nextElementSibling; /* the dates group's one sentence, 2026-12-19 */ return !(n && n.classList.contains('req')); }).map((h) => h.textContent),
     transferCard: !!document.getElementById('req-phd-transfer'),
   })`));
   if (hidden.pills > 0 || hidden.emptyHeads.length > 0 || hidden.transferCard) throw new Error('a row that does not apply must not be shown: ' + JSON.stringify(hidden));
+  // The steps after the coursework (DGS 2026-12-19): one group, last, under
+  // its heading and its one sentence — four cards on the Ph.D. tab, each with
+  // a title and a date, none with a pill, a state colour or a deadline alert.
+  const dates = JSON.parse(await s.evalJs(`JSON.stringify((() => {
+    const heads = [...document.querySelectorAll('h3.group-head')];
+    const head = heads.find((h) => h.textContent.trim() === 'Dates to keep in mind — not checked on this page');
+    const cards = [...document.querySelectorAll('.req.req-date')];
+    return {
+      last: !!head && heads[heads.length - 1] === head,
+      intro: head?.nextElementSibling?.classList.contains('group-intro') ? head.nextElementSibling.textContent : '',
+      cards: cards.map((c) => ({ id: c.id, title: c.querySelector('.req-title')?.textContent ?? '', due: c.querySelector('.chip.d-dateline')?.textContent ?? '', pills: c.querySelectorAll('.pill').length, alerts: c.querySelectorAll('.chip.deadline:not(.d-dateline)').length, states: [...c.classList].filter((k) => /^s-|^req-(overdue|duesoon|notstarted)/.test(k)) })),
+      afterAll: cards.length > 0 && [...document.querySelectorAll('.req')].slice(-cards.length).every((c) => c.classList.contains('req-date')),
+    };
+  })())`));
+  console.log('  dates to keep in mind:', JSON.stringify(dates.cards.map((c) => [c.title, c.due])));
+  const WANT_DATES = ['req-phd-qualifier-research', 'req-phd-candidacy', 'req-phd-candidacyAdmission', 'req-phd-timeLimit'];
+  if (!dates.last || !dates.afterAll || dates.intro !== 'This page checks your courses. The steps below are tracked by you, your advisor and the Grad Admin — the page shows when each is due and does not know whether it is done.') throw new Error('the date lines are one group, last, under their heading and its sentence: ' + JSON.stringify({ last: dates.last, afterAll: dates.afterAll, intro: dates.intro }));
+  if (JSON.stringify(dates.cards.map((c) => c.id)) !== JSON.stringify(WANT_DATES) || dates.cards.some((c) => !/^Due (by|before) /.test(c.due) || !/ \(approximate\)$/.test(c.due) || c.pills !== 0 || c.alerts !== 0 || c.states.length !== 0)) throw new Error('each date line shows a title and when it is due — no pill, state or alert: ' + JSON.stringify(dates.cards));
+  for (const gone of ['req-phd-rcr', 'req-phd-dissertation-defense', 'req-phd-dissertation-submitted']) if (await s.evalJs(`!!document.getElementById('${gone}')`)) throw new Error('a row the page no longer has is on it: ' + gone);
+  // …and the boxes that went with the checks are not under Milestones.
+  const goneBoxes = await s.evalJs(`JSON.stringify(['researchQualifierPassed', 'researchQualifierFailed', 'rcrTrainingCompleted', 'candidacyAdmitted', 'defensePassed', 'dissertationSubmitted'].filter((k) => document.querySelector('[data-key="milestone.' + k + '"]')))`);
+  if (goneBoxes !== '[]') throw new Error('Milestones still has a box for a step the page does not check: ' + goneBoxes);
+  await s.evalJs(`[...document.querySelectorAll('h3.group-head')].pop()?.scrollIntoView({ block: 'start' })`);
+  await s.settle(200);
+  await s.shot('app-dates-to-keep-in-mind');
+  await s.evalJs(`window.scrollTo(0, 0)`);
   console.log('  no "Does not apply" card and no empty group heading');
   // The review card is shown all the time, its button inactive until a course
   // needs a decision (DGS 2026-10-16): the example has nothing to review.
@@ -1599,32 +1695,51 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await s.evalJs(`document.querySelector('details.req-more[data-key="${moreKey}"] > summary')?.click()`); // and close it again
   await s.waitFor(`!document.querySelector('details.req-more[data-key="${moreKey}"]')?.open`);
   await s.shot('app-example-phd');
-  await checkCardStripes(s, ['due', 'line']);
+  // No "not started" stripe to find since 2026-12-19: the stages that waited
+  // for an earlier one (the exam, admission, the defense, the submission) are
+  // date lines or gone, and the MSCSE along the way's "Not started" is a pill
+  // on a card that does not apply yet, not an unmet one.
+  await checkCardStripes(s, ['due']);
 
-  // The candidacy card's conditions carry marks (DGS 2026-10-06: "it's hard to
+  // The exam's coursework carries marks (DGS 2026-10-06: "it's hard to
   // see what are met and what are not met"): a met one ✓ and an open one, each
-  // with its mark in the bullet's place and a word for screen readers.
-  const checks = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('#req-phd-candidacyAdmission li.check')].map((li) => ({ cls: li.className, glyph: li.querySelector('.mark [aria-hidden]')?.textContent ?? '', word: li.querySelector('.mark .visually-hidden')?.textContent ?? '' })))`));
-  console.log('  candidacy conditions:', checks.map((c) => c.glyph + ' ' + c.word.trim()).join(' · '));
-  // Four since core knowledge's three areas became one line (DGS 2026-10-27):
-  // regular credits, core knowledge, specialization, the advisor.
-  if (checks.length < 4 || !checks.some((c) => c.cls.includes('check-met') && c.glyph === '✓') || !checks.some((c) => !c.cls.includes('check-met'))) throw new Error('candidacy condition marks: ' + JSON.stringify(checks));
-  await s.evalJs(`document.getElementById('req-phd-candidacyAdmission')?.scrollIntoView({ block: 'start' })`);
+  // with its mark in the bullet's place and a word for screen readers. They
+  // sat on the admission card until 2026-12-19; the exam's line under "Dates
+  // to keep in mind" keeps them — its coursework is still the page's to
+  // check — and the admission's line lists its conditions without judging one.
+  const checks = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('#req-phd-candidacy li.check')].map((li) => ({ cls: li.className, glyph: li.querySelector('.mark [aria-hidden]')?.textContent ?? '', word: li.querySelector('.mark .visually-hidden')?.textContent ?? '' })))`));
+  console.log('  the exam’s coursework conditions:', checks.map((c) => c.glyph + ' ' + c.word.trim()).join(' · '));
+  // Three: regular credits, core knowledge (its three areas one line since
+  // 2026-10-27), specialization. (The advisor's was the fourth until
+  // 2026-12-19: the advisor card checks that.)
+  if (checks.length !== 3 || !checks.some((c) => c.cls.includes('check-met') && c.glyph === '✓') || !checks.some((c) => !c.cls.includes('check-met'))) throw new Error('the exam’s coursework marks: ' + JSON.stringify(checks));
+  const admissionMarks = await s.evalJs(`document.querySelectorAll('#req-phd-candidacyAdmission li.check, #req-phd-candidacyAdmission .mark').length`);
+  if (admissionMarks !== 0) throw new Error('the admission’s line judges no condition: ' + admissionMarks + ' mark(s)');
+  await s.evalJs(`document.getElementById('req-phd-candidacy')?.scrollIntoView({ block: 'start' })`);
   await s.shot('app-condition-marks');
 
   // "Oral Candidacy Exam (OCE)" in full once on the page (plus the glossary,
-  // which keeps the full term, and the group heading over the candidacy
-  // cards, which is spelled out — DGS 2026-10-06), then "OCE" (DGS
-  // 2026-09-06 evening).
+  // which keeps the full term), then "OCE" (DGS 2026-09-06 evening). No group
+  // heading names the exam since 2026-12-19: the candidacy cards' own group
+  // went with their checks, and the exam's line sits under "Dates to keep in
+  // mind" (a heading would still keep the full name — DGS 2026-10-06). The
+  // line's own title is the label over the exam now, so it is spelled out as
+  // that heading was and is not the page's "first mention" either.
   const oce = JSON.parse(await s.evalJs(`JSON.stringify((() => {
     const all = document.querySelector('#app').textContent;
     const gl = document.querySelector('details.glossary')?.textContent ?? '';
     const heads = [...document.querySelectorAll('h3.group-head')].map((h) => h.textContent).join(' ');
+    const titles = [...document.querySelectorAll('.req-date .req-title')].map((h) => h.textContent).join(' | ');
     const count = (t) => t.split('Oral Candidacy Exam (OCE)').length - 1;
-    return { page: count(all) - count(gl) - count(heads), glossary: count(gl), heading: count(heads), short: (all.match(/\\bOCE\\b/g) ?? []).length };
+    return { page: count(all) - count(gl) - count(heads) - count(titles), glossary: count(gl), heading: count(heads), title: document.querySelector('#req-phd-candidacy .req-title')?.textContent ?? '', short: (all.match(/\\bOCE\\b/g) ?? []).length };
   })())`));
-  console.log('  OCE mentions — page (outside the glossary and headings):', oce.page, '| glossary:', oce.glossary, '| group heading:', oce.heading, '| short "OCE":', oce.short);
-  if (oce.page !== 1 || oce.glossary !== 1 || oce.heading !== 1 || oce.short < 3) throw new Error('OCE first-mention rule: ' + JSON.stringify(oce));
+  console.log('  OCE mentions — page (outside the glossary, headings and the date line’s title):', oce.page, '| glossary:', oce.glossary, '| group heading:', oce.heading, '| the line’s title:', oce.title, '| short "OCE":', oce.short);
+  if (oce.page !== 1 || oce.glossary !== 1 || oce.heading !== 0 || oce.title !== 'Oral Candidacy Exam (OCE)' || oce.short < 3) throw new Error('OCE first-mention rule: ' + JSON.stringify(oce));
+  // The acronym is given where the name first appears: no bare "Oral
+  // Candidacy Exam" comes before it outside the glossary (the line under the
+  // dial names the exam too, and can be the first mention).
+  const bareFirst = await s.evalJs(`(() => { const gl = document.querySelector('details.glossary'); const w = document.createTreeWalker(document.querySelector('#app'), 4); for (let n = w.nextNode(); n; n = w.nextNode()) { if (gl?.contains(n) || n.parentElement?.closest('.print-header, select, textarea, script, style')) continue; const i = n.nodeValue.indexOf('Oral Candidacy Exam'); if (i >= 0) return n.nodeValue.slice(i, i + 25).startsWith('Oral Candidacy Exam (OCE)') ? '' : n.nodeValue.slice(Math.max(0, i - 40), i + 60); } return ''; })()`);
+  if (bareFirst) throw new Error('the exam’s first mention gives its acronym: ' + bareFirst);
 
   // Seminar, research and project credits count toward the total "but not
   // toward the regular-course credits" — never "toward the total only": the
@@ -2272,10 +2387,13 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   if (!/\n\nI am asking you to record that I have completed the course components of the Ph\.D\. qualifying examination\.\n\nWhy I am writing to you: the department asks students to notify the office when they complete the qualifier’s course requirement, and you keep the official record\. [^\n]+\n\nWhat happens next: you check the courses listed below against my record and record the completion\. [^\n]+\n\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\.\n\nACTION REQUESTED\n1\. Record the completion of my qualifier’s course components — the courses are listed below\.\n\nThank you!\n\n\(You may edit anything above this line\)\n/.test(gaText)) throw new Error('the qualifier request opens with what is asked, why and what happens next, then its one action: ' + gaText.slice(0, 1500));
   // Below the line, its own evidence only (DGS 2026-12-19; the whole
   // standing and the milestone dates went along until then): the courses
-  // that complete the components, the qualifier's rows with their tags and
-  // the near deadline highlighted, and the record's facts.
-  if (!/\nCOURSES THAT COMPLETE THE QUALIFIER’S COURSE COMPONENTS\nCourse\tTitle\tCredits\tGrade\tTerm\tWhere\tCounts toward\tSource\n/.test(gaText) || !/\n\[IN PROGRESS\] Qualifying examination — all components\n    !! DEADLINE NEXT SEMESTER: Due by the end of Spring \d{4} \(approximate\)\n/.test(gaText) || !/\n\[MET\] Three specialization courses from three distinct groups, each B or higher\n/.test(gaText) || !/\nABOUT THIS RECORD\n- Program: Ph\.D\., entered Fall \d{4}\n/.test(gaText)) throw new Error('the qualifier request carries its own evidence, tagged, with the highlighted deadline: ' + gaText.slice(gaText.indexOf('(DO NOT MODIFY'), gaText.indexOf('(DO NOT MODIFY') + 900));
-  if (/MY STANDING, REQUIREMENT BY REQUIREMENT|MILESTONE DATES, FOR THE RECORD|Dissertation defense|Doctoral Candidacy|Transfer of Credits|Cumulative GPA of at least/.test(gaText)) throw new Error('the qualifier request carries nothing of another errand, nor the whole standing: ' + (gaText.match(/MY STANDING[^\n]*|MILESTONE DATES[^\n]*|Dissertation defense[^\n]*|Doctoral Candidacy[^\n]*|Transfer of Credits[^\n]*|Cumulative GPA[^\n]*/) ?? [''])[0]);
+  // that complete the components, the qualifier's rows with their tags, and
+  // the record's facts. The qualifier's own row reads Met — it counts the
+  // course components only since 2026-12-19 (it read In progress with its
+  // deadline highlighted until then, the research component still open) —
+  // and no line of the request names the research component's date.
+  if (!/\nCOURSES THAT COMPLETE THE QUALIFIER’S COURSE COMPONENTS\nCourse\tTitle\tCredits\tGrade\tTerm\tWhere\tCounts toward\tSource\n/.test(gaText) || !/\n\[MET\] Qualifying examination — course components\n    Evidence: 2 of 2 parts done\.\n/.test(gaText) || !/\n\[MET\] Three specialization courses from three distinct groups, each B or higher\n/.test(gaText) || !/\nABOUT THIS RECORD\n- Program: Ph\.D\., entered Fall \d{4}\n/.test(gaText)) throw new Error('the qualifier request carries its own evidence, tagged: ' + gaText.slice(gaText.indexOf('(DO NOT MODIFY'), gaText.indexOf('(DO NOT MODIFY') + 900));
+  if (/MY STANDING, REQUIREMENT BY REQUIREMENT|MILESTONE DATES, FOR THE RECORD|Dissertation defense|Doctoral Candidacy|Transfer of Credits|Cumulative GPA of at least|DEADLINE|Dates to keep in mind|Oral Candidacy|18 months/i.test(gaText)) throw new Error('the qualifier request carries nothing of another errand, nor the whole standing, nor a date the page only shows: ' + (gaText.match(/MY STANDING[^\n]*|MILESTONE DATES[^\n]*|Dissertation defense[^\n]*|Doctoral Candidacy[^\n]*|Transfer of Credits[^\n]*|Cumulative GPA[^\n]*|[^\n]*DEADLINE[^\n]*|[^\n]*Dates to keep in mind[^\n]*|[^\n]*Oral Candidacy[^\n]*|[^\n]*18 months[^\n]*/i) ?? [''])[0]);
   await s.shot('grad-admin-dialog');
   await s.shotElement('grad-admin-dialog-steps', 'dialog.copy-check ol.copy-steps');
   await s.evalJs(`document.querySelector('[data-key="copy.ok"]').click()`);
@@ -2826,15 +2944,18 @@ async function checkResultsPage(s) {
   console.log(`  results page opened on its own: ${look.policies} "Relevant Policies" folds, background ${look.bg}, fits a phone (${narrow.width}px)`);
 }
 
-// A GPA at or above the minimum, in the candidacy card's checklist (red-team
-// RT-157): the card prints "Cumulative GPA of 3.0 or better: 3.55." — the
-// full stop it adds kept the figure from the rule that rewords it, so the
-// file showed the GPA under a footer saying it was left out. The record
-// above has a GPA under 3.0, whose sentence was always caught.
+// A GPA at or above the minimum (red-team RT-157). The sentence that leaked
+// was the candidacy card's checklist — "Cumulative GPA of 3.0 or better:
+// 3.55.", whose full stop kept the figure from the rule that reworded it —
+// and that checklist left the page on 2026-12-19 (admission to candidacy is a
+// date the page shows and does not check; its line states the rule, never the
+// student's figure). What is left to prove is the same promise on the
+// sentence that still carries the figure, the GPA card's: the file says the
+// GPA meets the minimum and names no figure. The record above has a GPA under
+// 3.0, whose sentence was always caught.
 async function checkResultsPageGpaAbove(s) {
   const record = exampleRecord('phd');
   record.gpa = 3.55;
-  record.milestones = { ...record.milestones, candidacyPassed: localToday() };
   await loadExampleRecord(s, 'phd', record);
   const got = JSON.parse(await s.evalJs(`(async () => {
     let blob;
@@ -2843,7 +2964,7 @@ async function checkResultsPageGpaAbove(s) {
     HTMLAnchorElement.prototype.click = function () { if (this.download) return; return click.call(this); };
     URL.createObjectURL = function (b) { blob = b; return make.call(URL, b); };
     try {
-      const shown = /Cumulative GPA of 3\.0 or better: 3\.55/.test(document.querySelector('#report').textContent);
+      const shown = /Cumulative GPA 3\.55 meets the 3\.0 minimum/.test(document.querySelector('#report').textContent);
       document.querySelector('[data-key="tools.print"]').click();
       const t0 = Date.now();
       while (!blob && Date.now() - t0 < 15000) await new Promise((r) => setTimeout(r, 100));
@@ -2855,7 +2976,8 @@ async function checkResultsPageGpaAbove(s) {
       return JSON.stringify({
         shown,
         file: !!blob,
-        line: texts.find((t) => /GPA of 3\.0 or better/.test(t)) ?? '',
+        line: texts.find((t) => /Cumulative GPA meets the/.test(t)) ?? '',
+        admission: texts.filter((t) => /A cumulative GPA of 3\.0 or better/.test(t)).length,
         leaks: texts.filter((t) => /GPA|grade-point|\baverage\b/i.test(t) && figure.test(t)).map((t) => t.slice(0, 120)),
       });
     } finally {
@@ -2864,8 +2986,8 @@ async function checkResultsPageGpaAbove(s) {
     }
   })()`));
   console.log('  results page, a GPA above the minimum:', JSON.stringify(got));
-  if (!got.shown) throw new Error('the candidacy card must show its checklist with the GPA on the page — the check proves nothing otherwise: ' + JSON.stringify(got));
-  if (!got.file || got.leaks.length > 0 || !/GPA of 3\.0 or better: yes\.?$/.test(got.line)) throw new Error('the file must say "Cumulative GPA of 3.0 or better: yes." and name no GPA figure: ' + JSON.stringify(got));
+  if (!got.shown) throw new Error('the GPA card must show the figure on the page — the check proves nothing otherwise: ' + JSON.stringify(got));
+  if (!got.file || got.leaks.length > 0 || !/Cumulative GPA meets the 3\.0 minimum/.test(got.line)) throw new Error('the file must say "Cumulative GPA meets the 3.0 minimum" and name no GPA figure: ' + JSON.stringify(got));
 }
 
 async function checkStamps(s) {
@@ -2898,7 +3020,15 @@ async function checkStamps(s) {
   const st = payload?.stamp;
   console.log('  saved file:', JSON.stringify({ files: saved.files, keys, fingerprint: st?.rules?.fingerprint, app: st?.app?.commit, auditDate: st?.auditDate, verdicts: st ? Object.keys(st.verdicts).length : 0 }));
   if (keys.join() !== 'savedAt,stamp,student') throw new Error('the saved file must hold savedAt, the stamp and the record, in that order: ' + keys.join());
-  if (st.rules.fingerprint !== m[1] || !/^\d{4}-\d{2}-\d{2}$/.test(st.auditDate) || !/^[0-9a-f]{7}$/.test(st.app.commit) || st.handbook.edition === '' || Object.keys(st.verdicts).length < 10 || !Object.values(st.verdicts).every((v) => /^(met|unmet|in_progress|needs_dgs_review|cannot_evaluate|not_applicable)\b/.test(v))) throw new Error('the saved stamp must carry the footer’s fingerprint, the date, the build, the handbook and every row’s verdict: ' + JSON.stringify(st).slice(0, 400));
+  if (st.rules.fingerprint !== m[1] || !/^\d{4}-\d{2}-\d{2}$/.test(st.auditDate) || !/^[0-9a-f]{7}$/.test(st.app.commit) || st.handbook.edition === '' || Object.keys(st.verdicts).length < 10 || !Object.values(st.verdicts).every((v) => /^(met|unmet|in_progress|needs_dgs_review|cannot_evaluate|not_applicable|date)\b/.test(v))) throw new Error('the saved stamp must carry the footer’s fingerprint, the date, the build, the handbook and every row’s verdict: ' + JSON.stringify(st).slice(0, 400));
+  // A date line is stamped with what it showed — "date {Due …}" — never a
+  // status word (2026-12-19): `npm run reproduce` then re-checks the date,
+  // and a file can never claim that a step the page does not check was met.
+  const dated = Object.entries(st.verdicts).filter(([id]) => /^(phd\.(qualifier\.research|candidacy|candidacyAdmission|timeLimit)|ms\.timeLimit)$/.test(id));
+  if (dated.length === 0 || !dated.every(([, v]) => /^date \{((Due|Was due) [^}]+|no date)\}$/.test(v))) throw new Error('the saved stamp gives each date line its date, and only that: ' + JSON.stringify(dated));
+  const datedElsewhere = Object.entries(st.verdicts).filter(([id, v]) => /^date\b/.test(v) && !dated.some(([d]) => d === id));
+  if (datedElsewhere.length > 0) throw new Error('only a date line is stamped as a date: ' + JSON.stringify(datedElsewhere));
+  console.log('  saved file, the date lines:', JSON.stringify(Object.fromEntries(dated)));
   // The file is named for the program and the day the check was made — the
   // stamp's auditDate — so copies saved on different days are told apart
   // (blue-team review 2026-10-17, U24): cse-degree-audit-phd-2026-10-21.json.
@@ -3030,7 +3160,7 @@ async function driveSimulation(s, baseUrl) {
     throw new Error('in simulation mode an ended semester’s In progress courses must be warned about without “Import again”: ' + JSON.stringify(simStale));
   await s.shotElement('simulation-stale-grades', '.warnings');
   console.log('  simulation, ended semester: ' + simStale.lines[0]);
-  await checkCardStripes(s, ['bad', 'line']); // two years on, the example has overdue cards
+  await checkCardStripes(s, ['bad']); // two years on, the example has overdue cards
 
   // Plan two courses in the simulated semester: one the sheet knows, with the
   // grade expected (A) — it must COUNT; and one the sheet does not know — it
@@ -4229,7 +4359,8 @@ async function checkFormControls(s) {
 
 // The cards' left stripe follows the pill (cross-browser review, 2026-10-10):
 // a card overdue is red, one due soon the deadline colour, a stage not started
-// grey. These were :has() rules, which Firefox before 121 drops; they are now
+// grey (no checked row is such a stage since 2026-12-19; the rule stays for
+// one that may come). These were :has() rules, which Firefox before 121 drops; they are now
 // classes the card carries. Keyed on the pill, so a card whose classes drift
 // from its pill fails here.
 async function checkCardStripes(s, need) {

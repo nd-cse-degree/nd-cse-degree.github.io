@@ -1,6 +1,6 @@
 {
   "name": "phd-qualifier-extension-runs-out",
-  "description": "DGS 2026-09-13: a §4.4 qualifier extension is granted ONE additional semester at a time. The old boolean forgave lateness with no time bound at all, so a research qualifier years past its deadline still read \"due soon\" against the original date, forever. Entry Fall 2026 puts the 18-month mark at mid-Spring 2028; the extension runs to the end of Fall 2028; by mid-2029 the row is overdue again.",
+  "description": "DGS 2026-09-13: a §4.4 qualifier extension is granted ONE additional semester at a time. The old boolean forgave lateness with no time bound at all, so a research qualifier years past its deadline still read \"due soon\" against the original date, forever. Entry Fall 2026 puts the 18-month mark at mid-Spring 2028; the extension runs to the end of Fall 2028; by mid-2029 the row is overdue again. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component. Status words above for those rows are the earlier behaviour.]",
   "today": "2029-06-01",
   "rules": { "base": "default" },
   "student": {
@@ -14,7 +14,7 @@
     "attestations": { "qualifierExtensionGranted": true }
   },
   "expect": {
-    "phd.qualifier.research": { "status": "unmet", "detailIncludes": ["Overdue"] },
+    "phd.qualifier.research": { "status": "not_applicable", "dueLabel": "Was due by the end of Fall 2028 — 18 months after you entered the program, extended by the DGS by one semester (approximate)" },
     "phd.qualifier": { "status": "unmet", "detailIncludes": ["Overdue"] }
   }
 }

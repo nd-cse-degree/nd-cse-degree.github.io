@@ -1,6 +1,6 @@
 {
   "name": "phd-leave-in-accommodation-semester",
-  "description": "Red-team RT-028 (DGS 2026-12-11, Q3 (a)): the semester an accommodation adds is a semester of enrollment, so a medical leave in it moves the Oral Candidacy Exam and admission deadline past it. Entered Fall 2022, a child born in Spring 2026 (the eighth semester) — so the deadline was the end of Fall 2026 — and on approved medical leave in Fall 2026. The deadline is the end of Spring 2027, semester 10; on 2027-01-15, back from the leave, the card is in progress, not Overdue. Before the fix the leave counted as 'after it', the deadline stayed in the leave semester, and the card read Overdue with the probation and funding notes.",
+  "description": "Red-team RT-028 (DGS 2026-12-11, Q3 (a)): the semester an accommodation adds is a semester of enrollment, so a medical leave in it moves the Oral Candidacy Exam and admission deadline past it. Entered Fall 2022, a child born in Spring 2026 (the eighth semester) — so the deadline was the end of Fall 2026 — and on approved medical leave in Fall 2026. The deadline is the end of Spring 2027, semester 10; on 2027-01-15, back from the leave, the card is in progress, not Overdue. Before the fix the leave counted as 'after it', the deadline stayed in the leave semester, and the card read Overdue with the probation and funding notes. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam and admission to candidacy. Status words above for those rows are the earlier behaviour.]",
   "today": "2027-01-15",
   "rules": {
     "base": "default"
@@ -124,24 +124,15 @@
   },
   "expect": {
     "phd.candidacy": {
-      "status": "in_progress",
-      "deadlineState": "due_soon",
-      "deadlineLabelIncludes": "Spring 2027 — semester 10",
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2027 — your semester 10 (the eighth, extended) (approximate)",
       "detailIncludes": [
         "Semester 8 is counted as semester 10 — extended by 1 semester on approved medical leave before it and 1 childbirth/adoption accommodation for a birth or adoption in or before it"
-      ],
-      "detailExcludes": [
-        "Not moved by",
-        "Overdue"
       ]
     },
     "phd.candidacyAdmission": {
-      "status": "in_progress",
-      "deadlineLabelIncludes": "Spring 2027 — semester 10",
-      "detailExcludes": [
-        "Not moved by",
-        "Overdue"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2027 — your semester 10 (the eighth, extended) (approximate)"
     }
   }
 }

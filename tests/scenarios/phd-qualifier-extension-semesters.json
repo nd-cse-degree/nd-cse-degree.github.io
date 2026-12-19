@@ -1,6 +1,6 @@
 {
   "name": "phd-qualifier-extension-semesters",
-  "description": "DGS 2026-10-03: §4.4’s “the DGS may extend the deadline” is not limited to one semester — the DGS may grant any number, so the Approvals box takes a count (records saved with the old one-semester tick read as 1). Entered Fall 2024, qualifier due by the end of the fourth semester (Spring 2026); a three-semester extension runs to the end of Fall 2027, so on 2026-10-03 the qualifier is still in progress and the wording names the three semesters.",
+  "description": "DGS 2026-10-03: §4.4’s “the DGS may extend the deadline” is not limited to one semester — the DGS may grant any number, so the Approvals box takes a count (records saved with the old one-semester tick read as 1). Entered Fall 2024, qualifier due by the end of the fourth semester (Spring 2026); a three-semester extension runs to the end of Fall 2027, so on 2026-10-03 the qualifier is still in progress and the wording names the three semesters. [2026-12-19: the research component no longer keeps the qualifier card open, so one core course (Computer Architecture, CSE 60321) is replaced by CSE 60535, which fills no core area in this record — the card stays open and still shows the deadline this fixture is about.]",
   "today": "2026-10-03",
   "rules": {
     "base": "default"
@@ -43,7 +43,7 @@
         "origin": "nd"
       },
       {
-        "courseId": "CSE 60321",
+        "courseId": "CSE 60535",
         "credits": 3,
         "term": {
           "season": "fall",
@@ -70,9 +70,14 @@
   },
   "expect": {
     "phd.qualifier": {
-      "status": "in_progress",
+      "status": "unmet",
+      "deadlineState": "upcoming",
+      "deadlineLabelIncludes": "Due by the end of Fall 2027 — the DGS’s 3-semester extension",
       "detailIncludes": [
         "Deadline extended by 3 semesters by the DGS — now the end of Fall 2027"
+      ],
+      "detailExcludes": [
+        "Overdue"
       ]
     }
   }

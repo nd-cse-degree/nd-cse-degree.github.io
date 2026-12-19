@@ -323,11 +323,11 @@ export function dueTermPhrase(iso: string): string {
   return when === 'end' ? `by the end of ${termLabel(term)}` : when === 'start' ? `before ${termLabel(term)}` : `during ${termLabel(term)}`;
 }
 
-/** The phrase after "due" in the Milestones card and the qualifier card: "by
+/** The phrase after "due" in the Milestones card and on a date line: "by
  * the end of Spring 2030" / "before Fall 2034" / "by mid-Spring 2028" — a
  * mid-term date, such as §4.4.3's eighteen months, is "mid-" its term (moved
  * here from milestone-deadlines.ts for red-team RT-009, 2026-12-10, so the
- * qualifier card says the same words as the Milestones card). */
+ * report says the same words as the Milestones card). */
 export function dueByPhrase(iso: string): string {
   const { term, when } = deadlineTerm(iso);
   return when === 'end' ? `by the end of ${termLabel(term)}` : when === 'start' ? `before ${termLabel(term)}` : `by mid-${termLabel(term)}`;

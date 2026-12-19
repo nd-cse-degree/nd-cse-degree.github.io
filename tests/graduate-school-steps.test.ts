@@ -182,29 +182,36 @@ describe('a Graduate School extension of the time limit', () => {
   // Entered Fall 2020 (after the Spring 2020 cohort): eight years end at the start of Fall 2028.
   const phd = (extension?: Term, milestones: Student['milestones'] = {}) =>
     phdStudent({ entryTerm: fall(2020), gpa: 3.5, milestones: { advisorName: 'Prof. Example', advisorTtt: 'yes', ...milestones }, attestations: extension ? { timeLimitExtendedThrough: extension } : {} });
-  it('inside it: In progress against the extended date, said, with what dissertation completion status is', () => {
+  // The limit is a date the page shows and does not check (DGS 2026-12-19):
+  // the extension moves the date on its line; nothing is Overdue after it.
+  it('inside it: the line shows the extended date, said, with what dissertation completion status is', () => {
     const r = row(phd(spring(2029)), 'phd.timeLimit', '2029-03-01')!;
-    assert.equal(r.status, 'in_progress');
-    assert.match(r.deadline!.label, /^Due by the end of Spring 2029 — extended by the Graduate School \(approximate\)/);
+    assert.equal(r.status, 'not_applicable');
+    assert.equal(r.dueLine?.label, 'Due by the end of Spring 2029 — extended by the Graduate School (approximate)');
     assert.match(r.detail, /extended by the Graduate School through the end of Spring 2029/);
     assert.match(r.detail, /Dissertation completion status lasts up to two semesters \(Academic Code §6\.2\.6\.1\)/);
   });
-  it('a defense inside it is not late', () => {
-    const r = row(phd(spring(2029), { candidacyPassed: '2024-04-01', candidacyAdmitted: '2024-05-01', defensePassed: '2029-04-01' }), 'phd.dissertation.defense', '2029-05-01')!;
-    assert.notEqual(r.statusLabel, 'Eligibility at risk');
+  it('a defense and a submission dated in an older file change nothing on it', () => {
+    const plain = audit(phd(spring(2029), { candidacyPassed: '2024-04-01' }), rules, '2029-05-01');
+    const dated = audit(phd(spring(2029), { candidacyPassed: '2024-04-01', candidacyAdmitted: '2024-05-01', defensePassed: '2029-04-01', dissertationSubmitted: '2029-04-20' }), rules, '2029-05-01');
+    assert.deepEqual(dated.requirements, plain.requirements);
+    assert.equal(dated.requirements.find((r) => r.id === 'phd.dissertation.defense'), undefined);
   });
-  it('after it ends: Overdue', () => {
+  it('after it ends: “Was due” — never Overdue', () => {
     const r = row(phd(spring(2029)), 'phd.timeLimit', '2029-09-01')!;
-    assert.equal(r.status, 'unmet');
-    assert.equal(r.deadline?.state, 'overdue');
+    assert.equal(r.dueLine?.label, 'Was due by the end of Spring 2029 — extended by the Graduate School (approximate)');
+    assert.equal(r.deadline, undefined);
+    assert.doesNotMatch(r.detail, /Overdue/);
   });
-  it('without one: Overdue after the eight years, as before', () => {
-    assert.equal(row(phd(), 'phd.timeLimit', '2029-03-01')!.status, 'unmet');
+  it('without one: the eight years’ own date', () => {
+    assert.equal(row(phd(), 'phd.timeLimit', '2029-03-01')!.dueLine?.label, 'Was due before Fall 2028 — the 8-year limit (approximate)');
   });
-  it('longer than the Graduate School grants: noted, and the review request asks the DGS', () => {
+  it('longer than the Graduate School grants: noted on the line, and nothing is asked of the DGS', () => {
     const s = phd(spring(2031));
-    assert.match(row(s, 'phd.timeLimit', '2029-03-01')!.detail, /longer than the Graduate School grants/);
-    assert.ok(audit(s, rules, '2029-03-01').reviewFlags!.some((f) => f.startsWith('Time limit: I entered a Graduate School extension through the end of Spring 2031')));
+    const r = row(s, 'phd.timeLimit', '2029-03-01')!;
+    assert.equal(r.dueLine?.label, 'Due by the end of Spring 2031 — extended by the Graduate School (approximate)');
+    assert.match(r.detail, /That is longer than the Graduate School grants — one year of dissertation completion status, renewed once at most \(DGS Handbook §3\.19\); confirm it with the DGS/);
+    assert.ok(!(audit(s, rules, '2029-03-01').reviewFlags ?? []).some((f) => f.startsWith('Time limit:')));
   });
   it('one that ends before the limit changes nothing, and says so', () => {
     const r = row(phdStudent({ entryTerm: fall(2024), attestations: { timeLimitExtendedThrough: spring(2026) } }), 'phd.timeLimit', '2026-03-01')!;
@@ -212,7 +219,7 @@ describe('a Graduate School extension of the time limit', () => {
   });
   it('the MSCSE: an eligibility extension', () => {
     const r = row(ms({ entryTerm: fall(2020), attestations: { timeLimitExtendedThrough: spring(2026) } }), 'ms.timeLimit', '2026-03-01')!;
-    assert.equal(r.status, 'in_progress');
+    assert.equal(r.dueLine?.label, 'Due by the end of Spring 2026 — extended by the Graduate School (approximate)');
     assert.match(r.detail, /An eligibility extension from the Graduate School \(DGS Handbook §10\.3\.5\)/);
   });
   it('a saved file drops a malformed term', () => {
@@ -398,13 +405,18 @@ describe('a readmission after five years or more (Academic Code §5.5), counted 
   });
 });
 
-// The examinations from before an interruption of five years or more (policy
-// review round 3, P3-ac-5a-3; DGS 2026-10-05: "Apply suggested handling",
-// finishing P1-deadlines-c7 of 2026-10-03). Academic Code §5.5: "Credit for any
-// course or examination will be forfeited if the student interrupts his or her
-// program of study for five years or more." Each is routed to the DGS — never
-// reset — and the review request names them.
-describe('examinations from before a readmission after five years or more (Academic Code §5.5)', () => {
+// What was done before an interruption of five years or more (policy review
+// round 3, P3-ac-5a-3; DGS 2026-10-05, finishing P1-deadlines-c7 of
+// 2026-10-03). Academic Code §5.5: "Credit for any course or examination will
+// be forfeited if the student interrupts his or her program of study for five
+// years or more." The COURSES are routed to the DGS — never reset — as before.
+// Since 2026-12-19 (DGS: the page checks the course-relevant requirements) the
+// research component, the Oral Candidacy Exam and the MSCSE's defense and
+// project report are dates the page shows and does not check, so they wait
+// for no one here and the review request no longer lists them; the one
+// examination still asked about is a qualifier passed under the earlier
+// requirements.
+describe('a readmission after five years or more: the courses wait for the DGS (Academic Code §5.5)', () => {
   const seminars = (term: Term) => [ndCourse('CSE 63801', { term, credits: 1 }), ndCourse('CSE 63802', { term, credits: 1 })];
   const phd = (over: Partial<Student> = {}, readmittedTerm: Term = fall(2024)) =>
     phdStudent({
@@ -416,69 +428,85 @@ describe('examinations from before a readmission after five years or more (Acade
       ...over,
     });
   const row = (s: Student, id: string) => audit(s, rules, '2024-10-15').requirements.find((r) => r.id === id)!;
-  it('the research qualifier, the OCE, a core area, the seminars and the qualifier wait for the DGS, and the request names the examinations', () => {
+  const FACT = /before an interruption of five years or more/;
+  it('a core area and the seminars wait for the DGS; the research component and the OCE are dates, and the request names no examination', () => {
     const s = phd();
-    const FACT = /before an interruption of five years or more/;
-    for (const id of ['phd.qualifier.research', 'phd.candidacy', 'phd.qualifier.core.os', 'phd.seminar']) {
+    for (const id of ['phd.qualifier.core.os', 'phd.seminar']) {
       const r = row(s, id);
       assert.equal(r.status, 'needs_dgs_review', id);
       assert.match(r.detail, FACT, id);
       assert.match(r.detail, /Academic Code §5\.5 forfeits it unless the DGS and the Graduate School rule otherwise; the review request asks/, id);
     }
-    assert.match(row(s, 'phd.qualifier.research').detail, /^Research qualifier passed 2017-02-01 — before an interruption of five years or more/);
-    const flags = audit(s, rules, '2024-10-15').reviewFlags ?? [];
-    assert.ok(flags.includes('My examinations from before my readmission after an interruption of five years or more: please rule on the research qualifier (passed 2017-02-01) and the Oral Candidacy Exam (passed 2018-04-20) (Academic Code §5.5).'), JSON.stringify(flags));
-    assert.match(audit(s, rules, '2024-10-15').warnings.find((w) => w.startsWith('Readmitted'))!, /so those courses and examinations wait for the DGS/);
+    for (const id of ['phd.qualifier.research', 'phd.candidacy']) {
+      const r = row(s, id);
+      assert.equal(r.deadlineOnly, true, id);
+      assert.equal(r.status, 'not_applicable', id);
+      assert.doesNotMatch(r.detail, FACT, id);
+    }
+    assert.match(row(s, 'phd.candidacy').detail, /^Passed on 2018-04-20, as you entered it\./);
+    const report = audit(s, rules, '2024-10-15');
+    assert.ok(!(report.reviewFlags ?? []).some((f) => /My examinations from before my readmission/.test(f)), JSON.stringify(report.reviewFlags));
+    assert.match(report.warnings.find((w) => w.startsWith('Readmitted'))!, /forfeits credit for every course and examination from before it \(Academic Code §5\.5\), so those courses wait for the DGS and are in the review request/);
   });
-  it('a shorter gap, or an examination after the readmission, is left alone', () => {
+  it('the dates entered before the gap, or none at all, read the same', () => {
+    const none = audit(phd({ milestones: { advisorIdentified: '2015-10-01', advisorName: 'Prof. Example', advisorTtt: 'yes', candidacyPassed: '2018-04-20' } }), rules, '2024-10-15');
+    assert.deepEqual(audit(phd(), rules, '2024-10-15').requirements, none.requirements);
+  });
+  it('a shorter gap is left alone', () => {
     const short = phd({}, spring(2020)); // last course Spring 2016 → Spring 2020: four years
-    assert.equal(row(short, 'phd.qualifier.research').status, 'met');
+    assert.equal(row(short, 'phd.qualifier.core.os').status, 'met');
+    assert.equal(row(short, 'phd.seminar').status, 'met');
     assert.ok(!(audit(short, rules, '2024-10-15').reviewFlags ?? []).some((f) => /My examinations from before my readmission/.test(f)));
-    const after = phd({ milestones: { advisorIdentified: '2015-10-01', advisorName: 'Prof. Example', advisorTtt: 'yes', researchQualifierPassed: '2025-02-01' } });
-    // (It is late against the 18 months, which is its own question — but not forfeited.)
-    assert.doesNotMatch(row(after, 'phd.qualifier.research').detail, /before an interruption of five years or more/);
   });
-  it('a qualifier passed under the earlier requirements is asked about too', () => {
+  it('a qualifier passed under the earlier requirements is still asked about', () => {
     const s = phd({ attestations: { qualifierPassedUnderPriorRules: true } });
     const q = row(s, 'phd.qualifier');
     assert.equal(q.status, 'needs_dgs_review');
     assert.match(q.detail, /If you passed it before your readmission in Fall 2024, after an interruption of five years or more: Academic Code §5\.5 forfeits it/);
-    assert.ok((audit(s, rules, '2024-10-15').reviewFlags ?? []).some((f) => /please rule on the qualifying examination I passed under the earlier requirements/.test(f)));
+    const report = audit(s, rules, '2024-10-15');
+    assert.ok((report.reviewFlags ?? []).includes('My examinations from before my readmission after an interruption of five years or more: please rule on the qualifying examination I passed under the earlier requirements (Academic Code §5.5).'), JSON.stringify(report.reviewFlags));
+    assert.match(report.warnings.find((w) => w.startsWith('Readmitted'))!, /so those courses and examinations wait for the DGS and are in the review request/);
   });
-  it('an MSCSE thesis defense or project report from before the gap waits for the ADGS', () => {
+  it('an MSCSE record: the courses wait for the ADGS; a thesis defense or project report dated before the gap is not read', () => {
     const base = { entryTerm: fall(2015), readmittedTerm: fall(2024), courses: [ndCourse('CSE 60641', { term: fall(2015) }), ndCourse('CSE 60770', { term: fall(2024), grade: 'IP' })] };
-    const thesis = audit(ms({ ...base, msOption: 'thesis', milestones: { thesisDefensePassed: '2017-04-01' } }), rules, '2024-10-15').requirements.find((r) => r.id === 'ms.thesis.defense')!;
-    assert.equal(thesis.status, 'needs_dgs_review');
-    assert.match(thesis.detail, /Thesis defense passed 2017-04-01 — before an interruption of five years or more/);
-    const project = audit(ms({ ...base, msOption: 'project', milestones: { projectReportAccepted: '2017-04-01' } }), rules, '2024-10-15').requirements.find((r) => r.id === 'ms.project.report')!;
-    assert.equal(project.status, 'needs_dgs_review');
-    assert.match(project.detail, /Project report accepted 2017-04-01 — before an interruption of five years or more/);
+    for (const [msOption, milestones] of [['thesis', { thesisDefensePassed: '2017-04-01' }], ['project', { projectReportAccepted: '2017-04-01' }]] as const) {
+      const dated = audit(ms({ ...base, msOption, milestones }), rules, '2024-10-15');
+      assert.deepEqual(dated.requirements, audit(ms({ ...base, msOption, milestones: {} }), rules, '2024-10-15').requirements, msOption);
+      for (const id of ['ms.thesis.defense', 'ms.project.report']) assert.equal(dated.requirements.find((r) => r.id === id), undefined, id);
+      assert.match(dated.warnings.find((w) => w.startsWith('Readmitted'))!, /so those courses wait for the ADGS and are in the review request/);
+      assert.ok(!(dated.reviewFlags ?? []).some((f) => /My examinations from before my readmission/.test(f)));
+    }
   });
 });
 
 // Registered in the term of the defense (policy review 2026-10-04,
-// P2-dh-6-9-5): DGS Handbook §8.2.5 and Academic Code §3.7. A pointer behind
-// Relevant Policies, never a status change.
+// P2-dh-6-9-5): DGS Handbook §8.2.5 and Academic Code §3.7. Since 2026-12-19
+// the page holds no defense date, so the pointer that named the semester went
+// with it; the rule itself is a policy on the time-limit line of every record
+// with a defense ahead of it.
 describe('registration in the semester of the defense (DGS Handbook §8.2.5)', () => {
-  const NOTE = /No Notre Dame course is entered for Spring 2030, the semester of your defense: Notre Dame requires registration in the term you defend — confirm your registration with the Grad Admin \(DGS Handbook §8\.2\.5; Academic Code §3\.7\)/;
-  const phdRow = (s: Student) => audit(s, rules, '2030-06-01').requirements.find((r) => r.id === 'phd.dissertation.defense')!;
+  const RULE = /You must be enrolled and registered for the term in which you defend \(DGS Handbook §8\.2\.5\)/;
+  const POINTER = /the semester of your defense/;
+  const notesOf = (s: Student, id: string, today = '2030-06-01') =>
+    (audit(s, rules, today).requirements.find((r) => r.id === id)!.detailParts ?? [])
+      .filter((p): p is { note: string } => typeof p === 'object' && 'note' in p)
+      .map((p) => p.note)
+      .join(' | ');
   const phd = (over: Partial<Student> = {}) =>
     phdStudent({ entryTerm: fall(2025), milestones: { advisorIdentified: '2025-10-01', advisorName: 'Prof. Example', advisorTtt: 'yes', candidacyPassed: '2027-04-01', defensePassed: '2030-04-10' }, ...over });
 
-  it('a defense in a semester with nothing entered gets the pointer; the status is the row’s own', () => {
-    const plain = phdRow(phd());
-    assert.match(plain.detail, NOTE);
-    assert.equal(plain.status, phdRow(phd({ courses: [ndCourse('CSE 98699', { term: { season: 'spring', year: 2030 } })] })).status);
+  it('the Ph.D.’s time-limit line says the rule; a defense dated in an older file adds no pointer', () => {
+    assert.match(notesOf(phd(), 'phd.timeLimit'), RULE);
+    assert.doesNotMatch(notesOf(phd(), 'phd.timeLimit'), POINTER);
+    assert.equal(notesOf(phd(), 'phd.timeLimit'), notesOf(phd({ milestones: { advisorIdentified: '2025-10-01', advisorName: 'Prof. Example', advisorTtt: 'yes', candidacyPassed: '2027-04-01' } }), 'phd.timeLimit'));
   });
 
-  it('a course in that semester, or a full-time tick for it, is registration enough', () => {
-    assert.doesNotMatch(phdRow(phd({ courses: [ndCourse('CSE 98699', { term: { season: 'spring', year: 2030 } })] })).detail, NOTE);
-    assert.doesNotMatch(phdRow(phd({ fullTimeTermOverrides: [{ season: 'spring', year: 2030 }] })).detail, NOTE);
-  });
-
-  it('the MSCSE thesis defense gets the same pointer', () => {
-    const s = ms({ msOption: 'thesis', entryTerm: fall(2028), milestones: { advisorIdentified: '2028-10-01', advisorName: 'Prof. Example', advisorTtt: 'yes', thesisDefensePassed: '2030-04-10' } });
-    assert.match(audit(s, rules, '2030-06-01').requirements.find((r) => r.id === 'ms.thesis.defense')!.detail, NOTE);
+  it('the MSCSE: on a thesis or an undecided record, not on a project one', () => {
+    const base = { entryTerm: fall(2028), milestones: { advisorIdentified: '2028-10-01', advisorName: 'Prof. Example', advisorTtt: 'yes' as const, thesisDefensePassed: '2030-04-10' } };
+    assert.match(notesOf(ms({ ...base, msOption: 'thesis' }), 'ms.timeLimit'), RULE);
+    assert.match(notesOf(ms({ ...base, msOption: 'undecided' }), 'ms.timeLimit'), RULE);
+    assert.doesNotMatch(notesOf(ms({ ...base, msOption: 'project' }), 'ms.timeLimit'), RULE);
+    assert.doesNotMatch(notesOf(ms({ ...base, msOption: 'thesis' }), 'ms.timeLimit'), POINTER);
   });
 });
 
@@ -503,17 +531,17 @@ describe('when the page asks the semester of graduation', () => {
 
 // Policy review round 3, P3-ac-6.2-app-3 (c): the Spring 2020 cohort's limit is
 // nine years (Appendix A.5); past it, Appendix A.6 restates completion status.
-describe('a passed Ph.D. time limit names the right rule for completion status', () => {
+describe('the Ph.D. time-limit line names the right rule for completion status', () => {
   const limitOf = (entry: Term, today: string) => audit(phdStudent({ entryTerm: entry, gpa: 3.5, milestones: { advisorName: 'Prof. Example', advisorTtt: 'yes' } }), rules, today).requirements.find((r) => r.id === 'phd.timeLimit')!;
   it('the Spring 2020 cohort: Appendix A.6, not “after the eighth year”', () => {
     const row = limitOf({ season: 'fall', year: 2015 }, '2026-10-07');
-    assert.equal(row.status, 'unmet');
+    assert.equal(row.dueLine?.label, 'Was due before Fall 2024 — the 8-year limit, extended (approximate)');
     assert.match(row.detail, /After the time limit a student may apply to the Graduate School for dissertation completion status \(Academic Code Appendix A\.6\) — talk to the DGS/);
     assert.doesNotMatch(row.detail, /After the eighth year/);
   });
   it('everyone else: §6.2.6.1 after the eighth year', () => {
     const row = limitOf({ season: 'fall', year: 2021 }, '2030-09-01');
-    assert.equal(row.status, 'unmet');
+    assert.equal(row.dueLine?.label, 'Was due before Fall 2029 — the 8-year limit (approximate)');
     assert.match(row.detail, /After the eighth year a student may apply to the Graduate School for dissertation completion status \(Academic Code §6\.2\.6\.1\) — talk to the DGS/);
   });
   it('a Ph.D. student who has not asked for the master’s: the record qualifies, nothing goes to the Grad Admin (DGS 2026-10-11, question 3a (b))', () => {

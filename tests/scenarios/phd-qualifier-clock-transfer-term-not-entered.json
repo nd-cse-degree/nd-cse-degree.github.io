@@ -1,6 +1,6 @@
 {
   "name": "phd-qualifier-clock-transfer-term-not-entered",
-  "description": "Red-team RT-134 (2026-12-10): the same student as phd-qualifier-clock-from-transfer — entered the MSCSE Fall 2024 and moved into the Ph.D. — with the transfer semester left blank. The engine counts the §4.4 qualifier clocks and the first-year seminars from the entry term until it is entered (audit.ts qualifierEntry; DGS 2026-10-03), so every status is the fallback’s; the rows now say the semester is not entered and what they count from, instead of the page claiming they count from the transfer.",
+  "description": "Red-team RT-134 (2026-12-10): the same student as phd-qualifier-clock-from-transfer — entered the MSCSE Fall 2024 and moved into the Ph.D. — with the transfer semester left blank. The engine counts the §4.4 qualifier clocks and the first-year seminars from the entry term until it is entered (audit.ts qualifierEntry; DGS 2026-10-03), so every status is the fallback’s; the rows now say the semester is not entered and what they count from, instead of the page claiming they count from the transfer. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit and the research component. Status words above for those rows are the earlier behaviour.] [2026-12-19: the research component no longer keeps the qualifier card open, so one core course (Computer Architecture, CSE 60321) is replaced by CSE 60535, which fills no core area in this record — the card stays open and still shows the deadline this fixture is about.]",
   "today": "2026-10-03",
   "rules": {
     "base": "default"
@@ -41,7 +41,7 @@
         "origin": "nd"
       },
       {
-        "courseId": "CSE 60321",
+        "courseId": "CSE 60535",
         "credits": 3,
         "term": {
           "season": "fall",
@@ -73,7 +73,9 @@
   "expect": {
     "phd.qualifier": {
       "status": "unmet",
+      "deadlineState": "overdue",
       "detailIncludes": [
+        "Overdue — talk to the DGS",
         "The four semesters are counted from Fall 2024, the semester you started the MSCSE, because the semester you transferred into the Ph.D. is not entered"
       ]
     },
@@ -84,14 +86,15 @@
       ]
     },
     "phd.timeLimit": {
-      "status": "in_progress"
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2032 — the 8-year limit (approximate)"
     },
     "phd.qualifier.research": {
-      "status": "unmet",
+      "status": "not_applicable",
+      "dueLabel": "Was due by mid-Spring 2026 — 18 months after you entered the program (approximate)",
       "detailIncludes": [
         "The 18 months are counted from Fall 2024, the semester you started the MSCSE"
-      ],
-      "deadlineLabelIncludes": "months after entry"
+      ]
     }
   }
 }

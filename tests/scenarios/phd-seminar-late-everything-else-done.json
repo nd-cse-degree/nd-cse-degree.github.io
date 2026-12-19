@@ -1,6 +1,6 @@
 {
   "name": "phd-seminar-late-everything-else-done",
-  "description": "Policy review round 4, P4-phd-2 (DGS 2026-10-12: “apply the suggested handling”): the finished Ph.D. of life-phd-finished, but with CSE 63802 taken in Fall 2022, the second year. A seminar passed after the first year is done late, like a late OCE or a late core course: its own row keeps the question for the DGS, and the eight-year row counts it complete — “All requirements are complete within the 8-year limit”, never “Complete all requirements” or, after the eight years, Overdue.",
+  "description": "Policy review round 4, P4-phd-2 (DGS 2026-10-12: “apply the suggested handling”): the finished Ph.D. of life-phd-finished, but with CSE 63802 taken in Fall 2022, the second year. A seminar passed after the first year is done late, like a late OCE or a late core course: its own row keeps the question for the DGS, and the eight-year row counts it complete — “All requirements are complete within the 8-year limit”, never “Complete all requirements” or, after the eight years, Overdue. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-06-01",
   "rules": {
     "base": "default"
@@ -249,10 +249,8 @@
       ]
     },
     "phd.timeLimit": {
-      "status": "met",
-      "detailIncludes": [
-        "All requirements are complete within the 8-year limit"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2029 — the 8-year limit (approximate)"
     }
   },
   "expectReviewEmpty": true

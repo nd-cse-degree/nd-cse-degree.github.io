@@ -1,6 +1,6 @@
 {
   "name": "phd-medical-leave-in-year-one",
-  "description": "Red-team RT-032 (DGS 2026-12-11, Q12 (a)): a medical leave moves §4.4's four semesters and §4.4.3's 18 months, as it moves the eight-year limit and the eighth semester. Entered Fall 2025, on approved medical leave in Fall 2026, back in Spring 2027 with one course in progress and no research-component date. The qualifier is due the end of Fall 2027 (four semesters of enrollment past the leave) and the research component before Fall 2027 (18 months plus six for the leave). On 2027-06-10 neither reads Overdue; before the fix both did, with 'talk to the DGS', exactly as without the leave.",
+  "description": "Red-team RT-032 (DGS 2026-12-11, Q12 (a)): a medical leave moves §4.4's four semesters and §4.4.3's 18 months, as it moves the eight-year limit and the eighth semester. Entered Fall 2025, on approved medical leave in Fall 2026, back in Spring 2027 with one course in progress and no research-component date. The qualifier is due the end of Fall 2027 (four semesters of enrollment past the leave) and the research component before Fall 2027 (18 months plus six for the leave). On 2027-06-10 neither reads Overdue; before the fix both did, with 'talk to the DGS', exactly as without the leave. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component and the Oral Candidacy Exam. Status words above for those rows are the earlier behaviour.] [2026-12-19: the research component no longer keeps the qualifier card open, so one core course (Computer Architecture, CSE 60321) is the one in progress (it traded places with CSE 60535) in this record — the card stays open and still shows the deadline this fixture is about.]",
   "today": "2027-06-10",
   "rules": {
     "base": "default"
@@ -79,7 +79,7 @@
         "origin": "nd"
       },
       {
-        "courseId": "CSE 60321",
+        "courseId": "CSE 60535",
         "credits": 3,
         "term": {
           "season": "spring",
@@ -89,7 +89,7 @@
         "origin": "nd"
       },
       {
-        "courseId": "CSE 60535",
+        "courseId": "CSE 60321",
         "credits": 3,
         "term": {
           "season": "spring",
@@ -110,16 +110,12 @@
       ]
     },
     "phd.qualifier.research": {
-      "status": "in_progress",
-      "deadlineState": "due_soon",
-      "deadlineLabelIncludes": "mid-Fall 2027 — 18 months after entry, extended by 1 semester on approved medical leave",
-      "detailExcludes": [
-        "Overdue"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by mid-Fall 2027 — 18 months after you entered the program, extended by 1 semester on approved medical leave (approximate)"
     },
     "phd.candidacy": {
-      "status": "unmet",
-      "deadlineLabelIncludes": "Fall 2029 — semester 9"
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Fall 2029 — your semester 9 (the eighth, extended) (approximate)"
     }
   }
 }

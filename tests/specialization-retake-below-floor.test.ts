@@ -49,9 +49,16 @@ describe('a retake in progress of a specialization course passed below the floor
     assert.deepEqual(cat.completingCourses, ['CSE 60111']);
     assert.match(cat.detail, /your retake in Fall 2026 is in progress \(§4\.4\.2\)/);
     assert.doesNotMatch(cat.detail, /retake it or take another course/);
-    const admission = find('phd.candidacyAdmission');
-    assert.match(admission.detail, /Specialization courses: in progress — complete at the end of Fall 2026/);
-    assert.doesNotMatch(admission.detail, /still needed: the specialization courses/);
+    // The exam's coursework facts are on the Oral Candidacy Exam's date line
+    // since 2026-12-19 (the admission's card until then): the page shows the
+    // exam's date and does not check the exam, and still says where the
+    // coursework for it stands.
+    const oce = find('phd.candidacy');
+    assert.equal(oce.deadlineOnly, true);
+    assert.match(oce.detail, /Specialization courses: in progress — complete at the end of Fall 2026/);
+    assert.doesNotMatch(oce.detail, /still needed: the specialization courses/);
+    // …and without the retake the same line names the specialization as still needed.
+    assert.match(rows(record([])).find('phd.candidacy').detail, /still needed: [^.]*the specialization courses/);
   });
   it('the credit stays as decided: the B- keeps its credits, the retake earns none yet', () => {
     const withRetake = rows(record()).find('phd.credits.regular');

@@ -336,29 +336,38 @@ describe('residency from the entry term (2026-09-05)', () => {
 });
 
 // Deadline chips name SEMESTERS, never dates (DGS request 2026-09-05). The
-// engine keeps the ISO date underneath for ordering and comparisons.
+// engine keeps the ISO date underneath for ordering and comparisons. The same
+// holds for the dates the page shows and does not check (DGS 2026-12-19): a
+// date line's words are its `dueLine`, never a `deadline` — nothing reads it
+// as Overdue or picks it as the next deadline.
 describe('deadline chips read as semesters (2026-09-05)', () => {
-  it('a fresh Fall 2026 Ph.D. student sees terms on every deadline chip', () => {
+  it('a fresh Fall 2026 Ph.D. student sees terms on every deadline chip and every date line', () => {
     const sc = scenario('phd-fresh');
     const report = audit(sc.student, buildRules(), sc.today);
-    const label = (id: string) => report.requirements.find((r) => r.id === id)?.deadline?.label;
-    assert.equal(label('phd.timeLimit'), 'Due before Fall 2034 — 8 years after entry (approximate)');
-    assert.equal(label('phd.qualifier.research'), 'Due by mid-Spring 2028 — 18 months after entry (approximate)');
-    assert.equal(label('phd.qualifier'), 'Due by the end of Spring 2028 (approximate)');
-    assert.equal(label('phd.candidacy'), 'Due by the end of Spring 2030 — semester 8 (approximate)');
+    const row = (id: string) => report.requirements.find((r) => r.id === id);
+    assert.equal(row('phd.qualifier')?.deadline?.label, 'Due by the end of Spring 2028 (approximate)');
+    assert.equal(row('phd.timeLimit')?.dueLine?.label, 'Due before Fall 2034 — the 8-year limit (approximate)');
+    assert.equal(row('phd.qualifier.research')?.dueLine?.label, 'Due by mid-Spring 2028 — 18 months after you entered the program (approximate)');
+    assert.equal(row('phd.candidacy')?.dueLine?.label, 'Due by the end of Spring 2030 — your semester 8 (approximate)');
+    assert.equal(row('phd.candidacyAdmission')?.dueLine?.label, 'Due by the end of Spring 2030 — your semester 8 (approximate)');
     for (const r of report.requirements) {
       if (r.deadline) assert.doesNotMatch(r.deadline.label, /\d{4}-\d{2}-\d{2}/, `${r.id}: ${r.deadline.label}`);
+      if (r.dueLine) assert.doesNotMatch(r.dueLine.label, /\d{4}-\d{2}-\d{2}/, `${r.id}: ${r.dueLine.label}`);
       assert.doesNotMatch(r.detail, /\d{4}-\d{2}-\d{2}/, `${r.id} detail: ${r.detail}`);
+      assert.equal(r.deadlineOnly === true, r.dueLine !== undefined, `${r.id}: a date line, and only a date line, carries dueLine`);
+      if (r.deadlineOnly) assert.equal(r.deadline, undefined, `${r.id}: a date line has no deadline state`);
     }
-    assert.equal(report.requirements.find((r) => r.id === 'phd.timeLimit')?.deadline?.date, '2034-08-15', 'the ISO date is still carried underneath');
+    assert.equal(row('phd.timeLimit')?.dueLine?.date, '2034-08-15', 'the ISO date is still carried underneath');
   });
 
-  it('an overdue chip names the semester too', () => {
+  it('a date that has passed names the semester too, and says “Was due” — never Overdue', () => {
     const sc = scenario('phd-past-candidacy-deadline');
     const report = audit(sc.student, buildRules(), sc.today);
     const cand = report.requirements.find((r) => r.id === 'phd.candidacy');
-    assert.equal(cand?.deadline?.state, 'overdue');
-    assert.match(cand?.deadline?.label ?? '', /^Overdue — the deadline was the end of (Spring|Fall) \d{4} — semester 8 \(approximate\)$/);
+    assert.equal(cand?.deadline, undefined);
+    assert.equal(cand?.dueLine?.passed, true);
+    assert.match(cand?.dueLine?.label ?? '', /^Was due by the end of (Spring|Fall) \d{4} — your semester 8 \(approximate\)$/);
+    assert.doesNotMatch(cand?.detail ?? '', /Overdue/);
   });
 });
 

@@ -1,6 +1,6 @@
 {
   "name": "mscse-thesis-complete",
-  "description": "MSCSE thesis-option student who is complete: 24 regular + 6 thesis-direction credits, thesis approved and defended, GPA 3.4 — every requirement met. Since 2026-10-04 (policy review P2-ac-5b-6.1-15) the final thesis submitted to the Graduate School is the last requirement (Academic Code §6.1.8).",
+  "description": "MSCSE thesis-option student who is complete: 24 regular + 6 thesis-direction credits, thesis approved and defended, GPA 3.4 — every requirement met. Since 2026-10-04 (policy review P2-ac-5b-6.1-15) the final thesis submitted to the Graduate School is the last requirement (Academic Code §6.1.8). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. The rows for the thesis defense and the thesis’s submission are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2028-06-01",
   "rules": {
     "base": "default"
@@ -160,16 +160,8 @@
       "status": "met"
     },
     "ms.timeLimit": {
-      "status": "met"
-    },
-    "ms.thesis.defense": {
-      "status": "met"
-    },
-    "ms.thesis.submitted": {
-      "status": "met",
-      "detailIncludes": [
-        "Submitted 2028-05-15"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2031 — the 5-year limit (approximate)"
     }
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "mscse-last-course-after-the-limit",
-  "description": "Policy review round 3, P3-cse-3-1 (DGS 2026-10-06: “Apply the suggested handling”). A part-time MSCSE project-option student entered Fall 2021, so the five years end at the start of Fall 2026. The project report was accepted 2023-05-01 and 21 regular credits were finished by Fall 2022; the 24th regular credit, CSE 60427, was taken in Fall 2026 and graded A. CSE §3.3 and Academic Code §6.1.4 count coursework among “all requirements”, so the time limit reads Eligibility at risk and names the course and term, instead of “complete within the 5-year limit”.",
+  "description": "Policy review round 3, P3-cse-3-1 (DGS 2026-10-06: “Apply the suggested handling”). A part-time MSCSE project-option student entered Fall 2021, so the five years end at the start of Fall 2026. The project report was accepted 2023-05-01 and 21 regular credits were finished by Fall 2022; the 24th regular credit, CSE 60427, was taken in Fall 2026 and graded A. CSE §3.3 and Academic Code §6.1.4 count coursework among “all requirements”, so the time limit reads Eligibility at risk and names the course and term, instead of “complete within the 5-year limit”. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2027-01-20",
   "rules": {
     "base": "default"
@@ -30,14 +30,6 @@
   },
   "expect": {
     "ms.credits.regular": { "status": "met" },
-    "ms.timeLimit": {
-      "status": "needs_dgs_review",
-      "statusLabel": "Eligibility at risk",
-      "deadlineState": "done",
-      "detailIncludes": [
-        "Every counted requirement is complete, but the last one was completed after the 5-year limit passed at the start of Fall 2026 (approximate): CSE 60427, taken in Fall 2026, completed the 24 regular-course credits"
-      ],
-      "detailExcludes": ["All requirements are complete within the 5-year limit"]
-    }
+    "ms.timeLimit": { "status": "not_applicable", "dueLabel": "Was due before Fall 2026 — the 5-year limit (approximate)" }
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "phd-readmitted-no-earlier-semesters-within-five-years",
-  "description": "Red-team RT-266, its guard: the same record readmitted in Fall 2018, less than five years after the entry term ends. The entry term is a Notre Dame semester, so the time away was shorter than five years: the examinations count and the warning says so.",
+  "description": "Red-team RT-266, its guard: the same record readmitted in Fall 2018, less than five years after the entry term ends. The entry term is a Notre Dame semester, so the time away was shorter than five years: the examinations count and the warning says so. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component. Status words above for those rows are the earlier behaviour.]",
   "today": "2019-02-20",
   "rules": {
     "base": "default"
@@ -62,7 +62,8 @@
   },
   "expect": {
     "phd.qualifier.research": {
-      "status": "met"
+      "status": "not_applicable",
+      "dueLabel": "Was due by mid-Spring 2016 — 18 months after you entered the program (approximate)"
     }
   },
   "expectWarnings": [

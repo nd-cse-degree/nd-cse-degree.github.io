@@ -1,6 +1,6 @@
 {
   "name": "phd-dissertation-completion-status",
-  "description": "Academic Code §6.2.6.1 (“may apply for dissertation completion status for up to two semesters”) and DGS Handbook §3.19 / §10.3.5 — policy review 2026-10-04, P2-ac-6.2-app-7, P2-dh-3.14-3.20-27, P2-dh-10-10; DGS: “Apply the suggested fix”. A Ph.D. student who entered Fall 2020 (eight years end at the start of Fall 2028) and was granted dissertation completion status through Spring 2029, in March 2029: the time-limit row runs to the extension — In progress, “extended by the Graduate School through the end of Spring 2029” — instead of Overdue.",
+  "description": "Academic Code §6.2.6.1 (“may apply for dissertation completion status for up to two semesters”) and DGS Handbook §3.19 / §10.3.5 — policy review 2026-10-04, P2-ac-6.2-app-7, P2-dh-3.14-3.20-27, P2-dh-10-10; DGS: “Apply the suggested fix”. A Ph.D. student who entered Fall 2020 (eight years end at the start of Fall 2028) and was granted dissertation completion status through Spring 2029, in March 2029: the time-limit row runs to the extension — In progress, “extended by the Graduate School through the end of Spring 2029” — instead of Overdue. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2029-03-01",
   "rules": {
     "base": "default"
@@ -28,7 +28,8 @@
   },
   "expect": {
     "phd.timeLimit": {
-      "status": "in_progress",
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2029 — extended by the Graduate School (approximate)",
       "detailIncludes": [
         "extended by the Graduate School through the end of Spring 2029",
         "Dissertation completion status lasts up to two semesters"

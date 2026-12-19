@@ -38,19 +38,23 @@ describe('a probation letter’s deadline', () => {
   // must be in good standing to receive a graduate degree" — a scored row while
   // the letter is on the record, so an otherwise complete record does not read
   // as all satisfied.
-  // The time-limit rows ask whether the requirements are complete inside the
-  // limit (CSE §4.3, §3.3; Academic Code §6.2.6), not whether the student is in
-  // good standing, which has its own card (red-team RT-255, 2026-12-10): a
-  // finished record on probation read In progress, and past the limit Overdue.
+  // Good standing has its own card (red-team RT-255, 2026-12-10: a finished
+  // record on probation had its time-limit row read In progress, and past the
+  // limit Overdue). The time limit is a date the page shows and does not check
+  // since 2026-12-19 (DGS), so the letter can move nothing on it: the line
+  // reads the same with and without the letter, before the limit and after.
   for (const [name, id] of [['life-phd-finished', 'phd.timeLimit'], ['life-mscse-project-finished', 'ms.timeLimit']] as const) {
-    it(`a finished record (${name}): the time-limit row reads Met, before and after the limit, and no other row moves`, () => {
+    it(`a finished record (${name}): the time-limit line is a date with or without the letter, before and after the limit, and no other row moves`, () => {
       const sc = loadScenario(name);
       for (const today of ['2026-06-01', '2029-10-15']) {
         const rows = (probation: boolean) =>
           audit({ ...sc.student, ...(probation ? { probationLetterDeadline: '2026-09-15' } : {}) }, rules, today).requirements.filter((q) => q.id !== 'shared.goodStanding');
         const onProbation = rows(true);
-        assert.equal(onProbation.find((q) => q.id === id)!.status, 'met', `${id} at ${today}`);
-        assert.deepEqual(onProbation.map((q) => `${q.id}:${q.status}:${q.deadline?.label ?? ''}`), rows(false).map((q) => `${q.id}:${q.status}:${q.deadline?.label ?? ''}`), today);
+        const limit = onProbation.find((q) => q.id === id)!;
+        assert.equal(limit.deadlineOnly, true, `${id} at ${today}`);
+        assert.equal(limit.deadline, undefined);
+        assert.match(limit.dueLine!.label, /^(?:Due|Was due) before Fall 20\d\d — the \d-year limit \(approximate\)$/);
+        assert.deepEqual(onProbation, rows(false), today);
       }
     });
   }

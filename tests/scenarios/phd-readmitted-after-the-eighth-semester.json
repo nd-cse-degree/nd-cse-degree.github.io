@@ -1,6 +1,6 @@
 {
   "name": "phd-readmitted-after-the-eighth-semester",
-  "description": "Ph.D., entered Fall 2020, registered through semester 8 (Spring 2024), away Fall 2024–Spring 2025, readmitted Fall 2025; no OCE, no admission to candidacy (today 2026-02-20). The candidacy deadline (the end of Spring 2024) had passed before the student left, so none of the time away is among the eight semesters: the admission card reads Overdue with no “Counted in calendar semesters … included” note, and the review request asks no exception — the 2026-10-06 ruling differs from counting semesters of enrollment only when time away lies at or before the eighth (red-team RT-254).",
+  "description": "Ph.D., entered Fall 2020, registered through semester 8 (Spring 2024), away Fall 2024–Spring 2025, readmitted Fall 2025; no OCE, no admission to candidacy (today 2026-02-20). The candidacy deadline (the end of Spring 2024) had passed before the student left, so none of the time away is among the eight semesters: the admission card reads Overdue with no “Counted in calendar semesters … included” note, and the review request asks no exception — the 2026-10-06 ruling differs from counting semesters of enrollment only when time away lies at or before the eighth (red-team RT-254). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of admission to candidacy. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-02-20",
   "rules": {
     "base": "default"
@@ -201,13 +201,8 @@
   },
   "expect": {
     "phd.candidacyAdmission": {
-      "status": "unmet",
-      "deadlineState": "overdue",
-      "deadlineLabelIncludes": "Spring 2024",
-      "detailExcludes": [
-        "Counted in calendar semesters",
-        "your review request asks"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Spring 2024 — your semester 8 (approximate)"
     }
   }
 }

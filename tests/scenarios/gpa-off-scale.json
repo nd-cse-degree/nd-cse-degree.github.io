@@ -1,6 +1,6 @@
 {
   "name": "gpa-off-scale",
-  "description": "Interface review R1 (2026-09-18): a cumulative GPA off Notre Dame's 4.00 scale is not a pass and not a deficiency — §2.2 cannot be checked at all. The form now refuses such a figure before it is stored; this is the floor under a record that already carries one, so the row can never read '35.00 meets the 3.0 minimum' with a green Met pill again. No other row in the same report may go on to quote the figure either: the §4.5 candidacy gate used to read “yours is 35.00” beside a §2.2 row saying the GPA could not be checked at all (and since 2026-10-04 the admission-to-candidacy row, which carries the GPA condition, says it cannot be checked).",
+  "description": "Interface review R1 (2026-09-18): a cumulative GPA off Notre Dame's 4.00 scale is not a pass and not a deficiency — §2.2 cannot be checked at all. The form now refuses such a figure before it is stored; this is the floor under a record that already carries one, so the row can never read '35.00 meets the 3.0 minimum' with a green Met pill again. No other row in the same report may go on to quote the figure either: the §4.5 candidacy gate used to read “yours is 35.00” beside a §2.2 row saying the GPA could not be checked at all (and since 2026-10-04 the admission-to-candidacy row, which carries the GPA condition, says it cannot be checked). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam and admission to candidacy. The rows for the dissertation defense are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2027-01-10",
   "rules": {
     "base": "default"
@@ -43,19 +43,7 @@
         "below the"
       ]
     },
-    "phd.candidacy": {
-      "status": "needs_dgs_review",
-      "detailExcludes": [
-        "yours is",
-        "cumulative GPA for admission to candidacy"
-      ]
-    },
-    "phd.candidacyAdmission": { "status": "in_progress", "detailIncludes": ["Cumulative GPA of 3.0 or better: cannot be checked — see the GPA row"], "detailExcludes": ["35"] },
-    "phd.dissertation.defense": {
-      "status": "unmet",
-      "detailExcludes": [
-        "may not defend"
-      ]
-    }
+    "phd.candidacy": { "status": "not_applicable", "dueLabel": "Due by the end of Spring 2030 — your semester 8 (approximate)" },
+    "phd.candidacyAdmission": { "status": "not_applicable", "dueLabel": "Due by the end of Spring 2030 — your semester 8 (approximate)" }
   }
 }

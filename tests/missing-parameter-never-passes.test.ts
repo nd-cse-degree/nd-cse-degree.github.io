@@ -119,13 +119,40 @@ describe('the cases the review found, by name (item 1, 2026-10-10)', () => {
     assert.equal(processingItems(report, sc.student, rules).msAlongTheWay, false);
   });
 
-  it('gpa_min missing: a dated defense and admission cannot read Met', () => {
+  // The defense and admission to candidacy are dates the page shows and does
+  // not check since 2026-12-19 (DGS), so a missing number can no longer make
+  // one read Met — and it must not be filled in either: a policy sentence on a
+  // date line gives the sheet's number or no number, never the handbook's
+  // figure as a default. (Until then both rows read Cannot evaluate here.)
+  it('gpa_min missing: the lines after the coursework judge nothing and name no GPA number', () => {
     const { report } = run('phd-defense-below-gpa-floor', 'gpa_min');
-    for (const id of ['phd.dissertation.defense', 'phd.candidacyAdmission']) {
+    for (const id of ['phd.candidacyAdmission', 'phd.timeLimit']) {
       const row = report.requirements.find((r) => r.id === id)!;
-      assert.equal(row.status, 'cannot_evaluate', id);
-      assert.match(row.detail, /missing 'gpa_min'/, id);
+      assert.equal(row.deadlineOnly, true, id);
+      assert.equal(row.status, 'not_applicable', id);
+      assert.doesNotMatch(row.detail, /\b3\.0\b/, id);
     }
+    const detail = (id: string) => report.requirements.find((r) => r.id === id)!.detail;
+    assert.match(detail('phd.candidacyAdmission'), /A cumulative GPA of the program’s minimum or better \(§2\.2; Academic Code §6\.2\.9; DGS Handbook §3\.22\.3\)/);
+    assert.match(detail('phd.timeLimit'), /A student whose cumulative GPA is below the program’s minimum may not defend \(§2\.2\)/);
+    assert.equal(report.requirements.find((r) => r.id === 'shared.gpa')!.status, 'cannot_evaluate', 'the GPA card itself says so');
+  });
+
+  it('a credit number missing: the exam’s line says its coursework cannot be checked, and no sentence fills the number in', () => {
+    const regular = run('phd-defense-below-gpa-floor', 'phd_regular_credits_min').report;
+    const oce = regular.requirements.find((r) => r.id === 'phd.candidacy')!;
+    const admission = regular.requirements.find((r) => r.id === 'phd.candidacyAdmission')!;
+    // Once the exam is dated its line reads "Passed on …"; the coursework facts show while it is not.
+    const open = audit({ ...structuredClone(allScenarios().find((s) => s.name === 'phd-defense-below-gpa-floor')!.student), milestones: {} }, withoutParameter(buildRules(), 'phd_regular_credits_min'), '2026-10-10');
+    const openOce = open.requirements.find((r) => r.id === 'phd.candidacy')!;
+    assert.match(openOce.detail, /Regular-course credits: cannot be checked — the rules sheet is missing phd_regular_credits_min/);
+    assert.equal(openOce.courseworkReady, undefined, 'never ready on a number the sheet does not give');
+    for (const row of [oce, admission, openOce]) assert.doesNotMatch(row.detail, /\b24\b/, row.id);
+    assert.match(admission.detail, /The department’s coursework: the regular-course credits \(§4\.2\)/);
+    assert.match(openOce.detail, /in progress the same semester — the regular-course credits \(transferred regular-course credits count\)/);
+    const fullTime = run('phd-defense-below-gpa-floor', 'fulltime_credits_min').report.requirements.find((r) => r.id === 'phd.candidacyAdmission')!;
+    assert.match(fullTime.detail, /Four consecutive semesters at full-time status in the program, counted from your entry term; summers do not count/);
+    assert.doesNotMatch(fullTime.detail, /\b9 credit hours/);
   });
 
   it('a transfer window missing: no transferred course counts, and the transfer row says why', () => {

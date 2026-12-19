@@ -1,6 +1,6 @@
 {
   "name": "phd-readmitted-exams-before-gap",
-  "description": "Policy review round 3, P3-ac-5a-3 (DGS 2026-10-05: 'Apply suggested handling', finishing P1-deadlines-c7 of 2026-10-03). Academic Code §5.5: 'Credit for any course or examination will be forfeited if the student interrupts his or her program of study for five years or more.' Entered Fall 2015, passed the research qualifier 2017-02-01 and the Oral Candidacy Exam 2018-04-20, withdrew, and was readmitted Fall 2024. Until 2026-10-05 the page warned that every earlier course and examination is forfeited, yet the research qualifier and the core area read Met; now each examination — and each qualifier row met only by courses from before the gap — waits for the DGS, and the review request names them.",
+  "description": "Policy review round 3, P3-ac-5a-3 (DGS 2026-10-05: 'Apply suggested handling', finishing P1-deadlines-c7 of 2026-10-03). Academic Code §5.5: 'Credit for any course or examination will be forfeited if the student interrupts his or her program of study for five years or more.' Entered Fall 2015, passed the research qualifier 2017-02-01 and the Oral Candidacy Exam 2018-04-20, withdrew, and was readmitted Fall 2024. Until 2026-10-05 the page warned that every earlier course and examination is forfeited, yet the research qualifier and the core area read Met; now each examination — and each qualifier row met only by courses from before the gap — waits for the DGS, and the review request names them. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component and the Oral Candidacy Exam. Status words above for those rows are the earlier behaviour.]",
   "today": "2024-10-15",
   "rules": {
     "base": "default"
@@ -85,16 +85,12 @@
   },
   "expect": {
     "phd.qualifier.research": {
-      "status": "needs_dgs_review",
-      "detailIncludes": [
-        "Research qualifier passed 2017-02-01 — before an interruption of five years or more"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Was due by mid-Spring 2017 — 18 months after you entered the program (approximate)"
     },
     "phd.candidacy": {
-      "status": "needs_dgs_review",
-      "detailIncludes": [
-        "Oral Candidacy Exam (OCE) passed 2018-04-20 — before an interruption of five years or more"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Fall 2019 — your semester 9 (the eighth, extended) (approximate)"
     },
     "phd.qualifier.core.os": {
       "status": "needs_dgs_review",

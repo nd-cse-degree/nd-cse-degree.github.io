@@ -1,6 +1,6 @@
 {
   "name": "phd-mscse-transfer-with-masters-elsewhere",
-  "description": "Policy review round 3, P3-prior-programs-2 (DGS 2026-10-07: option (a)). A Ph.D. student who finished a master's at Northeastern University (2021–22; three courses the ExternalCourses tab marks yes for the Ph.D.), started the Notre Dame MSCSE in Fall 2023 and moved into the Ph.D. in Fall 2024 before finishing it. The earlier-degrees answer is the transfer, with the new follow-up: a graduate degree at another university too, finished. So §5.2's cap is the completed master's 24 credits and the Northeastern courses count, while the qualifier clocks still run from the transfer term. The single answer used to record no earlier program: a 6-credit meter, and each Northeastern course held as 'taken outside any degree program'. Since 2026-12-17 (DGS) the credit row reads “Met if the Graduate School approves”: it reaches its minimum only with the transfer credit, which the Graduate School has not approved yet (no tick under Approvals).",
+  "description": "Policy review round 3, P3-prior-programs-2 (DGS 2026-10-07: option (a)). A Ph.D. student who finished a master's at Northeastern University (2021–22; three courses the ExternalCourses tab marks yes for the Ph.D.), started the Notre Dame MSCSE in Fall 2023 and moved into the Ph.D. in Fall 2024 before finishing it. The earlier-degrees answer is the transfer, with the new follow-up: a graduate degree at another university too, finished. So §5.2's cap is the completed master's 24 credits and the Northeastern courses count, while the qualifier clocks still run from the transfer term. The single answer used to record no earlier program: a 6-credit meter, and each Northeastern course held as 'taken outside any degree program'. Since 2026-12-17 (DGS) the credit row reads “Met if the Graduate School approves”: it reaches its minimum only with the transfer credit, which the Graduate School has not approved yet (no tick under Approvals). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-10-07",
   "rules": {
     "base": "default",
@@ -160,7 +160,8 @@
       "statusLabel": "Met if the Graduate School approves"
     },
     "phd.qualifier.research": {
-      "status": "unmet",
+      "status": "not_applicable",
+      "dueLabel": "Was due by mid-Spring 2026 — 18 months after your transfer into the Ph.D. (approximate)",
       "detailIncludes": [
         "The 18 months are counted from your transfer into the Ph.D. in Fall 2024"
       ]

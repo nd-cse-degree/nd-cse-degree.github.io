@@ -1,6 +1,6 @@
 {
   "name": "clock-phd-8-year-limit-before",
-  "description": "Ph.D., entered Fall 2021, no defense: the eight-year limit (Academic Code §6.2.6; CSE §4.3), Fall 2029 — the day BEFORE the clock runs out (2029-07-01): the row is open and due, not overdue. Pinned in full (DGS 2026-10-11, item 19: scenarios whose today crosses each clock).",
+  "description": "Ph.D., entered Fall 2021, no defense: the eight-year limit (Academic Code §6.2.6; CSE §4.3), Fall 2029 — the day BEFORE the clock runs out (2029-07-01): the row is open and due, not overdue. Pinned in full (DGS 2026-10-11, item 19: scenarios whose today crosses each clock). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component, the Oral Candidacy Exam, admission to candidacy and the time limit. The rows for the RCR training, the dissertation defense and the dissertation’s submission are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2029-07-01",
   "rules": {
     "base": "default"
@@ -289,34 +289,24 @@
       "status": "met"
     },
     "phd.qualifier.research": {
-      "status": "met",
-      "deadlineState": "done"
-    },
-    "phd.rcr": {
-      "status": "met"
+      "status": "not_applicable",
+      "dueLabel": "Was due by mid-Spring 2023 — 18 months after you entered the program (approximate)"
     },
     "phd.candidacy": {
-      "status": "met",
-      "deadlineState": "done"
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Spring 2025 — your semester 8 (approximate)"
     },
     "phd.candidacyAdmission": {
-      "status": "met",
-      "deadlineState": "done"
-    },
-    "phd.dissertation.defense": {
-      "status": "unmet"
-    },
-    "phd.dissertation.submitted": {
-      "status": "unmet"
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Spring 2025 — your semester 8 (approximate)"
     },
     "phd.msAlongTheWay": {
       "status": "met",
       "statusLabel": "Qualifies"
     },
     "phd.timeLimit": {
-      "status": "in_progress",
-      "deadlineState": "due_soon",
-      "deadlineLabelIncludes": "Due before Fall 2029 — 8 years after entry (approximate)"
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2029 — the 8-year limit (approximate)"
     },
     "shared.approvals": {
       "status": "not_applicable"

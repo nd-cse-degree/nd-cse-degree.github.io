@@ -1,6 +1,6 @@
 {
   "name": "mscse-summer-session-only-time-limit",
-  "description": "Academic Code §6.1.4 (“A student attending summer session only must complete all requirements within seven years”; DGS Handbook §3.19, §3.21.1) — policy review 2026-10-04, P2-dh-3.21-3.24-3; DGS: “Apply suggested handling”. An MSCSE student entered for Fall 2021 whose every Notre Dame course is in a summer session, still short of the project credits in Fall 2026: the five-year row reads In progress against the seven years (until the start of Fall 2028), with the question for the ADGS in the review request, instead of “Overdue — the 5-year limit passed”.",
+  "description": "Academic Code §6.1.4 (“A student attending summer session only must complete all requirements within seven years”; DGS Handbook §3.19, §3.21.1) — policy review 2026-10-04, P2-dh-3.21-3.24-3; DGS: “Apply suggested handling”. An MSCSE student entered for Fall 2021 whose every Notre Dame course is in a summer session, still short of the project credits in Fall 2026: the five-year row reads In progress against the seven years (until the start of Fall 2028), with the question for the ADGS in the review request, instead of “Overdue — the 5-year limit passed”. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-10-02",
   "rules": {
     "base": "default"
@@ -105,14 +105,11 @@
   },
   "expect": {
     "ms.timeLimit": {
-      "status": "in_progress",
+      "status": "not_applicable",
+      "dueLabel": "Was due before Fall 2026 — the 5-year limit (approximate)",
       "detailIncludes": [
-        "The 5-year limit passed at the start of Fall 2026 (approximate)",
         "a student attending summer session only has seven years (Academic Code §6.1.4), until the start of Fall 2028 (approximate)",
         "for the ADGS to confirm"
-      ],
-      "detailExcludes": [
-        "Overdue"
       ]
     }
   }

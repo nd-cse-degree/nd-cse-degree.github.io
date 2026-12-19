@@ -1,6 +1,6 @@
 {
   "name": "phd-specialization-extra-group-same-term",
-  "description": "Policy review round 3, P3-cse-4a-1 (DGS 2026-10-06: “Apply the suggested handling”). A Ph.D. student who entered Fall 2025, seen in Fall 2026, has passed CSE 60111 (Algorithms group) and CSE 60641 (Systems group); CSE 60321 passed with a B- meets the Architecture core area but not §4.4.2’s B floor. CSE 60535 (Data Science/AI) in progress this semester completes the third group; CSE 60427 (Human-Centered Computing) opens a fourth. The patch takes the group off three regular courses so the 24 regular-course credits finish this semester without adding groups. Both courses are this semester: only one is needed, and the lead says so (DECISIONS 2026-10-02).",
+  "description": "Policy review round 3, P3-cse-4a-1 (DGS 2026-10-06: “Apply the suggested handling”). A Ph.D. student who entered Fall 2025, seen in Fall 2026, has passed CSE 60111 (Algorithms group) and CSE 60641 (Systems group); CSE 60321 passed with a B- meets the Architecture core area but not §4.4.2’s B floor. CSE 60535 (Data Science/AI) in progress this semester completes the third group; CSE 60427 (Human-Centered Computing) opens a fourth. The patch takes the group off three regular courses so the 24 regular-course credits finish this semester without adding groups. Both courses are this semester: only one is needed, and the lead says so (DECISIONS 2026-10-02). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of admission to candidacy. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-10-06",
   "rules": {
     "base": "default",
@@ -160,7 +160,8 @@
       ]
     },
     "phd.candidacyAdmission": {
-      "status": "in_progress"
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2029 — your semester 8 (approximate)"
     }
   }
 }

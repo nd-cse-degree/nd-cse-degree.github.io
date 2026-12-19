@@ -13,12 +13,15 @@
 // and keep the file out of the repository.
 //
 // Exit code: 0 when every row reads as saved, 1 when a row differs, 2 when the
-// file or the rules could not be read.
+// file or the rules could not be read. The rows the page stopped checking on
+// 2026-12-19 (the steps after the coursework — dates it shows and does not
+// check since then) are listed apart for a file saved before that day and are
+// not a difference: a status then, a date or no row now.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { rulesFromCsvTexts, type CsvTexts } from '../../src/data/assemble.ts';
 import { rulesFingerprint } from '../../src/data/fingerprint.ts';
-import { appVersionLines } from './reproduce-version.mts';
+import { appVersionLines, differenceLines } from './reproduce-version.mts';
 import { ndDateOnly } from '../../src/data/rules-date.ts';
 import { audit } from '../../src/engine/audit.ts';
 import { termLabel } from '../../src/engine/term.ts';
@@ -172,13 +175,9 @@ console.log(`${student.program === 'mscse' ? 'M.S. in CSE' : 'Ph.D.'}, entered $
 for (const r of report.requirements) console.log(`  ${r.id}: ${now[r.id]}`);
 
 if (!stamp) process.exit(0);
-const ids = [...new Set([...Object.keys(stamp.verdicts), ...Object.keys(now)])];
-const changed = ids.filter((id) => stamp.verdicts[id] !== now[id]);
+// The rows the page stopped checking on 2026-12-19 are listed apart
+// (reproduce-version.mts): a file saved before then is bound to show them.
+const { lines, differs } = differenceLines(stamp.verdicts, now);
 console.log('');
-if (changed.length === 0) {
-  console.log(`Every row reads as the page showed it when the file was saved (${ids.length} rows).`);
-} else {
-  console.log(`${changed.length} row(s) read differently from what the page showed when the file was saved:`);
-  for (const id of changed) console.log(`  ${id}: ${stamp.verdicts[id] ?? '(no row)'} → ${now[id] ?? '(no row)'}`);
-  process.exitCode = 1;
-}
+for (const line of lines) console.log(line);
+if (differs) process.exitCode = 1;

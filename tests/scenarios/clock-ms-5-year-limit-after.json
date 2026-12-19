@@ -1,6 +1,6 @@
 {
   "name": "clock-ms-5-year-limit-after",
-  "description": "MSCSE, entered Fall 2024, the project report never accepted: the five-year limit (CSE §3.3), Fall 2029 — just AFTER the clock ran out (2029-09-01): the row reads overdue. Pinned in full (DGS 2026-10-11, item 19).",
+  "description": "MSCSE, entered Fall 2024, the project report never accepted: the five-year limit (CSE §3.3), Fall 2029 — just AFTER the clock ran out (2029-09-01): the row reads overdue. Pinned in full (DGS 2026-10-11, item 19). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. The rows for the project report are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2029-09-01",
   "rules": {
     "base": "default"
@@ -165,16 +165,12 @@
     "ms.residency": {
       "status": "met"
     },
-    "ms.project.report": {
-      "status": "unmet"
-    },
     "shared.msCandidacy": {
       "status": "unmet"
     },
     "ms.timeLimit": {
-      "status": "unmet",
-      "deadlineState": "overdue",
-      "deadlineLabelIncludes": "Overdue — the 5-year limit passed at the start of Fall 2029"
+      "status": "not_applicable",
+      "dueLabel": "Was due before Fall 2029 — the 5-year limit (approximate)"
     },
     "shared.approvals": {
       "status": "not_applicable"

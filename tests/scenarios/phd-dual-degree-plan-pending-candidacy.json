@@ -1,6 +1,6 @@
 {
   "name": "phd-dual-degree-plan-pending-candidacy",
-  "description": "Policy review round 4, P4-ac-5 (DGS 2026-10-11: apply the suggested handling): a dual-degree shared course waits only for the Graduate School’s approval of the plan of study (DGS Handbook §2.9: “The plan must then be approved by the Graduate School”), so the Oral Candidacy Exam (OCE) and admission cards name the Graduate School, not the DGS, for its credits — and the credit cards’ fold titles say “waiting for the Graduate School”. 21 regular credits plus CSE 60641 ticked as also counting toward the other degree.",
+  "description": "Policy review round 4, P4-ac-5 (DGS 2026-10-11: apply the suggested handling): a dual-degree shared course waits only for the Graduate School’s approval of the plan of study (DGS Handbook §2.9: “The plan must then be approved by the Graduate School”), so the Oral Candidacy Exam (OCE) and admission cards name the Graduate School, not the DGS, for its credits — and the credit cards’ fold titles say “waiting for the Graduate School”. 21 regular credits plus CSE 60641 ticked as also counting toward the other degree. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam and admission to candidacy. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-10-11",
   "rules": {
     "base": "default"
@@ -115,28 +115,17 @@
   },
   "expect": {
     "phd.candidacy": {
-      "status": "unmet",
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2028 — your semester 8 (approximate)",
       "detailIncludes": [
         "3 waiting for the Graduate School’s approval of your dual-degree plan of study (CSE 60641) — 3 more needed unless the Graduate School approves your dual-degree plan",
         "still needed: 3 more regular-course credits (all of them can be satisfied by CSE 60641 if the Graduate School approves your dual-degree plan of study)",
         "a course shared with your other degree counts once the Graduate School approves your dual-degree plan of study (DGS Handbook §2.9)"
-      ],
-      "detailExcludes": [
-        "waiting for a DGS decision",
-        "the DGS’s decision on",
-        "unless the DGS approves"
       ]
     },
     "phd.candidacyAdmission": {
-      "status": "unmet",
-      "detailIncludes": [
-        "3 waiting for the Graduate School’s approval of your dual-degree plan of study (CSE 60641)"
-      ],
-      "detailExcludes": [
-        "waiting for a DGS decision",
-        "the DGS’s decision on",
-        "unless the DGS approves"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2028 — your semester 8 (approximate)"
     }
   }
 }

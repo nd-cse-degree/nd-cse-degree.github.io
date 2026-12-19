@@ -1,6 +1,6 @@
 {
   "name": "phd-qualifier-components-overdue",
-  "description": "DGS 2026-09-29: §4.4's four semesters bind every component. Entered Fall 2022, no extension: the deadline was the end of Spring 2024. On 2024-09-01 the umbrella is overdue — and so are the still-open components (Computer Architecture core knowledge, the specialization row), which used to read 'In progress' beside it. Met components carry no deadline.",
+  "description": "DGS 2026-09-29: §4.4's four semesters bind every component. Entered Fall 2022, no extension: the deadline was the end of Spring 2024. On 2024-09-01 the umbrella is overdue — and so are the still-open components (Computer Architecture core knowledge, the specialization row), which used to read 'In progress' beside it. Met components carry no deadline. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component. Status words above for those rows are the earlier behaviour.] [2026-12-19: the card counts two parts — core knowledge and specialization; the research component is a date line.]",
   "today": "2024-09-01",
   "rules": {
     "base": "default"
@@ -52,7 +52,7 @@
       "status": "unmet",
       "deadlineState": "overdue",
       "detailIncludes": [
-        "0 of 3 parts done",
+        "0 of 2 parts done",
         "core knowledge (Computer Architecture; §4.4.1)",
         "Overdue — talk to the DGS"
       ]
@@ -83,8 +83,8 @@
       "deadlineState": "overdue"
     },
     "phd.qualifier.research": {
-      "status": "unmet",
-      "deadlineState": "overdue"
+      "status": "not_applicable",
+      "dueLabel": "Was due by mid-Spring 2024 — 18 months after you entered the program (approximate)"
     }
   }
 }

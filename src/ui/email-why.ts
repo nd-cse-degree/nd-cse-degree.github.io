@@ -12,19 +12,18 @@
 import type { AuditReport, DetailPart, RequirementResult } from '../engine/types.ts';
 import { deadlineTermLabel } from '../engine/term.ts';
 
-/** The MSCSE's time limit when it has passed — Overdue, or every requirement
- * complete after it (“Eligibility at risk”) — named beside the master's
- * candidacy item in the advisor email and the master’s request (policy
- * review round 4, P4-mscse-2; DGS 2026-10-11: option (b)). No document bars
- * filing the application while an extension is sought, so the item stays and
- * the Grad Admin sees the one fact they need beside it. Empty otherwise. */
+/** The MSCSE's time limit once its date has passed, named beside the master's
+ * candidacy item in the advisor email and the master’s request (policy review
+ * round 4, P4-mscse-2; DGS 2026-10-11: option (b)). No document bars filing
+ * the application while an extension is sought, so the item stays and the
+ * Grad Admin sees the one fact they need beside it. Empty otherwise. Read off
+ * the date alone since 2026-12-19: the limit is a date line the page does not
+ * check (it read the row's Overdue or “Eligibility at risk” until then). */
 export function msLimitPassedClause(report: AuditReport): string {
   if (report.program !== 'mscse') return '';
-  const r = report.requirements.find((x) => x.id === 'ms.timeLimit');
-  // Overdue means the card reads Overdue — not Cannot evaluate, whose chip
-  // is overdue too (round 5, item 25; DGS 2026-10-14).
-  if (!r?.deadline || !((r.status === 'unmet' && r.deadline.state === 'overdue') || r.statusLabel === 'Eligibility at risk')) return '';
-  return ` — the MSCSE’s time limit (§3.3) passed at ${deadlineTermLabel(r.deadline.date)} (approximate); an extension is the Graduate School’s to grant`;
+  const due = report.requirements.find((x) => x.id === 'ms.timeLimit')?.dueLine;
+  if (!due?.passed) return '';
+  return ` — the MSCSE’s time limit (§3.3) passed at ${deadlineTermLabel(due.date)} (approximate); an extension is the Graduate School’s to grant`;
 }
 
 // ---------- re-voicing the engine's details ----------

@@ -152,11 +152,26 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
   // The report's groups already follow the handbook (§2 → §3/§4 in order);
   // first-seen order keeps it. Informational rows and "does not apply" rows
   // are left out; the per-course sign-off list ("Approvals") feeds the to-do
-  // lists instead of standing as a section.
-  // A row shown inside another's card on the page (the OCE and the RCR training
-  // inside admission to candidacy, DGS 2026-10-04) is one line here too
-  // (2026-10-05) — the parent's line carries its facts.
-  const listed = rows.filter((r) => !r.informational && r.status !== 'not_applicable' && r.group !== 'Approvals' && !r.mergedInto);
+  // lists instead of standing as a section. The date lines (`deadlineOnly`,
+  // DGS 2026-12-19) are `not_applicable` too: they have no standing, and get
+  // their own short block after it (dateRows, below).
+  const listed = rows.filter((r) => !r.informational && r.status !== 'not_applicable' && r.group !== 'Approvals');
+  // The dates the page shows and does not check (DGS 2026-12-19): the title,
+  // its section and the line's own words in the student's voice — "Due by the
+  // end of Spring 2030 — my semester 8" — with the line's plain
+  // facts (an exam date as entered; when the exam can be scheduled). No status
+  // word, no deadline alert and no to-do: the page does not know whether the
+  // step is done.
+  const dateRows = rows.filter((r) => r.deadlineOnly === true);
+  const DATES_HEADING = 'Dates to keep in mind (not checked by the degree self-check)';
+  const dateLines = (r: RequirementResult): string[] => {
+    const parts = r.detailParts ?? [];
+    const warns = parts.flatMap((p) => (typeof p === 'object' && 'warn' in p ? [p.warn] : []));
+    const facts = parts.filter((p): p is string => typeof p === 'string');
+    // "(approximate)" is said once, in the footnote under the lists — as for
+    // the deadlines of the rows the page checks (DGS 2026-09-28).
+    return [...(r.dueLine ? [r.dueLine.label.replace(/ \(approximate\)$/, '')] : warns.length > 0 ? warns : ['No date shown']), ...facts].map((l) => firstPerson(l.replace(/ \(approximate\)/g, '').replace(/\.$/, '')));
+  };
   // Three met core-knowledge rows read as one line (DGS 2026-09-28: "collapse
   // groups of met rows"): the areas and their courses, nothing lost.
   const core = listed.filter((r) => r.id.startsWith('phd.qualifier.core.'));
@@ -186,7 +201,7 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
   for (const s of sections) s.rows.sort((a, b) => Number(a.allowance === true) - Number(b.allowance === true));
 
   const todo = actionItems(report, opts.transfers, opts.review);
-  const deadlineNote = listed.some((r) => deadlineOf(r) !== undefined)
+  const deadlineNote = listed.some((r) => deadlineOf(r) !== undefined) || dateRows.some((r) => r.dueLine !== undefined)
     ? // The page footer's words (policy review round 3, P3-text-ui-7): the
       // Graduate School calendar, and — after a transfer from the MSCSE — the
       // term the qualifying exam and the first-year seminars count from (DGS
@@ -196,8 +211,8 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
   const statusNote = `Alpha version under testing. ${BETA_NOTICE} Checked against the CSE Graduate Studies Handbook (${HANDBOOK_URL}), together with the Graduate School’s Academic Code, DGS Handbook and 4+1 guidance.`;
 
   // The tag: the page's pill word (report.ts statusWord — the engine's
-  // per-row label when it set one, W-CS2 "Eligibility at risk"; else Overdue,
-  // Not started, or the status word) in the page's pill colour (standingColor).
+  // per-row label when it set one, e.g. "Qualifies"; else Overdue, Not
+  // started, or the status word) in the page's pill colour (standingColor).
   // Since 2026-09-28 the same pair the Grad Admin request prints.
   // An allowance is a meter, not a verdict — as on the page since 2026-09-27
   // (DGS 2026-09-28: "let's use the meter"): "3 of 9 used", grey.
@@ -272,6 +287,9 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
     actionsText +
     'MY STANDING, REQUIREMENT BY REQUIREMENT\n\n' +
     sections.map((s) => `${upperHeading(s.heading)}\n${s.rows.map(line).join('\n')}\n\n`).join('') +
+    (dateRows.length > 0
+      ? `${DATES_HEADING.toUpperCase()}\n${dateRows.map((r) => `  ${firstPerson(r.title)} (${r.citation.section})${dateLines(r).map((l) => `\n      ${l}`).join('')}`).join('\n')}\n\n`
+      : '') +
     todoText('WHAT I NEED TO DO', todo.student) +
     (todo.dgs.length > 0 ? todoText('WHAT THE DGS NEEDS TO DO', todo.dgs) : '') +
     (todo.gradAdmin.length > 0 ? todoText('WHAT THE GRAD ADMIN NEEDS TO DO', todo.gradAdmin) : '') +
@@ -302,6 +320,17 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
     actionsHtml +
     `<p><strong>My standing, requirement by requirement</strong></p>` +
     sections.map(htmlSection).join('') +
+    (dateRows.length > 0
+      ? `<p><strong>${esc(DATES_HEADING)}</strong></p>` +
+        dateRows
+          .map(
+            (r) =>
+              // The requirement block's shape without its badge: a grey rule, as a row with no standing.
+              `<div style="margin:0 0 10px;padding:6px 10px;border-left:4px solid #5a6472;background:#f7f8fa"><p style="margin:0"><strong>${esc(firstPerson(r.title))}</strong> (${esc(r.citation.section)})</p>` +
+              `<p style="margin:4px 0 0">${dateLines(r).map(esc).join('<br>')}</p></div>`,
+          )
+          .join('')
+      : '') +
     todoHtml('What I need to do', todo.student) +
     (todo.dgs.length > 0 ? todoHtml('What the DGS needs to do', todo.dgs) : '') +
     (todo.gradAdmin.length > 0 ? todoHtml('What the Grad Admin needs to do', todo.gradAdmin) : '') +
@@ -343,8 +372,10 @@ export interface ActionItems {
  * REQUIREMENT_IDS) and the numbers in its detail; the per-course sign-off
  * list (shared.approvals) supplies the course-level items — a reason naming
  * the advisor is the advisor's, one naming the DGS (or a review) the DGS's,
- * and the student sends the review request. Dissertation items appear only
- * once candidacy is passed — they are not this semester's work before that. */
+ * and the student sends the review request. Nothing comes from a date line
+ * (2026-12-19: the steps after the coursework are dates the page shows and
+ * does not check) — except the DGS's item for a line whose date cannot be
+ * shown because the rules sheet lacks its number. */
 /** A course of the page's review request, as the summary names it. */
 export interface AdvisorReviewCourse {
   courseId: string;
@@ -478,92 +509,23 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
         : `Register full-time for ${id === 'ms.residency' ? 'one semester (or one summer session)' : `${phdRunWord(r)} consecutive semesters`} ${section(r)}.`,
     );
   }
-  for (const id of ['ms.timeLimit', 'phd.timeLimit'] as const) {
-    const r = byId.get(id);
-    if (!r || r.status === 'met' || r.status === 'not_applicable') continue;
-    // Cannot be judged — a date or a sheet number is missing: the student
-    // enters it; nothing is asked of the DGS (round 5, item 23; DGS
-    // 2026-10-14: a finished student with only the research date blank was
-    // sent to the DGS about an extension).
-    // (A missing sheet number is the DGS's to add — its own item, below.)
-    // The student's item only when a row is held for an entry of theirs: a
-    // limit held only by another row's missing sheet number asks nothing of
-    // the student (verification, emails-1, 2026-10-14).
-    if (r.status === 'cannot_evaluate') {
-      const entryMissing = report.requirements.some((x) => x !== r && x.status === 'cannot_evaluate' && !/the rules sheet is missing|until the rules sheet is complete/.test(textOf(x)));
-      if (entryMissing && !/the rules sheet is missing/.test(textOf(r))) out.student.push(`Enter the missing date or value the cards name, so the time limit can be checked ${section(r)}.`);
-      continue;
-    }
-    if (overdue(r)) {
-      out.student.push(`Ask the DGS about the time limit${due(r)} ${section(r)}.`);
-      // The Graduate School decides a passed limit — dissertation completion
-      // status or an eligibility extension (Academic Code §6.2.6.1; DGS Handbook
-      // §3.19) — so the DGS's item is to advise (policy review 2026-10-03,
-      // P1-page-text-ui-7).
-      out.dgs.push(
-        id === 'phd.timeLimit'
-          ? `Advise the student on applying to the Graduate School for dissertation completion status or an eligibility extension ${section(r)}.`
-          : `Advise the student on applying to the Graduate School for an eligibility extension ${section(r)}.`,
-      );
-    } else if (r.status === 'needs_dgs_review' && r.deadline?.state === 'done') {
-      // Every requirement complete, the last one after the limit — the card's
-      // "Eligibility at risk" (context.ts timeLimitRow). Nothing is left to
-      // complete; the open question is the Graduate School's extension, so the
-      // email names it and gives the DGS the item the card does (policy review
-      // round 4, P4-phd-1 and P4-mscse-1; DGS 2026-10-11: "apply the suggested
-      // handling").
-      // "every counted requirement" while the master's candidacy application
-      // is open (round 5, item 32; DGS 2026-10-14).
-      const every = report.program === 'mscse' && byId.get('shared.msCandidacy')?.status === 'unmet' ? 'every counted requirement' : 'every requirement';
-      out.student.push(`Confirm with the DGS whether the Graduate School extended my time limit — ${every} is complete, but the last one came after the limit ${section(r)}.`);
-      out.dgs.push(
-        id === 'phd.timeLimit'
-          ? `Confirm whether the Graduate School extended the student’s time limit, or advise the student on dissertation completion status or an eligibility extension ${section(r)}.`
-          : `Confirm whether the Graduate School extended the student’s time limit, or advise the student on an eligibility extension ${section(r)}.`,
-      );
-    } else if (r.deadline) out.student.push(`Complete all requirements${due(r)} ${section(r)}.`);
-  }
-
-  // M.S. project or thesis. The topic first (Academic Code §6.1.7: "With the
-  // approval of his or her advisor, the student proposes a thesis topic for
-  // program approval") — the advisor's approval is asked for here; who gives
-  // the program's is open (HANDBOOK-REVISIONS item 13), so no DGS or Grad
-  // Admin item (policy review round 3, P3-emails-4).
-  const topic = byId.get('ms.thesis.topic');
-  if (topic && isOpen(topic.status)) {
-    out.student.push(`Propose my thesis topic, with my advisor’s approval, for the program’s approval ${section(topic)}.`);
-    out.advisor.push(`Approve my thesis topic proposal ${section(topic)}.`);
-  }
-  const thesis = byId.get('ms.thesis.defense');
-  const project = byId.get('ms.project.report');
-  // Undecided, the two rows are alternatives — either milestone satisfies
-  // both (DECISIONS 2026-09-12, F4; CSE §3.4: "can be satisfied in one of two
-  // ways"), and the record shows both only then: one item says the choice is
-  // open, and the advisor is asked for no project report until the project is
-  // the route (red-team RT-313, 2026-12-10).
-  if (thesis && project && isOpen(thesis.status) && isOpen(project.status)) {
-    out.student.push(`Choose the M.S. project or the M.S. thesis option and complete it — either satisfies the requirement ${section(project)}.`);
-  } else {
-    if (thesis && isOpen(thesis.status)) out.student.push(`Defend the thesis ${section(thesis)}.`);
-    if (project && isOpen(project.status)) {
-      out.student.push(`Complete the project report and deliverables ${section(project)}.`);
-      out.advisor.push(`Accept and approve the project report and deliverables ${section(project)}.`);
-    }
-  }
+  // No item for the time limit, the MSCSE's thesis or project, the research
+  // component, the Oral Candidacy Exam, the admission to candidacy or the
+  // defense since 2026-12-19 (DGS: the page checks the course-relevant
+  // requirements; the steps after them show their date only — the summary's
+  // "Dates to keep in mind" block). Until then each had its to-dos here.
 
   // Ph.D. qualifier.
   const qualifier = byId.get('phd.qualifier');
-  // With the course components complete only the research component is
-  // left, and its own item follows (policy review round 4, P4-phd-7; DGS
-  // 2026-10-12): "Complete all three qualifier components" beside the form
-  // reminder told the student the courses were still to do.
-  const onlyResearch = qualifier?.qualifierCourseComponentsDone === true;
+  // The card counts the course components — core knowledge and
+  // specialization — since 2026-12-19, so its item names them ("Complete all
+  // three qualifier components" until then).
   if (qualifier && isOpen(qualifier.status)) {
     if (overdue(qualifier)) {
-      out.student.push(`Complete the ${onlyResearch ? 'research component of the qualifier' : 'remaining qualifier components'}${due(qualifier)}; ask the DGS about an extension ${section(qualifier)}.`);
+      out.student.push(`Complete the remaining qualifier course components${due(qualifier)}; ask the DGS about an extension ${section(qualifier)}.`);
       out.dgs.push(`Decide whether to extend the qualifier deadline ${section(qualifier)}.`);
     } else {
-      if (!onlyResearch) out.student.push(`Complete all three qualifier components${due(qualifier)} ${section(qualifier)}.`);
+      out.student.push(`Complete the qualifier’s course components (core knowledge and specialization)${due(qualifier)} ${section(qualifier)}.`);
       // Courses in progress that end after the deadline, said while there is
       // time to ask (red-team RT-256, 2026-12-10).
       const late = ['phd.qualifier.core.os', 'phd.qualifier.core.algorithms', 'phd.qualifier.core.architecture', 'phd.qualifier.categories']
@@ -579,9 +541,8 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
       }
     }
   } else if (qualifier?.status === 'needs_dgs_review' && qualifier.completedLate) {
-    // Every part done, a course-based one after the four semesters (P3-cse-4a-2,
-    // DGS 2026-10-06): the DGS confirms the extension. A late research pass
-    // keeps its own line below.
+    // Every part done, one after the four semesters (P3-cse-4a-2, DGS
+    // 2026-10-06): the DGS confirms the extension.
     const lateParts = ['phd.qualifier.core.os', 'phd.qualifier.core.algorithms', 'phd.qualifier.core.architecture', 'phd.qualifier.categories']
       .map((id) => byId.get(id))
       .filter((r): r is RequirementResult => r?.completedLate === true)
@@ -612,70 +573,6 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
           `Complete ${categories.title.charAt(0).toLowerCase()}${categories.title.slice(1)} ${section(categories)}.`,
     );
   }
-  // The review request's item on examinations passed before a readmission
-  // after five years or more (round 5, item 1).
-  const examsFlagged = (report.reviewFlags ?? []).some((f) => /^My examinations from before my readmission/.test(f));
-  const research = byId.get('phd.qualifier.research');
-  if (research && isOpen(research.status)) {
-    out.student.push(`Pass the research component of the qualifier${due(research)} ${section(research)}.`);
-    out.advisor.push(`Determine whether I have passed the research component and file the Research-Qualifier form ${section(research)}.`);
-    if (overdue(research)) out.dgs.push(`Decide whether to extend the research-component deadline ${section(research)}.`);
-  } else if (research?.status === 'needs_dgs_review') {
-    // A pass before a readmission after five years or more is a §5.5 ruling,
-    // not a late result — and once the review request's examinations item
-    // names it, that item is the one question (verification, emails-5,
-    // 2026-10-14).
-    if (!research.forfeitReview) out.dgs.push(`Confirm the late research-component result ${section(research)}.`);
-    else if (!examsFlagged) out.dgs.push('Rule on my research qualifier, passed before my readmission after an interruption of five years or more (Academic Code §5.5).');
-  }
-
-  // The Oral Candidacy Exam (OCE) and the dissertation.
-  const candidacy = byId.get('phd.candidacy');
-  if (candidacy && isOpen(candidacy.status)) {
-    out.student.push(`Take the Oral Candidacy Exam (OCE)${due(candidacy)} ${section(candidacy)}.`);
-    // A missed eighth semester is the Graduate School's probation (Academic
-    // Code §6.2.8), not the DGS's call (P1-page-text-ui-7).
-    if (overdue(candidacy)) out.dgs.push(`Advise the student on the Graduate School’s consequence for the missed Oral Candidacy Exam (OCE) deadline ${section(candidacy)}.`);
-  } else if (candidacy?.status === 'needs_dgs_review') {
-    // One item per question the row asks (policy review round 3,
-    // P3-text-ui-3): a pass before a readmission after five years or more
-    // (Academic Code §5.5), the coursework at the exam (P3-cse-4b-1, DGS
-    // 2026-10-06) and a late pass are three questions — an on-time exam with
-    // short coursework is never "late", and late plus short names both.
-    if (candidacy.forfeitReview && !examsFlagged)
-      out.dgs.push('Rule on my Oral Candidacy Exam (OCE), passed before my readmission after an interruption of five years or more (Academic Code §5.5).');
-    if (candidacy.courseworkReview)
-      out.dgs.push(`Confirm that my Oral Candidacy Exam (OCE) could be taken — at the exam I showed ${candidacy.courseworkReview} ${section(candidacy)}.`);
-    if (candidacy.passedLate || candidacy.completedLate || (!candidacy.forfeitReview && !candidacy.courseworkReview))
-      out.dgs.push(`Confirm the late Oral Candidacy Exam (OCE) ${section(candidacy)}.`);
-  }
-  // Admission to candidacy, the Graduate School's own step after the OCE (DGS
-  // 2026-10-04). Its to-dos start once the OCE is DATED — met, or a late or
-  // short-coursework pass waiting for the DGS — so the summary agrees with the
-  // page; before that, the OCE's own items are the work. The
-  // engine opens the row's note with "Every condition is met" when only the
-  // application is left.
-  const admission = byId.get('phd.candidacyAdmission');
-  const oceDated = candidacy?.status === 'met' || candidacy?.status === 'needs_dgs_review';
-  if (admission && oceDated) {
-    if (isOpen(admission.status)) {
-      if (/Every condition is met/.test(textOf(admission))) {
-        // The student's step only: the application is no longer processed
-        // through the app, so nothing is listed for the Grad Admin (DGS
-        // 2026-12-19: "OCE and Defense/dissertation do not need to be
-        // processed in the app").
-        out.student.push(`Apply for admission to doctoral candidacy through the Grad Admin${due(admission)} ${section(admission)}.`);
-      } else out.student.push(`Complete the remaining conditions for admission to doctoral candidacy${due(admission)} ${section(admission)}.`);
-      if (overdue(admission)) out.dgs.push(`Advise the student on the Graduate School’s consequence for the missed candidacy-admission deadline (DGS Handbook §3.22.3).`);
-      // A dated admission waiting only for the OCE's coursework question asks
-      // nothing of its own: the OCE item above is the question (RT-005).
-    } else if (admission.status === 'needs_dgs_review' && !admission.waitsForOce) out.dgs.push(`Confirm my admission to doctoral candidacy ${section(admission)}.`);
-  }
-  if (candidacy?.status === 'met') {
-    const defense = byId.get('phd.dissertation.defense');
-    if (defense && isOpen(defense.status)) out.student.push(`Defend the dissertation ${section(defense)}.`);
-  }
-
   // Processing — the Grad Admin's side (2026-09-06 evening): the MSCSE along
   // the way once its row is met, and the qualifier's completion once its
   // course components are done but no recorded date is entered. Each is its
@@ -694,8 +591,9 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
   }
   // Once the course components are complete (P3-cse-4a-3; DGS 2026-10-07: option (a)).
   if (qualifier?.qualifierCourseComponentsDone === true && textOf(qualifier).includes(ASK_TO_RECORD_QUALIFIER)) {
-    out.student.push('Ask the Grad Admin to record my qualifier’s completion (§4.4).');
-    out.gradAdmin.push(qualifier.status === 'met' ? 'Record the completed qualifier once my request arrives (§4.4).' : 'Record the qualifier’s completed course components once my request arrives (§4.4).');
+    out.student.push('Ask the Grad Admin to record my qualifier’s completed course components (§4.4).');
+    // The course components, whatever the card reads (DGS 2026-12-19: the research component is not checked).
+    out.gradAdmin.push('Record the qualifier’s completed course components once my request arrives (§4.4).');
   }
 
   // Course-level approvals — the per-course sign-off list.
@@ -755,7 +653,8 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
   // the student's own dialog's, not the advisor's (trim review 2026-09-18, P-37).
   const once = (list: string[]) => [...new Set(list)].join(', ');
   // The review request's items that are not a course or the advisor (a
-  // readmission, thesis readers, a short summer, a leave …): the DGS answers
+  // readmission, a medical leave inside the residency run, time away on the
+  // transcript …): the DGS answers
   // them, and the student sends the request — the email said "Nothing is
   // pending with the DGS" beside rows saying "ask the DGS" (round 5, item 24;
   // DGS 2026-10-14). Each is named by its heading — cut at its first
@@ -806,6 +705,13 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
   for (const r of report.requirements) {
     const m = /the rules sheet is missing '([^']+)'/.exec(textOf(r));
     if (r.status === 'cannot_evaluate' && m) out.dgs.push(`Add the missing parameter '${m[1]}' to the rules sheet so ${r.title.toLowerCase()} can be checked.`);
+    // A date line whose number is missing shows no date and says "Ask the DGS
+    // to add it" (2026-12-19) — so the DGS's list holds it too, and "Nothing
+    // is pending with the DGS" never prints beside that sentence. Only a line
+    // WITHOUT its date: the exam's line can show its date and still say that
+    // a part of the coursework cannot be checked, and that part's own card
+    // (Cannot evaluate, above) already asks for the number.
+    else if (r.deadlineOnly && !r.dueLine && m) out.dgs.push(`Add the missing parameter '${m[1]}' to the rules sheet — without it a date under “Dates to keep in mind” cannot be shown.`);
   }
   return {
     student: dedupe(out.student),

@@ -1,6 +1,6 @@
 {
   "name": "clock-phd-8-year-limit-on-the-day",
-  "description": "Ph.D., entered Fall 2021, no defense, on the eight-year limit's own day (2029-08-15, the first day of Fall 2029). The row words that day as already past (\"before Fall 2029\", \"passed at the start of Fall 2029\"; DECISIONS 2026-09-05), so it reads Overdue, as it does the day after, and as a simulated Fall 2029 (whose today is that day) must (red-team RT-004).",
+  "description": "Ph.D., entered Fall 2021, no defense, on the eight-year limit's own day (2029-08-15, the first day of Fall 2029). The row words that day as already past (\"before Fall 2029\", \"passed at the start of Fall 2029\"; DECISIONS 2026-09-05), so it reads Overdue, as it does the day after, and as a simulated Fall 2029 (whose today is that day) must (red-team RT-004). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. The rows for the dissertation defense and the dissertation’s submission are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2029-08-15",
   "rules": {
     "base": "default"
@@ -240,16 +240,11 @@
   },
   "expect": {
     "phd.timeLimit": {
-      "status": "unmet",
-      "deadlineState": "overdue",
-      "deadlineLabelIncludes": "Overdue — the 8-year limit passed at the start of Fall 2029",
-      "detailIncludes": "dissertation completion status"
-    },
-    "phd.dissertation.defense": {
-      "status": "unmet"
-    },
-    "phd.dissertation.submitted": {
-      "status": "unmet"
+      "status": "not_applicable",
+      "dueLabel": "Was due before Fall 2029 — the 8-year limit (approximate)",
+      "detailIncludes": [
+        "dissertation completion status"
+      ]
     }
   },
   "expectReviewEmpty": true

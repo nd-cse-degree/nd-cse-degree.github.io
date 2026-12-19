@@ -1,6 +1,6 @@
 {
   "name": "phd-nd-nine-regardless-of-transfers",
-  "description": "Credit-transfer review 2026-10-28 (#2b): the specialization and core areas come from the Notre Dame bachelor’s (allowed, DGS 2026-09-11), so the Ph.D.’s own Notre Dame regular courses are three outside CSE plus two CSE. Four approved transfers took §4.2’s non-CSE nine first and the nine credits of regular courses at Notre Dame fell from 15 to 6 — the qualifier read Overdue. §4.2: “Regardless of any credits transferred, all Ph.D. students must take at least nine (9) credits of regular courses at Notre Dame” — so the nine are counted from the Notre Dame courses alone: 15, met, and the qualifier met.",
+  "description": "Credit-transfer review 2026-10-28 (#2b): the specialization and core areas come from the Notre Dame bachelor’s (allowed, DGS 2026-09-11), so the Ph.D.’s own Notre Dame regular courses are three outside CSE plus two CSE. Four approved transfers took §4.2’s non-CSE nine first and the nine credits of regular courses at Notre Dame fell from 15 to 6 — the qualifier read Overdue. §4.2: “Regardless of any credits transferred, all Ph.D. students must take at least nine (9) credits of regular courses at Notre Dame” — so the nine are counted from the Notre Dame courses alone: 15, met, and the qualifier met. [2026-12-19: the card counts two parts — core knowledge and specialization; the research component is a date line.]",
   "today": "2027-06-01",
   "rules": {
     "base": "default",
@@ -258,7 +258,7 @@
     "phd.qualifier": {
       "status": "met",
       "detailIncludes": [
-        "3 of 3 parts done"
+        "2 of 2 parts done"
       ]
     }
   }

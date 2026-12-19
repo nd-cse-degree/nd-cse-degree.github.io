@@ -1,6 +1,6 @@
 {
   "name": "phd-on-probation-finished-after-limit",
-  "description": "life-phd-finished's student (entered Fall 2021; defense 2026-04-15, final submission 2026-04-30) with a probation letter's deadline of 2026-09-15, seen on 2029-10-15, after the eight-year limit. Every requirement was complete inside the limit, so the time-limit row reads Met — good standing is its own card (Academic Code §5.7.1), not a requirement to finish inside §4.3's eight years; it used to read Overdue and send the student to apply for dissertation completion status (red-team RT-255).",
+  "description": "life-phd-finished's student (entered Fall 2021; defense 2026-04-15, final submission 2026-04-30) with a probation letter's deadline of 2026-09-15, seen on 2029-10-15, after the eight-year limit. Every requirement was complete inside the limit, so the time-limit row reads Met — good standing is its own card (Academic Code §5.7.1), not a requirement to finish inside §4.3's eight years; it used to read Overdue and send the student to apply for dissertation completion status (red-team RT-255). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2029-10-15",
   "rules": {
     "base": "default"
@@ -243,7 +243,8 @@
   },
   "expect": {
     "phd.timeLimit": {
-      "status": "met"
+      "status": "not_applicable",
+      "dueLabel": "Was due before Fall 2029 — the 8-year limit (approximate)"
     },
     "shared.goodStanding": {
       "status": "in_progress"

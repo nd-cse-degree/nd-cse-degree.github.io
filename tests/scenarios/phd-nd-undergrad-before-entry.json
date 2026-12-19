@@ -1,6 +1,6 @@
 {
   "name": "phd-nd-undergrad-before-entry",
-  "description": "Combined Notre Dame transcript (bug report 2026-09-05): eight undergraduate semesters before the Ph.D. entry term (Fall 2024). The pre-entry courses are filed as prior Notre Dame coursework (origin transfer, institution University of Notre Dame, level bachelors): they earn no residence, no credits and no specialization, but a Courses-tab core course passed as an undergraduate satisfies §4.4.1 without an ExternalCourses ruling, and an unlisted undergraduate course with a core-area title is pending review. Residence counts the two program semesters only; every deadline is counted from Fall 2024. Since 2026-09-10 their undergraduate 60000-level Notre Dame coursework COUNTS toward the Ph.D. — the Graduate School put it beyond §5.2's twenty-four — while everything below the 40000 level still counts nothing. This student holds no master's, so nothing can have counted toward two degrees and the app asks them nothing. Since 2026-09-12 the 60000-level course taken as an undergraduate earns no credit either (a regular bachelor's, not a 4+1) — §4.4.1 still sees it. (2026-10-03: a 60000-level undergraduate course first asks which degree used it; answered, it goes to the DGS under the Academic Code’s §4.6 approval path rather than being refused.) Since 2026-10-04 (DGS: the OCE can be scheduled at the earliest in the semester the qualifier is expected to be complete) the OCE and admission read Not started here.",
+  "description": "Combined Notre Dame transcript (bug report 2026-09-05): eight undergraduate semesters before the Ph.D. entry term (Fall 2024). The pre-entry courses are filed as prior Notre Dame coursework (origin transfer, institution University of Notre Dame, level bachelors): they earn no residence, no credits and no specialization, but a Courses-tab core course passed as an undergraduate satisfies §4.4.1 without an ExternalCourses ruling, and an unlisted undergraduate course with a core-area title is pending review. Residence counts the two program semesters only; every deadline is counted from Fall 2024. Since 2026-09-10 their undergraduate 60000-level Notre Dame coursework COUNTS toward the Ph.D. — the Graduate School put it beyond §5.2's twenty-four — while everything below the 40000 level still counts nothing. This student holds no master's, so nothing can have counted toward two degrees and the app asks them nothing. Since 2026-09-12 the 60000-level course taken as an undergraduate earns no credit either (a regular bachelor's, not a 4+1) — §4.4.1 still sees it. (2026-10-03: a 60000-level undergraduate course first asks which degree used it; answered, it goes to the DGS under the Academic Code’s §4.6 approval path rather than being refused.) Since 2026-10-04 (DGS: the OCE can be scheduled at the earliest in the semester the qualifier is expected to be complete) the OCE and admission read Not started here. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit, the research component and the Oral Candidacy Exam. Status words above for those rows are the earlier behaviour.]",
   "today": "2025-09-04",
   "rules": {
     "base": "default"
@@ -213,16 +213,16 @@
       ]
     },
     "phd.timeLimit": {
-      "status": "in_progress"
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2032 — the 8-year limit (approximate)"
     },
     "phd.qualifier.research": {
-      "status": "in_progress"
+      "status": "not_applicable",
+      "dueLabel": "Due by mid-Spring 2026 — 18 months after you entered the program (approximate)"
     },
     "phd.candidacy": {
-      "status": "unmet",
-      "detailIncludes": [
-        "Not started"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Due by the end of Spring 2028 — your semester 8 (approximate)"
     },
     "phd.qualifier.core.os": {
       "status": "met",

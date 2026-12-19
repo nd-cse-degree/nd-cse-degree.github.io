@@ -1,6 +1,6 @@
 {
   "name": "mscse-project-report-below-gpa-floor",
-  "description": "Policy review 2026-10-03 (P1-gpa-10): §2.2’s bar names “their thesis or dissertation”, so the M.S. PROJECT route is not gated — a project report accepted while the cumulative GPA is 2.9 still reads Met on its own row (the §2.2 GPA row itself is unmet, which keeps the degree open).",
+  "description": "Policy review 2026-10-03 (P1-gpa-10): §2.2’s bar names “their thesis or dissertation”, so the M.S. PROJECT route is not gated — a project report accepted while the cumulative GPA is 2.9 still reads Met on its own row (the §2.2 GPA row itself is unmet, which keeps the degree open). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. The rows for the project report are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-06-01",
   "rules": {
     "base": "default"
@@ -123,16 +123,6 @@
   "expect": {
     "shared.gpa": {
       "status": "unmet"
-    },
-    "ms.project.report": {
-      "status": "met",
-      "detailIncludes": [
-        "Project report accepted 2026-04-01"
-      ],
-      "detailExcludes": [
-        "§2.2",
-        "may not defend"
-      ]
     }
   }
 }

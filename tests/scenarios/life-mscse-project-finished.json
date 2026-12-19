@@ -1,6 +1,6 @@
 {
   "name": "life-mscse-project-finished",
-  "description": "Whole degree (item 3, 2026-10-11): an MSCSE by the project route from entry (Fall 2024) to the end (Spring 2026) — 24 regular credits, 6 project credits, the report accepted, the master’s candidacy application dated. Every requirement met; the DGS confirms this end state.",
+  "description": "Whole degree (item 3, 2026-10-11): an MSCSE by the project route from entry (Fall 2024) to the end (Spring 2026) — 24 regular credits, 6 project credits, the report accepted, the master’s candidacy application dated. Every requirement met; the DGS confirms this end state. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. The rows for the project report are gone. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-06-01",
   "rules": {
     "base": "default"
@@ -167,18 +167,12 @@
     "ms.residency": {
       "status": "met"
     },
-    "ms.project.report": {
-      "status": "met",
-      "detailIncludes": [
-        "Project report accepted 2026-04-28"
-      ]
-    },
     "shared.msCandidacy": {
       "status": "met"
     },
     "ms.timeLimit": {
-      "status": "met",
-      "deadlineState": "done"
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2029 — the 5-year limit (approximate)"
     },
     "shared.approvals": {
       "status": "not_applicable"

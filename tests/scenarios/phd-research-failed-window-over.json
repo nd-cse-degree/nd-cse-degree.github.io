@@ -1,6 +1,6 @@
 {
   "name": "phd-research-failed-window-over",
-  "description": "Ph.D., entered Fall 2025: the research component failed on 2026-04-20, no pass, and the DGS's committee's six months are over (today 2026-12-10). The row goes to the DGS (2026-10-03), but nothing in it is satisfied, so its pill reads “Waiting for the DGS”, not “Conditionally met” — a label only, the status and every count unchanged (W-CS2, DECISIONS 2026-09-18; the transfer row's word, 2026-09-27 (a)). The qualifier card, waiting on this part alone while §4.4's four semesters are open, carries the same label (red-team RT-011).",
+  "description": "Ph.D., entered Fall 2025: the research component failed on 2026-04-20, no pass, and the DGS's committee's six months are over (today 2026-12-10). The row goes to the DGS (2026-10-03), but nothing in it is satisfied, so its pill reads “Waiting for the DGS”, not “Conditionally met” — a label only, the status and every count unchanged (W-CS2, DECISIONS 2026-09-18; the transfer row's word, 2026-09-27 (a)). The qualifier card, waiting on this part alone while §4.4's four semesters are open, carries the same label (red-team RT-011). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component. Status words above for those rows are the earlier behaviour.] [2026-12-19: kept as the record of an older saved file — it still carries the date of a failed research component, which the page neither shows nor reads: the qualifier card reads Met on its course components and the research component is a date line.]",
   "today": "2026-12-10",
   "rules": {
     "base": "default"
@@ -96,14 +96,16 @@
   },
   "expect": {
     "phd.qualifier.research": {
-      "status": "needs_dgs_review",
-      "statusLabel": "Waiting for the DGS",
-      "deadlineState": "overdue"
+      "status": "not_applicable",
+      "dueLabel": "Due by mid-Spring 2027 — 18 months after you entered the program (approximate)"
     },
     "phd.qualifier": {
-      "status": "needs_dgs_review",
-      "statusLabel": "Waiting for the DGS",
-      "deadlineState": "due_soon"
+      "status": "met",
+      "deadlineState": "done",
+      "detailExcludes": [
+        "Waiting for the DGS",
+        "overdue"
+      ]
     }
   }
 }

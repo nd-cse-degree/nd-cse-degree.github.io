@@ -41,8 +41,10 @@ describe('a wait for the plan of study names the Graduate School (RT-173)', () =
     assert.ok(sentence.includes('1 is waiting for the DGS (CSE 60999), 1 is waiting for the Graduate School (CSE 60641)'), sentence);
   });
 
-  it('the admission card marks the regular-credit condition as waiting for the Graduate School', () => {
-    const card = run(scenario.student as Student).requirements.find((r) => r.id === 'phd.candidacyAdmission')!;
+  // The exam's coursework facts are on the Oral Candidacy Exam's date line
+  // since 2026-12-19 (the admission's card until then).
+  it('the exam’s line marks the regular-credit condition as waiting for the Graduate School', () => {
+    const card = run(scenario.student as Student).requirements.find((r) => r.id === 'phd.candidacy')!;
     const regular = marked(card.detailParts).find(([t]) => t.startsWith('Regular-course credits'));
     assert.ok(regular, JSON.stringify(card.detailParts));
     assert.equal(regular![1], 'waiting_graduate_school');

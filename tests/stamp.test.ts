@@ -108,7 +108,10 @@ describe('the saved file and npm run reproduce', () => {
     const r = buildRules(sc.rules.patch);
     const stamp = savedStamp(resultStamp(r, APP), sc.today, audit(sc.student, r, sc.today).requirements);
     const file = JSON.parse(JSON.stringify({ savedAt: '2026-06-01T15:00:00.000Z', stamp, student: sc.student }));
-    assert.equal(file.stamp.verdicts['phd.dissertation.defense'], 'met');
+    assert.equal(file.stamp.verdicts['phd.qualifier'], 'met [done]');
+    // A date the page shows and does not check is recorded in its own words (2026-12-19).
+    assert.match(file.stamp.verdicts['phd.timeLimit'], /^date \{Due before Fall 2029 — the 8-year limit \(approximate\)\}$/);
+    assert.equal(file.stamp.verdicts['phd.dissertation.defense'], undefined);
     assert.equal(file.stamp.auditDate, sc.today);
     assert.deepEqual(validateStudent(file).courses.length, sc.student.courses.length);
   });
@@ -134,11 +137,20 @@ describe('the saved file and npm run reproduce', () => {
       assert.equal(same.code, 0, same.out);
       assert.match(same.out, new RegExp(`fingerprint ${rules.fingerprint} matches (the snapshot commit [0-9a-f]{7}|data/snapshot\\.json \\(this checkout, not committed yet\\))`));
       assert.match(same.out, /Every row reads as the page showed it when the file was saved/);
-      // The page had shown the defense as not passed: the re-run lists it.
-      const tampered = { ...stamp, verdicts: { ...stamp.verdicts, 'phd.dissertation.defense': 'unmet' } };
+      // The page had shown the regular credits as not met: the re-run lists it.
+      const tampered = { ...stamp, verdicts: { ...stamp.verdicts, 'phd.credits.regular': 'unmet 21/24' } };
       const diff = run({ savedAt: '2026-06-01T15:00:00.000Z', stamp: tampered, student: sc.student });
       assert.equal(diff.code, 1, diff.out);
-      assert.match(diff.out, /1 row\(s\) read differently[^\n]*\n {2}phd\.dissertation\.defense: unmet → met/);
+      assert.match(diff.out, /1 row\(s\) read differently[^\n]*\n {2}phd\.credits\.regular: unmet 21\/24 → met/);
+      // A file saved before 2026-12-19 recorded a status for the steps the page
+      // no longer checks: they are listed apart, and the re-run does not fail on them.
+      const before = { ...stamp, verdicts: { ...stamp.verdicts, 'phd.timeLimit': 'met', 'phd.candidacy': 'met [done]', 'phd.dissertation.defense': 'met', 'phd.rcr': 'met' } };
+      const older = run({ savedAt: '2026-06-01T15:00:00.000Z', stamp: before, student: sc.student });
+      assert.equal(older.code, 0, older.out);
+      assert.match(older.out, /4 row\(s\) the page no longer checks — since 2026-12-19[^\n]*\n/);
+      assert.match(older.out, /\n {2}phd\.dissertation\.defense: met → \(no row\)\n/);
+      assert.match(older.out, /\n {2}phd\.timeLimit: met → date \{Due before Fall 2029 — the 8-year limit \(approximate\)\}\n/);
+      assert.match(older.out, /\nEvery other row reads as the page showed it when the file was saved \(\d+ rows\)\.\n/);
       // Rules no snapshot holds: said, and the nearest snapshot used.
       const unknown = run({ savedAt: '2026-06-01T15:00:00.000Z', stamp: { ...stamp, rules: { ...stamp.rules, fingerprint: '00000000' } }, student: sc.student });
       assert.match(unknown.out, /NO snapshot has fingerprint 00000000/);

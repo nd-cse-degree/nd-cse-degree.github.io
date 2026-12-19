@@ -1,6 +1,6 @@
 {
   "name": "phd-past-candidacy-deadline",
-  "description": "Semester 9 (entered Fall 2026, now Fall 2030) with no candidacy exam passed: the §4.5 end-of-eighth-semester deadline is gone.",
+  "description": "Semester 9 (entered Fall 2026, now Fall 2030) with no candidacy exam passed: the §4.5 end-of-eighth-semester deadline is gone. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the Oral Candidacy Exam and the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2030-10-01",
   "rules": { "base": "default" },
   "student": {
@@ -17,9 +17,9 @@
     "attestations": {}
   },
   "expect": {
-    "phd.candidacy": { "status": "unmet", "detailIncludes": ["Overdue"] },
+    "phd.candidacy": { "status": "not_applicable", "dueLabel": "Was due by the end of Spring 2030 — your semester 8 (approximate)" },
     "phd.qualifier": { "status": "unmet", "detailIncludes": ["Overdue"] },
-    "phd.timeLimit": { "status": "in_progress" },
+    "phd.timeLimit": { "status": "not_applicable", "dueLabel": "Due before Fall 2034 — the 8-year limit (approximate)" },
     "phd.msAlongTheWay": { "status": "not_applicable" }
   }
 }

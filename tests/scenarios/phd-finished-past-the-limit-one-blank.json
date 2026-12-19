@@ -1,6 +1,6 @@
 {
   "name": "phd-finished-past-the-limit-one-blank",
-  "description": "DGS 2026-11-03 (the round-5 question “emails-2”): past the eight years, a blank holds the time-limit row at Cannot evaluate only when the blanks are all that stand between the record and complete. This is `life-phd-finished` (every requirement done by Spring 2026, inside the limit) checked in 2030 with `category_courses_required` missing from the Parameters tab: the specialization cannot be judged, nothing else is open, so whether everything was finished in time cannot be judged — not “Overdue”, and no completion-status advice. Its opposite is `phd-cannot-evaluate-survives-a-passed-deadline` (the same blank beside unmet rows: Overdue).",
+  "description": "DGS 2026-11-03 (the round-5 question “emails-2”): past the eight years, a blank holds the time-limit row at Cannot evaluate only when the blanks are all that stand between the record and complete. This is `life-phd-finished` (every requirement done by Spring 2026, inside the limit) checked in 2030 with `category_courses_required` missing from the Parameters tab: the specialization cannot be judged, nothing else is open, so whether everything was finished in time cannot be judged — not “Overdue”, and no completion-status advice. Its opposite is `phd-cannot-evaluate-survives-a-passed-deadline` (the same blank beside unmet rows: Overdue). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit. Status words above for those rows are the earlier behaviour.]",
   "today": "2030-09-15",
   "rules": {
     "base": "default",
@@ -253,14 +253,8 @@
       ]
     },
     "phd.timeLimit": {
-      "status": "cannot_evaluate",
-      "detailIncludes": [
-        "cannot be evaluated yet — a value is missing from the rules sheet or from your record"
-      ],
-      "detailExcludes": [
-        "Overdue",
-        "dissertation completion status"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Was due before Fall 2029 — the 8-year limit (approximate)"
     }
   }
 }

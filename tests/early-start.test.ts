@@ -75,9 +75,11 @@ describe('the engine counts it; the clocks and residency stay from the fall', ()
     assert.match(r.requirements.find((q) => q.id === 'ms.credits.total')!.detail, /^3 of 30 credits complete/);
   });
   it('the time limit runs from the fall, as without the summer', () => {
-    const deadline = (s: Student) => audit(s, rules, TODAY).requirements.find((q) => q.id === 'ms.timeLimit')!.deadline;
+    // The limit's date line (DGS 2026-12-19: a date the page shows and does not check).
+    const deadline = (s: Student) => audit(s, rules, TODAY).requirements.find((q) => q.id === 'ms.timeLimit')!.dueLine;
     assert.deepEqual(deadline(earlyStarter()), deadline(earlyStarter({}, [])));
     assert.equal(deadline(earlyStarter())?.date, '2031-08-15');
+    assert.equal(deadline(earlyStarter())?.label, 'Due before Fall 2031 — the 5-year limit (approximate)');
   });
   it('six credits in that summer are still not residence (DGS 2026-10-04)', () => {
     const r = audit(earlyStarter({}, [SUMMER_COURSE(), ndCourse('CSE 60321', { term: summer(2026), registeredLevel: 'graduate' })]), rules, TODAY);

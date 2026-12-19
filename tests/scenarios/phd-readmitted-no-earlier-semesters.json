@@ -1,6 +1,6 @@
 {
   "name": "phd-readmitted-no-earlier-semesters",
-  "description": "Red-team RT-266: a hand-entered record listing only the semesters since a readmission in Spring 2023, entry Fall 2014. No Notre Dame course dates the time away, and the entry term ends more than five years before the readmission, so whether Academic Code §5.5's five years passed cannot be told (CLAUDE.md: never guess). The examinations from before the readmission wait for the DGS, the warning says the length cannot be told and asks for the earlier courses, and the review request asks how long the student was away.",
+  "description": "Red-team RT-266: a hand-entered record listing only the semesters since a readmission in Spring 2023, entry Fall 2014. No Notre Dame course dates the time away, and the entry term ends more than five years before the readmission, so whether Academic Code §5.5's five years passed cannot be told (CLAUDE.md: never guess). The examinations from before the readmission wait for the DGS, the warning says the length cannot be told and asks for the earlier courses, and the review request asks how long the student was away. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component and the Oral Candidacy Exam. Status words above for those rows are the earlier behaviour.]",
   "today": "2024-02-20",
   "rules": {
     "base": "default"
@@ -72,13 +72,12 @@
   },
   "expect": {
     "phd.qualifier.research": {
-      "status": "needs_dgs_review",
-      "detailIncludes": [
-        "before your readmission, after a time away your record does not date"
-      ]
+      "status": "not_applicable",
+      "dueLabel": "Was due by mid-Spring 2016 — 18 months after you entered the program (approximate)"
     },
     "phd.candidacy": {
-      "status": "needs_dgs_review"
+      "status": "not_applicable",
+      "dueLabel": "Was due by the end of Fall 2018 — your semester 9 (the eighth, extended) (approximate)"
     }
   },
   "expectWarnings": [

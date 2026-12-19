@@ -1,6 +1,6 @@
 {
   "name": "phd-qualifier-prior-rules-after-transfer-too-early",
-  "description": "Red-team RT-261, Q22 (DGS 2026-12-11: \"From the transfer (1)\"): the box for a qualifier passed under the earlier requirements is for the third year on, counted on the qualifier clock — from the transfer for a student who moved from the unfinished MSCSE (DGS 2026-10-03), not from the MSCSE start. Entered the MSCSE Fall 2024, moved to the Ph.D. Fall 2026, box ticked: on 2026-12-11 it is semester 5 counted from the MSCSE start but semester 1 counted from the transfer, so the box is ignored with a warning naming the transfer and the current qualifier requirements are shown. The OCE clock keeps the MSCSE start (DGS 2026-09-26).",
+  "description": "Red-team RT-261, Q22 (DGS 2026-12-11: \"From the transfer (1)\"): the box for a qualifier passed under the earlier requirements is for the third year on, counted on the qualifier clock — from the transfer for a student who moved from the unfinished MSCSE (DGS 2026-10-03), not from the MSCSE start. Entered the MSCSE Fall 2024, moved to the Ph.D. Fall 2026, box ticked: on 2026-12-11 it is semester 5 counted from the MSCSE start but semester 1 counted from the transfer, so the box is ignored with a warning naming the transfer and the current qualifier requirements are shown. The OCE clock keeps the MSCSE start (DGS 2026-09-26). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component. Status words above for those rows are the earlier behaviour.]",
   "today": "2026-12-11",
   "rules": {
     "base": "default"
@@ -40,8 +40,8 @@
       "status": "unmet"
     },
     "phd.qualifier.research": {
-      "status": "in_progress",
-      "deadlineLabelIncludes": "months after your transfer into the Ph.D."
+      "status": "not_applicable",
+      "dueLabel": "Due by mid-Spring 2028 — 18 months after your transfer into the Ph.D. (approximate)"
     }
   }
 }

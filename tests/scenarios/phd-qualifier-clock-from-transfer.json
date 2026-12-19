@@ -1,6 +1,6 @@
 {
   "name": "phd-qualifier-clock-from-transfer",
-  "description": "DGS 2026-10-03: for a student who moved from the unfinished MSCSE into the Ph.D., the department’s qualifier clocks (§4.4 fourth-semester deadline, §4.4.3, the seminars) run from the TRANSFER term, while §4.3’s eight years and §4.5’s eighth semester keep the MSCSE entry (DGS 2026-09-26). Entered the MSCSE Fall 2024, transferred Fall 2026: on 2026-10-03 the qualifier is due by the end of Spring 2028, not overdue since Spring 2026.",
+  "description": "DGS 2026-10-03: for a student who moved from the unfinished MSCSE into the Ph.D., the department’s qualifier clocks (§4.4 fourth-semester deadline, §4.4.3, the seminars) run from the TRANSFER term, while §4.3’s eight years and §4.5’s eighth semester keep the MSCSE entry (DGS 2026-09-26). Entered the MSCSE Fall 2024, transferred Fall 2026: on 2026-10-03 the qualifier is due by the end of Spring 2028, not overdue since Spring 2026. [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the time limit and the research component. Status words above for those rows are the earlier behaviour.] [2026-12-19: the research component no longer keeps the qualifier card open, so one core course (Computer Architecture, CSE 60321) is replaced by CSE 60535, which fills no core area in this record — the card stays open and still shows the deadline this fixture is about.]",
   "today": "2026-10-03",
   "rules": {
     "base": "default"
@@ -41,7 +41,7 @@
         "origin": "nd"
       },
       {
-        "courseId": "CSE 60321",
+        "courseId": "CSE 60535",
         "credits": 3,
         "term": {
           "season": "fall",
@@ -76,20 +76,27 @@
   },
   "expect": {
     "phd.qualifier": {
-      "status": "in_progress",
+      "status": "unmet",
+      "deadlineState": "upcoming",
+      "deadlineLabelIncludes": "Due by the end of Spring 2028",
       "detailIncludes": [
+        "1 of 2 parts done — still open: core knowledge (Computer Architecture; §4.4.1)",
         "The four semesters are counted from your transfer into the Ph.D. in Fall 2026"
+      ],
+      "detailExcludes": [
+        "Overdue"
       ]
     },
     "phd.seminar": {
       "status": "unmet"
     },
     "phd.timeLimit": {
-      "status": "in_progress"
+      "status": "not_applicable",
+      "dueLabel": "Due before Fall 2032 — the 8-year limit (approximate)"
     },
     "phd.qualifier.research": {
-      "status": "in_progress",
-      "deadlineLabelIncludes": "months after your transfer into the Ph.D."
+      "status": "not_applicable",
+      "dueLabel": "Due by mid-Spring 2028 — 18 months after your transfer into the Ph.D. (approximate)"
     }
   }
 }

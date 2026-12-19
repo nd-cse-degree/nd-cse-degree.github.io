@@ -119,11 +119,13 @@ describe('the emails', () => {
     assert.match(ga.text, /\nCourse\tTitle\tCredits\tGrade\tTerm\tWhere\tCounts toward\tSource\n/);
     assert.match(ga.text, /\ttyped by me\n/);
     assert.match(ga.text, /\timported from my Notre Dame transcript\n/);
-    // The date the award rests on is its row's evidence, as the student
-    // entered it — never an action (DGS 2026-10-15), and no list of milestone
-    // dates "for the record" since 2026-12-19. No handbook section beside it
-    // (DGS 2026-10-28).
-    assert.match(ga.text, /\n\[MET\] (?:Oral Candidacy Exam \(OCE\)|OCE) passed\n    Evidence: date 2023-11-15, as I entered it\.\n/);
+    // The date the award rests on is evidence on the award's own row, as the
+    // student entered it — never an action (DGS 2026-10-15), and no list of
+    // milestone dates "for the record" since 2026-12-19. The exam has no row
+    // of its own in a request: it is a date the page shows and does not check
+    // (DGS 2026-12-19). No handbook section beside it (DGS 2026-10-28).
+    assert.match(ga.text, /\n\[MET\] MSCSE awarded along the way\n    Evidence: OCE passed 2023-11-15, as I entered it\. Earned at Notre Dame: 24 regular-course credits and 21 research credits\.\n/);
+    assert.doesNotMatch(ga.text, /\n\[[A-Z ]+\] (?:Oral Candidacy Exam \(OCE\)|OCE)\b/);
     assert.doesNotMatch(ga.text, /Record the milestone|MILESTONE DATES, FOR THE RECORD/);
   });
 

@@ -6,12 +6,10 @@ import { readParameter } from '../../data/params.ts';
 import type { Parameters, Rules } from '../../data/types.ts';
 import type { AllocationResult, CapId, ClassifiedCourse, CourseAllocation } from '../allocate.ts';
 import { holdAwaitsRuling } from '../allocate.ts';
-import { usableGpa } from '../ranges.ts';
-import { openDeadline } from '../status.ts';
 import type { TierSums } from '../status.ts';
 import { thresholdStatus } from '../status.ts';
 import { transferRecordedFor } from '../transfer-recorded.ts';
-import { addMonthsIso, compareTerm, conferralTerm, deadlineTermLabel, dueTermPhrase, endOfTerm, pastDeadline, startOfTerm, termIndex, termLabel, termOfDate } from '../term.ts';
+import { addMonthsIso, compareTerm, conferralTerm, deadlineTermLabel, dueByPhrase, endOfTerm, pastDeadline, startOfTerm, termLabel } from '../term.ts';
 import type { Contribution, DetailPart, RequirementResult, Status, Student, Term } from '../types.ts';
 
 export interface Ctx {
@@ -46,13 +44,6 @@ export interface Ctx {
   alloc: AllocationResult;
   classified: ClassifiedCourse[];
   params: Parameters;
-  /** Ph.D. with an OCE date on file: the record as it stood at the exam
-   * (policy review round 3, P3-cse-4b-1; DGS 2026-10-06: "Decision 1: The
-   * exam's semester"). Courses after the exam's semester are left out and the
-   * exam semester's own courses read as in progress, whatever their final
-   * grade — so the dated check reads the coursework as of the exam, with the
-   * same classification and allocation as everything else. */
-  atOce?: Ctx;
   /** The same allocation without the §5.2 transfer credit the Graduate School
    * has not approved yet (`awaitsGraduateSchool`; DGS 2026-12-17) — present
    * only when the record holds some. A credit row met with that credit but
@@ -93,29 +84,14 @@ export function isCovidCohort(student: Student, entry: Term): boolean {
   return conferrals.some((t) => compareTerm(t, COVID_COHORT_LAST_ENTRY) >= 0) && ndGraduate.some((c) => compareTerm(c.term, COVID_COHORT_LAST_ENTRY) < 0);
 }
 
-/** An examination dated before a readmission after an interruption of five
- * years or more (policy review round 3, P3-ac-5a-3; DGS 2026-10-05: "Apply the
- * suggested handling", finishing P1-deadlines-c7 of 2026-10-03). Academic Code
- * §5.5: "Credit for any course or examination will be forfeited if the student
- * interrupts his or her program of study for five years or more." Routed to
- * the DGS, never reset. */
-export function beforeForfeiture(ctx: Ctx, date: string | undefined): boolean {
-  // The DGS's ruling that the examinations stand, ticked under Approvals
-  // (policy review round 4, P4-ac-2; DGS 2026-10-11: option (a)).
-  if (ctx.student.attestations.examsBeforeInterruptionStand === true) return false;
-  return datedBeforeForfeiture(ctx, date);
-}
-/** Dated before the interruption, whatever the DGS ruled — what the
- * examinations tick can release (the page offers it from these). */
-export function datedBeforeForfeiture(ctx: Ctx, date: string | undefined): boolean {
-  return ctx.forfeitBefore !== undefined && date !== undefined && date < startOfTerm(ctx.forfeitBefore).date;
-}
 /** A qualifier passed under the earlier requirements, after a readmission
  * following five years or more: its attestation has no date, so it waits for
  * the DGS (P3-ac-5a-3) — until the examinations tick records the DGS's and the
- * Graduate School's ruling that the examinations stand, which releases it like
- * any dated examination (policy review round 5; DGS 2026-10-14: "Apply 1–28":
- * the tick read only by `beforeForfeiture` left this one held for good). */
+ * Graduate School's ruling that the examinations stand (policy review round
+ * 5; DGS 2026-10-14: "Apply 1–28"). Academic Code §5.5: "Credit for any course
+ * or examination will be forfeited if the student interrupts his or her
+ * program of study for five years or more." Since 2026-12-19 it is the one
+ * examination the page still tracks — the dated ones are not checked. */
 export function priorRulesQualifierHeld(ctx: Ctx): boolean {
   return ctx.forfeitBefore !== undefined && ctx.student.attestations.examsBeforeInterruptionStand !== true;
 }
@@ -191,29 +167,21 @@ export function provisionalCourseIds(ctx: Ctx, pick: (p: CourseAllocation) => nu
   return [...new Set(ctx.alloc.perCourse.filter((p) => pick(p) > 0 && p.course.tier === 'provisional' && countsHere(p.course)).map((p) => p.course.entry.courseId))];
 }
 
-/** §2.2's bar on defending with a low GPA, as the sentence the defense rows
- * append (empty when it does not apply). */
-export function defendGpaNote(ctx: Ctx): string {
+/** What a defense needs besides its committee, as notes on the time-limit
+ * lines (DGS 2026-12-19: the defense rows went; their rules stay as
+ * sentences). DGS Handbook §8.2.5: "Notre Dame requires students to be
+ * enrolled and registered for the term in which they defend their theses or
+ * dissertations"; CSE §2.2: "A student whose cumulative GPA is below 3.0 may
+ * not defend their thesis or dissertation." The minimum is the sheet's
+ * gpa_min — with the row missing the sentence names no number. */
+export function defenseConditionNotes(ctx: Ctx): DetailPart[] {
   const min = ctx.params.number('gpa_min');
-  const defenseGpa = usableGpa(ctx.student.gpa); // R1: an off-scale figure gates nothing
-  return min !== undefined && defenseGpa !== undefined && defenseGpa < min
-    ? ` Note §2.2: a student whose cumulative GPA is below ${gpaMinText(min)} may not defend.`
-    : '';
+  return [
+    { note: 'You must be enrolled and registered for the term in which you defend (DGS Handbook §8.2.5)' },
+    { note: `A student whose cumulative GPA is below ${min !== undefined ? gpaMinText(min) : 'the program’s minimum'} may not defend (§2.2)` },
+  ];
 }
 
-/** A sentence written for concatenation (" Note §2.2: … ." — leading space,
- * closing period, or empty) as a note part, or nothing (DGS 2026-10-03: the
- * card shows facts; notes sit behind its Details). */
-export function noteOf(sentence: string): DetailPart[] {
-  const text = sentence.trim().replace(/\.$/, '');
-  return text === '' ? [] : [{ note: text }];
-}
-
-/** The degree's time limit — §3.3's five years / §4.3's eight — as one row.
- * "Met" only when everything else already is, and able to tell "not finished"
- * from "cannot be judged yet" (red-team 2026-09-13): a blank rules-sheet cell
- * elsewhere used to make a student who had finished everything read "Overdue
- * — the 8-year limit passed". */
 /** The degree's time-limit date: `years` from the entry term's nominal start,
  * plus six months per semester of approved MEDICAL leave or childbirth/adoption
  * accommodation, plus a year for the COVID cohort (Academic Code §6.2.6 "unless
@@ -268,21 +236,11 @@ function extensionNotes(ctx: Ctx, years: number): DetailPart[] {
       note: 'Dissertation completion status lasts up to two semesters (Academic Code §6.2.6.1); the DGS Handbook (§3.19) grants one year, renewable once in extremely rare circumstances, and a student in it is part-time and pays one credit hour of resident tuition each semester. You entered the extension yourself — the DGS confirms it',
     },
     ...(end > addMonthsIso(base, 24)
-      ? [{ note: 'That is longer than the Graduate School grants — one year of dissertation completion status, renewed once at most (DGS Handbook §3.19); the review request asks the DGS' }]
+      ? [{ note: 'That is longer than the Graduate School grants — one year of dissertation completion status, renewed once at most (DGS Handbook §3.19); confirm it with the DGS' }]
       : end > addMonthsIso(base, 12)
         ? [{ note: 'Beyond one year: the Graduate School renews dissertation completion status once, in extremely rare circumstances (DGS Handbook §3.19)' }]
         : []),
   ];
-}
-
-/** The review-request line for a Ph.D. extension longer than the Graduate
- * School grants (more than two years past the eight). */
-export function extensionReviewFlag(ctx: Ctx): string | undefined {
-  const years = ctx.params.number('phd_time_limit_years');
-  const t = ctx.student.attestations.timeLimitExtendedThrough;
-  if (ctx.student.program !== 'phd' || years === undefined || t === undefined) return undefined;
-  if (endOfTerm(t).date <= addMonthsIso(baseTimeLimitDate(ctx, years), 24)) return undefined;
-  return `Time limit: I entered a Graduate School extension through the end of ${termLabel(t)}, more than two years past my ${years}-year limit — longer than the Graduate School grants (one year of dissertation completion status, renewed once at most; DGS Handbook §3.19). Please confirm it.`;
 }
 
 /** DGS Handbook §4.2.6, Academic-Year Tuition Scholarships: "All doctoral
@@ -306,191 +264,119 @@ export function tuitionScholarshipNote(ctx: Ctx): DetailPart {
   return { note: `${phd ? 'Doctoral' : 'Master’s'} students in good standing are eligible for Graduate School tuition scholarships through the ${ordinal(TUITION_SCHOLARSHIP_LAST_YEAR[ctx.student.program])} year (DGS Handbook §4.2.6)` };
 }
 
-export function timeLimitRow(
+/** The group the date lines sit in, last on both tabs (DGS 2026-12-19). */
+export const DATES_GROUP = 'Dates to keep in mind — not checked on this page';
+
+/** A date the page shows and does not check (DGS 2026-12-19: "I'd like to
+ * simplify this app and reduce its checking to course-relevant requirements.
+ * Things after OCE, e.g., dissertation, and all other requirements can remain
+ * on the app to show the deadline, but no active checking/monitoring are
+ * needed."). The row is `not_applicable` — never scored, never open, never
+ * asked about — and carries the date in `dueLine`, which reads "Due by …" until
+ * the date passes and "Was due by …" after: the page does not know whether the
+ * step is done, so it never says Overdue. `facts` show on the card; `notes`
+ * (the rule, what moved the date) sit behind Relevant Policies. With a number
+ * missing from the rules sheet the line names the key and shows no date. */
+export function dateLine(
   ctx: Ctx,
-  others: { allMet: boolean; onlyBlanksLeft: boolean; mastersApplicationOpen?: boolean },
   args: {
     id: string;
     group: string;
     title: string;
-    yearsKey: string;
-    section: string;
-    quote: string;
-    /** The LAST requirement completed, when the record shows it (the Ph.D.'s
-     * official submission, else the defense; the MSCSE's thesis defense,
-     * submission or project report — policy review 2026-10-03 — and, since
-     * policy review round 3, P3-cse-3-1, the term a credit requirement was
-     * first met) — a completion after the limit cannot read "complete within
-     * the limit". */
-    completed?: Completion;
-    /** A longer limit that may apply instead — the DGS confirms whether it
-     * does: the Graduate School's seven years for a master's student
-     * attending summer session only (Academic Code §6.1.4; policy review
-     * 2026-10-04, P2-dh-3.21-3.24-3). `why` is the fact on the record that
-     * raises it, `rule` the sentence with its citation. Past the row's own
-     * limit but inside this one, the row reads In progress against this one
-     * instead of Overdue, and the DGS is asked which applies. */
-    longer?: { years: number; why: string; rule: string };
-    /** Funding sentences (Ph.D.; policy review 2026-10-04, P2-dh-4-5-1):
-     * `whenDue` is said where the tuition sentence is — once the limit is
-     * due soon or past — and `always` in every state but complete. Notes
-     * only; they never change the status. */
-    funding?: { whenDue: DetailPart; always?: DetailPart };
+    shortTitle?: string;
+    /** The date, "by the end of Spring 2029" and what it is counted from. */
+    due?: { date: string; approx: boolean; by: string; basis: string };
+    /** The Parameters keys the date needs and the sheet lacks. */
+    missing?: readonly string[];
+    facts?: DetailPart[];
+    notes?: DetailPart[];
+    citation: { section: string; quote: string };
   },
 ): RequirementResult {
-  const years = ctx.params.number(args.yearsKey);
-  let status: Status;
-  // Facts as strings, the rule and the advice as notes (DGS 2026-10-03: the
-  // card shows what is satisfied, the rest sits behind its Details).
-  let parts: DetailPart[] = [];
-  let deadline: RequirementResult['deadline'];
-  let statusLabel: string | undefined;
-  if (years === undefined) {
-    status = 'cannot_evaluate';
-    parts = [missingParamDetail(args.yearsKey)];
-  } else {
-    // Shown as a semester, never a date (DGS request 2026-09-05): eight years
-    // from the entry term's start is the start of a term.
-    const date = timeLimitDate(ctx, years);
-    // Leaves, accommodations and Appendix A shift the clock; the Graduate
-    // School's extension (2026-10-04) replaces the date — both are said.
-    const shiftNote = `${clockShiftNote(ctx)}${graduateSchoolExtensionClause(ctx, years)}`;
-    const extended = graduateSchoolExtension(ctx, years) !== undefined;
-    const extNotes = extensionNotes(ctx, years);
-    const longerDate = args.longer ? timeLimitDate(ctx, args.longer.years) : undefined;
-    // The longer limit's sentence, by whether `when` (a completion, or today)
-    // is still inside it.
-    const longerNote = (when: string): DetailPart[] =>
-      args.longer && longerDate
-        ? [
-            {
-              note:
-                !pastDeadline(when, longerDate)
-                  ? `${args.longer.why}: ${args.longer.rule}, until ${deadlineTermLabel(longerDate)} (approximate) — whether it applies to you is for the DGS to confirm`
-                  : `${args.longer.why}: ${args.longer.rule}, and that limit passed at ${deadlineTermLabel(longerDate)} too (approximate)`,
-            },
-          ]
-        : [];
-    const tuition = tuitionScholarshipNote(ctx);
-    const fundingDue: DetailPart[] = [...(args.funding ? [args.funding.whenDue] : []), ...(args.funding?.always ? [args.funding.always] : [])];
-    const fundingAlways: DetailPart[] = args.funding?.always ? [args.funding.always] : [];
-    const done = args.completed;
-    // "counted" while the uncounted master's candidacy application is still
-    // open, as the met branch says (P3-dh-3.21-3.24-1; round 5, item 32: DGS
-    // 2026-10-14, "32 yes").
-    const everyDone = others.mastersApplicationOpen ? 'Every counted requirement' : 'Every requirement';
-    if (others.allMet && done !== undefined && pastDeadline(done.date, date)) {
-      // Finished, but after the limit (Academic Code §6.2.6 / §6.1.4): the
-      // Graduate School decides eligibility (dissertation completion status,
-      // an extension) — the same "Eligibility at risk" the defense row shows.
-      // A course that completed a credit requirement after the limit is named
-      // with its term (P3-cse-3-1, DGS 2026-10-06).
-      status = 'needs_dgs_review';
-      statusLabel = 'Eligibility at risk';
-      parts = [
-        done.course
-          ? `${everyDone} is complete, but the last one was completed after the ${years}-year limit passed at ${deadlineTermLabel(date)} (approximate)${shiftNote}: ${courseName(done.course)}, taken in ${termLabel(done.course.term)}, completed ${done.course.requirement}`
-          : `${everyDone} is complete, but the last one was dated ${done.date}, after the ${years}-year limit passed at ${deadlineTermLabel(date)} (approximate)${shiftNote}`,
-        { note: `${args.section} makes that a forfeiture of degree eligibility unless the Graduate School granted an extension — confirm it with the DGS` },
-        ...longerNote(done.date),
-        ...extNotes,
-      ];
-      deadline = { date, approx: true, state: 'done', label: `Done ${done.course ? termLabel(done.course.term) : done.date} — after the limit` };
-    } else if (others.allMet) {
-      status = 'met';
-      // The master's candidacy application is uncounted but still open
-      // (policy review round 3, P3-dh-3.21-3.24-1): "every counted
-      // requirement", and the application named.
-      parts = others.mastersApplicationOpen
-        ? [
-            `Every counted requirement is complete within the ${years}-year limit${shiftNote} — the Application for Admission to Master’s Degree Candidacy is still open`,
-            { note: 'The application is the Graduate School’s condition for conferring the master’s degree (Academic Code §6.1.6)' },
-            ...extNotes,
-          ]
-        : [`All requirements are complete within the ${years}-year limit${shiftNote}`, ...extNotes];
-      deadline = { date, approx: true, state: 'done', label: 'Complete' };
-    } else if (pastDeadline(ctx.today, date) && others.onlyBlanksLeft) {
-      // A missing rules-sheet value is not a missed deadline (red-team
-      // 2026-09-13): a student who has finished everything used to read
-      // "Overdue — forfeiture" because one unrelated parameter was blank. Nor
-      // is a date missing from the record (2026-10-04: the admission to
-      // candidacy of a record whose dissertation milestones are dated), so
-      // the sentence names both and leaves "which" to that row. Only when the
-      // blanks are all that is left (DGS 2026-11-03, "emails-2": beside a row
-      // unmet or in progress the limit reads Overdue, with its advice).
-      status = 'cannot_evaluate';
-      parts = [`The ${years}-year limit passed at ${deadlineTermLabel(date)} (approximate)${shiftNote}, but a requirement above cannot be evaluated yet — a value is missing from the rules sheet or from your record, and that row says which — so whether everything was finished in time cannot be judged`, ...longerNote(ctx.today), ...extNotes, tuition, ...fundingDue];
-      deadline = { date, approx: true, state: 'overdue', label: `The ${years}-year limit passed at ${deadlineTermLabel(date)}` };
-    } else if (pastDeadline(ctx.today, date) && longerDate !== undefined && !pastDeadline(ctx.today, longerDate)) {
-      // Past the row's own limit, inside a longer one that may apply: the DGS
-      // confirms which (the caller puts the question in the review request),
-      // so the row runs against the longer limit — not "Overdue", and not
-      // "Conditionally met" either, since nothing is complete (policy review
-      // 2026-10-04).
-      status = 'in_progress';
-      parts = [`The ${years}-year limit passed at ${deadlineTermLabel(date)} (approximate)${shiftNote}`, ...longerNote(ctx.today), ...extNotes, tuition, ...fundingDue];
-      deadline = openDeadline(longerDate, ctx.today, `Due ${dueTermPhrase(longerDate)} if the ${args.longer!.years}-year limit applies (approximate)`);
-    } else if (pastDeadline(ctx.today, date)) {
-      status = 'unmet';
-      // What a passed limit means at the Graduate School (Academic Code
-      // §6.2.6.1 / DGS Handbook §3.19): dissertation completion status or an
-      // eligibility extension, applied for through the Graduate School — the
-      // DGS advises, the Graduate School decides (policy review 2026-10-03).
-      parts = [
-        `Overdue — the ${years}-year limit passed at ${deadlineTermLabel(date)} (approximate)${shiftNote}`,
-        // The Spring 2020 cohort's limit is nine years (Appendix A.5), and A.6
-        // restates completion status after it (policy review round 3,
-        // P3-ac-6.2-app-3 (c)).
-        {
-          note:
-            ctx.student.program !== 'phd'
-              ? 'Talk to the DGS about an eligibility extension from the Graduate School'
-              : ctx.covidCohort
-                ? 'After the time limit a student may apply to the Graduate School for dissertation completion status (Academic Code Appendix A.6) — talk to the DGS'
-                : 'After the eighth year a student may apply to the Graduate School for dissertation completion status (Academic Code §6.2.6.1) — talk to the DGS',
-        },
-        ...longerNote(ctx.today),
-        ...extNotes,
-        tuition,
-        ...fundingDue,
-      ];
-      deadline = { date, approx: true, state: 'overdue', label: `Overdue — the ${years}-year limit passed at ${deadlineTermLabel(date)}` };
-    } else {
-      status = 'in_progress';
-      // The deadline chip carries the when (2026-09-03); the detail says only
-      // what moved it, if anything (leaves, accommodations, Appendix A).
-      // A semester, never a date (DGS request 2026-09-05).
-      deadline = openDeadline(date, ctx.today, extended ? `Due ${dueTermPhrase(date)} — extended by the Graduate School (approximate)` : `Due ${dueTermPhrase(date)} — ${years} years after entry${shiftNote !== '' ? ', extended' : ''} (approximate)`);
-      // The tuition sentence once the limit is this semester or next — before
-      // that it is not news (and every email would carry it).
-      // The Spring 2020 cohort: Appendix A extends Academic Code policies
-      // only, so the Graduate School's eight-year tuition and funding cut-offs
-      // (DGS Handbook §4.2.6, §4.1) did not move (policy review round 3,
-      // P3-dh-4-5-1; DGS 2026-10-07: option A, "the literal text"). Their notes
-      // follow the eight years, not the cohort's nine, which used to bring them
-      // a year late. And for every student (policy review round 4, P4-ac-7;
-      // DGS 2026-10-11: option (a)) only an approved medical leave moves them:
-      // a leave stops the funding clock (DGS Handbook §3.4), but “the total
-      // number of years of funding will not be extended” by a childbirth or
-      // adoption accommodation (§3.7.3), nor by a Graduate School extension of
-      // the time limit — so an accommodated student is no longer told in the
-      // ninth year about the eighth.
-      const medicalLeave = Math.max(0, Math.floor(ctx.student.leaveSemesters ?? 0));
-      const fundingDate = addMonthsIso(startOfTerm(ctx.entry).date, years * 12 + medicalLeave * 6);
-      const fundingNews = ctx.today > fundingDate || openDeadline(fundingDate, ctx.today, '').state === 'due_soon';
-      parts = [...(shiftNote !== '' ? [{ note: `The limit counts ${years} years from ${termLabel(ctx.entry)}${shiftNote}` }] : []), ...longerNote(ctx.today), ...extNotes, ...(fundingNews ? [tuition, ...fundingDue] : fundingAlways)];
-    }
-  }
+  const missing = args.missing ?? [];
+  const passed = args.due !== undefined && pastDeadline(ctx.today, args.due.date);
+  const dueLine =
+    args.due === undefined || missing.length > 0
+      ? undefined
+      : {
+          date: args.due.date,
+          approx: args.due.approx,
+          // "(approximate)" closes the label, as on every dated card: the
+          // Graduate School calendar sets the real day (term.ts).
+          label: `${passed ? 'Was due' : 'Due'} ${args.due.by} — ${args.due.basis}${args.due.approx ? ' (approximate)' : ''}`,
+          passed,
+        };
   return {
     id: args.id,
     group: args.group,
     title: args.title,
-    status,
-    ...(statusLabel ? { statusLabel } : {}),
-    ...joinedDetail(parts),
-    deadline,
-    citation: { section: args.section, quote: args.quote },
+    ...(args.shortTitle ? { shortTitle: args.shortTitle } : {}),
+    status: 'not_applicable',
+    deadlineOnly: true,
+    ...(dueLine ? { dueLine } : {}),
+    ...joinedDetail([...missing.map((key): DetailPart => ({ warn: missingDateDetail(key) })), ...(args.facts ?? []), ...(args.notes ?? [])]),
+    citation: args.citation,
   };
+}
+
+/** A date line whose date cannot be computed: the sheet's missing number,
+ * named (CLAUDE.md: "A missing parameter renders 'cannot evaluate', never a
+ * default"). */
+export function missingDateDetail(key: string): string {
+  return `This date cannot be shown — the rules sheet is missing '${key}'. Ask the DGS to add it to the Parameters tab`;
+}
+
+/** The degree's time limit as a date line (DGS 2026-12-19; a checked row
+ * until then, `timeLimitRow`): the date, what moved it — leaves,
+ * accommodations, Academic Code Appendix A, the Graduate School's extension —
+ * and the rule. Nothing is read against it: no "Complete", no "Overdue", no
+ * "Eligibility at risk". */
+export function timeLimitLine(
+  ctx: Ctx,
+  args: {
+    id: string;
+    group: string;
+    title: string;
+    shortTitle: string;
+    yearsKey: string;
+    section: string;
+    quote: string;
+    /** What the limit covers and what follows it, as Relevant Policies. */
+    notes: DetailPart[];
+    /** A longer limit that may apply instead — the DGS confirms whether it
+     * does: the Graduate School's seven years for a master's student
+     * attending summer session only (Academic Code §6.1.4; policy review
+     * 2026-10-04, P2-dh-3.21-3.24-3). `why` is the fact on the record that
+     * raises it, `rule` the sentence with its citation. A fact on the line:
+     * nothing is decided by it and nothing is asked of the DGS (the review
+     * request's item went with the row's checking, 2026-12-19). */
+    longer?: { years: number; why: string; rule: string };
+  },
+): RequirementResult {
+  const base = { id: args.id, group: args.group, title: args.title, shortTitle: args.shortTitle, citation: { section: args.section, quote: args.quote } };
+  const years = ctx.params.number(args.yearsKey);
+  if (years === undefined) return dateLine(ctx, { ...base, missing: [args.yearsKey] });
+  // Shown as a semester, never a date (DGS request 2026-09-05): the years
+  // from the entry term's start end at the start of a term.
+  const date = timeLimitDate(ctx, years);
+  // Leaves, accommodations and Appendix A shift the clock; the Graduate
+  // School's extension (2026-10-04) replaces the date — both are said.
+  const shiftNote = `${clockShiftNote(ctx)}${graduateSchoolExtensionClause(ctx, years)}`;
+  const extended = graduateSchoolExtension(ctx, years) !== undefined;
+  const longerDate = args.longer ? timeLimitDate(ctx, args.longer.years) : undefined;
+  return dateLine(ctx, {
+    ...base,
+    due: { date, approx: true, by: dueByPhrase(date), basis: extended ? 'extended by the Graduate School' : `the ${years}-year limit${shiftNote !== '' ? ', extended' : ''}` },
+    // A second date that may be the student's own is part of "when it is
+    // due", so it shows on the line's face, not behind Relevant Policies.
+    facts: args.longer && longerDate ? [`${args.longer.why}: ${args.longer.rule}, until ${deadlineTermLabel(longerDate)} (approximate) — whether it applies to you is for the DGS to confirm`] : [],
+    notes: [
+      ...(shiftNote !== '' ? [{ note: `The limit counts ${years} years from ${termLabel(ctx.entry)}${shiftNote}` }] : []),
+      ...extensionNotes(ctx, years),
+      ...args.notes,
+      tuitionScholarshipNote(ctx),
+    ],
+  });
 }
 
 /** Join independent detail statements into the prose `detail`, keeping the
@@ -766,12 +652,6 @@ export function countWord(n: number | undefined, handbook: number): string {
   return titleCountWord(n, handbook).toLowerCase();
 }
 
-/** "six months" for 6 — the research component's committee window as a
- * sentence says it (a Parameters row since 2026-12-11, red-team RT-250). */
-export function monthsWord(n: number): string {
-  return `${countWord(n, n)} month${n === 1 ? '' : 's'}`;
-}
-
 /** "eighth" for 8; "11th" past ten (red-team RT-141). */
 export function ordinalWord(n: number): string {
   return ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][n - 1] ?? ordinal(n);
@@ -917,22 +797,4 @@ export function capRow(args: {
     citation: { section: args.section, quote: args.quote },
     ...(contributions.length > 0 ? { contributions } : {}),
   };
-}
-
-/** DGS Handbook §8.2.5: "Notre Dame requires students to be enrolled and
- * registered for the term in which they defend their theses or
- * dissertations"; Academic Code §3.7 requires registration in the semester of
- * graduation, "this includes the summer session" (policy review 2026-10-04,
- * P2-dh-6-9-5; DGS: "Apply the suggested handling"). A pointer only, never a
- * status change: a dated defense in a semester with no Notre Dame course on
- * the record and no full-time tick for it. Research registrations are often
- * not typed in, so a missing row is not proof the student was unregistered. */
-export function defenseRegistrationNote(ctx: Ctx, defendedOn: string | undefined): DetailPart[] {
-  if (defendedOn === undefined) return [];
-  const term = termOfDate(defendedOn);
-  const key = termIndex(term);
-  const registered =
-    ctx.student.courses.some((c) => c.origin === 'nd' && termIndex(c.term) === key) || (ctx.student.fullTimeTermOverrides ?? []).some((t) => termIndex(t) === key);
-  if (registered) return [];
-  return [{ note: `No Notre Dame course is entered for ${termLabel(term)}, the semester of your defense: Notre Dame requires registration in the term you defend — confirm your registration with the Grad Admin (DGS Handbook §8.2.5; Academic Code §3.7)` }];
 }

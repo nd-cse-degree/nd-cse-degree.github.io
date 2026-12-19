@@ -10,13 +10,13 @@ import { isInProgress, isPassed, meetsGradeFloor, passesCreditFloor } from '../g
 import { matchDistinctGroups, type GroupCandidate } from '../matching.ts';
 import { usableGpa } from '../ranges.ts';
 import { shortName } from '../short-names.ts';
-import { combineAll, deadlineStatus, openDeadline } from '../status.ts';
-import { addMonthsIso, compareIso, deadlinePoint, deadlineTermLabel, dueByPhrase, endOfNextSemester, endOfTerm, maxConsecutiveFullTime, normalizeEntryTerm, nthSemester, pastDeadline, semesterNumber, semesterSeq, shiftFallSpringSemesters, startOfTerm, termIndex, termLabel, termOfDate, compareTerm } from '../term.ts';
+import { combineAll, openDeadline } from '../status.ts';
+import { addMonthsIso, compareIso, dueByPhrase, endOfNextSemester, endOfTerm, maxConsecutiveFullTime, normalizeEntryTerm, nthSemester, pastDeadline, semesterNumber, semesterSeq, shiftFallSpringSemesters, startOfTerm, termIndex, termLabel, termOfDate, compareTerm } from '../term.ts';
 import type { ConditionMark, CourseEntry, DetailPart, Grade, RequirementResult, Status, Student, Term, DeadlineInfo } from '../types.ts';
 import type { Ctx } from './context.ts';
-import { noteOf, capRow, heldForMissingParams, beforeForfeiture, priorRulesQualifierHeld, clockShiftNote, forfeitFact, forfeitNote, defenseRegistrationNote, courseContributions, graduateSchoolCondition, courseFeeds, creditsReachedAt, defendGpaNote, joinedDetail, lastCompletion, missingParamDetail, monthsWord, provisionalCourseIds, thresholdRow, timeLimitDate, timeLimitRow, countedCourseIds, pendingCourseIds, titleCount, titleCountWord, countWord, ordinalWord, gpaMinText } from './context.ts';
-import { fullTimeTermRecords, graduateLevelParts, longestFullTimeRun, ongoingFullTimeRun, sameTermDuplicate } from './residency.ts';
-import { advisorTttState, BASIC_GROUP, defendedBelowGpaNote, gpaText, msCandidacyApplicationRow, otherDegreeCapRow } from './shared.ts';
+import { capRow, heldForMissingParams, priorRulesQualifierHeld, clockShiftNote, forfeitFact, forfeitNote, courseContributions, graduateSchoolCondition, courseFeeds, creditsReachedAt, joinedDetail, lastCompletion, missingParamDetail, provisionalCourseIds, thresholdRow, timeLimitLine, dateLine, DATES_GROUP, defenseConditionNotes, titleCount, titleCountWord, countWord, ordinalWord, gpaMinText } from './context.ts';
+import { fullTimeTermRecords, graduateLevelParts, longestFullTimeRun, ongoingFullTimeRun } from './residency.ts';
+import { BASIC_GROUP, gpaText, msCandidacyApplicationRow, otherDegreeCapRow } from './shared.ts';
 import { transferRow } from './transfer.ts';
 import { BS_SHARED_CREDITS_MAX, lastNotreDameTermBefore, spentOnBachelorsAndMasters } from '../allocate.ts';
 
@@ -41,16 +41,15 @@ export function candidacyFormSentence(ctx: Ctx, degree: 'doctoral' | 'master’s
 
 // The allowances sit under Coursework (DGS 2026-10-27: "Fold these unless
 // they become relevant. Then, include it under 'Coursework'") — still meters,
-// not verdicts (2026-09-27); the residency sits under Basic requirements and
-// the eight-year limit last under Dissertation and defense (DGS 2026-10-27),
-// so there is no "Residence and time" group.
+// not verdicts (2026-09-27); the residency sits under Basic requirements
+// (DGS 2026-10-27) and the eight-year limit is a date line, in the dates'
+// group (DGS 2026-12-19), so there is no "Residence and time" group.
 const COURSEWORK = 'Coursework — §4.2';
 const QUALIFIER = 'Qualifying examination — §4.4';
-// The DGS's name for the §4.5 examination (2026-09-06); the handbook quotes
-// below stay verbatim. "and candidacy" since admission to candidacy became a
-// row of its own (DGS 2026-10-04).
-const CANDIDACY = 'Oral Candidacy Exam (OCE) and candidacy — §4.5';
-const DISSERTATION = 'Dissertation and defense — §4.7';
+// The MSCSE along the way and its candidacy application (§4.5). Until
+// 2026-12-19 they sat under "Oral Candidacy Exam (OCE) and candidacy — §4.5"
+// with the exam and the admission, which are date lines now (DATES_GROUP).
+const ALONG_THE_WAY = 'MSCSE along the way — §4.5';
 
 /** The Ph.D.'s total credits (§4.2's 60, from the sheet), held at the
  * Graduate School's sixty for a student without a previously awarded master's
@@ -278,14 +277,18 @@ export function phdRows(ctx: Ctx): RequirementResult[] {
   rows.push(transferRow(ctx, { id: 'phd.transfer', group: COURSEWORK, capKeyCompleted: 'phd_transfer_completed_ms_credits_max', section: '§4.2, §5.2' }));
   rows.push(residencyRow(ctx));
 
-  // The five rows carry their own pills but the umbrella is what the
-  // headline counts (DGS 2026-09-27: it counted the qualifier six times).
-  const qualifierChildren = [...coreRows(ctx), categoriesRow(ctx), researchQualifierRow(ctx)].map((c) => ({ ...c, unscored: true as const }));
+  // The qualifier's course components carry their own pills but the umbrella
+  // is what the headline counts (DGS 2026-09-27: it counted the qualifier six
+  // times). The research component is not among them since 2026-12-19 (DGS:
+  // the page checks the course-relevant requirements; the rest shows its date
+  // only): it is a date line below, and the qualifier reads from its course
+  // components — core knowledge, specialization and §4.2's nine Notre Dame
+  // credits.
+  const qualifierChildren = [...coreRows(ctx), categoriesRow(ctx)].map((c) => ({ ...c, unscored: true as const }));
   // §4.4's four semesters bind EVERY component (DGS 2026-09-29: a core area
   // still open after the umbrella's deadline read "In progress" while the
   // umbrella read "Overdue"): each open component carries the umbrella's
-  // deadline, and reads Overdue once it has passed. The research component
-  // keeps its own, earlier, §4.4.3 deadline.
+  // deadline, and reads Overdue once it has passed.
   const qualifierDue = qualifierDeadline(ctx);
   // §4.2 conditions the qualifier on nine regular credits at Notre Dame (F3,
   // 2026-09-12): the umbrella cannot read "met" while that row is not.
@@ -301,47 +304,18 @@ export function phdRows(ctx: Ctx): RequirementResult[] {
     rows.push(qualifierUmbrellaRow(ctx, dated, rows.find((r) => r.id === 'phd.credits.nd'), qualifierDue));
     rows.push(...dated);
   }
-  // One card for the three (DGS 2026-10-04: "These seem to overlap. Can they
-  // be merged into one card?"): admission to candidacy lists the OCE and the
-  // RCR training among its conditions, so their rows are kept — the emails
-  // and the milestone dates read them — but shown inside the admission card
-  // and not counted on their own.
-  // The OCE waits for the coursework (CSE §4.5; DGS 2026-10-05: the 24
-  // regular-course credits and the qualifier's core-knowledge and
-  // specialization courses, completed or finishing this semester). Until then
-  // the OCE and admission read Not started (DGS 2026-10-04).
-  const ready = oceReadiness(ctx, rows);
-  const rcr = rcrRow(ctx);
-  // A missing sheet number never lets a dated row read Met (item 1, review
-  // 2026-10-10): a dated OCE is read against the regular-course credits (§4.5),
-  // a dated admission against §2.2's GPA bar, the award along the way against
-  // both the GPA bar and the master's five years. The dated OCE is read against
-  // the specialization at the exam too (P3-cse-4b-1), so its three numbers hold
-  // it as well — unless the qualifier was passed under the earlier
-  // requirements, which the exam's check then skips (policy review round 4,
-  // P4-phd-4, 2026-10-11: with category_courses_required gone, an exam short of
-  // its specialization read Met and the admission card said "apply now").
   const m = ctx.student.milestones;
-  const oceRow = candidacyRow(ctx, ready);
-  const oceKeys = ['phd_regular_credits_min', ...(qualifierPassedUnderPriorRules(ctx) ? [] : ['category_courses_required', 'category_distinct_groups_required', 'category_min_grade'])];
-  const oce = m.candidacyPassed ? heldForMissingParams(oceRow, ctx, oceKeys) : oceRow;
-  rows.push({ ...rcr, unscored: true, mergedInto: 'phd.candidacyAdmission' });
-  rows.push({ ...oce, unscored: true, mergedInto: 'phd.candidacyAdmission' });
-  const admission = candidacyAdmissionRow(ctx, { oce, rcr, coursework: ready });
-  rows.push(m.candidacyAdmitted ? heldForMissingParams(admission, ctx, ['gpa_min']) : admission);
-  rows.push(...dissertationRows(ctx));
   // §4.5's MSCSE cannot be earned twice. A Ph.D. student who already holds the
   // Notre Dame MSCSE (their master's before this program) has no along-the-way
   // row at all — showing it would offer them a degree they hold and count
   // their credits from zero toward it (DGS 2026-09-09).
   if (ctx.student.ndMasters === undefined) {
     const alongRow = msAlongTheWayRow(ctx);
-    // …and, since the award waits with its exam (P4-phd-5), on the numbers the
-    // exam's coursework check reads at the exam (oceKeys) — all of them: the
-    // regular-credit number was left out, so with it missing the award read
-    // Met beside an OCE that could not be evaluated (policy review round 5;
-    // DGS 2026-10-14).
-    const heldAlong = m.candidacyPassed ? heldForMissingParams(alongRow, ctx, ['gpa_min', 'ms_time_limit_years', ...oceKeys]) : alongRow;
+    // A missing sheet number never lets a dated row read Met (item 1, review
+    // 2026-10-10): the award is read against §2.2's GPA bar and the master's
+    // five years. (Until 2026-12-19 also against the numbers the exam's
+    // coursework check read; the exam is not checked any more.)
+    const heldAlong = m.candidacyPassed ? heldForMissingParams(alongRow, ctx, ['gpa_min', 'ms_time_limit_years']) : alongRow;
     // Held for a missing number, the met branch's notes no longer hold: its
     // request to the Grad Admin is not ready, the candidacy form is not due, and the
     // tick box is not on the page (round 5 verification; DGS 2026-10-14).
@@ -359,9 +333,15 @@ export function phdRows(ctx: Ctx): RequirementResult[] {
     // The MSCSE along the way needs the master's candidacy application too
     // (DGS Handbook §3.21.1; 2026-10-04): shown once the award's
     // requirements are met, or once dated.
-    const candidacy = msCandidacyApplicationRow(ctx, { group: CANDIDACY, ready: along.status === 'met' && alongTheWayWanted(ctx.student), alongTheWay: true });
+    const candidacy = msCandidacyApplicationRow(ctx, { group: ALONG_THE_WAY, ready: along.status === 'met' && alongTheWayWanted(ctx.student), alongTheWay: true });
     if (candidacy) rows.push(candidacy);
   }
+  // The dates the page shows and does not check (DGS 2026-12-19), last and in
+  // the order they come: the research component, the Oral Candidacy Exam and
+  // admission to candidacy. audit.ts adds the time limit after them.
+  const research = researchComponentLine(ctx);
+  if (research) rows.push(research);
+  rows.push(oceLine(ctx, oceReadiness(ctx, rows)), admissionLine(ctx));
   return rows;
 }
 
@@ -408,6 +388,10 @@ function qualifierRowsPassedUnderPriorRules(ctx: Ctx, children: RequirementResul
   const umbrella: RequirementResult = {
     id: 'phd.qualifier',
     group: QUALIFIER,
+    // "all components" here, "course components" on the card that counts
+    // courses (2026-12-19): the attestation is of the whole examination under
+    // the earlier requirements, the research component included — so this
+    // record has no research date line either (researchComponentLine).
     title: 'Qualifying examination — all components',
     status: forfeit ? 'needs_dgs_review' : 'met',
     ...(forfeit ? { forfeitReview: true as const } : {}),
@@ -731,70 +715,61 @@ function residencyRow(ctx: Ctx): RequirementResult {
 }
 
 /** §4.3: "Failure to complete all requirements for the Ph.D. degree within
- * eight (8) years results in forfeiture of degree eligibility." */
-export function phdTimeLimitRow(ctx: Ctx, others: { allMet: boolean; onlyBlanksLeft: boolean; mastersApplicationOpen?: boolean }): RequirementResult {
+ * eight (8) years results in forfeiture of degree eligibility." A date line
+ * since 2026-12-19 (DGS, rows 4–6 of the after-OCE review: the dissertation,
+ * its defense and everything else after the coursework "can remain on the app
+ * to show the deadline, but no active checking/monitoring are needed"): the
+ * date, what moved it, and what the limit covers — the defense and the
+ * official submission, which had rows and date boxes of their own until then
+ * (Academic Code §6.2.6: "including the dissertation, its defense, and the
+ * official submission within eight years"). Nothing is read against it: no
+ * Complete, no Overdue, no "Eligibility at risk". */
+export function phdTimeLimitLine(ctx: Ctx): RequirementResult {
   const quote =
     'Failure to complete all requirements for the Ph.D. degree within eight (8) years results in forfeiture of degree eligibility.';
-  // The last requirement is the OFFICIAL SUBMISSION (Academic Code §6.2.6:
-  // "including the dissertation, its defense, and the official submission
-  // within eight years") — the defense alone no longer closes the row
-  // (policy review 2026-10-03). Coursework counts too, as on the MSCSE
-  // (policy review round 3, P3-cse-3-1; DGS 2026-10-06: "Apply the same
-  // change on PhD for symmetry"): the term in which the 60 total, the 24
-  // regular-course or the 9 Notre Dame regular-course credits were first
-  // reached — normally long before the submission, so this matters only when
-  // a course was finished after the limit.
-  const m = ctx.student.milestones;
-  const p = ctx.params;
-  const total = phdTotalRequired(ctx);
-  const regular = p.number('phd_regular_credits_min');
-  const nd = p.number('phd_nd_credits_min');
-  const completed = lastCompletion([
-    ...[m.dissertationSubmitted, m.defensePassed].filter((d): d is string => d !== undefined).map((date) => ({ date })),
-    creditsReachedAt(ctx, (a) => a.countedRegular + a.countedOther, total, `the ${total} total credits`),
-    creditsReachedAt(ctx, (a) => a.countedRegular, regular, `the ${regular} regular-course credits`),
-    creditsReachedAt(ctx, (a) => a.ndRegularCredits ?? 0, nd, `the ${nd} regular-course credits taken at Notre Dame`),
-  ]);
-  return timeLimitRow(ctx, others, {
+  return timeLimitLine(ctx, {
     id: 'phd.timeLimit',
-    group: DISSERTATION,
-    title: `All requirements complete within ${titleCount(ctx.params.number('phd_time_limit_years'), 8)} years`,
+    group: DATES_GROUP,
+    title: 'Dissertation defended and submitted — all Ph.D. requirements complete',
+    shortTitle: 'Time limit',
     yearsKey: 'phd_time_limit_years',
     section: '§4.3',
     quote,
-    completed,
-    // DGS Handbook §4.1 (policy review 2026-10-04, P2-dh-4-5-1; DGS: "Apply
-    // the suggested handling" — with "whether the MSCSE years count is not the
-    // DGS's call. It's the graduate school's call"): University funding needs
-    // "academic good standing (i.e., GPA of 3.0 or higher, a dissertation
-    // proposal approved within eight semesters, graduate enrollment at Notre
-    // Dame fewer than eight years)". Notes only — the app gives no funding
-    // verdict: it cannot see registration, probation letters or the Graduate
-    // School's own counting.
-    funding: {
-      whenDue: { note: 'The Graduate School also ties University funding to academic good standing, which includes graduate enrollment at Notre Dame of fewer than eight years (DGS Handbook §4.1)' },
-      // After a Notre Dame master's (policy review 2026-10-04, P2-dh-4-5-3;
-      // DGS: "Apply the suggested handling"). DGS Handbook §4.1: "Students
-      // progressing from a master's degree to a Ph.D. degree within the same
-      // program will not have their funding eligibility reset. Students who
-      // complete a master's degree at Notre Dame and then enroll in a separate
-      // Ph.D. program are eligible for full support in the Ph.D. program."
+    notes: [
+      { note: 'The limit covers every requirement for the degree, including the dissertation, its defense and its official submission to the Graduate School (Academic Code §6.2.6)' },
+      { note: 'The defense comes after the Oral Candidacy Exam (OCE) and admission to candidacy; three votes of four (or four of five) are required to pass (§4.5, §4.7)' },
+      ...defenseConditionNotes(ctx),
+      { note: 'After the defense, submit the final, revised dissertation electronically through the Graduate School’s portal by the Graduate School calendar’s deadline for the graduation you want — the degree is conferred at the next graduation after an on-time submission (Academic Code §6.2.12)' },
+      // What a passed limit means at the Graduate School (Academic Code
+      // §6.2.6.1 / DGS Handbook §3.19; policy review 2026-10-03). The Spring
+      // 2020 cohort's limit is nine years (Appendix A.5), and A.6 restates
+      // completion status after it (policy review round 3, P3-ac-6.2-app-3 (c)).
+      {
+        note: ctx.covidCohort
+          ? 'After the time limit a student may apply to the Graduate School for dissertation completion status (Academic Code Appendix A.6) — talk to the DGS'
+          : 'After the eighth year a student may apply to the Graduate School for dissertation completion status (Academic Code §6.2.6.1) — talk to the DGS',
+      },
+      // DGS Handbook §4.1 (policy review 2026-10-04, P2-dh-4-5-1; DGS: "Apply
+      // the suggested handling" — with "whether the MSCSE years count is not the
+      // DGS's call. It's the graduate school's call"): University funding needs
+      // "academic good standing (i.e., GPA of 3.0 or higher, a dissertation
+      // proposal approved within eight semesters, graduate enrollment at Notre
+      // Dame fewer than eight years)". Notes only — the app gives no funding
+      // verdict.
+      { note: 'The Graduate School also ties University funding to academic good standing, which includes graduate enrollment at Notre Dame of fewer than eight years (DGS Handbook §4.1)' },
+      // After a Notre Dame master's (policy review 2026-10-04, P2-dh-4-5-3).
       // Whether the CSE Ph.D. is "separate" from the CSE MSCSE is the Graduate
       // School's call (DGS 2026-10-04, on P2-dh-4-5-1), so the note says so.
       ...(ctx.student.background?.graduate === 'nd-mscse-transfer'
-        ? {
-            always: {
-              note: `For funding, a move from the master’s to the Ph.D. within the same program does not reset funding eligibility (DGS Handbook §4.1), so your funding years count from ${termLabel(ctx.entry)}, when you started the MSCSE — as the degree’s clocks do`,
-            },
-          }
+        ? [{ note: `For funding, a move from the master’s to the Ph.D. within the same program does not reset funding eligibility (DGS Handbook §4.1), so your funding years count from ${termLabel(ctx.entry)}, when you started the MSCSE — as the degree’s clocks do` }]
         : ctx.student.ndMasters !== undefined
-          ? {
-              always: {
+          ? [
+              {
                 note: `For funding, the Graduate School counts your total graduate enrollment at Notre Dame — “fewer than eight years” (DGS Handbook §4.1) — so the years of your Notre Dame MSCSE may count toward the eight. A student who finishes a master’s at Notre Dame and then enrolls in a separate Ph.D. program is eligible for full support (DGS Handbook §4.1); whether the CSE Ph.D. is separate from the CSE MSCSE, and so whether those years count, is the Graduate School’s call. The degree’s own ${countWord(ctx.params.number('phd_time_limit_years'), 8)} years count from your Ph.D. entry`,
               },
-            }
-          : {}),
-    },
+            ]
+          : []),
+    ],
   });
 }
 
@@ -924,7 +899,6 @@ export function qualifierDeadline(ctx: Ctx): QualifierDeadline | undefined {
  * Conditionally met until the DGS confirms an extension. This supersedes
  * DECISIONS 2026-09-29's "a met … component is left alone" for met rows. */
 function withQualifierDeadline(ctx: Ctx, c: RequirementResult, due: QualifierDeadline | undefined): RequirementResult {
-  if (c.id === 'phd.qualifier.research') return c;
   // With qualifier_deadline_semesters missing from the sheet, a component first
   // complete after the Ph.D. began cannot be shown to be on time, so it cannot
   // read Met (item 1, review 2026-10-10: it did, the lateness check skipped).
@@ -1002,20 +976,20 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
   const andList = (xs: string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
   // One name per row, for the late note: each area has its own term.
   const rowName = (c: RequirementResult): string =>
-    c.id === 'phd.qualifier.categories' ? 'specialization (§4.4.2)' : c.id === 'phd.qualifier.research' ? 'the research component (§4.4.3)' : `${coreArea(c)} core knowledge (§4.4.1)`;
+    c.id === 'phd.qualifier.categories' ? 'specialization (§4.4.2)' : `${coreArea(c)} core knowledge (§4.4.1)`;
   // Parts done before a readmission after five years or more wait for the
   // DGS (Academic Code §5.5; P3-ac-5a-3, DGS 2026-10-05) — done, not reset.
   const forfeited = children.filter((c) => c.forfeitReview === true);
   // Parts completed after their deadline wait for the DGS (P3-cse-4a-2, DGS
-  // 2026-10-06, option A; the research component's own 18 months, 2026-09-13)
-  // — done, not open.
+  // 2026-10-06, option A) — done, not open.
   const late = children.filter((c) => c.completedLate === true);
   const isOpen = (c: RequirementResult): boolean => c.status !== 'met' && c.forfeitReview !== true && c.completedLate !== true;
   const open = children.filter(isOpen);
-  // The count is §4.4's three components (DGS 2026-10-27: "Qualifying Exam
-  // has 3 parts: Core knowledge, specialization, and research component"):
-  // the core areas make one part, done when every area is, and an open one
-  // names its open areas when only some are.
+  // The count is §4.4's course components (DGS 2026-10-27: "Qualifying Exam
+  // has 3 parts: Core knowledge, specialization, and research component" —
+  // the third is a date line since 2026-12-19, not counted here): the core
+  // areas make one part, done when every area is, and an open one names its
+  // open areas when only some are.
   const isCore = (c: RequirementResult): boolean => c.id.startsWith('phd.qualifier.core.');
   const core = children.filter(isCore);
   const qualifierParts = [...(core.length > 0 ? [core] : []), ...children.filter((c) => !isCore(c)).map((c) => [c])];
@@ -1028,19 +1002,9 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
     const areas = p.filter(isOpen).map(coreArea);
     return areas.length < p.length ? `core knowledge (${andList(areas)}; §4.4.1)` : 'core knowledge (§4.4.1)';
   };
-  // §4.4.3's eighteen months end before §4.4's four semesters, so for a few
-  // months the research component is Overdue on its own card while the
-  // qualifier is still open (red-team RT-009, 2026-12-10; Q27, default (a)).
-  // The "still open" list — the sentence Next steps prints — then names that
-  // part as overdue, from the part's own deadline. The umbrella's status,
-  // deadline and counts stay as they were: the parts are unscored (DGS
-  // 2026-09-27 (f)). Once §4.4's own deadline has passed the whole card reads
-  // Overdue, and the clause would only repeat it.
   // A part whose courses in progress end after §4.4's deadline says so too
   // (red-team RT-256): the area, when only some of a core part's open areas do.
   const openPartName = (p: RequirementResult[]): string => {
-    const overdue = due !== undefined && !due.passed ? p.find((c) => isOpen(c) && c.deadline?.state === 'overdue') : undefined;
-    if (overdue?.deadline) return `${partName(p)} — overdue, it was due ${dueByPhrase(overdue.deadline.date)}`;
     const late = p.filter((c) => isOpen(c) && c.endsAfterDeadline !== undefined);
     if (late.length === 0) return partName(p);
     const sameTerm = late.every((c) => compareTerm(c.endsAfterDeadline!, late[0]!.endsAfterDeadline!) === 0);
@@ -1049,17 +1013,18 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
   };
   // §4.4's "qualifier course requirement" is the course components — core
   // knowledge and specialization, with §4.2's nine Notre Dame credits (policy
-  // review round 3, P3-cse-4a-3; DGS 2026-10-07: option (a)); the research
-  // component has its own form, which the advisor files (§4.4.3). Each part
-  // met: one completed late waits for the DGS's extension first (2026-10-06).
-  const courseParts = children.filter((c) => c.id !== 'phd.qualifier.research');
-  const courseComponentsDone = courseParts.length > 0 && courseParts.every((c) => c.status === 'met') && (!ndCredits || ndCredits.status === 'met');
+  // review round 3, P3-cse-4a-3; DGS 2026-10-07: option (a)) — which is all
+  // this card counts since 2026-12-19. Each part met: one completed late
+  // waits for the DGS's extension first (2026-10-06).
+  const courseComponentsDone = children.length > 0 && children.every((c) => c.status === 'met') && (!ndCredits || ndCredits.status === 'met');
   // The standing is the fact; everything else is a note (DGS 2026-10-03).
   const parts: DetailPart[] = [
     `${doneParts.length} of ${qualifierParts.length} parts done${forfeitedParts.length > 0 ? ` — ${forfeitedParts.length === doneParts.length ? 'all' : forfeitedParts.length} ${forfeitFact(ctx)}, waiting for the DGS` : ''}${lateParts.length > 0 ? ` — ${lateParts.length === doneParts.length ? 'all' : lateParts.length} after the deadline, waiting for the DGS` : ''}${openParts.length > 0 ? ` — still open: ${openParts.map(openPartName).join(', ')}` : ''}`,
     // The page describing its own cards: the emails have none (trim review
     // P-40; red-team RT-315, 2026-12-10).
     { note: 'One card per part below', pageOnly: true },
+    // What the card counts, and where the third component went (DGS 2026-12-19).
+    { note: 'Counts the course components — core knowledge, specialization and nine Notre Dame credits. The research component is your advisor’s to decide; its date is under “Dates to keep in mind” (§4.4.3)' },
   ];
   if (ndCredits && ndCredits.status !== 'met') {
     // §4.2: "all Ph.D. students must take at least nine (9) credits of regular
@@ -1077,7 +1042,7 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
     if (status === 'met') {
       deadline = { date: effectiveDate, approx: true, state: 'done', label: 'Complete' };
       if (!ctx.student.milestones.qualifierFormFiled) {
-        parts.push({ note: `Remember to ${ASK_TO_RECORD_QUALIFIER} the qualifier’s completion (§4.4)` });
+        parts.push({ note: `Remember to ${ASK_TO_RECORD_QUALIFIER} the completed course components (§4.4)` });
       }
     } else if (passed) {
       // Decision Q17b: a deadline past with the work incomplete is unmet, even
@@ -1085,13 +1050,7 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
       // A deadline cannot make a MISSING PARAMETER into a missed requirement,
       // though (red-team 2026-09-13): "cannot evaluate" survives the override,
       // so a blank rules-sheet cell never reads as "overdue — forfeiture".
-      // A research component whose date is missing beside a dated
-      // dissertation (P4-phd-3, DGS 2026-10-11) is not late either: the card
-      // asks for the date, with no Overdue chip.
-      const researchDateMissing = children.some((c) => c.id === 'phd.qualifier.research' && c.status === 'cannot_evaluate' && c.detailParts?.[0] === RESEARCH_DATE_MISSING);
-      if (status === 'cannot_evaluate' && researchDateMissing) {
-        parts.push({ note: 'Enter the research component’s date under Milestones — the dissertation comes after the qualifier, so it was passed (§4.6)' });
-      } else if (status === 'cannot_evaluate') {
+      if (status === 'cannot_evaluate') {
         parts.push(`The deadline (${extendedTerm ? `the DGS’s extension, the end of ${termLabel(extendedTerm)}` : `the end of ${termLabel(term)}`}) has passed, but a component above cannot be evaluated until the rules sheet is complete — so this row cannot be judged either`);
       } else {
         status = 'unmet';
@@ -1100,7 +1059,7 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
         // Overdue only because the transfer's semester is blank, perhaps (red-team RT-134).
         parts.push(...transferTermNotEnteredNote(ctx, `The ${countWord(ctx.params.number('qualifier_deadline_semesters'), 4)} semesters are`, ' (§4.4 “of starting”; DGS 2026-10-03)'));
       }
-      deadline = status === 'cannot_evaluate' && researchDateMissing ? undefined : due.deadline;
+      deadline = due.deadline;
     } else {
       deadline = due.deadline;
       if (extendedTerm) {
@@ -1124,12 +1083,10 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
       if (typeof p === 'object' && 'note' in p && /^Overdue — talk to the DGS$/.test(p.note)) parts.splice(i, 1);
     }
     const which = late.map((c) => `${rowName(c)}${c.completedIn ? ` in ${termLabel(c.completedIn)}` : ''}`);
-    // The completion form follows the course components (P3-cse-4a-3 (a)): it
-    // waits for the extension only when a course component is among the late
-    // parts; with only the research late, the note below already says "file
-    // it now" (policy review round 4, P4-phd-7; DGS 2026-10-12).
+    // The request to record the completion follows the course components
+    // (P3-cse-4a-3 (a)): it waits for the DGS's extension of a late part.
     const formWaits = !courseComponentsDone && !ctx.student.milestones.qualifierFormFiled;
-    parts.push({ note: `Completed after the deadline: ${andList(which)} — the DGS confirms the extension${formWaits ? `; then ${ASK_TO_RECORD_QUALIFIER} the qualifier’s completion (§4.4)` : ''}` });
+    parts.push({ note: `Completed after the deadline: ${andList(which)} — the DGS confirms the extension${formWaits ? `; then ${ASK_TO_RECORD_QUALIFIER} the completed course components (§4.4)` : ''}` });
   }
   // Every part done, some before the gap: the DGS rules — never Overdue.
   if (open.length === 0 && forfeited.length > 0 && status !== 'cannot_evaluate') {
@@ -1149,31 +1106,18 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
     }
     parts.push({ note: forfeitNote(ctx) });
   }
-  // The course components done, the research still open: the request to
-  // record them is due now, not when the advisor's research decision arrives
-  // (P3-cse-4a-3 (a)) — the Grad Admin card's "Request recording of qualifier
-  // requirement completion" (DGS 2026-12-19; until then "file the qualifier
-  // completion form with the Grad Admin").
+  // The course components done while the card cannot read Met — the sheet's
+  // qualifier_deadline_semesters is missing: the request to record them is
+  // still the next thing (P3-cse-4a-3 (a)) — the Grad Admin card's "Request
+  // recording of qualifier requirement completion" (DGS 2026-12-19).
   if (courseComponentsDone && status !== 'met' && !ctx.student.milestones.qualifierFormFiled) {
-    parts.push({ note: `The qualifier’s course components are complete — ${ASK_TO_RECORD_QUALIFIER} them now (§4.4); the research component has its own form, which your advisor files (§4.4.3)` });
+    parts.push({ note: `The qualifier’s course components are complete — ${ASK_TO_RECORD_QUALIFIER} them now (§4.4)` });
   }
-  // The research component waiting for the DGS with nothing satisfied
-  // (red-team RT-011) is what makes the card needs_dgs_review when no other
-  // part, and not §4.2's credits, is: the card then carries the part's label
-  // rather than "Conditionally met" — only while §4.4's own deadline is open,
-  // since a label would hide "Overdue" after it (statusWord prefers it).
-  const research = children.find((c) => c.id === 'phd.qualifier.research');
-  const labelFromResearch =
-    status === 'needs_dgs_review' && due !== undefined && !due.passed && research?.statusLabel !== undefined &&
-    children.every((c) => c === research || c.status !== 'needs_dgs_review') && ndCredits?.status !== 'needs_dgs_review'
-      ? research.statusLabel
-      : undefined;
   return {
     id: 'phd.qualifier',
     group: QUALIFIER,
-    title: 'Qualifying examination — all components', // "all components", not "all three": five rows sit under it (DGS 2026-09-06) — three cards since core knowledge's three areas share one (DGS 2026-10-27)
+    title: 'Qualifying examination — course components', // "course components" since 2026-12-19: the research component is a date line ("all components" until then, DGS 2026-09-06)
     status,
-    ...(labelFromResearch ? { statusLabel: labelFromResearch } : {}),
     ...(completedLate ? { completedLate: true as const } : {}),
     ...(courseComponentsDone ? { qualifierCourseComponentsDone: true as const } : {}),
     ...joinedDetail(parts),
@@ -1788,241 +1732,56 @@ function categoriesRow(ctx: Ctx): RequirementResult {
   };
 }
 
-/** §4.4.3: "Within 18 months of the student entering the program, the research
- * advisor must determine whether the student has passed or failed the research
- * component of the qualiﬁer." */
-/** The research row's first fact when its date is missing beside a dated
- * dissertation (P4-phd-3); the qualifier card reads it. */
-const RESEARCH_DATE_MISSING = 'Date not entered';
-
-function researchQualifierRow(ctx: Ctx): RequirementResult {
-  const quote =
-    'Within 18 months of the student entering the program, the research advisor must determine whether the student has passed or failed the research component of the qualifier.';
-  const months = ctx.params.number('research_qualifier_deadline_months');
-  if (months === undefined) {
-    return {
-      id: 'phd.qualifier.research',
-      group: QUALIFIER,
-      title: 'Research component: a significant research contribution',
-      status: 'cannot_evaluate',
-      detail: missingParamDetail('research_qualifier_deadline_months'),
-      citation: { section: '§4.4.3', quote },
-    };
-  }
-  const m0 = ctx.student.milestones;
-  // A dated defense or submission with no research-component date (policy
-  // review round 4, P4-phd-3; DGS 2026-10-11: option (a)): §4.6, "After
-  // satisfying the above requirements … the Ph.D. student can start writing
-  // the dissertation" — the qualifier, research component included, comes
-  // first, so its date is missing, not late. The OCE's rule (P3-cse-4b-3)
-  // applied to §4.4.3: no Overdue, no extension asked of the DGS.
-  if ((m0.defensePassed || m0.dissertationSubmitted) && !m0.researchQualifierPassed && !m0.researchQualifierFailed && !qualifierPassedUnderPriorRules(ctx)) {
-    return {
-      id: 'phd.qualifier.research',
-      group: QUALIFIER,
-      title: 'Research component: a significant research contribution',
-      status: 'cannot_evaluate',
-      ...joinedDetail([
-        RESEARCH_DATE_MISSING,
-        { note: 'Enter the date your advisor filed the Research-Qualifier form under Milestones — the dissertation comes after the qualifier (§4.6)' },
-      ]),
-      citation: { section: '§4.4.3', quote },
-    };
-  }
-  // "Of the student entering the program" — the Ph.D.'s start, which for a
-  // transfer from the MSCSE is the term of the transfer (DGS 2026-10-03).
-  // A placed medical leave before the mark moves it six months (red-team
-  // RT-032; DGS 2026-12-11, Q12 (a)).
-  const { date, leaves } = researchQualifierDate(ctx, months);
-  // §4.4's extension, in semesters (DGS 2026-09-13: one at a time; 2026-10-03:
-  // any number) — here, the end of the Nth fall/spring term after the one the
-  // 18-month mark falls in.
-  const extra = qualifierExtensionSemesters(ctx);
-  const extendedDate = extra > 0 ? endOfNextSemester(date, extra) : undefined;
-  const m = ctx.student.milestones;
-  const r = deadlineStatus({
-    doneOn: m.researchQualifierPassed,
-    deadline: { date, approx: true },
-    today: ctx.today,
-    // A semester, not a date (DGS request 2026-09-05): 18 months after a fall
-    // entry lands in the middle of the second spring — "mid-Spring 2028".
-    // From the transfer when the student moved in from the MSCSE (policy
-    // review round 3, P3-text-ui-8), as the Milestones box says.
-    deadlineLabel: `${deadlinePoint(date)} — ${months} months after ${compareTerm(ctx.qualifierEntry, ctx.entry) !== 0 ? 'your transfer into the Ph.D.' : 'entry'}${leaves > 0 ? `, extended by ${leaveSemestersPhrase(leaves)}` : ''}`,
-    extension: extendedDate ? { date: extendedDate, label: deadlineTermLabel(extendedDate), semesters: extra } : undefined,
-  });
-  // A FAIL inside the 18 months satisfies §4.4.3's timing — "the research
-  // advisor must determine whether the student has passed or failed" — and
-  // starts the DGS committee's clock: "forming a final judgement on the case
-  // within 6 months" (policy review 2026-10-03). While that window is open
-  // the row is in progress against the committee's date; past it with no
-  // pass recorded, the DGS is asked rather than a bare Overdue.
-  const failedOn = m.researchQualifierFailed;
-  // The committee's window is the Parameters row research_qualifier_
-  // remediation_months (red-team RT-250; DGS 2026-12-11, Q21 option 2),
-  // needed only once a fail is recorded: missing then, the row cannot be
-  // evaluated, never a default six.
-  const remediationMonths = ctx.params.number('research_qualifier_remediation_months');
-  if (failedOn !== undefined && remediationMonths === undefined) {
-    return {
-      id: 'phd.qualifier.research',
-      group: QUALIFIER,
-      title: 'Research component: a significant research contribution',
-      status: 'cannot_evaluate',
-      detail: missingParamDetail('research_qualifier_remediation_months'),
-      citation: { section: '§4.4.3', quote },
-    };
-  }
-  const remediationDue = failedOn !== undefined && remediationMonths !== undefined ? addMonthsIso(failedOn, remediationMonths) : undefined;
-  /** "six months" — the committee's window as the sentences say it. */
-  const committeeWindow = monthsWord(remediationMonths ?? 0);
-  // Only a fail that itself met §4.4.3's timing starts the committee's six
-  // months for a later pass (red-team RT-010, 2026-12-10): a fail after the
-  // 18 months — or after the DGS's extension — missed the advisor's deadline
-  // exactly as a late pass does, so it moves nothing. A pass after it is
-  // measured against the 18 months, as the pass alone is; with no pass yet
-  // the committee's six months still run (§4.4.3: "within 6 months"), and the
-  // card says the determination came late. The 2026-10-04 reading assumed an
-  // on-time fail.
-  const failLate = failedOn !== undefined && pastDeadline(failedOn, extendedDate ?? date);
-  const failLimit = extendedDate ? `the DGS’s extension to ${deadlineTermLabel(extendedDate)}` : `the ${months} months`;
-  let status = r.status;
-  let statusLabel: string | undefined;
-  let deadline = r.deadline;
-  // Passed, but after the deadline (or the DGS's extension): done late — the
-  // qualifier card counts it as a done part waiting for the DGS, not an open
-  // one (P3-cse-4a-2, DGS 2026-10-06: the umbrella follows the component).
-  let doneLate = r.status === 'needs_dgs_review';
-  // Passed, failed or not yet filed is the fact; why late and what to do are
-  // notes (DGS 2026-10-03).
-  const upper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-  let parts: DetailPart[] =
-    r.status === 'met'
-      ? // A pass inside the DGS's extension is met, and says so: the record
-        // keeps how late it was rather than reading like an on-time pass
-        // (DGS 2026-09-13).
-        [`Research qualifier passed ${m.researchQualifierPassed}${r.lateNote ? ` — ${r.lateNote}` : ''}`]
-      : r.status === 'needs_dgs_review'
-        ? [`Passed ${m.researchQualifierPassed}`, ...(r.lateNote ? [{ note: upper(r.lateNote) }] : [])]
-        : r.status === 'unmet'
-          ? // The deadline chip carries the when; the pill says Overdue.
-            [{ note: 'Overdue — talk to your advisor and the DGS' }]
-          : ['The advisor’s Research-Qualifier form is not filed yet'];
-  // A pass recorded AFTER a fail is measured against the committee's six
-  // months, not the 18: the fail met §4.4.3's timing and started the
-  // committee's clock (2026-10-03), so a pass inside those six months is on
-  // time — it used to go to the DGS asking to "confirm the DGS extended the
-  // deadline", an extension the student never needed (review of the
-  // Milestones deadlines, 2026-10-04). A pass dated before the fail, or one
-  // the 18 months (or the DGS's extension) already covers, is unchanged.
-  if (m.researchQualifierPassed && failedOn && remediationDue && failedOn <= m.researchQualifierPassed && r.status !== 'met' && !failLate) {
-    const afterFail = deadlineStatus({
-      doneOn: m.researchQualifierPassed,
-      deadline: { date: remediationDue, approx: true },
-      today: ctx.today,
-      deadlineLabel: `${deadlinePoint(remediationDue)} — ${committeeWindow} after the fail`,
-      lateWording: `after the DGS’s committee’s ${committeeWindow}; confirm the outcome with the DGS (§4.4.3)`,
-    });
-    status = afterFail.status;
-    deadline = afterFail.deadline;
-    doneLate = afterFail.status === 'needs_dgs_review';
-    parts =
-      afterFail.status === 'met'
-        ? [`Research qualifier passed ${m.researchQualifierPassed} — after a fail on ${failedOn}, within the DGS’s committee’s ${committeeWindow}`]
-        : [`Passed ${m.researchQualifierPassed}`, ...(afterFail.lateNote ? [{ note: upper(afterFail.lateNote) }] : [])];
-  } else if (m.researchQualifierPassed && failedOn && failLate && failedOn <= m.researchQualifierPassed && r.status !== 'met') {
-    parts.push({ note: `The fail on ${failedOn} also came after ${failLimit}, so it does not move the deadline (§4.4.3)` });
-  }
-  if (m.researchQualifierPassed === undefined && failedOn !== undefined && remediationDue !== undefined) {
-    const inWindow = ctx.today <= remediationDue;
-    if (inWindow) {
-      status = 'in_progress';
-      parts = [
-        `Research component failed ${failedOn} — remediation under way`,
-        { note: `The DGS’s committee decides within ${committeeWindow}, by ${deadlinePoint(remediationDue)} (§4.4.3)` },
-      ];
-      deadline = openDeadline(remediationDue, ctx.today, `Committee’s judgement due by ${deadlinePoint(remediationDue)} — ${committeeWindow} after the fail (approximate)`);
-    } else {
-      status = 'needs_dgs_review';
-      doneLate = false;
-      parts = [
-        `Research component failed ${failedOn}, and the committee’s ${committeeWindow} ran out at ${deadlinePoint(remediationDue)} (approximate) with no pass recorded`,
-        { note: 'Confirm the outcome with the DGS (§4.4.3)' },
-      ];
-      deadline = { date: remediationDue, approx: true, state: 'overdue', label: `The committee’s ${committeeWindow} ran out at ${deadlinePoint(remediationDue)}` };
-      // Nothing here is satisfied and no approval is pending, so the pill
-      // does not say "Conditionally met" (red-team RT-011, 2026-12-10): the
-      // per-row label of W-CS2 (DECISIONS 2026-09-18), in the transfer row's
-      // words (2026-09-27 (a)) — the status and every count are unchanged.
-      statusLabel = 'Waiting for the DGS';
-    }
-    if (failLate) parts.push({ note: `The fail on ${failedOn} came after ${failLimit} — confirm with the DGS that the deadline was extended (§4.4.3)` });
-  }
-  if (status !== 'met' && compareTerm(ctx.qualifierEntry, ctx.entry) !== 0) parts.push({ note: `The ${months} months are counted from your transfer into the Ph.D. in ${termLabel(ctx.qualifierEntry)} (DGS 2026-10-03)` });
-  else if (status !== 'met') parts.push(...transferTermNotEnteredNote(ctx, `The ${months} months are`, ' (DGS 2026-10-03)'));
-  // Passed before a readmission after five years or more (Academic Code §5.5;
-  // P3-ac-5a-3, DGS 2026-10-05): the DGS rules on it.
-  const forfeited = beforeForfeiture(ctx, m.researchQualifierPassed);
-  if (forfeited) {
-    status = 'needs_dgs_review';
-    doneLate = false;
-    statusLabel = undefined;
-    parts = [`Research qualifier passed ${m.researchQualifierPassed} — ${forfeitFact(ctx)}`, { note: forfeitNote(ctx) }];
-  }
-  return {
-    id: 'phd.qualifier.research',
-    group: QUALIFIER,
-    title: 'Research component: a significant research contribution',
-    status,
-    ...(statusLabel ? { statusLabel } : {}),
-    ...(forfeited ? { forfeitReview: true as const } : {}),
-    ...(doneLate && status === 'needs_dgs_review' ? { completedLate: true as const } : {}),
-    ...joinedDetail(parts),
-    deadline,
-    citation: { section: '§4.4.3', quote },
-  };
+/** ", extended by the DGS by one semester and by one semester of medical
+ * leave" — §4.4's extension and a placed leave, in the words the research
+ * component's line and the Milestones card share (red-team RT-032). */
+export function qualifierExtensionClause(extra: number, leaves = 0): string {
+  const dgs = extra > 0 ? `by the DGS by ${extra === 1 ? 'one semester' : `${extra} semesters`}` : '';
+  const leave = leaves > 0 ? `by ${leaveSemestersPhrase(leaves)}` : '';
+  return dgs || leave ? `, extended ${[dgs, leave].filter(Boolean).join(' and ')}` : '';
 }
 
-/** Academic Code §6.2.4: "the Graduate School requires all Ph.D. students to
- * complete any and all training modules for the Responsible Conduct of Research
- * and Ethics requirements." The DGS Handbook (§3.22.3) lists them among the
- * conditions for admission to candidacy. Not in the CSE handbook — the
- * citation is the Code's (policy review 2026-10-03). */
-function rcrRow(ctx: Ctx): RequirementResult {
+/** §4.4.3: "Within 18 months of the student entering the program, the research
+ * advisor must determine whether the student has passed or failed the research
+ * component of the qualifier." A date line since 2026-12-19 (DGS, row 7 of the
+ * after-OCE review: what is not course-relevant "can remain on the app to show
+ * the deadline, but no active checking/monitoring are needed"): the advisor
+ * decides and files the form, and the page no longer asks for the result — the
+ * qualifier card reads from its course components. The months count on the
+ * qualifier clock (the transfer from the MSCSE, DGS 2026-10-03) and move with
+ * a placed medical leave (red-team RT-032) and the DGS's extension in
+ * semesters (DGS 2026-10-03), as the checked row counted them. No line for a
+ * student who passed the qualifying examination under the earlier
+ * requirements: the current rule's components do not apply to them. */
+function researchComponentLine(ctx: Ctx): RequirementResult | undefined {
+  if (qualifierPassedUnderPriorRules(ctx)) return undefined;
   const quote =
-    'As part of its holistic approach to graduate education, the Graduate School requires all Ph.D. students to complete any and all training modules for the Responsible Conduct of Research and Ethics requirements.';
-  const done = ctx.student.milestones.rcrTrainingCompleted;
-  // A dated admission to candidacy means the Graduate School saw the training
-  // (DGS Handbook §3.22.3): a blank date then is missing from the record, not
-  // work still to do — the eight-year row cannot judge until it is entered
-  // (policy review round 3, P3-ac-6.2-app-4).
-  const admitted = !!ctx.student.milestones.candidacyAdmitted;
-  if (!done && admitted)
-    return {
-      id: 'phd.rcr',
-      group: CANDIDACY,
-      title: 'Responsible Conduct of Research and ethics training complete',
-      shortTitle: 'RCR training',
-      status: 'cannot_evaluate',
-      ...joinedDetail(['Date not entered', { note: 'Admission to candidacy requires the training (DGS Handbook §3.22.3), so your dated admission says it is done — enter the date you completed it under Milestones' }]),
-      citation: { section: 'Academic Code §6.2.4', quote },
-    };
-  return {
-    id: 'phd.rcr',
-    group: CANDIDACY,
-    title: 'Responsible Conduct of Research and ethics training complete',
-    shortTitle: 'RCR training',
-    status: done ? 'met' : 'in_progress',
-    // The date is the fact; the instruction is a note (DGS 2026-10-03).
-    ...joinedDetail(done ? [`Completed ${done}`] : [{
-            // The workshop named (policy review round 3, P3-dh-6-9-1): DGS
-            // Handbook §6.3.1, "a three-hour ethics training requirement …
-            // satisfied by completion of an … ethics workshop offered by the
-            // Graduate School", in "two sessions of 90 minutes each".
-            note: 'Complete the Graduate School’s 3-hour ethics workshop (two 90-minute sessions, best taken in your first year; DGS Handbook §6.3.1), plus any Responsible Conduct of Research training your funding requires, such as CITI modules — CITI modules do not replace the workshop. A condition of admission to candidacy (DGS Handbook §3.22.3); enter the date under Milestones once all are done',
-          }]),
-    citation: { section: 'Academic Code §6.2.4', quote },
+    'Within 18 months of the student entering the program, the research advisor must determine whether the student has passed or failed the research component of the qualifier.';
+  const base = { id: 'phd.qualifier.research', group: DATES_GROUP, title: 'Research component of the qualifier', shortTitle: 'Research component', citation: { section: '§4.4.3', quote } };
+  const advisorDecides: DetailPart = {
+    note: 'Your research advisor decides whether you have passed the research component and submits the Research-Qualifier form to the DGS office; if the result is a fail, the DGS forms a committee of three faculty members that reaches a final judgement (§4.4.3)',
   };
+  const months = ctx.params.number('research_qualifier_deadline_months');
+  if (months === undefined) return dateLine(ctx, { ...base, missing: ['research_qualifier_deadline_months'], notes: [advisorDecides] });
+  const { date, leaves } = researchQualifierDate(ctx, months);
+  const extra = qualifierExtensionSemesters(ctx);
+  const effective = extra > 0 ? endOfNextSemester(date, extra) : date;
+  const fromTransfer = compareTerm(ctx.qualifierEntry, ctx.entry) !== 0;
+  return dateLine(ctx, {
+    ...base,
+    due: {
+      date: effective,
+      approx: true,
+      by: dueByPhrase(effective),
+      basis: `${months} months after ${fromTransfer ? 'your transfer into the Ph.D.' : 'you entered the program'}${qualifierExtensionClause(extra, leaves)}`,
+    },
+    notes: [
+      advisorDecides,
+      ...(fromTransfer
+        ? [{ note: `The ${months} months are counted from your transfer into the Ph.D. in ${termLabel(ctx.qualifierEntry)} (DGS 2026-10-03)` }]
+        : transferTermNotEnteredNote(ctx, `The ${months} months are`, ' (DGS 2026-10-03)')),
+    ],
+  });
 }
 
 /** What moved the eighth semester, and what did not (policy review round 3,
@@ -2079,7 +1838,8 @@ export interface EighthSemesterShift {
  * approved leave is skipped. The exception is the Graduate School's — the
  * Academic Code's preamble: "No exceptions to the following policies and
  * procedures will be valid without the formal written approval of the
- * Graduate School" — and the DGS requests it (readmissionGapCounted). */
+ * Graduate School" — and the DGS requests it (the note in
+ * eighthSemesterNotes says so). */
 export function eighthSemester(ctx: Ctx, sem: number): { effectiveSem: number; term: Term; date: string; shift: EighthSemesterShift } {
   const s = ctx.student;
   const leaveCount = Math.max(0, Math.floor(s.leaveSemesters ?? 0));
@@ -2156,22 +1916,8 @@ function timeAwayBefore(ctx: Ctx, re: Term, sem: number): boolean {
   return compareTerm(firstAway, eighthSemester(ctx, sem).term) <= 0;
 }
 
-/** The readmission whose gap the eighth semester `sem` counts, while the Oral
- * Candidacy Exam or admission to candidacy is still to come — the review
- * request then asks the DGS whether to request the Graduate School's
- * exception (P3-ac-6.2-app-1; DGS 2026-10-06). Ph.D. only; a readmission term
- * not after the entry term says nothing about a gap, and neither does time
- * away that began after the deadline's semester (red-team RT-254). */
-export function readmissionGapCounted(ctx: Ctx, sem: number): Term | undefined {
-  const s = ctx.student;
-  const re = s.readmittedTerm;
-  if (s.program !== 'phd' || re === undefined || compareTerm(re, ctx.entry) <= 0) return undefined;
-  if (s.milestones.candidacyPassed && s.milestones.candidacyAdmitted) return undefined;
-  return timeAwayBefore(ctx, re, sem) ? re : undefined;
-}
-
-/** Whose eighth semester, and what moved it — the notes both candidacy rows
- * carry while they are open. */
+/** Whose eighth semester, and what moved it — the notes the exam's line
+ * carries until its date is entered, and the admission's line always. */
 function eighthSemesterNotes(ctx: Ctx, sem: number, effectiveSem: number, open: boolean, row: 'oce' | 'admission'): DetailPart[] {
   const parts: DetailPart[] = [];
   // Whose eighth semester (DGS 2026-09-26): "when someone has a completed MS
@@ -2200,10 +1946,13 @@ function eighthSemesterNotes(ctx: Ctx, sem: number, effectiveSem: number, open: 
   if (!open) return parts;
   // A readmission's gap is counted (P3-ac-6.2-app-1; DGS 2026-10-06).
   // Only time away at or before this deadline's semester (red-team RT-254).
+  // The line says so and names the exception; the review request's own item
+  // ("Candidacy deadline after my readmission") went with the exam's checking
+  // on 2026-12-19 — the date is shown, and nothing is asked about it.
   const re = ctx.student.readmittedTerm;
   if (re !== undefined && compareTerm(re, ctx.entry) > 0 && timeAwayBefore(ctx, re, sem)) {
     parts.push({
-      note: `Counted in calendar semesters from ${termLabel(ctx.entry)}, the semesters you were away before your readmission in ${termLabel(re)} included (DGS 2026-10-06); the Graduate School can approve an exception when the DGS requests one (Academic Code §1)${readmissionGapCounted(ctx, sem) ? ', and your review request asks' : ''}`,
+      note: `Counted in calendar semesters from ${termLabel(ctx.entry)}, the semesters you were away before your readmission in ${termLabel(re)} included (DGS 2026-10-06); the Graduate School can approve an exception when the DGS requests one (Academic Code §1)`,
     });
   }
   // What moved it, what did not, and what is still to be said (P3-ac-5a-1, DGS 2026-10-05).
@@ -2276,10 +2025,6 @@ export interface OceReadiness {
   missing: string[];
   /** The semester the coursework is expected to be complete, when later than now. */
   earliest?: Term;
-  /** What the advisor condition still needs, when it is not met (DGS
-   * 2026-10-05: "When there is no TTT advisor, it also makes OCE/candidacy
-   * not started"). */
-  advisorMissing?: string;
   /** Where each piece of the OCE's coursework stands, one line each — the
    * conditions that put candidacy in progress (DGS 2026-10-05: "describe what
    * conditions need to be satisfied to make it in-progress"). */
@@ -2460,45 +2205,18 @@ function oceReadiness(ctx: Ctx, rows: RequirementResult[]): OceReadiness {
       item('not_yet', `${name}: ${lead.length > 0 ? lead.join('; ') : 'not complete yet'}`);
     }
   }
-  // A tenured or tenure-track advisor (DGS 2026-10-05: "When there is no TTT
-  // advisor, it also makes OCE/candidacy not started"; §2.3: "A research
-  // advisor must be a Tenure and Tenure Track (TTT) faculty member of the
-  // department"). The advisor or a co-advisor answered "yes" under Milestones;
-  // a name with the question blank cannot be judged, so it waits for the answer.
-  const m = ctx.student.milestones;
-  const anyAdvisor = !!(m.advisorName || m.advisorName2 || m.advisorIdentified);
-  const ttt = advisorTttState(ctx);
-  let advisorMissing: string | undefined;
-  if (!anyAdvisor) {
-    advisorMissing = 'an advisor who is tenured or tenure-track CSE faculty';
-    item('not_yet', 'Tenured or tenure-track advisor: no advisor entered');
-  } else if (ttt === 'no') {
-    advisorMissing = 'a tenured or tenure-track advisor or co-advisor';
-    item('waiting', 'Tenured or tenure-track advisor: no or not sure (see the advisor card)');
-  } else if (ttt === 'unanswered') {
-    advisorMissing = 'your advisor’s faculty status, answered under Milestones';
-    item('not_yet', 'Tenured or tenure-track advisor: not answered (Milestones)');
-  } else item('met', 'Tenured or tenure-track advisor: yes');
+  // The advisor is not among these since 2026-12-19: the advisor card checks
+  // the tenured or tenure-track question itself (DGS: "TTT is important, needs
+  // to be checked by the student"), and this line shows the coursework only.
   const latest = completes.sort(compareTerm).pop();
   const earliest = latest !== undefined && compareTerm(latest, now) > 0 ? latest : undefined;
   return {
-    ready: missing.length === 0 && earliest === undefined && advisorMissing === undefined,
+    ready: missing.length === 0 && earliest === undefined,
     missing,
     items,
     marks,
     ...(earliest ? { earliest } : {}),
-    ...(advisorMissing ? { advisorMissing } : {}),
   };
-}
-
-/** What the Not-started OCE and admission cards show (DGS 2026-10-05: "When
- * Admitted to doctoral candidacy is not started, describe what conditions need
- * to be satisfied to make it in-progress as well as when OCE can be
- * scheduled/started"): where each piece of the OCE's coursework stands, then
- * when the OCE can be scheduled. Facts — the rule behind them is a note. */
-function oceWaitFact(r: OceReadiness): DetailPart[] {
-  const when = oceWhenSentence(r);
-  return [{ lead: 'Becomes In progress once your coursework is complete or completing this semester, with a tenured or tenure-track advisor', items: r.items, marks: r.marks }, ...(when ? [when] : [])];
 }
 
 /** "a", "a and b", "a, b and c". */
@@ -2506,21 +2224,14 @@ function listAnd(xs: readonly string[]): string {
   return xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
 }
 
-/** When the OCE can be scheduled, and what is still needed — the Not-started
- * card's closing line, and the overdue card's note (P3-cse-4b-1). '' when
- * nothing is missing. */
+/** When the OCE can be scheduled, as far as the coursework goes, and what is
+ * still needed — the exam line's closing fact. '' when nothing is missing. */
 function oceWhenSentence(r: OceReadiness): string {
-  const list = listAnd;
-  const needed = [...r.missing, ...(r.advisorMissing ? [r.advisorMissing] : [])];
-  return (
-    r.missing.length > 0
-      ? `The OCE can be scheduled in the semester your coursework is complete or in its last semester — still needed: ${list(needed)}`
-      : r.earliest
-        ? `The OCE can be scheduled in ${termLabel(r.earliest)} at the earliest, the semester your coursework is expected to be complete${r.advisorMissing ? ` — still needed: ${r.advisorMissing}` : ''}`
-        : r.advisorMissing
-          ? `The OCE can be scheduled once you have ${r.advisorMissing === 'your advisor’s faculty status, answered under Milestones' ? 'answered your advisor’s faculty status under Milestones' : r.advisorMissing}`
-          : ''
-  );
+  return r.missing.length > 0
+    ? `The OCE can be scheduled in the semester your coursework is complete or in its last semester — still needed: ${listAnd(r.missing)}`
+    : r.earliest
+      ? `The OCE can be scheduled in ${termLabel(r.earliest)} at the earliest, the semester your coursework is expected to be complete`
+      : '';
 }
 
 /** Provisional regular-course credits, split by who they wait for (policy
@@ -2575,204 +2286,66 @@ function dualPlanClause(ctx: Ctx): string {
     : '';
 }
 
-/** What the coursework lacked at a dated OCE (policy review round 3,
- * P3-cse-4b-1; DGS 2026-10-06). CSE §4.5: "All coursework for the Ph.D. must
- * be completed (or in progress the same semester) before the candidacy exam
- * can be taken" — the 24 regular-course credits and the qualifier's
- * core-knowledge and specialization courses (DGS 2026-10-05), as of the
- * exam's semester (Decision 1: "The exam's semester"), read off the record as
- * it stood then (`ctx.atOce`) by the same rows the undated gate reads, before
- * any deadline. A part waiting for the DGS is named as the decision ("Treat
- * both as not done", 2026-10-06). A qualifier passed under the earlier
- * requirements covers the components. Empty when nothing was missing. */
-function courseworkAtExam(ctx: Ctx): string[] {
-  const at = ctx.atOce;
-  if (at === undefined) return [];
-  const out: string[] = [];
+/** §4.5: "The candidacy exam must be taken before the end of the eighth
+ * semester in the program." A date line since 2026-12-19 (DGS, row 2 of the
+ * after-OCE review: "OCE and Defense/dissertation do not need to be processed
+ * in the app"; what comes after the coursework "can remain on the app to show
+ * the deadline, but no active checking/monitoring are needed"). What stays is
+ * course-relevant: the coursework the exam waits for (§4.5: "All coursework
+ * for the Ph.D. must be completed (or in progress the same semester) before
+ * the candidacy exam can be taken"; DGS 2026-10-05), shown as facts, and the
+ * exam's date once the student enters it — a plain fact that opens the MSCSE
+ * along the way and the semester of graduation. Nothing is read against the
+ * date: no late pass, no coursework-at-the-exam question, no probation. */
+/** "the 24 regular-course credits" with the sheet's number — or, with the
+ * Parameters row missing, "the regular-course credits": a policy sentence on a
+ * date line names no number the sheet does not give (never a default). */
+function regularCreditsPhrase(ctx: Ctx): string {
   const min = ctx.params.number('phd_regular_credits_min');
-  if (min !== undefined) {
-    const done = at.alloc.regular.definite + at.alloc.regular.in_progress;
-    if (done < min) {
-      const pending = pendingRegular(at.alloc, false);
-      out.push(`${formatCredits(done)} of ${min} regular-course credits${pending.credits > 0 ? ` (${pending.waiting.replace(/^([\d.]+) /, '$1 more ')})` : ''}`);
-    }
-  }
-  if (!qualifierPassedUnderPriorRules(ctx)) {
-    for (const r of [...coreRows(at), categoriesRow(at)]) {
-      if (r.status === 'met' || r.status === 'in_progress' || r.status === 'cannot_evaluate' || r.forfeitReview) continue;
-      const core = r.id !== 'phd.qualifier.categories';
-      const area = r.title.replace(/^Core knowledge:\s*/, '');
-      // The specialization's pendingBy also names courses in progress it may
-      // count (red-team RT-070): only the others wait for the DGS.
-      const waiting = core ? (r.pendingNames ?? r.pendingBy ?? []) : (r.pendingBy ?? []).filter((id) => !inProgressIds(at).has(id));
-      if (r.status === 'needs_dgs_review' && r.statusLabel === undefined)
-        out.push(`${core ? `the ${area} core area` : 'the specialization'} waiting for the DGS’s decision${waiting.length > 0 ? ` on ${waiting.join(', ')}` : ''}`);
-      else out.push(core ? `no ${area} core-knowledge course` : 'the specialization courses not complete');
-    }
-  }
-  return out;
+  return min !== undefined ? `${formatCredits(min)} regular-course credits` : 'regular-course credits';
 }
 
-/** §4.5: "The candidacy exam must be taken before the end of the eighth
- * semester in the program."
- *
- * The EXAM only (DGS 2026-10-04, P2-dh-3.21-3.24-16: "OCE and doctoral
- * candidacy are two different things. One can pass OCE first and then enter
- * the doctoral candidacy later. Passing OCE is one of the requirements of
- * doctoral candidacy."). Admission to candidacy — with the GPA, the four
- * full-time semesters, the RCR training and the Graduate School's form — is
- * the next row. */
-function candidacyRow(ctx: Ctx, coursework: OceReadiness): RequirementResult {
+function oceLine(ctx: Ctx, coursework: OceReadiness): RequirementResult {
   const quote = 'The candidacy exam must be taken before the end of the eighth semester in the program.';
+  const base = { id: 'phd.candidacy', group: DATES_GROUP, title: 'Oral Candidacy Exam (OCE)', shortTitle: 'Oral Candidacy Exam', citation: { section: '§4.5', quote } };
+  const passed = ctx.student.milestones.candidacyPassed;
+  const when = oceWhenSentence(coursework);
+  const facts: DetailPart[] = passed
+    ? [`Passed on ${passed}, as you entered it`]
+    : [{ lead: 'Coursework for the exam', items: coursework.items, marks: coursework.marks }, ...(when ? [when] : [])];
+  const notes: DetailPart[] = [
+    {
+      // The sheet's number, or no number at all: a missing Parameters row is
+      // never filled in with the handbook's figure (the fact above then says
+      // "cannot be checked" and names the key).
+      note: `The Oral Candidacy Exam (OCE) can be taken once your coursework is complete or in progress the same semester — the ${regularCreditsPhrase(ctx)} (transferred regular-course credits count) and the qualifying examination’s core-knowledge and specialization courses (§4.5) — and you have a tenured or tenure-track advisor (§2.3). A course waiting for the DGS’s decision counts once the DGS approves it${dualPlanClause(ctx)}`,
+    },
+    { note: 'Before the OCE: send the DGS a written request naming your committee — your advisor and at least three voting members, with CVs for members from outside Notre Dame — and give the committee your written proposal at least two weeks before the exam, which is held on campus (§4.5)' },
+    { note: 'Passing the Oral Candidacy Exam (OCE) is one of the conditions for admission to doctoral candidacy, a separate step with the Graduate School — the next line' },
+    {
+      note: `The Graduate School places a student who has not passed the candidacy exam by the end of the ${ctx.covidCohort ? 'ninth' : 'eighth'} semester on probation and discontinues University funding (Academic Code §6.2.8${ctx.covidCohort ? ', Appendix A.4' : ''})`,
+    },
+  ];
   const sem = ctx.params.number('candidacy_deadline_semester');
-  if (sem === undefined) {
-    return {
-      id: 'phd.candidacy',
-      group: CANDIDACY,
-      title: 'Oral Candidacy Exam (OCE) passed',
-      status: 'cannot_evaluate',
-      detail: missingParamDetail('candidacy_deadline_semester'),
-      citation: { section: '§4.5', quote },
-    };
-  }
-  const m = ctx.student.milestones;
-  // An admission dated with no exam date: the record says the exam was
-  // passed (admission requires it) but not when — a missing input, never an
-  // overdue exam (review of the split, 2026-10-04). So is a dated defense or
-  // submission (policy review round 3, P3-cse-4b-3; DGS 2026-10-06: "Apply
-  // the suggested handling"): §4.6, "After satisfying the above requirements,
-  // and upon approval of the dissertation director, the Ph.D. student can
-  // start writing the dissertation" — the OCE comes first, so its date is
-  // missing, not late: no Overdue, no probation, no "Take the OCE".
-  if ((m.candidacyAdmitted || m.defensePassed || m.dissertationSubmitted) && !m.candidacyPassed) {
-    return {
-      id: 'phd.candidacy',
-      group: CANDIDACY,
-      title: 'Oral Candidacy Exam (OCE) passed',
-      status: 'cannot_evaluate',
-      ...joinedDetail(
-        m.candidacyAdmitted
-          ? [`Admitted to doctoral candidacy ${m.candidacyAdmitted}`, { note: 'Enter the date you passed the Oral Candidacy Exam (OCE) under Milestones — admission to candidacy requires it (Academic Code §6.2.9)' }]
-          : [
-              m.defensePassed ? `Dissertation defense passed ${m.defensePassed}` : `Final dissertation submitted ${m.dissertationSubmitted}`,
-              { note: 'Enter the date you passed the Oral Candidacy Exam (OCE) under Milestones — the dissertation comes after it (§4.6)' },
-            ],
-      ),
-      citation: { section: '§4.5', quote },
-    };
-  }
+  if (sem === undefined) return { ...dateLine(ctx, { ...base, missing: ['candidacy_deadline_semester'], facts, notes }), ...(coursework.ready ? { courseworkReady: true as const } : {}) };
   const { effectiveSem, term, date } = eighthSemester(ctx, sem);
-  const passed = m.candidacyPassed || undefined;
-  const r = deadlineStatus({
-    doneOn: passed,
-    deadline: { date, approx: true },
-    today: ctx.today,
-    deadlineLabel: `the end of ${termLabel(term)} — semester ${effectiveSem}`,
-    // §4.5 gives the DGS no extension to grant (that is §4.4's); a late pass
-    // is still a pass, and the Graduate School's consequence is probation and
-    // discontinued funding (Academic Code §6.2.8; policy review 2026-10-03).
-    // "you" as the subject, so the emails' "I" reads right (2026-10-04).
-    lateWording: 'you may have been placed on probation and lost University funding (Academic Code §6.2.8); confirm your standing with the DGS',
-  });
-  // Not started until the coursework is complete or finishing this semester
-  // (§4.5; DGS 2026-10-05) — an Overdue eighth semester still reads Overdue.
-  if (passed === undefined && !coursework.ready && r.status !== 'unmet') {
-    return {
-      id: 'phd.candidacy',
-      group: CANDIDACY,
-      title: 'Oral Candidacy Exam (OCE) passed',
-      status: 'unmet',
-      ...joinedDetail([
-        'Not started',
-        ...oceWaitFact(coursework),
-        { note: `The Oral Candidacy Exam (OCE) can be taken once your coursework is complete or in progress the same semester — the ${formatCredits(ctx.params.number('phd_regular_credits_min') ?? 24)} regular-course credits (transferred regular-course credits count) and the qualifying examination’s core-knowledge and specialization courses (§4.5) — and you have a tenured or tenure-track advisor (§2.3). A course waiting for the DGS’s decision counts once the DGS approves it${dualPlanClause(ctx)}` },
-        ...eighthSemesterNotes(ctx, sem, effectiveSem, true, 'oce'),
-      ]),
-      deadline: r.deadline,
-      citation: { section: '§4.5', quote },
-    };
-  }
-  // The pass is the fact; every other sentence is a note (DGS 2026-10-03).
-  const parts: DetailPart[] = [];
-  if (r.status === 'met') parts.push(`Oral Candidacy Exam (OCE) passed ${passed}`);
-  else if (r.status === 'needs_dgs_review') parts.push(`Passed ${passed}`, ...(r.lateNote ? [{ note: r.lateNote.charAt(0).toUpperCase() + r.lateNote.slice(1) }] : []));
-  else if (r.status === 'unmet')
-    // The deadline chip carries the when; policy (coursework-before-exam,
-    // committee make-up) lives behind the § chip (2026-09-03). What a missed
-    // eighth semester means at the Graduate School: probation and the end of
-    // University funding, not forfeiture (Academic Code §6.2.8/§5.7.3) — for
-    // the EXAM here; the admission row says the same of admission.
-    // The Spring 2020 cohort's semester word and Appendix A.4, as the
-    // admission row says (policy review round 3, P3-ac-6.2-app-3 (a); DGS
-    // 2026-10-04 option C: "ninth for both"). §6.2.8 stays cited: it carries
-    // the funding sentence, which Appendix A does not amend.
-    parts.push({
-      note: `Overdue — the Graduate School places a student who has not passed the candidacy exam by the end of the ${ctx.covidCohort ? 'ninth' : 'eighth'} semester on probation and discontinues University funding (Academic Code §6.2.8${ctx.covidCohort ? ', Appendix A.4' : ''}); talk to the DGS`,
-    });
-  parts.push(...eighthSemesterNotes(ctx, sem, effectiveSem, r.status !== 'met', 'oce'));
-  // The exam's one condition (red-team F8, DGS 2026-09-12). §4.5: "All
-  // coursework for the Ph.D. must be completed (or in progress the same
-  // semester) before the candidacy exam can be taken." A date entered while it
-  // is unmet is not a met row: it goes to the DGS. §2.2's 3.0 GPA gates
-  // ADMISSION to candidacy, not sitting the exam (P1-gpa-8, DGS 2026-10-03),
-  // so it is the admission row's since the split (DGS 2026-10-04).
-  const regularMin = ctx.params.number('phd_regular_credits_min');
-  let status = r.status;
-  // Dated: the coursework as it stood at the exam — the credits AND the
-  // qualifier's components, as of the exam's semester (policy review round 3,
-  // P3-cse-4b-1; DGS 2026-10-06). Today's credits used to be counted alone, so
-  // a course registered after a short exam hid it, a later W flagged a
-  // legitimate one, and a missing core course was never asked about. A
-  // shortfall goes to the DGS, never Not met: the Graduate School has
-  // recorded the pass.
-  let courseworkReview: string | undefined;
-  if (passed !== undefined) {
-    const short = courseworkAtExam(ctx);
-    if (short.length > 0 && ctx.student.attestations.oceConfirmedByDgs === true) {
-      // The DGS's confirmation, ticked under Approvals (P4-phd-5 (a)).
-      parts.push({ note: `At the exam (${termLabel(termOfDate(passed))}) you showed ${listAnd(short)} — the DGS confirmed the exam could be taken, as you ticked under Approvals (§4.5)` });
-    } else if (short.length > 0) {
-      status = status === 'met' ? 'needs_dgs_review' : status;
-      courseworkReview = listAnd(short);
-      parts.push({ note: `At the exam (${termLabel(termOfDate(passed))}) you show ${courseworkReview} — §4.5 requires the coursework complete, or in progress that semester, before the exam; confirm with the DGS that it could be taken — once the DGS has, tick “The DGS confirmed my Oral Candidacy Exam” under Approvals` });
-    }
-  } else if (!coursework.ready) {
-    // Not taken, and not ready — only the overdue card reaches here (the
-    // others are Not started above): the whole list the Not-started card
-    // gives, not the credits alone (P3-cse-4b-1).
-    const when = oceWhenSentence(coursework);
-    if (when) parts.push({ note: `${when} (§4.5)` });
-  }
-  // Passing is not admission (DGS 2026-10-04): say so while the next row is open.
-  if (passed !== undefined && !m.candidacyAdmitted)
-    parts.push({ note: 'Passing the Oral Candidacy Exam (OCE) is one of the conditions for admission to doctoral candidacy, a separate step with the Graduate School — the next row' });
-  // Passed before a readmission after five years or more (Academic Code §5.5;
-  // P3-ac-5a-3, DGS 2026-10-05): the DGS rules on it, whatever else is true.
-  const forfeited = beforeForfeiture(ctx, passed);
-  if (forfeited) {
-    status = 'needs_dgs_review';
-    const first = parts.findIndex((p) => typeof p === 'string');
-    const fact = `Oral Candidacy Exam (OCE) passed ${passed} — ${forfeitFact(ctx)}`;
-    if (first >= 0) parts[first] = fact;
-    else parts.unshift(fact);
-    parts.splice(first >= 0 ? first + 1 : 1, 0, { note: forfeitNote(ctx) });
-  }
   return {
-    id: 'phd.candidacy',
-    group: CANDIDACY,
-    title: 'Oral Candidacy Exam (OCE) passed',
-    status,
-    ...(forfeited ? { forfeitReview: true as const } : {}),
-    // Late is the only question: done, for the eight-year row (2026-10-04).
-    ...(status === 'needs_dgs_review' && r.status === 'needs_dgs_review' && courseworkReview === undefined && !forfeited ? { completedLate: true as const } : {}),
-    ...(courseworkReview !== undefined ? { courseworkReview } : {}),
-    // Passed after the eighth semester, whatever else the DGS is asked (policy
-    // review round 3, P3-text-ui-3): the advisor email asks about each.
-    ...(passed !== undefined && r.status === 'needs_dgs_review' ? { passedLate: true as const } : {}),
-    ...(parts.length > 0 ? joinedDetail(parts) : { detail: '' }),
-    deadline: r.deadline,
-    citation: { section: '§4.5', quote },
+    ...dateLine(ctx, {
+      ...base,
+      due: { date, approx: true, by: `by the end of ${termLabel(term)}`, basis: semesterBasis(sem, effectiveSem) },
+      facts,
+      notes: [...notes, ...eighthSemesterNotes(ctx, sem, effectiveSem, !passed, 'oce')],
+    }),
+    // The Milestones card offers the exam's date box once the coursework is
+    // ready (DGS 2026-10-04: "Show the entries only when they are in progress").
+    ...(coursework.ready ? { courseworkReady: true as const } : {}),
   };
+}
+
+/** "your semester 8", or "your semester 9 (the eighth, extended)" when a
+ * leave, an accommodation or the Spring 2020 cohort moved it. */
+function semesterBasis(sem: number, effectiveSem: number): string {
+  return `your semester ${effectiveSem}${effectiveSem !== sem ? ` (the ${ordinalWord(sem)}, extended)` : ''}`;
 }
 
 /** The Graduate School's own numbers for admission to doctoral candidacy (DGS
@@ -2780,7 +2353,6 @@ function candidacyRow(ctx: Ctx, coursework: OceReadiness): RequirementResult {
  * (SEMESTER_GRADUATE_CREDITS_MAX, NON_DEGREE_CREDITS_MAX): the rules sheet
  * carries the department's policy, and these are not the department's. */
 export const ADMISSION_DEADLINE_SEMESTER = 8;
-const ADMISSION_FULL_TIME_SEMESTERS = 4;
 
 /** Every condition for admission to doctoral candidacy, as Relevant Policies
  * (DGS 2026-10-05: "Doctoral candidacy has more conditions than this. Double
@@ -2791,19 +2363,30 @@ const ADMISSION_FULL_TIME_SEMESTERS = 4;
  * §4.5, §5.3); every quote verified against the texts. Page-only: the emails
  * carry the facts, not the rulebook. */
 function admissionPolicyNotes(ctx: Ctx, args: { semesterWord: string; probationCite: string; form: string }): DetailPart[] {
-  const regularMin = ctx.params.number('phd_regular_credits_min');
   const gpaMin = ctx.params.number('gpa_min');
   const floor = ctx.params.number('fulltime_credits_min');
   const policy = (note: string): DetailPart => ({ note, pageOnly: true });
   return [
     policy('Admission to doctoral candidacy follows the Oral Candidacy Exam (OCE) and requires every condition below; the Graduate School admits you on the program’s application (Academic Code §6.2.9; DGS Handbook §3.22.3)'),
     policy('Enrolled in the Ph.D. program and registered — the application records “Enrolled and registered” (Academic Code §3.1, §6.2.9; DGS Handbook §3.22.3, §10.3.1)'),
-    policy(`Four consecutive semesters at full-time status in the program — at least ${floor ?? 9} credit hours each fall and spring, counted from your entry term; summers do not count (§2.1.2, §4.3; Academic Code §3.3, §6.2.2; DGS Handbook §3.22.3)`),
-    policy(`The department’s coursework: the ${regularMin ?? 24} regular-course credits (§4.2) — transferred regular-course credits count, and approved CSE 4xxxx credits count within §4.2’s allowance (Academic Code §6.2.9; DGS Handbook §3.22.3)`),
-    policy(`A cumulative GPA of ${gpaMinText(gpaMin ?? 3)} or better (§2.2; Academic Code §6.2.9; DGS Handbook §3.22.3)`),
+    // The department's numbers are the sheet's, or not said: a missing
+    // Parameters row is never filled in with the handbook's figure (these
+    // sentences stood under a card that read "Cannot evaluate" until
+    // 2026-12-19; a date line has no status to say so).
+    policy(`Four consecutive semesters at full-time status in the program${floor !== undefined ? ` — at least ${floor} credit hours each fall and spring` : ''}, counted from your entry term; summers do not count (§2.1.2, §4.3; Academic Code §3.3, §6.2.2; DGS Handbook §3.22.3)`),
+    policy(`The department’s coursework: the ${regularCreditsPhrase(ctx)} (§4.2) — transferred regular-course credits count, and approved CSE 4xxxx credits count within §4.2’s allowance (Academic Code §6.2.9; DGS Handbook §3.22.3)`),
+    policy(`A cumulative GPA of ${gpaMin !== undefined ? gpaMinText(gpaMin) : 'the program’s minimum'} or better (§2.2; Academic Code §6.2.9; DGS Handbook §3.22.3)`),
     policy('All training modules for the Responsible Conduct of Research and ethics: the Graduate School’s 3-hour ethics workshop for every Ph.D. student, and any training your role or your research funding requires (Academic Code §6.2.4; DGS Handbook §3.22.3, §6.3.1)'),
-    policy(`The doctoral candidacy examination passed, its written and oral parts: in CSE the written part is the dissertation proposal, so passing the Oral Candidacy Exam (OCE) normally also approves the proposal. The OCE can be taken once your coursework is complete or in progress the same semester — the regular-course credits and the qualifying examination’s core-knowledge and specialization courses — and you have a tenured or tenure-track advisor (§2.3, §4.5; Academic Code §6.2.8, §6.2.9). A course waiting for the DGS’s decision counts once the DGS approves it${dualPlanClause(ctx)}`),
-    policy('Before the OCE: send the DGS a written request naming your committee — your advisor and at least three voting members, with CVs for members from outside Notre Dame — and give the committee your written proposal at least two weeks before the exam, which is held on campus (§4.5)'),
+    // What the training's own card said until 2026-12-19 (it had a row and a
+    // date box; the DGS's row 1: no card, named as a condition here). DGS
+    // Handbook §6.3.1: "a three-hour ethics training requirement … satisfied
+    // by completion of an … ethics workshop offered by the Graduate School",
+    // in "two sessions of 90 minutes each" (policy review round 3, P3-dh-6-9-1).
+    policy('The ethics workshop is two 90-minute sessions, best taken in your first year; training your research funding requires, such as CITI modules, does not replace the workshop (DGS Handbook §6.3.1)'),
+    // The exam's own prerequisites — its coursework, the committee and the
+    // written proposal — are on the Oral Candidacy Exam's line, just above
+    // this one (2026-12-19); they stood here too while this was a card.
+    policy('The doctoral candidacy examination passed, its written and oral parts: in CSE the written part is the dissertation proposal, so passing the Oral Candidacy Exam (OCE) normally also approves the proposal (§4.5; Academic Code §6.2.8, §6.2.9)'),
     // P3-cross-doc-2 (DGS 2026-10-07, department policy): the DGS's exception
     // is for a tenured or tenure-track advisor from another department only.
     policy('At least one dissertation advisor who is tenured or tenure-track Notre Dame faculty, or a co-advisor who is; the application confirms it. CSE asks for tenured or tenure-track CSE faculty: the DGS may approve one who is tenured or tenure-track in another Notre Dame department, and an advisor who is not tenured or tenure-track cannot advise alone — a tenured or tenure-track co-advisor is required (§2.3; department policy; Academic Code §6.2.7; DGS Handbook §10.3.1)'),
@@ -2813,443 +2396,55 @@ function admissionPolicyNotes(ctx: Ctx, args: { semesterWord: string; probationC
   ];
 }
 
-/** Admission to doctoral candidacy — a step of its own after the OCE (DGS
- * 2026-10-04, P2-dh-3.21-3.24-16: "OCE and doctoral candidacy are two
+/** Admission to doctoral candidacy — the Graduate School's step after the OCE
+ * (DGS 2026-10-04, P2-dh-3.21-3.24-16: "OCE and doctoral candidacy are two
  * different things. One can pass OCE first and then enter the doctoral
  * candidacy later. Passing OCE is one of the requirements of doctoral
- * candidacy."). The CSE handbook names it only in §2.2 ("admission to degree
- * candidacy … require[s] … at least a 3.0 (B) cumulative GPA"); the conditions
- * are the Graduate School's.
+ * candidacy."). A date line since 2026-12-19 (DGS, rows 1 and 3 of the
+ * after-OCE review): the semester it is due, with every condition — the RCR
+ * and ethics training among them, which had a row and a date box of its own
+ * until then — as Relevant Policies. Nothing is checked or asked.
  *
  * Academic Code §6.2.9: "To qualify for admission to doctoral candidacy, a
  * student must: be in a doctoral program, complete the program coursework and
  * language requirements with a cumulative G.P.A. of 3.0 or better, pass the
  * written and oral parts of the doctoral candidacy examination, and have the
  * dissertation proposal approved (if this is not part of the candidacy exam)."
- * The DGS Handbook's list (§3.22.3) adds "Have been enrolled in the program
- * for at least four consecutive semesters at full-time status" and "Completed
- * all training modules for the Responsible Conduct of Research and Ethics
- * requirements", and: "Students must be admitted to degree candidacy by the
+ * DGS Handbook §3.22.3: "Students must be admitted to degree candidacy by the
  * end of their eighth semester or risk the loss of Graduate School funding."
  * Academic Code §5.7.3 adds probation for "a failure to … be admitted to
  * doctoral degree candidacy by the end of the eighth semester". For students
- * enrolled in Spring 2020, Appendix A.4 gives "a failure to pass candidacy
- * exams by the end of the ninth semester" and does not mention admission; the
- * DGS reads that silence as an oversight (2026-10-04: "ninth for both, and
- * also mention probation"), so their row counts the ninth semester and names
- * the probation too.
- *
- * CSE has no language requirement (§5.3), and its written candidacy exam IS
- * the dissertation proposal (§4.5), so the OCE covers the proposal. The
- * coursework is the OCE row's own measure — the regular-course credits
- * (2026-09-12) — here COMPLETED, not in progress ("complete the program
- * coursework"). A dated admission is the Graduate School's decision: the row
- * reads Met, except that §2.2's GPA keeps its gate (2026-09-12 seventh,
- * P1-gpa-8: a date entered while the GPA is short goes to the DGS) and a date
- * before the OCE's goes to the DGS. A record whose dissertation milestones
- * are dated but whose admission is not is missing a date — no "apply now",
- * no probation (review of the split, 2026-10-04). */
-function candidacyAdmissionRow(ctx: Ctx, merged: { oce: RequirementResult; rcr: RequirementResult; coursework: OceReadiness }): RequirementResult {
+ * enrolled in Spring 2020, Appendix A.4 gives the ninth semester for the exam
+ * and does not mention admission; the DGS reads that silence as an oversight
+ * (2026-10-04: "ninth for both, and also mention probation"). */
+function admissionLine(ctx: Ctx): RequirementResult {
   const quote =
     'To qualify for admission to doctoral candidacy, a student must: be in a doctoral program, complete the program coursework and language requirements with a cumulative G.P.A. of 3.0 or better, pass the written and oral parts of the doctoral candidacy examination, and have the dissertation proposal approved (if this is not part of the candidacy exam).';
-  const citation = { section: 'Academic Code §6.2.9', quote };
-  const base = { id: 'phd.candidacyAdmission', group: CANDIDACY, title: 'Admitted to doctoral candidacy', shortTitle: 'Admission to candidacy' };
-  const m = ctx.student.milestones;
   const sem = ADMISSION_DEADLINE_SEMESTER;
   const { effectiveSem, term, date } = eighthSemester(ctx, sem);
-  const admitted = m.candidacyAdmitted || undefined;
-  if (!admitted && (m.defensePassed || m.dissertationSubmitted)) {
-    // The OCE's date may be missing too (P3-cse-4b-3): this card is the OCE's
-    // as well, so it asks for both.
-    const noOce = !m.candidacyPassed;
-    return {
-      ...base,
-      status: 'cannot_evaluate',
-      ...joinedDetail([
-        ...(noOce ? ['Oral Candidacy Exam (OCE) date not entered'] : []),
-        'Admission date not entered',
-        { note: `Your dissertation milestones are dated, so enter ${noOce ? 'the dates you passed the Oral Candidacy Exam (OCE) and were' : 'the date you were'} admitted to doctoral candidacy under Milestones` },
-      ]),
-      citation,
-    };
-  }
   // The Spring 2020 cohort: the ninth semester and Appendix A.4, read as
   // covering admission too (DGS 2026-10-04, option C).
   const semesterWord = ctx.covidCohort ? 'ninth' : 'eighth';
   const probationCite = ctx.covidCohort ? 'Academic Code §5.7.3, Appendix A.4' : 'Academic Code §5.7.3';
-  const r = deadlineStatus({
-    doneOn: admitted,
-    deadline: { date, approx: true },
-    today: ctx.today,
-    deadlineLabel: `the end of ${termLabel(term)} — semester ${effectiveSem}`,
-    lateWording: `you may have been placed on probation (${probationCite}), and admission after the ${semesterWord} semester risks the loss of Graduate School funding (DGS Handbook §3.22.3); confirm your standing with the DGS`,
-  });
+  // This year's dates, when the DGS keeps them in the sheet's optional,
+  // display-only `candidacy_form_deadlines` row (policy review 2026-10-03).
   const dates = ctx.rules.parameters.raw.get('candidacy_form_deadlines')?.value.trim();
   const form = `the Grad Admin submits the Graduate School’s Application for Admission to Doctoral Candidacy by the Graduate School calendar’s deadline for the semester${dates ? ` (${dates})` : ''} (Academic Code §6.2.9; DGS Handbook §3.22.3)`;
-  const policies = admissionPolicyNotes(ctx, { semesterWord, probationCite, form });
-  // Not started while the OCE is (DGS 2026-10-04): admission follows the OCE,
-  // which waits for the coursework (DGS 2026-10-05). An Overdue eighth
-  // semester still reads so. Every condition is listed under Relevant
-  // Policies (DGS 2026-10-05).
-  if (!admitted && !m.candidacyPassed && !merged.coursework.ready && r.status !== 'unmet' && merged.oce.status !== 'cannot_evaluate') {
-    return {
-      ...base,
-      status: 'unmet',
-      ...joinedDetail([
-        'Not started',
-        ...oceWaitFact(merged.coursework),
-        ...policies,
-        ...eighthSemesterNotes(ctx, sem, effectiveSem, true, 'admission'),
-      ]),
-      deadline: r.deadline,
-      citation,
-    };
-  }
-  const parts: DetailPart[] = [];
-  let status = r.status;
-  let completedLate = false;
-  let waitsForOce = false;
-  const gpaMin = ctx.params.number('gpa_min');
-  // Through usableGpa: a figure off the 0.00–4.00 scale is quoted nowhere
-  // (R1, 2026-09-18) — the §2.2 row has already said it cannot be checked.
-  const gpa = usableGpa(ctx.student.gpa);
-  if (admitted) {
-    parts.push(`Admitted to doctoral candidacy ${admitted}`);
-    if (r.lateNote) parts.push({ note: r.lateNote.charAt(0).toUpperCase() + r.lateNote.slice(1) });
-    completedLate = r.status === 'needs_dgs_review';
-    if (m.candidacyPassed && m.candidacyPassed > admitted) {
-      status = 'needs_dgs_review';
-      completedLate = false;
-      parts.push({ note: `The admission date is before the Oral Candidacy Exam (OCE) date (${m.candidacyPassed}) — passing the OCE comes first (Academic Code §6.2.9); check both dates, and confirm with the DGS if both are right` });
-    }
-    // §2.2's gate on a dated candidacy (2026-09-12 seventh; P1-gpa-8's wording).
-    if (gpaMin !== undefined && gpa !== undefined && gpa < gpaMin) {
-      status = 'needs_dgs_review';
-      completedLate = false;
-      parts.push({ note: `You show a ${gpaText(gpa)} GPA — §2.2 requires a ${gpaMinText(gpaMin)} for admission to candidacy; confirm your admission with the DGS` });
-    }
-    // An OCE dated while the coursework was short waits for the DGS (CSE §4.5:
-    // the coursework complete, or in progress that semester, before the exam;
-    // P3-cse-4b-1) until the student ticks that the DGS confirmed it — and the
-    // tick releases "the exam …, the admission card and the award" (DGS
-    // 2026-10-11, P4-phd-5), so admission on it waits too. Said as a fact,
-    // beside the admission, where the student reads it: under a dated
-    // admission the card read Met with the question in its closed fold, and
-    // only the eight-year row stayed open, naming nothing (red-team RT-005,
-    // 2026-12-10). Waiting, not late: the eight-year row does not count it done.
-    if (merged.oce.courseworkReview !== undefined && m.candidacyPassed) {
-      // Nothing of its own to ask (on time, after the OCE, the GPA met): the
-      // email's OCE item is the one question.
-      waitsForOce = status !== 'needs_dgs_review';
-      status = 'needs_dgs_review';
-      completedLate = false;
-      parts.splice(1, 0, `Oral Candidacy Exam (OCE): passed ${m.candidacyPassed} — but the DGS has to confirm your coursework at the exam`);
-    }
-  } else {
-    // The conditions, each with where the record stands (the facts), in the
-    // order a student meets them.
-    // Each condition carries its mark for the page (DGS 2026-10-06: "it's
-    // hard to see what are met and what are not met"): met, in progress,
-    // waiting for the DGS, or not yet.
-    const conditions: { text: string; mark: ConditionMark }[] = [];
-    // The OCE's own deadline (§4.5, the sheet's semester) beside it when it is
-    // not the admission's — the card is the OCE's too since 2026-10-04.
-    const oceDue = !m.candidacyPassed && merged.oce.deadline && merged.oce.deadline.date !== date ? ` — ${merged.oce.deadline.label.charAt(0).toLowerCase()}${merged.oce.deadline.label.slice(1)}` : '';
-    // A dated OCE whose coursework the DGS must confirm (P3-cse-4b-1) waits,
-    // so "Every condition is met: apply now" is held until the DGS settles it
-    // (DGS 2026-10-06: "Decision 2: (a)").
-    conditions.push({
-      text: `Oral Candidacy Exam (OCE): ${m.candidacyPassed ? `passed ${m.candidacyPassed}${merged.oce.forfeitReview ? ` — ${forfeitFact(ctx)}` : merged.oce.courseworkReview ? ' — but the DGS has to confirm your coursework at the exam' : ''}` : `not yet${oceDue}`}`,
-      mark: m.candidacyPassed ? (merged.oce.forfeitReview || merged.oce.courseworkReview ? 'waiting' : 'met') : 'not_yet',
-    });
-    const floor = ctx.params.number('fulltime_credits_min');
-    if (floor === undefined) conditions.push({ text: `${ADMISSION_FULL_TIME_SEMESTERS} consecutive full-time semesters: cannot be checked — the rules sheet is missing 'fulltime_credits_min'`, mark: 'not_yet' });
-    else {
-      const records = fullTimeTermRecords(ctx);
-      const run = maxConsecutiveFullTime(records);
-      const runTerms = longestFullTimeRun(records);
-      const span = runTerms.length > 0 ? ` (${termLabel(runTerms[0]!)}${runTerms.length > 1 ? `–${termLabel(runTerms[runTerms.length - 1]!)}` : ''})` : '';
-      conditions.push({
-        text: `${ADMISSION_FULL_TIME_SEMESTERS} consecutive full-time semesters: ${run >= ADMISSION_FULL_TIME_SEMESTERS ? `done${span}` : `${run} so far${span}`}`,
-        mark: run >= ADMISSION_FULL_TIME_SEMESTERS ? 'met' : 'not_yet',
-      });
-    }
-    const regularMin = ctx.params.number('phd_regular_credits_min');
-    if (regularMin === undefined) conditions.push({ text: `Coursework: cannot be checked — the rules sheet is missing 'phd_regular_credits_min'`, mark: 'not_yet' });
-    else {
-      const definite = ctx.alloc.regular.definite;
-      const ip = ctx.alloc.regular.in_progress;
-      const waitingRegular = pendingRegular(ctx.alloc, false);
-      const pending = waitingRegular.credits;
-      conditions.push({
-        // Transferred regular-course credits are in this count (DGS 2026-10-05:
-        // "somehow state that … can be satisfied with the transferred
-        // regular-course credits").
-        text: `Coursework: ${formatCredits(definite)} of ${regularMin} regular-course credits complete${ip > 0 && definite < regularMin ? `, ${formatCredits(ip)} in progress` : ''}${pending > 0 && definite < regularMin ? `, ${waitingRegular.waiting}` : ''} (transferred regular-course credits count)`,
-        mark: definite >= regularMin ? 'met' : exactCredits(definite + ip) >= regularMin ? 'in_progress' : exactCredits(definite + ip + pending) >= regularMin ? 'waiting' : 'not_yet',
-      });
-    }
-    if (gpaMin === undefined) conditions.push({ text: `Cumulative GPA: cannot be checked — the rules sheet is missing 'gpa_min'`, mark: 'not_yet' });
-    else
-      conditions.push({
-        text: `Cumulative GPA of ${gpaMinText(gpaMin)} or better: ${gpa === undefined ? (ctx.student.gpa === undefined ? 'not entered' : 'cannot be checked — see the GPA row') : gpa >= gpaMin ? gpaText(gpa) : `${gpaText(gpa)} — below it`}`,
-        mark: gpa !== undefined && gpa >= gpaMin ? 'met' : 'not_yet',
-      });
-    conditions.push({ text: `Responsible Conduct of Research and ethics training: ${m.rcrTrainingCompleted ? `done ${m.rcrTrainingCompleted}` : 'not yet'}`, mark: m.rcrTrainingCompleted ? 'met' : 'not_yet' });
-    // The application's own fields (DGS Handbook §10.3.1; DGS 2026-10-05: "Check
-    // all the policies and include them in this card"): the adviser criteria
-    // (the advisor card asks it, CSE §2.3) and "Enrolled and registered".
-    const ttt = advisorTttState(ctx);
-    const anyAdvisor = !!(m.advisorName || m.advisorName2 || m.advisorIdentified);
-    conditions.push({
-      text: `Tenured or tenure-track dissertation advisor: ${!anyAdvisor ? 'no advisor entered' : ttt === 'yes' ? 'yes' : ttt === 'no' ? 'no or not sure — a tenured or tenure-track co-advisor is needed, or the DGS’s approval for one tenured or tenure-track in another department (see the advisor card)' : 'not answered (Milestones)'}`,
-      mark: anyAdvisor && ttt === 'yes' ? 'met' : anyAdvisor && ttt === 'no' ? 'waiting' : 'not_yet',
-    });
-    parts.push(...conditions.map((c): DetailPart => ({ check: c.text, mark: c.mark })));
-    // Registered this semester — the application's "Enrolled and registered"
-    // (DGS Handbook §10.3.1). Said, not counted as a condition: a missing row
-    // is not proof (research registrations are often not typed in), and a
-    // continuing student need not register in summer (DGS Handbook §3.3), so
-    // no line then.
-    // A retake counts as entered whichever attempt counts; only a same-term
-    // duplicate is dropped (P3-chg-other-2, DGS 2026-10-06; residency.ts).
-    const now = termOfDate(ctx.today);
-    if (now.season !== 'summer') {
-      const key = termIndex(now);
-      const credits = ctx.classified.filter((c) => c.entry.origin === 'nd' && !sameTermDuplicate(c, ctx.classified) && !c.audited && termIndex(c.entry.term) === key).reduce((n, c) => n + c.entry.credits, 0);
-      const ticked = (ctx.student.fullTimeTermOverrides ?? []).some((t) => termIndex(t) === key);
-      parts.push(`Registered this semester (${termLabel(now)}): ${credits > 0 ? `${formatCredits(credits)} credits entered` : ticked ? 'full-time, as you ticked' : 'no Notre Dame course entered'}`);
-    }
-    // "a student" rather than "you" as an object, so the emails' first person
-    // reads right; the page-only instruction is its own note, which the emails
-    // drop (2026-10-04).
-    if (conditions.every((c) => c.mark === 'met')) parts.push({ note: `Every condition is met: apply now — ${form}` }, { note: 'Enter the date under Milestones once you are admitted' });
-    else parts.push({ note: `The Graduate School admits a student to doctoral candidacy once every condition above is met — the Oral Candidacy Exam (OCE) is one of them; then ${form}` });
-    parts.push(...policies);
-    // §5.7.3: the Graduate School "may" place a student on probation.
-    if (r.status === 'unmet')
-      parts.push({
-        note: `Overdue — the Graduate School may place a student not admitted to doctoral candidacy by the end of the ${semesterWord} semester on probation (${probationCite}), and the student risks the loss of Graduate School funding (DGS Handbook §3.22.3); talk to the DGS`,
-      });
-  }
-  parts.push(...eighthSemesterNotes(ctx, sem, effectiveSem, r.status !== 'met', 'admission'));
-  // The merged card (DGS 2026-10-04): the OCE's and the RCR training's own
-  // facts and notes, where they add something. Their status shows here only
-  // when the OCE needs attention the admission row would not show: overdue
-  // against its own (sheet) deadline, or a missing date or parameter.
-  const isNote = (p: DetailPart): p is { note: string } => typeof p === 'object' && 'note' in p;
-  const oceParts = merged.oce.detailParts ?? (merged.oce.detail ? [merged.oce.detail] : []);
-  // (The eighth semester's own notes — what moved it, what did not, what is still to be entered, P3-ac-5a-1, and
-  // that a readmission's gap is counted, P3-ac-6.2-app-1 — are the admission row's too.)
-  const oceNotes = oceParts.filter(isNote).filter((p) => !/^(Passing the Oral Candidacy Exam \(OCE\) is one of the conditions|Semesters are counted from|Semester \d+ is counted as|Not moved by |Enter (which semester|the semester of the birth)|Counted in calendar semesters from)/.test(p.note));
-  const rcrNotes = (merged.rcr.detailParts ?? []).filter(isNote);
-  let deadline = r.deadline;
-  if (merged.oce.status === 'cannot_evaluate') {
-    // With a dated admission the OCE row's fact is the admission itself; the
-    // card names what is missing instead (it read "Oral Candidacy Exam (OCE):
-    // Admitted to doctoral candidacy …" — P3-ac-6.2-app-4).
-    // The OCE row's own fact without its name ("Oral Candidacy Exam (OCE):
-    // Oral Candidacy Exam (OCE) passed …" read twice), and the sheet's missing
-    // number it cannot be evaluated for, so the card and the emails name it —
-    // and the advisor summary does not take it for a date the student must
-    // enter (found by the full suite on RT-005, 2026-12-11).
-    const oceFacts = oceParts.filter((p): p is string => typeof p === 'string');
-    parts.push(
-      admitted && !m.candidacyPassed
-        ? 'Oral Candidacy Exam (OCE): date not entered'
-        : `Oral Candidacy Exam (OCE): ${(oceFacts[0] ?? merged.oce.detail).replace(/\.$/, '').replace(/^Oral Candidacy Exam \(OCE\) /, '')}`,
-      ...oceFacts.slice(1).filter((f) => /^Cannot evaluate — the rules sheet is missing/.test(f)).map((f) => f.replace(/\.$/, '')),
-    );
-    // A dated OCE cannot be evaluated only for a missing rules value (its
-    // semester, or a number its coursework check reads). A dated admission
-    // on it is then unjudged too: whether the exam waits for the DGS cannot
-    // be told, and the tick that releases the exam releases the admission
-    // card (P4-phd-5) — a missing number never passes a requirement (DGS
-    // 2026-10-11, item 1; red-team RT-005, 2026-12-10).
-    if (!admitted || m.candidacyPassed) {
-      status = 'cannot_evaluate';
-      completedLate = false;
-      waitsForOce = false;
-    }
-  } else if (!admitted && merged.oce.status === 'unmet' && merged.oce.deadline?.state === 'overdue' && status !== 'unmet') {
-    status = 'unmet';
-    deadline = merged.oce.deadline;
-  }
-  if (!admitted || merged.oce.status !== 'met') parts.push(...oceNotes.map((n) => ({ note: `Oral Candidacy Exam (OCE): ${n.note}` })));
-  // An OCE passed before a readmission after five years or more waits for the
-  // DGS (Academic Code §5.5; P3-ac-5a-3), and so does admission on it.
-  if (merged.oce.forfeitReview && status !== 'unmet' && status !== 'cannot_evaluate') {
-    status = 'needs_dgs_review';
-    completedLate = false;
-  }
-  if (!admitted) parts.push(...rcrNotes);
-  // Admitted with the training's date blank (P3-ac-6.2-app-4): said on the card.
-  else if (merged.rcr.status === 'cannot_evaluate') parts.push('Responsible Conduct of Research and ethics training: date not entered', ...rcrNotes);
-  return {
-    ...base,
-    status,
-    // Late is the only question: done, for the eight-year row (2026-10-04).
-    ...(completedLate ? { completedLate: true as const } : {}),
-    ...(waitsForOce ? { waitsForOce: true as const } : {}),
-    ...joinedDetail(parts),
-    deadline,
-    citation,
-  };
+  return dateLine(ctx, {
+    id: 'phd.candidacyAdmission',
+    group: DATES_GROUP,
+    title: 'Admission to doctoral candidacy',
+    shortTitle: 'Admission to candidacy',
+    due: { date, approx: true, by: `by the end of ${termLabel(term)}`, basis: semesterBasis(sem, effectiveSem) },
+    notes: [...admissionPolicyNotes(ctx, { semesterWord, probationCite, form }), ...eighthSemesterNotes(ctx, sem, effectiveSem, true, 'admission')],
+    citation: { section: 'Academic Code §6.2.9', quote },
+  });
 }
 
 /** The ids of the record's courses still in progress — a specialization row's
  * pendingBy names them beside the ones that wait for the DGS (RT-070). */
 function inProgressIds(ctx: Ctx): Set<string> {
   return new Set(ctx.classified.filter((c) => !c.superseded && isInProgress(c.entry.grade) && !c.incompleteLapsed).map((c) => c.entry.courseId));
-}
-
-function dissertationRows(ctx: Ctx): RequirementResult[] {
-  const m = ctx.student.milestones;
-  const gpaGate = defendGpaNote(ctx);
-  // §4.3: "Failure to complete all requirements for the Ph.D. degree within
-  // eight (8) years results in forfeiture of degree eligibility." The defense
-  // is the last of those requirements, so a defense dated after the limit
-  // cannot simply read "met" (red-team 2026-09-13): these two rows were plain
-  // booleans with no date logic at all, unlike every other milestone row in
-  // this file, so a dissertation defended years past the limit reported "met"
-  // — and, because the time-limit row asks only whether the other rows are
-  // met, it agreed: "All requirements are complete within the 8-year limit."
-  const years = ctx.params.number('phd_time_limit_years');
-  const limitDate = years === undefined ? undefined : timeLimitDate(ctx, years);
-  const lateDefense = limitDate !== undefined && m.defensePassed !== undefined && pastDeadline(m.defensePassed, limitDate);
-  const lateSubmission = limitDate !== undefined && m.dissertationSubmitted !== undefined && pastDeadline(m.dissertationSubmitted, limitDate);
-  // §2.2 for a defense already dated (policy review 2026-10-03, P1-gpa-10):
-  // passed while the cumulative GPA was below the minimum is not Met — it goes
-  // to the DGS, as the candidacy row does for the same GPA.
-  const gpaAtDefense = m.defensePassed ? defendedBelowGpaNote(ctx) : '';
-  // The order of the dates (P3-cse-4b-3; DGS 2026-10-06: "Apply the suggested
-  // handling"; Claude's reading of §4.6/§4.7 and Academic Code §6.2.12, as the
-  // admission row already checks admission against the OCE): the OCE before
-  // the defense, the defense before the submission. A conflict goes to the
-  // DGS with "check both dates" — one of them is likely mistyped.
-  const defenseBeforeOce = !!(m.defensePassed && m.candidacyPassed && m.defensePassed < m.candidacyPassed);
-  const submittedBeforeDefense = !!(m.dissertationSubmitted && m.defensePassed && m.dissertationSubmitted < m.defensePassed);
-  // And the admission to candidacy before the defense (red-team RT-031; DGS
-  // 2026-12-11, Q11 (a)): §4.7 has "the doctoral candidate" defend, and a
-  // mistyped year in the admission box passed silently where the same slip in
-  // any other box was caught. Said once: on the defense, unless its OCE note
-  // already says it; on the submission only when no defense is dated (with
-  // one, the submission is caught against the defense).
-  const defenseBeforeAdmission = !defenseBeforeOce && !!(m.defensePassed && m.candidacyAdmitted && m.defensePassed < m.candidacyAdmitted);
-  const submittedBeforeAdmission = !m.defensePassed && !!(m.dissertationSubmitted && m.candidacyAdmitted && m.dissertationSubmitted < m.candidacyAdmitted);
-  const orderNote = (what: string, other: string, otherDate: string, cite: string, otherShort = other): DetailPart => ({
-    note: `The ${what} date is before the ${other} date (${otherDate}) — the ${otherShort} comes first (${cite}); check both dates, and confirm with the DGS if both are right`,
-  });
-  const admissionOrderNote = (what: 'defense' | 'submission'): DetailPart => orderNote(what, 'admission to candidacy', m.candidacyAdmitted!, '§4.7; Academic Code §6.2.9', 'admission');
-  const submittedRow: RequirementResult = {
-    // Academic Code §6.2.12: "To receive the degree at the next graduation, the
-    // doctoral candidate who has successfully defended his or her dissertation
-    // must submit it to the Graduate School on or before the deadline published
-    // in the Graduate School calendar." — and §6.2.6 counts "the official
-    // submission" inside the eight years (policy review 2026-10-03).
-    id: 'phd.dissertation.submitted',
-    group: DISSERTATION,
-    title: 'Final dissertation submitted to the Graduate School',
-    shortTitle: 'Dissertation submitted',
-    status: m.dissertationSubmitted ? (lateSubmission || submittedBeforeDefense || submittedBeforeAdmission ? 'needs_dgs_review' : 'met') : m.defensePassed ? 'in_progress' : 'unmet',
-    ...(m.dissertationSubmitted && lateSubmission ? { statusLabel: 'Eligibility at risk' } : {}),
-    // The date is the fact; the rule and the next step are notes (DGS 2026-10-03).
-    ...joinedDetail(
-      m.dissertationSubmitted
-        ? lateSubmission
-          ? [
-              `Submitted ${m.dissertationSubmitted} — after the ${years}-year limit, which passed at ${deadlineTermLabel(limitDate!)} (approximate)`,
-              { note: 'The Academic Code counts the official submission inside the limit (Academic Code §6.2.6), so confirm with the DGS that the Graduate School granted an extension or dissertation completion status' },
-              // Late or not, dates out of order say so — a mistyped year is
-              // most likely why such a date reads late (red-team RT-015).
-              ...(submittedBeforeDefense ? [orderNote('submission', 'defense', m.defensePassed!, '§4.7; Academic Code §6.2.12')] : []),
-              ...(submittedBeforeAdmission ? [admissionOrderNote('submission')] : []),
-            ]
-          : [
-              `Submitted ${m.dissertationSubmitted}`,
-              ...(submittedBeforeDefense ? [orderNote('submission', 'defense', m.defensePassed!, '§4.7; Academic Code §6.2.12')] : []),
-              ...(submittedBeforeAdmission ? [admissionOrderNote('submission')] : []),
-            ]
-        : m.defensePassed
-          ? [{ note: 'Submit the final, revised dissertation electronically through the Graduate School’s portal by the Graduate School calendar’s deadline for the graduation you want — the degree is conferred at the next graduation after an on-time submission (Academic Code §6.2.12)' }]
-          : ['Not started', { note: 'The submission comes after the defense (§4.7)' }],
-    ),
-    citation: {
-      section: 'Academic Code §6.2.12',
-      quote: 'To receive the degree at the next graduation, the doctoral candidate who has successfully defended his or her dissertation must submit it to the Graduate School on or before the deadline published in the Graduate School calendar.',
-    },
-  };
-  const rows: RequirementResult[] = [
-    // §4.6: "Only a dissertation, which has been unanimously approved for
-    // defense by the readers, may be defended." Not a row of its own since
-    // 2026-10-04 (DGS: "Practically, the committee approve the dissertation
-    // and pass the defense at the same time. Only the 'dissertation defense
-    // passed' is needed."): the defense row stands for both, and the readers'
-    // approval has no date of its own in the record.
-    // §4.7: the dissertation defense. Before the Oral Candidacy Exam the
-    // dissertation stage has not begun (DGS 2026-09-22: "Dissertation does
-    // not start before OCE is passed"); the leading "Not started" is what the
-    // page and the advisor summary read to show the grey pill, so keep it as
-    // the first words.
-    {
-      id: 'phd.dissertation.defense',
-      group: DISSERTATION,
-      title: 'Dissertation defense passed',
-      // A submission dated with no defense date: the defense's date is
-      // missing, not "not yet passed" (P3-cse-4b-3).
-      status: m.defensePassed ? (lateDefense || gpaAtDefense !== '' || defenseBeforeOce || defenseBeforeAdmission ? 'needs_dgs_review' : 'met') : m.dissertationSubmitted ? 'cannot_evaluate' : 'unmet',
-      // The one row that must NOT read "Conditionally met" (W-CS2, DGS
-      // 2026-09-18): §4.3 makes a defense past the limit a forfeiture of
-      // eligibility unless the Graduate School granted an extension, and the
-      // pill is what a student reads first. The status is unchanged, so the row
-      // still counts with the conditional ones on the dashboard.
-      ...(m.defensePassed && lateDefense ? { statusLabel: 'Eligibility at risk' } : {}),
-      ...joinedDetail(
-        m.defensePassed
-          ? lateDefense
-            ? [
-                `Defense passed ${m.defensePassed} — after the ${years}-year limit, which passed at ${deadlineTermLabel(limitDate!)} (approximate)`,
-                { note: '§4.3 makes that a forfeiture of degree eligibility unless the Graduate School granted an extension, so confirm it with the DGS' },
-                // The order note shows late or not (red-team RT-015).
-                ...(defenseBeforeOce ? [orderNote('defense', 'Oral Candidacy Exam (OCE)', m.candidacyPassed!, '§4.5, §4.6', 'OCE')] : []),
-                ...(defenseBeforeAdmission ? [admissionOrderNote('defense')] : []),
-                ...noteOf(gpaAtDefense),
-                ...defenseRegistrationNote(ctx, m.defensePassed),
-                // Only until the submission is dated (found building the whole-degree
-                // scenarios, 2026-10-11: a finished record still read "Then submit").
-                ...(m.dissertationSubmitted ? [] : [{ note: 'Then submit the final dissertation electronically by the Graduate School calendar’s deadline (§4.7; Academic Code §6.2.12) — the next row' }]),
-              ]
-            : [
-                `Defense passed ${m.defensePassed}`,
-                ...(defenseBeforeOce ? [orderNote('defense', 'Oral Candidacy Exam (OCE)', m.candidacyPassed!, '§4.5, §4.6', 'OCE')] : []),
-                ...(defenseBeforeAdmission ? [admissionOrderNote('defense')] : []),
-                ...noteOf(gpaAtDefense),
-                ...defenseRegistrationNote(ctx, m.defensePassed),
-                ...(m.dissertationSubmitted ? [] : [{ note: 'Next: submit the final dissertation electronically by the Graduate School calendar’s deadline (§4.7; Academic Code §6.2.12) — the next row' }]),
-              ]
-          : m.dissertationSubmitted
-            ? ['Defense date not entered', { note: `Your final dissertation is submitted (${m.dissertationSubmitted}), so enter the date you passed the defense under Milestones — the submission comes after it (§4.7; Academic Code §6.2.12)` }]
-          : m.candidacyPassed === undefined
-            ? ['Not started', { note: 'The defense comes after the Oral Candidacy Exam (§4.5)' }, ...noteOf(gpaGate)]
-            : ['Not yet passed', { note: 'Three votes of four (or four of five) are required to pass (§4.7)' }, ...noteOf(gpaGate)],
-      ),
-      citation: {
-        section: '§4.7',
-        quote: 'In defending the dissertation, the doctoral candidate supports its claims, procedures and results.',
-      },
-    },
-    submittedRow,
-  ];
-  // A dated defense is read against §2.2's GPA bar and the eight-year limit, a
-  // dated submission against the limit — with a number missing from the sheet
-  // neither can read Met (item 1).
-  return rows.map((r) =>
-    r.id === 'phd.dissertation.defense' && m.defensePassed
-      ? heldForMissingParams(r, ctx, ['gpa_min', 'phd_time_limit_years'])
-      : r.id === 'phd.dissertation.submitted' && m.dissertationSubmitted
-        ? heldForMissingParams(r, ctx, ['phd_time_limit_years'])
-        : r,
-  );
 }
 
 /** §4.5: "The Ph.D. candidacy exam can be used by Ph.D. students to satisfy
@@ -3381,16 +2576,14 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
           ),
         ]);
   const creditsAfterMsLimit = lateCredits !== undefined && msLimit !== undefined && pastDeadline(lateCredits.date, msLimit) ? lateCredits : undefined;
-  // The award is earned "on successfully passing the candidacy exam" (§4.5):
-  // while that exam waits for the DGS — its coursework short at the exam
-  // (P3-cse-4b-1) or dated before an interruption of five years or more
-  // (P3-ac-5a-3) — the award waits with it, and leaves the master’s request
-  // (policy review round 4, P4-phd-5 and P4-ac-4; DGS 2026-10-11: option (a)).
-  const oceWaiting = passed !== undefined && ((courseworkAtExam(ctx).length > 0 && ctx.student.attestations.oceConfirmedByDgs !== true) || beforeForfeiture(ctx, passed));
+  // The exam's date is taken as the student entered it (DGS 2026-12-19: the
+  // OCE is no longer checked). Until then the award also waited while the exam
+  // did — its coursework short at the exam (P3-cse-4b-1, P4-phd-5) or dated
+  // before an interruption of five years or more (P3-ac-5a-3, P4-ac-4).
   if (reqReg === undefined || reqRes === undefined) {
     status = 'cannot_evaluate';
     parts = [missingParamDetail(reqReg === undefined ? 'ms_regular_credits_min' : 'ms_project_credits_min')];
-  } else if (passed && doneReg >= reqReg && doneRes >= reqRes && (gpaShort || afterMsLimit || creditsAfterMsLimit !== undefined || oceWaiting)) {
+  } else if (passed && doneReg >= reqReg && doneRes >= reqRes && (gpaShort || afterMsLimit || creditsAfterMsLimit !== undefined)) {
     status = 'needs_dgs_review';
     const why = [
         // The sheet's minimum, as the GPA card prints it (round 5 verification, item 14).
@@ -3399,10 +2592,9 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
         ...(creditsAfterMsLimit?.course
           ? [`${creditsAfterMsLimit.course.requirement} were completed in ${termLabel(creditsAfterMsLimit.course.term)} (${courseName(creditsAfterMsLimit.course)}), more than ${msYears} years after you entered${msShift}, and the master’s five-year limit may apply to the award (Academic Code §6.1.4; DGS Handbook §3.21.1)`]
           : []),
-        ...(oceWaiting ? [`the award rests on your Oral Candidacy Exam (OCE), which waits for the DGS — ${beforeForfeiture(ctx, passed) ? `it came ${forfeitFact(ctx)} (Academic Code §5.5)` : 'its coursework was short at the exam (§4.5)'}`] : []),
       ].join(', and ');
     parts = [
-      `Oral Candidacy Exam (OCE) passed ${passed}`,
+      `Oral Candidacy Exam (OCE) passed ${passed}, as you entered it`,
       earnedLine,
       { note: `${why.charAt(0).toUpperCase()}${why.slice(1)} — confirm with the DGS before the award is requested` },
       whatCounts,
@@ -3417,7 +2609,7 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
     status = 'met';
     statusLabel = 'Qualifies';
     parts = [
-      `Oral Candidacy Exam (OCE) passed ${passed}`,
+      `Oral Candidacy Exam (OCE) passed ${passed}, as you entered it`,
       earnedLine,
       { note: 'You qualify for the MSCSE along the way, which is awarded only if you want it (§3.1: Ph.D. students “may also be awarded” an MSCSE; DGS Handbook §3.21.1). To receive it, tick “I want the MSCSE awarded along the way” under Milestones — it then goes to the Grad Admin with no further DGS step' },
       whatCounts,
@@ -3427,7 +2619,7 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
   } else if (passed && doneReg >= reqReg && doneRes >= reqRes) {
     status = 'met';
     parts = [
-      `Oral Candidacy Exam (OCE) passed ${passed}`,
+      `Oral Candidacy Exam (OCE) passed ${passed}, as you entered it`,
       earnedLine,
       // §3.1 (September 2026): eligibility and satisfaction "will be reviewed and
       // decided by the DGS" — and this self-check IS that review (DGS 2026-10-07,
@@ -3443,7 +2635,7 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
     ];
   } else if (passed) {
     status = 'in_progress';
-    parts = [`Oral Candidacy Exam (OCE) passed ${passed}`, earnedLine, whatCounts, ...countNotes, ...transferNotes];
+    parts = [`Oral Candidacy Exam (OCE) passed ${passed}, as you entered it`, earnedLine, whatCounts, ...countNotes, ...transferNotes];
   } else {
     // Before the OCE, for every student the row covers — a master's from
     // another university included since 2026-10-03 (above).
@@ -3454,7 +2646,7 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
   return {
     id: 'phd.msAlongTheWay',
     ...(statusLabel ? { statusLabel } : {}),
-    group: CANDIDACY,
+    group: ALONG_THE_WAY,
     title: 'MSCSE awarded along the way',
     status,
     informational: true,

@@ -1,6 +1,6 @@
 {
   "name": "phd-qualifier-overdue-ip",
-  "description": "Past the §4.4 four-semester qualifier deadline with one core area still merely in progress: the umbrella row is unmet (deadline reality beats in-progress children), with the DGS-may-extend note. Since 2026-09-29 (DGS) the in-progress component itself reads Overdue too: it carries the umbrella's passed deadline, and in progress is not done (Q17b).",
+  "description": "Past the §4.4 four-semester qualifier deadline with one core area still merely in progress: the umbrella row is unmet (deadline reality beats in-progress children), with the DGS-may-extend note. Since 2026-09-29 (DGS) the in-progress component itself reads Overdue too: it carries the umbrella's passed deadline, and in progress is not done (Q17b). [2026-12-19, DGS: the steps after the coursework are dates the page shows and does not check. This fixture pins the date line of the research component. Status words above for those rows are the earlier behaviour.]",
   "today": "2027-01-15",
   "rules": {
     "base": "default"
@@ -86,7 +86,8 @@
       "status": "met"
     },
     "phd.qualifier.research": {
-      "status": "met"
+      "status": "not_applicable",
+      "dueLabel": "Was due by mid-Spring 2026 — 18 months after you entered the program (approximate)"
     },
     "phd.qualifier": {
       "status": "unmet",
