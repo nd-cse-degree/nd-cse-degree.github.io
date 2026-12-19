@@ -4048,6 +4048,9 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
    * exactly the rows above it. */
   const rowBlocks: number[] = [];
   let termBlock = 0;
+  /** The term each term header set, by its line (DGS 2026-12-18): what the
+   * scan's term-order pass reads (below the row loop). */
+  const termHeadings = new Map<number, { year?: number; season?: Season }>();
   /** The line each coded row's values were read from (DGS 2026-12-07), for
    * `secondCopyRows`. Keyed on the row, so the passes that drop rows need
    * not keep it in step. */
@@ -6058,6 +6061,7 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
     const line = lines[lineIndex]!;
     trackTermAndTransfer(line);
+    if (termLineHere) termHeadings.set(lineIndex, { year: currentYear, season: currentSeason });
     if (namedStarts.has(lineIndex)) transferBlock = 'named';
     // "4.00 IN PROGRESS" after a row's credits is its in-progress mark, as
     // "IP" (2026-12-09: read as a grade "IN", the row asked for a grade).
@@ -6186,6 +6190,85 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
         c.ocrRead = read;
         c.lowConfidence = true;
       }
+    }
+  }
+  // A term header the scan lost or misread (DGS 2026-12-18: "Fix the misread
+  // semester headings"). On a scan whose headers run oldest first, each term
+  // closed by its printed totals, rows after a term's totals with no header
+  // read before them sit under a header the engine lost — they took the term
+  // above; and a header reading a term outside the two read around it
+  // ("Spring 2032", "Summer 2031", "Fall 2032"; invented) was misread. Such a
+  // block takes the term between the trusted headers around it when exactly
+  // one fits (one term for each such block between them, in order) — and a
+  // misread header only when that term has the season it reads. Otherwise
+  // its rows take no term, the student enters it. Never at the record's ends
+  // (nothing bounds the term there), never on a record whose other headers do
+  // not run oldest first (newest first, a transfer block's earlier terms), and
+  // a lost header only on a record closing two of its terms at least, and
+  // half, with totals. Each row moved is flagged.
+  if (ocrLines && !memo) {
+    const order = (t: { year?: number; season?: Season }): number | undefined =>
+      t.year === undefined || t.season === undefined ? undefined : t.year * 3 + (t.season === 'spring' ? 0 : t.season === 'summer' ? 1 : 2);
+    const SEASON_AT: Season[] = ['spring', 'summer', 'fall'];
+    // A term's totals: credits attempted or earned, or a GPA, with two figures
+    // at least — not a column header naming the same words, not a sentence of
+    // the key ("probation under a term CGPA 1.80", invented), not a course row.
+    const termTotals = (l: string): boolean =>
+      (l.match(/\d+(?:[.,]\d+)?/g) ?? []).length >= 2 && /\bcredits?\s+(?:attempted|earned)\b|\bc?gpa\b/i.test(l) && !/\b(?:course|title)\b/i.test(l) && !leadCode(l.replace(/\s{2,}/g, '  ').trim());
+    const rowsAt = new Map<number, ExternalCourseCandidate[]>();
+    for (const c of courses) if (c.sourceLines) rowsAt.set(c.sourceLines.from, [...(rowsAt.get(c.sourceLines.from) ?? []), c]);
+    interface TermBlock { read?: number; inherited?: number; lost: boolean; closed: boolean; rows: ExternalCourseCandidate[] }
+    const blocks: TermBlock[] = [];
+    let current: TermBlock | undefined;
+    lines.forEach((l, i) => {
+      const head = termHeadings.get(i);
+      if (head !== undefined) {
+        current = { read: order(head), inherited: order(head), lost: false, closed: false, rows: [] };
+        blocks.push(current);
+      } else if (current !== undefined && termTotals(l)) {
+        current.closed = true;
+        return;
+      }
+      const here = rowsAt.get(i);
+      if (here === undefined || current === undefined) return;
+      if (current.closed) {
+        current = { inherited: current.inherited, lost: true, closed: false, rows: [] };
+        blocks.push(current);
+      }
+      current.rows.push(...here);
+    });
+    // A header with no rows read under it (a date in the key's prose) heads no term.
+    const heads = blocks.filter((b) => !b.lost && b.rows.length > 0);
+    const closedHeads = heads.filter((b) => b.closed).length;
+    const lostSeen = closedHeads >= 2 && closedHeads * 2 >= heads.length;
+    const kept = blocks.filter((b) => (b.lost ? lostSeen : b.rows.length > 0));
+    const misread = new Set<TermBlock>();
+    heads.forEach((b, j) => {
+      const p = heads[j - 1]?.read;
+      const nx = heads[j + 1]?.read;
+      if (p !== undefined && nx !== undefined && b.read !== undefined && p < nx && (b.read < p || b.read > nx)) misread.add(b);
+    });
+    const trusted = heads.filter((b) => !misread.has(b));
+    const inOrder = trusted.length >= 3 && trusted.every((b, j) => b.read !== undefined && (j === 0 || b.read >= trusted[j - 1]!.read!));
+    for (let j = 0; inOrder && j < kept.length; j++) {
+      if (!kept[j]!.lost && !misread.has(kept[j]!)) continue;
+      let end = j;
+      while (end + 1 < kept.length && (kept[end + 1]!.lost || misread.has(kept[end + 1]!))) end++;
+      const run = kept.slice(j, end + 1);
+      const before = kept[j - 1]?.read;
+      const after = kept[end + 1]?.read;
+      j = end;
+      if (before === undefined || after === undefined) continue;
+      const fits = Array.from({ length: Math.max(0, after - before - 1) }, (_, k) => before + 1 + k);
+      const settled = fits.length === run.length && run.every((b, k) => b.lost || b.read! % 3 === fits[k]! % 3);
+      run.forEach((b, k) => {
+        for (const c of b.rows) {
+          if (order({ year: c.year, season: c.season }) !== b.inherited) continue;
+          c.year = settled ? Math.floor(fits[k]! / 3) : undefined;
+          c.season = settled ? SEASON_AT[fits[k]! % 3] : undefined;
+          c.lowConfidence = true;
+        }
+      });
     }
   }
   // CC15: a document that prints a course number on any row has no
