@@ -69,10 +69,10 @@ export function phdMilestoneDeadlines(ctx: Ctx, rows: readonly RequirementResult
     const basis = 'Does not apply — you passed the qualifying examination under the earlier requirements';
     out.researchQualifierPassed = { basis };
     out.researchQualifierFailed = { basis };
-    // The form is still asked for (the qualifier row: "If the completion form
-    // is not on file, file it with the Grad Admin"); only its date is not.
+    // The record is still asked for (the qualifier row: "If the completion is
+    // not recorded yet, ask the Grad Admin to record it"); only its date is not.
     out.qualifierFormFiled = {
-      basis: `No deadline of its own — you passed the qualifying examination under the earlier requirements${m.qualifierFormFiled ? '' : '; if the completion form is not on file, file it with the Grad Admin (§4.4)'}`,
+      basis: `No deadline of its own — you passed the qualifying examination under the earlier requirements${m.qualifierFormFiled ? '' : '; if the completion is not recorded yet, ask the Grad Admin to record it (§4.4)'}`,
     };
   } else {
     // §4.4.3: "Within 18 months of the student entering the program, the
@@ -125,11 +125,11 @@ export function phdMilestoneDeadlines(ctx: Ctx, rows: readonly RequirementResult
     const due = qualifierDeadline(ctx);
     const semesters = ctx.params.number('qualifier_deadline_semesters');
     if (qualifierMet) {
-      out.qualifierFormFiled = { basis: `No deadline of its own — the qualifier is complete${m.qualifierFormFiled ? '' : '; file the completion form with the Grad Admin'} (§4.4)` };
+      out.qualifierFormFiled = { basis: `No deadline of its own — the qualifier is complete${m.qualifierFormFiled ? '' : '; ask the Grad Admin to record it'} (§4.4)` };
     } else if (courseComponentsDone) {
-      out.qualifierFormFiled = { basis: `No deadline of its own — the qualifier’s course components are complete${m.qualifierFormFiled ? '' : '; file the completion form with the Grad Admin'} (§4.4)` };
+      out.qualifierFormFiled = { basis: `No deadline of its own — the qualifier’s course components are complete${m.qualifierFormFiled ? '' : '; ask the Grad Admin to record them'} (§4.4)` };
     } else if (qualifierLate) {
-      out.qualifierFormFiled = { basis: `No deadline of its own — every part is done, some after the deadline${m.qualifierFormFiled ? '' : '; once the DGS confirms the extension, file the completion form with the Grad Admin'} (§4.4)` };
+      out.qualifierFormFiled = { basis: `No deadline of its own — every part is done, some after the deadline${m.qualifierFormFiled ? '' : '; once the DGS confirms the extension, ask the Grad Admin to record the completion'} (§4.4)` };
     } else if (due !== undefined && semesters !== undefined) {
       const basis = `the qualifier’s ${semesters} semesters${fromTransfer ? ', counted from your transfer' : ''}${extensionClause(qualifierExtensionSemesters(ctx), due.leaves)} (§4.4)`;
       out.qualifierFormFiled = at(ctx, due.effectiveDate, basis, m.qualifierFormFiled);

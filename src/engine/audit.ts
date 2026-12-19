@@ -342,7 +342,7 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
   // 2026-10-04, P1-sheet-48 / -c2: "a warning needs to be shown to
   // ADGS/DGS/Grad Admin"): an undergraduate-looking number, or a title that
   // suggests independent study, research or a seminar. Carried to the review
-  // request and the processing request; nothing is counted or refused on it.
+  // request and the credit transfer request; nothing is counted or refused on it.
   // The number is checked on every course from another institution that
   // could count — `yes`, case by case, or not in the rules yet (DGS
   // 2026-10-04, after IIT CS 455: "If you notice such courses that look like
@@ -921,7 +921,7 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
 
   // Which requirements each course feeds (DGS request 2026-09-08). The rows
   // already say which courses satisfy them (`satisfiedBy`, written for the
-  // processing request) and, since today, which will (`pendingBy`); this is
+  // requests to the Grad Admin) and, since today, which will (`pendingBy`); this is
   // simply that index read the other way round, in report order. Ids that are
   // not courses — the residency row lists SEMESTERS — are skipped by checking
   // against the record.

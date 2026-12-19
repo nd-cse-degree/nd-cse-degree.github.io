@@ -4,20 +4,27 @@
 // (DECISIONS 2026-10-03: 2.996 stays 2.996), but the advisor summary and the
 // Grad Admin request printed it with two decimals — "cumulative GPA 3.00" for
 // a 2.996 that does not meet CSE §2.2's 3.0. Both now use the card's gpaText.
+// (One request per errand since 2026-12-19: a request's record block carries
+// the GPA, and the master's request the §2.2 row itself — the record here has
+// a transfer to request, and the row is read as a request prints it.)
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import { gpaText } from '../src/engine/requirements/shared.ts';
 import type { Student } from '../src/engine/types.ts';
 import { advisorSummary } from '../src/ui/advisor-summary.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { allTables, gradAdminAll } from './helpers/grad-admin.ts';
 import { buildRules } from './helpers.ts';
-import { ndCourse, phdStudent } from './helpers/student.ts';
+import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
 
 const rules = buildRules();
 const TODAY = '2026-10-06';
 const student = (gpa: number): Student =>
-  phdStudent({ entryTerm: { season: 'fall', year: 2025 }, bachelorsAwarded: { season: 'spring', year: 2025 }, gpa, courses: [ndCourse('CSE 60641', { term: { season: 'fall', year: 2025 } })] });
+  phdStudent({
+    entryTerm: { season: 'fall', year: 2025 }, bachelorsAwarded: { season: 'spring', year: 2022 }, priorMs: 'completed', gpa,
+    // CS 50300 (Purdue): `yes` in the fixture's course rules — a credit transfer to request.
+    courses: [ndCourse('CSE 60641', { term: { season: 'fall', year: 2025 } }), transferCourse('CS 50300', 'Operating Systems', { degreeLevel: 'masters' })],
+  });
 
 describe('the emails print the GPA as the §2.2 card does', () => {
   for (const [gpa, shown] of [
@@ -31,14 +38,18 @@ describe('the emails print the GPA as the §2.2 card does', () => {
       const report = audit(s, rules, TODAY);
       const opts = { todayIso: TODAY, entryTerm: 'Fall 2025', priorStudy: 'None', gpa };
       const advisor = advisorSummary(report, opts);
-      const grad = gradAdminRequest(report, s, rules, opts);
-      for (const [name, body] of [
-        ['advisor text', advisor.text],
-        ['advisor html', advisor.html],
-        ['grad admin text', grad.text],
-        ['grad admin html', grad.html],
+      const grad = gradAdminAll(report, s, rules, opts).requests.transfer;
+      assert.ok(grad !== undefined, 'the credit transfer request is built');
+      // The §2.2 row as a request prints it (the master's request carries it).
+      const row = allTables(report, s, rules).rows.find((t) => t.id === 'shared.gpa')!.lines.join(' ');
+      for (const [name, body, phrase] of [
+        ['advisor text', advisor.text, `cumulative GPA ${shown}`],
+        ['advisor html', advisor.html, `cumulative GPA ${shown}`],
+        ['grad admin text', grad.text, `\n- GPA: ${shown}\n`],
+        ['grad admin html', grad.html, `<li>GPA: ${shown}</li>`],
+        ['the request’s §2.2 row', row, `cumulative GPA ${shown}.`],
       ] as const) {
-        assert.ok(body.includes(`cumulative GPA ${shown}`), `${name} should say “cumulative GPA ${shown}”`);
+        assert.ok(body.includes(phrase), `${name} should say “${phrase.trim()}”`);
         if (gpa === 2.996) assert.ok(!/GPA:?\s*3\.00\b|cumulative GPA 3\.00\b|>3\.00</.test(body), `${name} must never round 2.996 up to 3.00`);
       }
     });

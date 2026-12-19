@@ -12,7 +12,7 @@ import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import { coursesNeedingDgsReview } from '../src/engine/review.ts';
 import { advisorSummary } from '../src/ui/advisor-summary.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { buildCombinedReviewRequest, reviewRequestCourses } from '../src/ui/review-request.ts';
 import type { CourseEntry, Student } from '../src/engine/types.ts';
 import { DECIDER_DGS } from '../src/engine/decider.ts';
@@ -78,8 +78,8 @@ describe('the MSCSE is sent to the ADGS, never the DGS', () => {
   });
   it('neither e-mail says "DGS"', () => {
     const advisor = advisorSummary(report, opts);
-    const admin = gradAdminRequest(report, ms, rules, opts);
-    assert.deepEqual([advisor.subject, advisor.text, admin.subject, admin.text, ...admin.items.lines].filter((t) => DGS_ALONE.test(t)), []);
+    const admin = gradAdminAll(report, ms, rules, opts);
+    assert.deepEqual([advisor.subject, advisor.text, admin.subject, admin.text, ...admin.lines].filter((t) => DGS_ALONE.test(t)), []);
   });
   // The review request opened "Dear DGS," on every tab (policy review round 3,
   // P3-emails-5): its greeting names the decider, and nothing else in it is
@@ -129,8 +129,8 @@ describe('the MSCSE never hears about the Ph.D. qualifying examination', () => {
   it('neither e-mail names it', () => {
     const advisor = advisorSummary(report, opts);
     assert.deepEqual(offending([advisor.subject, advisor.text, advisor.html]), []);
-    const admin = gradAdminRequest(report, ms, rules, opts);
-    assert.deepEqual(offending([admin.subject, admin.text, admin.html, ...admin.items.lines]), []);
+    const admin = gradAdminAll(report, ms, rules, opts);
+    assert.deepEqual(offending([admin.subject, admin.text, admin.html, ...admin.lines]), []);
   });
 
   it('and the Ph.D. still hears all of it — the guard is not vacuous', () => {

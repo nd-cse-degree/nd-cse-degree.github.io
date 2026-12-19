@@ -167,6 +167,9 @@ Look at the screenshots you take — a blank frame means the page didn't render.
 - Firefox picks a free BiDi port itself (`E2E_DEBUG_PORT=0`, its default here) and prints it.
 - A run refuses to start when its preview port (or Chrome's DevTools port) already answers —
   another run is using it; set `E2E_PORT` / `E2E_DEBUG_PORT`, or free the port (above).
+- Runs side by side do not share files: what a driver hands to the page (a record to load) is
+  written through `runFile()` into a temp folder named by the preview port (2026-12-19; before
+  that, two engines at once could load each other's record and fail a check for no fault of the page).
 - WebKit (Playwright's build) keeps answering `visibility: hidden` from `getComputedStyle` for the page
   behind the opening notice after it closes, though it paints the page normally (found 2026-12-11).
   So `webkit.mjs` clips element shots by the element's box, as the Chrome and Firefox wrappers do,

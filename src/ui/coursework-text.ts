@@ -85,7 +85,7 @@ export function transferRuleText(student: Student, rules: Rules, todayIso: strin
       ? 'the Grad Admin recorded your transfer credit, as you ticked under Approvals (§5.2).'
       : conferral.closed !== undefined
         ? `${transferWindowClosedText(conferral.closed)}.`
-        : `the processing request (below the milestones) goes to the Grad Admin ${firstSemester.done ? `now${firstSemester.byEarlierProgram ? ' (your finished earlier Notre Dame degree already meets §5.2’s first semester)' : ''}` : 'after your first semester'}, ${conferral.before}.`;
+        : `the credit transfer request (below the milestones) goes to the Grad Admin ${firstSemester.done ? `now${firstSemester.byEarlierProgram ? ' (your finished earlier Notre Dame degree already meets §5.2’s first semester)' : ''}` : 'after your first semester'}, ${conferral.before}.`;
   const limit = transferLimitStated(student) ? `up to ${transferCapLimit(student, rules)} credits` : `and how much — no document sets a limit for your case; this page holds it to ${transferCapLimit(student, rules)} until the DGS decides`;
   return (
     `Transfer credit (§5.2): a graduate course from ${fromNotreDame ? 'your earlier Notre Dame program' : 'another university'} can count if you took it after your bachelor’s degree, ${window}, and ${grade} — this page checks those three. ` +

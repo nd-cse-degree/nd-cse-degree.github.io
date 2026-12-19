@@ -342,15 +342,15 @@ export function phdRows(ctx: Ctx): RequirementResult[] {
     // Met beside an OCE that could not be evaluated (policy review round 5;
     // DGS 2026-10-14).
     const heldAlong = m.candidacyPassed ? heldForMissingParams(alongRow, ctx, ['gpa_min', 'ms_time_limit_years', ...oceKeys]) : alongRow;
-    // Held for a missing number, the met branch's notes no longer hold: it is
-    // not in the processing request, the candidacy form is not due, and the
+    // Held for a missing number, the met branch's notes no longer hold: its
+    // request to the Grad Admin is not ready, the candidacy form is not due, and the
     // tick box is not on the page (round 5 verification; DGS 2026-10-14).
     const along =
       heldAlong.status === 'cannot_evaluate' && alongRow.status === 'met' && heldAlong.detailParts
         ? {
             ...heldAlong,
             ...joinedDetail([
-              ...heldAlong.detailParts.filter((p) => !(typeof p === 'object' && 'note' in p && /processing request|To receive it, tick|candidacy also needs the Graduate School’s application form/.test(p.note))),
+              ...heldAlong.detailParts.filter((p) => !(typeof p === 'object' && 'note' in p && /MSCSE along the way request|To receive it, tick|candidacy also needs the Graduate School’s application form/.test(p.note))),
               ...(alongRow.statusLabel === 'Qualifies' ? [{ note: 'You may qualify for the MSCSE along the way; once the rules sheet is complete, the page asks whether you want it (§3.1, §4.5)' }] : []),
             ]),
           }
@@ -420,7 +420,7 @@ function qualifierRowsPassedUnderPriorRules(ctx: Ctx, children: RequirementResul
       ...(ruledToStand ? [{ note: `The DGS and the Graduate School ruled that your examinations from before your readmission in ${termLabel(ctx.forfeitBefore!)} stand, as you ticked under Approvals (Academic Code §5.5)` }] : []),
       { note: 'Students who passed the qualifying examination under the earlier rules are not subject to the current requirements of §4.4 (DGS 2026-09-21)' },
       { note: 'The Grad Admin’s record of the examination is what counts' },
-      ...(ctx.student.milestones.qualifierFormFiled ? [] : [{ note: 'If the completion form is not on file, file it with the Grad Admin (§4.4)' }]),
+      ...(ctx.student.milestones.qualifierFormFiled ? [] : [{ note: `If the completion is not recorded yet, ${ASK_TO_RECORD_QUALIFIER} it (§4.4)` }]),
     ]),
     deadline: { date: ctx.today, approx: true, state: 'done', label: 'Complete' },
     citation: { section: '§4.4', quote: '' },
@@ -1077,7 +1077,7 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
     if (status === 'met') {
       deadline = { date: effectiveDate, approx: true, state: 'done', label: 'Complete' };
       if (!ctx.student.milestones.qualifierFormFiled) {
-        parts.push({ note: 'Remember to file the qualifier completion form with the Grad Admin (§4.4)' });
+        parts.push({ note: `Remember to ${ASK_TO_RECORD_QUALIFIER} the qualifier’s completion (§4.4)` });
       }
     } else if (passed) {
       // Decision Q17b: a deadline past with the work incomplete is unmet, even
@@ -1129,7 +1129,7 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
     // parts; with only the research late, the note below already says "file
     // it now" (policy review round 4, P4-phd-7; DGS 2026-10-12).
     const formWaits = !courseComponentsDone && !ctx.student.milestones.qualifierFormFiled;
-    parts.push({ note: `Completed after the deadline: ${andList(which)} — the DGS confirms the extension${formWaits ? '; then file the qualifier completion form with the Grad Admin (§4.4)' : ''}` });
+    parts.push({ note: `Completed after the deadline: ${andList(which)} — the DGS confirms the extension${formWaits ? `; then ${ASK_TO_RECORD_QUALIFIER} the qualifier’s completion (§4.4)` : ''}` });
   }
   // Every part done, some before the gap: the DGS rules — never Overdue.
   if (open.length === 0 && forfeited.length > 0 && status !== 'cannot_evaluate') {
@@ -1149,10 +1149,13 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
     }
     parts.push({ note: forfeitNote(ctx) });
   }
-  // The course components done, the research still open: the form is due now,
-  // not when the advisor's research decision arrives (P3-cse-4a-3 (a)).
+  // The course components done, the research still open: the request to
+  // record them is due now, not when the advisor's research decision arrives
+  // (P3-cse-4a-3 (a)) — the Grad Admin card's "Request recording of qualifier
+  // requirement completion" (DGS 2026-12-19; until then "file the qualifier
+  // completion form with the Grad Admin").
   if (courseComponentsDone && status !== 'met' && !ctx.student.milestones.qualifierFormFiled) {
-    parts.push({ note: 'The qualifier’s course components are complete — file the qualifier completion form with the Grad Admin now (§4.4); the research component has its own form, which your advisor files (§4.4.3)' });
+    parts.push({ note: `The qualifier’s course components are complete — ${ASK_TO_RECORD_QUALIFIER} them now (§4.4); the research component has its own form, which your advisor files (§4.4.3)` });
   }
   // The research component waiting for the DGS with nothing satisfied
   // (red-team RT-011) is what makes the card needs_dgs_review when no other
@@ -3264,12 +3267,22 @@ function dissertationRows(ctx: Ctx): RequirementResult[] {
  * MSCSE along the way." So the earlier master's decides nothing: the credits
  * earned here do, and transferred credits never count toward them. The card
  * shows those credits in every state; the rule sits in its Details. */
+/** §4.4's notification, as every note that asks for it says it: "When the
+ * student has completed the qualifier course requirement, they must notify the
+ * CSE DGS office by filing the appropriate form." The handbook names no form,
+ * so the student asks the Grad Admin to record the completion — the Grad
+ * Admin card's "Request recording of qualifier requirement completion" (DGS
+ * 2026-12-19; until then the notes said "file the qualifier completion form
+ * with the Grad Admin"). The advisor summary finds the open ask by this phrase. */
+export const ASK_TO_RECORD_QUALIFIER = 'ask the Grad Admin to record';
+
 /** Whether a Ph.D. student wants the MSCSE along the way (DGS 2026-10-11,
  * question 3a: option (b)): the tick under Milestones, or a dated
  * Application for Admission to Master's Degree Candidacy — "A doctoral
  * student who wishes to receive a master's degree must also apply"
- * (DGS Handbook §3.21.1). Read by the processing request and the emails. */
+ * (DGS Handbook §3.21.1). Read by the master’s request and the emails. */
 export function alongTheWayWanted(student: Ctx['student']): boolean {
+  // (Read by the Grad Admin card's third button and the emails.)
   return student.attestations.wantsMsAlongTheWay === true || student.milestones.msCandidacyApplied !== undefined;
 }
 
@@ -3371,7 +3384,7 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
   // The award is earned "on successfully passing the candidacy exam" (§4.5):
   // while that exam waits for the DGS — its coursework short at the exam
   // (P3-cse-4b-1) or dated before an interruption of five years or more
-  // (P3-ac-5a-3) — the award waits with it, and leaves the processing request
+  // (P3-ac-5a-3) — the award waits with it, and leaves the master’s request
   // (policy review round 4, P4-phd-5 and P4-ac-4; DGS 2026-10-11: option (a)).
   const oceWaiting = passed !== undefined && ((courseworkAtExam(ctx).length > 0 && ctx.student.attestations.oceConfirmedByDgs !== true) || beforeForfeiture(ctx, passed));
   if (reqReg === undefined || reqRes === undefined) {
@@ -3422,7 +3435,7 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
       // the DGS review … If the rules/policies say the student is eligible for
       // MSCSE along the way, the DGS does not need to be further involved. The
       // processing request can be sent to the Grad Admin directly.").
-      { note: 'This self-check is the DGS’s review of the award (§3.1), so with every requirement met the Grad Admin processes it with no further DGS step; it is in the processing request (§4.5)' },
+      { note: 'This self-check is the DGS’s review of the award (§3.1), so with every requirement met the Grad Admin processes it with no further DGS step: send the MSCSE along the way request (§4.5)' },
       { note: candidacyFormSentence(ctx, 'master’s') },
       whatCounts,
       ...countNotes,

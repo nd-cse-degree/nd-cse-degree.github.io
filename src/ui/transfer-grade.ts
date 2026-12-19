@@ -1,6 +1,6 @@
 // The Grade cell of a transfer course in the messages that ask the DGS (and
 // the Grad Admin) to act on it — the review request's details and the
-// processing request's transfer table (red-team RT-314, 2026-12-10).
+// credit transfer request's table (red-team RT-314, 2026-12-10).
 //
 // A letter the student chose against the transcript's printed mark keeps the
 // mark (DECISIONS 2026-10-03, P1-transfer-eligibility-7) so the DGS can check

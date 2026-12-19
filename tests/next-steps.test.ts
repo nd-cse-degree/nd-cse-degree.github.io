@@ -41,14 +41,14 @@ describe('next steps (DGS 2026-09-27)', () => {
     s.bachelorsAwarded = { season: 'spring', year: 2021 };
     s.bachelorsAwardedInferred = { how: 'the Bachelor of Science awarded 2021-05-16' };
     const r = report([row('shared.advisor', 'unmet'), row('shared.approvals', 'needs_dgs_review')]);
-    const steps = nextSteps({ report: r, student: s, review: { unlisted: 1, caseByCase: 1 }, processingCount: 0 });
+    const steps = nextSteps({ report: r, student: s, review: { unlisted: 1, caseByCase: 1 } });
     assert.deepEqual(steps.map((x) => x.text), [
       'Check what your transcript set — first semester Fall 2026, bachelor’s degree Spring 2021 (Your standing).',
       'Send the review request: 1 course is not in the course rules yet, and 1 needs the DGS’s approval for you.',
       'Enter your advisor’s name under Milestones.',
       'Confirm your advisor approved your coursework and tick the box under Approvals.',
       // No transfer among them: an approval may open nothing to send (red-team RT-040).
-      'When the DGS answers, come back to this page — it reads the latest course rules — and tick the box next to each course approved for you; then send the processing request if the page asks for one.',
+      'When the DGS answers, come back to this page — it reads the latest course rules — and tick the box next to each course approved for you; then send any request the Grad Admin card shows as ready.',
       'Send the summary to your advisor whenever you like.',
     ]);
     assert.deepEqual(steps.map((x) => x.href), ['#standing', '#dgs-review', '#milestones', '#milestones', '#grad-admin', undefined]);
@@ -58,17 +58,17 @@ describe('next steps (DGS 2026-09-27)', () => {
   });
   // Simulation mode (DGS 2026-10-09: "no DGS request, grad admin request, or
   // advisor report should be possible"; D7): the sending steps fold into one.
-  it('in simulation mode the review, processing, after-the-answer and advisor-summary steps become ONE "nothing is sent" step carrying their covers', () => {
+  it('in simulation mode the review, Grad Admin, after-the-answer and advisor-summary steps become ONE "nothing is sent" step carrying their covers', () => {
     const s: Student = { ...phdStudent(), background: ANSWERED, courses: [{ courseId: 'CSE 60641', credits: 3, term: { season: 'fall', year: 2026 }, grade: 'A', origin: 'nd' }] };
     s.entryTermInferred = { how: 'the admit-term line on your transcript' };
     const r = report([row('shared.advisor', 'unmet'), row('shared.approvals', 'needs_dgs_review')]);
-    const input = { report: r, student: s, review: { unlisted: 1, caseByCase: 1 }, processingCount: 2 };
+    const input = { report: r, student: s, review: { unlisted: 1, caseByCase: 1 }, requests: { transfer: 1, qualifier: true, masters: false } };
     const plain = nextSteps(input);
-    assert.equal(plain.filter((x) => x.href === '#dgs-review' || x.href === '#grad-admin' || /advisor whenever/.test(x.text)).length, 4, 'four sending steps outside the mode');
+    assert.equal(plain.filter((x) => x.href === '#dgs-review' || x.href === '#grad-admin' || /advisor whenever/.test(x.text)).length, 5, 'five sending steps outside the mode: the review, the wait, two requests, the summary');
     const steps = nextSteps({ ...input, simulation: true });
     assert.deepEqual(steps.map((x) => x.text), [
       'Check what your transcript set — first semester Fall 2026 (Your standing).',
-      'In simulation mode nothing is sent: this plan would put 2 courses before the DGS and 2 items before the Grad Admin.',
+      'In simulation mode nothing is sent: this plan would put 2 courses before the DGS and 2 requests before the Grad Admin.',
       'Enter your advisor’s name under Milestones.',
       'Confirm your advisor approved your coursework and tick the box under Approvals.',
     ]);
@@ -81,51 +81,66 @@ describe('next steps (DGS 2026-09-27)', () => {
     const s: Student = { ...phdStudent(), background: ANSWERED, courses: [{ courseId: 'CSE 60641', credits: 3, term: { season: 'fall', year: 2026 }, grade: 'A', origin: 'nd' }] };
     s.attestations.advisorApprovedPlan = true;
     const settled = report([row('shared.advisor', 'met'), row('shared.approvals', 'not_applicable')]);
-    assert.deepEqual(nextSteps({ report: settled, student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 2, simulation: true }), [
-      { key: 'simulation', waiting: true, text: 'In simulation mode nothing is sent: this plan would put 2 items before the Grad Admin.', href: '#grad-admin' },
+    assert.deepEqual(nextSteps({ report: settled, student: s, review: { unlisted: 0, caseByCase: 0 }, requests: { transfer: 3, qualifier: true, masters: false }, simulation: true }), [
+      // Counted in requests, one per errand (DGS 2026-12-19) — three courses to transfer are one request.
+      { key: 'simulation', waiting: true, text: 'In simulation mode nothing is sent: this plan would put 2 requests before the Grad Admin.', href: '#grad-admin' },
     ]);
     const advisorToDgs = report([row('shared.advisor', 'needs_dgs_review'), row('shared.approvals', 'not_applicable')]);
-    const st = nextSteps({ report: advisorToDgs, student: s, review: { unlisted: 1, caseByCase: 0 }, processingCount: 0, simulation: true });
+    const st = nextSteps({ report: advisorToDgs, student: s, review: { unlisted: 1, caseByCase: 0 }, simulation: true });
     // The advisor's step is its own since P4-phd-6, and sends nothing in the mode.
     assert.deepEqual(st, [
       { key: 'simulation', waiting: true, text: 'In simulation mode nothing is sent: this plan would put 2 items before the DGS.', href: '#dgs-review', covers: ['phd.transfer', 'ms.transfer', 'shared.approvals'] },
       { key: 'advisor.faculty', text: 'Your advisor is not tenured or tenure-track CSE faculty (or you are not sure): if they are tenured or tenure-track in another Notre Dame department, the DGS approves them; if not, add a tenured or tenure-track co-advisor under Milestones (§2.3; department policy).', href: '#milestones', covers: ['shared.advisor'] },
     ]);
-    assert.deepEqual(nextSteps({ report: settled, student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0, simulation: true }), [{ key: 'simulation', waiting: true, text: 'In simulation mode nothing is sent — no request or summary goes out from a plan.' }]);
+    assert.deepEqual(nextSteps({ report: settled, student: s, review: { unlisted: 0, caseByCase: 0 }, simulation: true }), [{ key: 'simulation', waiting: true, text: 'In simulation mode nothing is sent — no request or summary goes out from a plan.' }]);
     // Nothing to fold: the list as it is (an empty record has no steps).
-    assert.deepEqual(nextSteps({ report: report([row('shared.advisor', 'met')]), student: { ...phdStudent(), background: ANSWERED }, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0, simulation: true }), []);
+    assert.deepEqual(nextSteps({ report: report([row('shared.advisor', 'met')]), student: { ...phdStudent(), background: ANSWERED }, review: { unlisted: 0, caseByCase: 0 }, simulation: true }), []);
   });
   it('a settled record has only the advisor summary left; an empty record has nothing', () => {
     const s: Student = { ...phdStudent(), background: ANSWERED, courses: [{ courseId: 'CSE 60641', credits: 3, term: { season: 'fall', year: 2026 }, grade: 'A', origin: 'nd' }] };
     s.attestations.advisorApprovedPlan = true;
     const r = report([row('shared.advisor', 'met'), row('shared.approvals', 'not_applicable')]);
-    assert.deepEqual(nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 }).map((x) => x.text), ['Send the summary to your advisor whenever you like.']);
-    assert.deepEqual(nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 2 }).map((x) => x.text), ['Send the processing request (2 items) — the Grad Admin records it.', 'Send the summary to your advisor whenever you like.']);
-    assert.deepEqual(nextSteps({ report: report([row('shared.advisor', 'met')]), student: { ...phdStudent(), background: ANSWERED }, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 }), []);
+    assert.deepEqual(nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 0 } }).map((x) => x.text), ['Send the summary to your advisor whenever you like.']);
+    // One step per request to the Grad Admin that is ready (DGS 2026-12-19) —
+    // until then one "Send the processing request (2 items)".
+    assert.deepEqual(nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 0 }, requests: { transfer: 2, qualifier: true, masters: true } }).map((x) => [x.key, x.text, x.href]), [
+      ['transfer.send', 'Send the credit transfer request (2 courses) — the Grad Admin submits it to the Graduate School.', '#grad-admin'],
+      ['qualifier.send', 'Ask the Grad Admin to record your qualifier’s completion — its course components are complete (§4.4).', '#grad-admin'],
+      ['masters.send', 'Send the MSCSE along the way request — the Grad Admin processes the award (§4.5).', '#grad-admin'],
+      ['advisor-summary', 'Send the summary to your advisor whenever you like.', undefined],
+    ]);
+    assert.deepEqual(nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 0 }, requests: { transfer: 1, qualifier: false, masters: false } }).map((x) => x.text), ['Send the credit transfer request (1 course) — the Grad Admin submits it to the Graduate School.', 'Send the summary to your advisor whenever you like.']);
+    assert.deepEqual(nextSteps({ report: report([row('shared.advisor', 'met')]), student: { ...phdStudent(), background: ANSWERED }, review: { unlisted: 0, caseByCase: 0 } }), []);
   });
-  it('before the first semester is complete, the processing step gives §5.2’s timing (red-team RT-036)', () => {
+  it('before the first semester is complete, the credit transfer step gives §5.2’s timing (red-team RT-036)', () => {
     const s: Student = { ...phdStudent(), background: ANSWERED };
     s.attestations.advisorApprovedPlan = true;
     const r = report([row('shared.advisor', 'met'), row('shared.approvals', 'not_applicable')]);
-    const step = (input: { processingCount: number; processingTransfers?: number; firstSemesterDone?: boolean }) => nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 0 }, ...input }).find((x) => x.key === 'processing.send');
-    assert.deepEqual(step({ processingCount: 2, processingTransfers: 2, firstSemesterDone: false }), { key: 'processing.send', waiting: true, text: 'Send the processing request (2 items) once your first semester is complete — the Graduate School considers a transfer request only then (§5.2).', href: '#grad-admin' });
-    // Other items in it too: those can go now.
-    assert.equal(step({ processingCount: 3, processingTransfers: 2, firstSemesterDone: false })?.text, 'Send the processing request (3 items) — the Grad Admin records it; the Graduate School considers its transfer courses only once your first semester is complete (§5.2).');
-    assert.equal(step({ processingCount: 3, processingTransfers: 2, firstSemesterDone: false })?.waiting, undefined);
-    // The first semester complete, no transfer in the request, or nothing known: as before.
-    for (const input of [{ processingCount: 2, processingTransfers: 2, firstSemesterDone: true }, { processingCount: 1, processingTransfers: 0, firstSemesterDone: false }, { processingCount: 2, processingTransfers: 2 }]) {
-      assert.equal(step(input)?.text, `Send the processing request (${input.processingCount === 1 ? '1 item' : '2 items'}) — the Grad Admin records it.`, JSON.stringify(input));
+    const steps = (input: { transfer: number; qualifier?: boolean; firstSemesterDone?: boolean }) =>
+      nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 0 }, requests: { transfer: input.transfer, qualifier: input.qualifier === true, masters: false }, ...(input.firstSemesterDone === undefined ? {} : { firstSemesterDone: input.firstSemesterDone }) });
+    const step = (input: Parameters<typeof steps>[0]) => steps(input).find((x) => x.key === 'transfer.send');
+    assert.deepEqual(step({ transfer: 2, firstSemesterDone: false }), { key: 'transfer.send', waiting: true, text: 'Send the credit transfer request (2 courses) once your first semester is complete — the Graduate School considers a transfer request only then (§5.2).', href: '#grad-admin' });
+    // Another request ready too: it has its own step and can go now (one
+    // request per errand since 2026-12-19 — until then one step said both).
+    const both = steps({ transfer: 2, qualifier: true, firstSemesterDone: false });
+    assert.equal(both.find((x) => x.key === 'transfer.send')?.waiting, true);
+    assert.deepEqual(both.find((x) => x.key === 'qualifier.send'), { key: 'qualifier.send', text: 'Ask the Grad Admin to record your qualifier’s completion — its course components are complete (§4.4).', href: '#grad-admin' });
+    // The first semester complete, or nothing known: as before.
+    for (const input of [{ transfer: 2, firstSemesterDone: true }, { transfer: 2 }]) {
+      assert.deepEqual(step(input), { key: 'transfer.send', text: 'Send the credit transfer request (2 courses) — the Grad Admin submits it to the Graduate School.', href: '#grad-admin' }, JSON.stringify(input));
     }
+    // No transfer to submit: no transfer step, whatever the semester.
+    assert.equal(step({ transfer: 0, qualifier: true, firstSemesterDone: false }), undefined);
   });
   it('…and so does the step that waits for the DGS’s answer about a transfer', () => {
     const s: Student = { ...phdStudent(), background: ANSWERED };
     const r = report([row('shared.approvals', 'needs_dgs_review')]);
-    const wait = (transfers: number, firstSemesterDone?: boolean) => nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 1, transfers }, processingCount: 0, ...(firstSemesterDone === undefined ? {} : { firstSemesterDone }) }).find((x) => x.key === 'review.wait')?.text;
-    assert.equal(wait(1, false), 'When the DGS answers, come back to this page — it reads the latest course rules — and tick the box next to each course approved for you; then send the processing request once your first semester is complete — the Graduate School considers a transfer request only then (§5.2).');
-    assert.equal(wait(1, true), 'When the DGS answers, come back to this page — it reads the latest course rules — and tick the box next to each course approved for you; then send the processing request, and the Grad Admin records it.');
+    const wait = (transfers: number, firstSemesterDone?: boolean) => nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 1, transfers }, ...(firstSemesterDone === undefined ? {} : { firstSemesterDone }) }).find((x) => x.key === 'review.wait')?.text;
+    assert.equal(wait(1, false), 'When the DGS answers, come back to this page — it reads the latest course rules — and tick the box next to each course approved for you; then send the credit transfer request once your first semester is complete — the Graduate School considers a transfer request only then (§5.2).');
+    assert.equal(wait(1, true), 'When the DGS answers, come back to this page — it reads the latest course rules — and tick the box next to each course approved for you; then send the credit transfer request, and the Grad Admin submits it to the Graduate School.');
     // No transfer among them: nothing waits for the first semester, and the
     // request is sent only if the approval opens one (red-team RT-040).
-    assert.equal(wait(0, false), 'When the DGS answers, come back to this page — it reads the latest course rules — and tick the box next to each course approved for you; then send the processing request if the page asks for one.');
+    assert.equal(wait(0, false), 'When the DGS answers, come back to this page — it reads the latest course rules — and tick the box next to each course approved for you; then send any request the Grad Admin card shows as ready.');
   });
   it('the nearest deadline still ahead names the row and its chip', () => {
     const r = report([
@@ -147,7 +162,7 @@ describe('next steps (DGS 2026-09-27)', () => {
 // approve it; neither triggers the "tick the box next to each course" step.
 describe('the advisor step and the review request’s other items (P3-cse-1-2-2)', () => {
   const withCourse = (): Student => ({ ...phdStudent(), background: ANSWERED, courses: [{ courseId: 'CSE 60641', credits: 3, term: { season: 'fall', year: 2026 }, grade: 'A', origin: 'nd' }], attestations: { advisorApprovedPlan: true } });
-  const steps = (r: AuditReport, review = { unlisted: 0, caseByCase: 0 }) => nextSteps({ report: r, student: withCourse(), review, processingCount: 0 });
+  const steps = (r: AuditReport, review = { unlisted: 0, caseByCase: 0 }) => nextSteps({ report: r, student: withCourse(), review });
   const FLAG = 'Advisor’s faculty status: Prof. Example — not sure whether tenured or tenure-track CSE faculty. A dissertation director must be tenured or tenure-track CSE faculty (§2.3; Academic Code §6.2.7) — an advisor who is tenured or tenure-track in another Notre Dame department needs the DGS’s approval (§2.3); an advisor who is not tenured or tenure-track cannot advise alone — a tenured or tenure-track co-advisor is required (department policy; Academic Code §6.2.7; DGS Handbook §10.3.1).';
   const withFlags = (rows: RequirementResult[], flags: string[]) => ({ ...report(rows), reviewFlags: flags }) as AuditReport;
 
@@ -199,7 +214,7 @@ describe('the advisor step and the review request’s other items (P3-cse-1-2-2)
       milestones: { advisorIdentified: '2025-10-01', advisorName: 'Prof. Example', ...(advisorTtt ? { advisorTtt } : {}) },
       attestations: { advisorApprovedPlan: true },
     });
-    const run = (st: Student) => nextSteps({ report: audit(st, rules, '2026-10-06'), student: st, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 }).map((x) => x.text);
+    const run = (st: Student) => nextSteps({ report: audit(st, rules, '2026-10-06'), student: st, review: { unlisted: 0, caseByCase: 0 } }).map((x) => x.text);
     assert.ok(run(s()).includes('Answer under Milestones whether your advisor is tenured or tenure-track CSE faculty (§2.3).'));
     assert.ok(!run(s()).some((t) => t.startsWith('Enter your advisor’s name')));
     const unsure = run(s('unsure'));
@@ -214,10 +229,10 @@ describe('the advisor step and the review request’s other items (P3-cse-1-2-2)
 describe('the earlier-degrees questions, asked on the page (2026-10-08)', () => {
   it('unanswered: a step pointing at the Transcripts card; answered: none', () => {
     const r = report([row('shared.advisor', 'met')]);
-    const steps = nextSteps({ report: r, student: phdStudent(), review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 });
+    const steps = nextSteps({ report: r, student: phdStudent(), review: { unlisted: 0, caseByCase: 0 } });
     // Since DGS 2026-12-08 the questions are the opening dialog's: a record without an answer is asked them from the card's "Answer".
     assert.deepEqual(steps[0], { key: 'earlier-degrees', text: 'Answer the questions about your earlier degrees — “Answer” in the Transcripts card. They decide which earlier transcripts to add and how §5.2 applies to them.', href: '#earlier-degrees' });
-    assert.equal(nextSteps({ report: r, student: { ...phdStudent(), background: ANSWERED }, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 }).length, 0);
+    assert.equal(nextSteps({ report: r, student: { ...phdStudent(), background: ANSWERED }, review: { unlisted: 0, caseByCase: 0 } }).length, 0);
   });
 });
 
@@ -229,25 +244,25 @@ describe('UI review (2026-10-08): what waits for the student, and what waits for
     ]);
     assert.equal(courseworkSentence(r, ['CSE 60111']), 'Your coursework: 1 needs your answer (CSE 60111), 1 is waiting for the DGS (CSE 60999).');
     const s: Student = { ...phdStudent(), background: ANSWERED, courses: [{ courseId: 'CSE 60111', credits: 3, term: { season: 'fall', year: 2024 }, grade: 'A', origin: 'nd' }] };
-    const steps = nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0, needsAnswer: ['CSE 60111', 'CSE 60321'] });
+    const steps = nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 0 }, needsAnswer: ['CSE 60111', 'CSE 60321'] });
     assert.ok(steps.some((x) => x.text === 'Say which degrees CSE 60111 and CSE 60321 already counted toward — next to each course under Coursework; if you are not sure, ask the DGS.' && x.href === '#coursework'));
   });
   it('before the earlier degrees are answered, a review of earlier coursework only waits — and so does “When the DGS answers”', () => {
     const s: Student = { ...phdStudent(), courses: [{ courseId: 'CS 50300', credits: 3, term: { season: 'fall', year: 2022 }, grade: 'A', origin: 'transfer', institution: 'Purdue University', degreeLevel: 'masters' }] };
     const r = report([row('shared.approvals', 'needs_dgs_review'), row('phd.transfer', 'needs_dgs_review')]);
-    const steps = nextSteps({ report: r, student: s, review: { unlisted: 1, caseByCase: 0, earlierOnly: true }, processingCount: 0 });
+    const steps = nextSteps({ report: r, student: s, review: { unlisted: 1, caseByCase: 0, earlierOnly: true } });
     assert.ok(steps[0]?.text.startsWith('Answer the questions about your earlier degrees'));
     assert.ok(!steps.some((x) => /review request|When the DGS answers/.test(x.text)), JSON.stringify(steps.map((x) => x.text)));
     assert.deepEqual(steps[0]?.covers, ['shared.approvals', 'phd.transfer', 'ms.transfer']);
   });
   it('a Ph.D. student who finished the Notre Dame MSCSE is told to set the Ph.D. start', () => {
     const s: Student = { ...phdStudent(), background: { bachelors: 'nd-cse', ndIntegrated: true, graduate: 'nd-4plus1', alsoElsewhere: false }, entryTerm: { season: 'fall', year: 2024 }, entryTermInferred: { how: 'the first graduate-level term on your transcript' } };
-    const steps = nextSteps({ report: report([]), student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 });
+    const steps = nextSteps({ report: report([]), student: s, review: { unlisted: 0, caseByCase: 0 } });
     assert.equal(steps[0]?.text, 'Set the semester you entered the Ph.D. (Your standing) — Fall 2024, read from your transcript, is your MSCSE’s first semester.');
   });
   it('…and is told the term a degree awarded mid-record suggests (red-team RT-297)', () => {
     const s: Student = { ...phdStudent(), background: { bachelors: 'nd-cse', graduate: 'nd-mscse' }, entryTerm: { season: 'fall', year: 2022 }, entryTermInferred: { how: 'the first graduate-level term on your transcript', alternative: { term: { season: 'fall', year: 2024 }, why: 'your transcript also shows a Master of Science awarded 2024-05-12' } } };
-    const steps = nextSteps({ report: report([]), student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 });
+    const steps = nextSteps({ report: report([]), student: s, review: { unlisted: 0, caseByCase: 0 } });
     assert.equal(steps[0]?.text, 'Set the semester you entered the Ph.D. (Your standing) — Fall 2022, read from your transcript, is your MSCSE’s first semester; your transcript suggests Fall 2024.');
     assert.ok(!steps[0]?.text.includes('does not show it'));
   });
@@ -265,7 +280,7 @@ describe('entry term after an unfinished program in another Notre Dame departmen
       alternative: { term: { season: 'fall', year: 2021 }, why: 'your transcript shows graduate terms in Electrical Engineering from Fall 2021 …', otherProgram: true },
     },
   });
-  const stepsOf = (s: Student) => nextSteps({ report: audit(s, buildRules(), '2027-06-01'), student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 }).map((x) => x.text);
+  const stepsOf = (s: Student) => nextSteps({ report: audit(s, buildRules(), '2027-06-01'), student: s, review: { unlisted: 0, caseByCase: 0 } }).map((x) => x.text);
   it('"not finished": the step names the earlier program’s first term, read from the transcript', () => {
     const s = { ...base(), background: { bachelors: 'elsewhere' as const, graduate: 'nd-other' as const, finished: false } };
     const steps = stepsOf(s);
@@ -308,7 +323,7 @@ describe('entry term after an unfinished program in another Notre Dame departmen
 // 2026-09-20) has nothing to confirm; a Ph.D. reading whose "Looks right"
 // waits for the earlier-degrees answer is said to wait.
 describe('the check step names only what the page can confirm (U4, 2026-10-17)', () => {
-  const run = (s: Student) => nextSteps({ report: report([row('shared.advisor', 'met')]), student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 });
+  const run = (s: Student) => nextSteps({ report: report([row('shared.advisor', 'met')]), student: s, review: { unlisted: 0, caseByCase: 0 } });
   it('an assumed entry term is its own "set it" step, never "what your transcript set"', () => {
     const s: Student = { ...phdStudent(), background: ANSWERED, entryTerm: { season: 'fall', year: 2026 }, entryTermInferred: { how: 'assumed' }, courses: [{ courseId: 'CSE 60641', credits: 3, term: { season: 'fall', year: 2026 }, grade: 'A', origin: 'nd' }] };
     const steps = run(s);

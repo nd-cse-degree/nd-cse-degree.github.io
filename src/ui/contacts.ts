@@ -76,7 +76,7 @@ export function deciderContact(program: 'mscse' | 'phd'): Contact {
 
 /** The Graduate Program Administrator ("Grad Admin", DGS 2026-09-06). Two people, two jobs
  * (DGS 2026-09-06 evening): the DGS decides eligibility — the review request goes to the DGS
- * alone — and the Grad Admin processes what has been decided: the processing request goes here,
+ * alone — and the Grad Admin processes what has been decided: the credit transfer, qualifier and master's requests go here,
  * with the DGS in cc. */
 export const GRAD_ADMIN: Contact = CONTACTS.find((c) => c.role.startsWith('Graduate Program Administrator'))!;
 

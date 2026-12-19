@@ -11,7 +11,7 @@ import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import type { CourseEntry, Milestones, Student, Term } from '../src/engine/types.ts';
 import { actionItems, advisorSummary } from '../src/ui/advisor-summary.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { doesNotApply, scoredRows } from '../src/ui/report.ts';
 import { buildRules } from './helpers.ts';
 import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
@@ -83,22 +83,22 @@ describe('every condition met, not yet admitted', () => {
     assert.match(admission.detail, /Coursework: 24 of 24 regular-course credits complete/);
     assert.match(admission.detail, /Every condition is met: apply now — the Grad Admin submits the Graduate School’s Application for Admission to Doctoral Candidacy/);
   });
-  it('the advisor summary and the processing request carry the application', () => {
+  // The application is the student's own step on the card and in the advisor
+  // summary; it is no longer processed through the app (DGS 2026-12-19: "OCE
+  // and Defense/dissertation do not need to be processed in the app") — until
+  // then a major event of the processing request (DGS 2026-10-15).
+  it('the advisor summary names the student’s step; no request to the Grad Admin carries the application', () => {
     const { report } = rows(s, today);
     const items = actionItems(report);
     assert.ok(items.student.some((t) => /^Apply for admission to doctoral candidacy through the Grad Admin by the end of Spring 2030 \(Academic Code §6\.2\.9\)\.$/.test(t)), JSON.stringify(items.student));
-    assert.ok(items.gradAdmin.includes('Submit my Application for Admission to Doctoral Candidacy to the Graduate School (DGS Handbook §3.22.3).'), JSON.stringify(items.gradAdmin));
-    const { text } = gradAdminRequest(report, s, rules, { todayIso: today, entryTerm: 'Fall 2026', priorStudy: 'None', gpa: 3.6 });
-    // No handbook sections in the request (DGS 2026-10-28).
-    assert.match(text, /\d\. Initiate my Application for Admission to Doctoral Candidacy — the self-check shows every condition met\.\n/);
-    assert.match(text, /\nADMISSION TO DOCTORAL CANDIDACY\n/);
-    assert.doesNotMatch(text, /§/);
-    // A major event: it makes the Grad Admin button active (DGS 2026-10-15).
-    const { items: ga } = gradAdminRequest(report, s, rules, { todayIso: today, entryTerm: 'Fall 2026', priorStudy: 'None', gpa: 3.6 });
-    // The item itself keeps its section (it feeds the page card).
-    assert.ok(ga.actions.includes('Initiate my Application for Admission to Doctoral Candidacy — the self-check shows every condition met (DGS Handbook §3.22.3).'), JSON.stringify(ga.actions));
-    assert.equal(ga.candidacyApplicationDue, true);
-    assert.ok(ga.count >= 1 && ga.lines.some((l) => l.startsWith('Application for Admission to Doctoral Candidacy')), JSON.stringify(ga.lines));
+    assert.ok(!items.gradAdmin.some((t) => /Doctoral Candidacy/i.test(t)), JSON.stringify(items.gradAdmin));
+    const built = gradAdminAll(report, s, rules, { todayIso: today, entryTerm: 'Fall 2026', priorStudy: 'None', gpa: 3.6 });
+    assert.doesNotMatch(built.text, /Doctoral Candidacy/i);
+    assert.doesNotMatch(built.text, /§/); // no handbook sections in a request (DGS 2026-10-28)
+    assert.ok(![...built.actions, ...built.lines].some((l) => /Doctoral Candidacy/i.test(l)), JSON.stringify(built.lines));
+    // …and it does not make a button active: only the qualifier's completion,
+    // which this record has not had recorded, is ready.
+    assert.deepEqual(built.items.ready, { transfer: false, qualifier: true, masters: false });
   });
 });
 
@@ -224,10 +224,10 @@ describe('a late OCE still leaves the application to make (review of the split, 
     assert.equal(admission.status, 'unmet');
     const items = actionItems(report);
     assert.ok(items.student.some((t) => t.startsWith('Apply for admission to doctoral candidacy through the Grad Admin')), JSON.stringify(items.student));
-    assert.ok(items.gradAdmin.includes('Submit my Application for Admission to Doctoral Candidacy to the Graduate School (DGS Handbook §3.22.3).'));
+    assert.ok(!items.gradAdmin.some((t) => /Doctoral Candidacy/i.test(t)), JSON.stringify(items.gradAdmin)); // not processed through the app (DGS 2026-12-19)
     assert.ok(items.dgs.includes('Advise the student on the Graduate School’s consequence for the missed candidacy-admission deadline (DGS Handbook §3.22.3).'), JSON.stringify(items.dgs));
-    const { text } = gradAdminRequest(report, s, rules, { todayIso: '2030-10-01', entryTerm: 'Fall 2026', priorStudy: 'None', gpa: 3.6 });
-    assert.match(text, /Initiate my Application for Admission to Doctoral Candidacy/);
+    const { text } = gradAdminAll(report, s, rules, { todayIso: '2030-10-01', entryTerm: 'Fall 2026', priorStudy: 'None', gpa: 3.6 });
+    assert.doesNotMatch(text, /Doctoral Candidacy/i);
   });
   it('the emails read in the first person without “admits I” or the page’s Milestones card', () => {
     const opts = (todayIso: string) => ({ todayIso, entryTerm: 'Fall 2026', priorStudy: 'None', gpa: 3.6 });
@@ -479,9 +479,9 @@ describe('every condition for admission to doctoral candidacy', () => {
     assert.ok(notes.filter((n) => n.pageOnly).length >= 11);
   });
 
-  it('the policies stay on the page: the processing request does not carry them', () => {
+  it('the policies stay on the page: no request to the Grad Admin carries them', () => {
     const report = audit(fresh, rulesC, '2026-10-04');
-    const { text } = gradAdminRequest(report, fresh, rulesC, { todayIso: '2026-10-04', entryTerm: 'Fall 2026', priorStudy: 'None', gpa: undefined });
+    const { text } = gradAdminAll(report, fresh, rulesC, { todayIso: '2026-10-04', entryTerm: 'Fall 2026', priorStudy: 'None', gpa: undefined });
     assert.doesNotMatch(text, /official undergraduate transcript \(or diploma\)|send the DGS a written request naming your committee/);
   });
 

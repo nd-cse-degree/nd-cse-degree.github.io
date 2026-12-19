@@ -50,12 +50,12 @@ describe('the emails carry no page step under any section (emails-6)', () => {
   // A page card or the review request is the page's too (red-team RT-187/188, 2026-12-10).
   const PAGE_STEP = /\bunder (?:Milestones|Your standing|My standing|Coursework|Full-time terms|Special situations)\b|\bTranscripts card\b|\bsend the review request\b/i;
   it('no scenario’s advisor email or Grad Admin request does', async () => {
-    const { gradAdminRequest } = await import('../src/ui/grad-admin-request.ts');
+    const { gradAdminAll } = await import('./helpers/grad-admin.ts'); // the requests that are ready, joined
     for (const sc of allScenarios()) {
       const rules = buildRules(sc.rules.patch);
       const report = audit(sc.student, rules, sc.today);
       const opts = { todayIso: sc.today, entryTerm: 'Fall 2026', priorStudy: 'None' };
-      for (const text of [advisorSummary(report, opts).text, gradAdminRequest(report, sc.student, rules, opts).text]) {
+      for (const text of [advisorSummary(report, opts).text, gradAdminAll(report, sc.student, rules, opts).text]) {
         assert.doesNotMatch(text, PAGE_STEP, `${sc.name}: ${text.match(new RegExp(`.{0,80}(?:${PAGE_STEP.source}).{0,40}`, 'i'))?.[0]}`);
       }
     }
@@ -149,12 +149,12 @@ describe('the student’s emails never say “your” of the student (RT-316)', 
     }
   });
   it('no scenario’s advisor email or Grad Admin request says “your”', async () => {
-    const { gradAdminRequest } = await import('../src/ui/grad-admin-request.ts');
+    const { gradAdminAll } = await import('./helpers/grad-admin.ts'); // the requests that are ready, joined
     for (const sc of allScenarios()) {
       const rules = buildRules(sc.rules.patch);
       const report = audit(sc.student, rules, sc.today);
       const opts = { todayIso: sc.today, entryTerm: 'Fall 2026', priorStudy: 'None' };
-      for (const text of [advisorSummary(report, opts).text, gradAdminRequest(report, sc.student, rules, opts).text]) {
+      for (const text of [advisorSummary(report, opts).text, gradAdminAll(report, sc.student, rules, opts).text]) {
         assert.deepEqual(yours(text), [], sc.name);
       }
     }

@@ -381,11 +381,15 @@ describe('a review request with no course (RT-186)', () => {
     assert.doesNotMatch(built.text, /these courses|cannot count them/);
     assert.equal(built.subject.startsWith('Course review request'), false, built.subject);
     assert.equal(built.subject, 'Review request (degree self-check)');
-    assert.match(built.text, /\nCould you check the following on my record for the degree self-check\?\n/);
+    // In a new student's words (DGS 2026-12-19): what is asked, why, what
+    // happens next — "Could you check the following on my record for the
+    // degree self-check?" until then. One note: "the item", "it".
+    assert.match(built.text, /\n\nI am asking you to check the item below on my record\.\n\nWhy I am asking: the degree self-check cannot settle it on its own — it needs your decision\.\n\nWhat happens next: you reply with your decision, and I update the self-check\.\n\n/);
     assert.match(built.text, /\nPlease also check: Readmission: /);
   });
   it('keeps the transcripts line, and prints no course-details heading', () => {
-    assert.match(built.text, /\nMy transcripts are attached\.\n/);
+    // Every transcript, each time (DGS 2026-12-19) — "My transcripts are attached." until then.
+    assert.match(built.text, /\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\.\n/);
     assert.doesNotMatch(built.text, /Course details/);
     assert.doesNotMatch(built.html, /Course details/);
   });

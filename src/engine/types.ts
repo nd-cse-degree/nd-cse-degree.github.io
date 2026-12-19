@@ -151,7 +151,7 @@ export interface CourseEntry {
    * the transcript reader had not read it there (DGS 2026-10-10, item 3). The
    * report then says "you chose quarter terms", not "your transcript says". */
   creditSystemChosen?: true;
-  /** Where the row came from (DGS 2026-10-11, item 6: the processing request
+  /** Where the row came from (DGS 2026-10-11, item 6: the requests to the Grad Admin
    * and the advisor summary label each course): the transcript import that
    * added it — `transcript` is 'nd' for the Notre Dame transcript, else the
    * slot it was imported into — the date (Notre Dame's calendar) and the app
@@ -810,7 +810,7 @@ export interface RequirementResult {
    * card then prints no quotation. */
   citation: { section: string; quote: string };
   /** What satisfies the row right now — course ids for course-based rows,
-   * semester labels for residency — so the Grad Admin's processing request
+   * semester labels for residency — so a request to the Grad Admin
    * can table "which courses meet this requirement" from data rather than
    * prose (DGS request 2026-09-06 evening). Only definite credits count
    * here (passed, no approval pending). Absent when nothing does yet. */
@@ -874,7 +874,7 @@ export interface CourseLine {
    * and a term. */
   entryIndex?: number;
   /** The credits the caps let count (anywhere), and why the rest does not,
-   * when a cap admitted only part — for the processing request's table
+   * when a cap admitted only part — for the credit transfer request's table
    * (credit-transfer review 2026-10-28, #36). */
   part?: { counted: number; whole: number; rest: string };
   /** The course's credits in Notre Dame credits when they differ from what
@@ -963,7 +963,7 @@ export interface AuditReport {
    * the ExternalCourses tab lets transfer (`yes`) whose number looks
    * undergraduate or whose title suggests a non-regular course
    * (data/course-checks.ts). Copied into the review request (notes) and the
-   * processing request; nothing is counted or refused on them. */
+   * credit transfer request; nothing is counted or refused on them. */
   staffChecks?: string[];
   /** §3.5 / §3.6 tracks this audit does not model, recognised from the
    * student's own coursework (2026-09-10, promised 2026-08-31). Not warnings:
@@ -984,7 +984,7 @@ export interface AuditReport {
    * counted transfer course not yet recorded: CSE §5.2 considers a transfer
    * request only "before the semester in which the graduate degree is
    * conferred" (policy review round 3, P3-import-4; DGS 2026-10-07: option
-   * (b)). The processing request asks whether it was sent in time. */
+   * (b)). The credit transfer request asks whether it was sent in time. */
   transferRequestWindowClosed?: Term;
   /** The examinations from before a readmission after five years or more
    * (Academic Code §5.5), whatever the DGS ruled: the page offers the Approvals
@@ -1003,7 +1003,7 @@ export interface AuditReport {
   glossaryNumbers?: GlossaryNumbers;
   /** Each course drawing on the §5.2 transfer cap, with the credits the
    * allocator counted for it (regular plus total-only), and the cap itself:
-   * the processing request submits only what the cap admits (policy review
+   * the credit transfer request submits only what the cap admits (policy review
    * round 3, P3-prior-programs-5). `restOver` is set when a cap other than
    * §5.2's refused part of the course — the engine's own reason, e.g. "over
    * the 9-credit non-CSE cap (§3.2)" (round 5 verification, transfer-1). */

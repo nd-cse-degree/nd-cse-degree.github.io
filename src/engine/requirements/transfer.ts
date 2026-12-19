@@ -222,8 +222,8 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
       window.closed !== undefined
         ? transferWindowClosedText(window.closed)
         : first.done
-          ? `send the Grad Admin the processing request — the Graduate School considers it only after your first semester ${first.byEarlierProgram ? '(met by your finished earlier Notre Dame graduate program)' : '(done)'} and ${window.before} (§5.2)`
-          : `send the Grad Admin the processing request once your first semester is complete — the Graduate School considers a transfer request only then, and ${window.before} (§5.2)`;
+          ? `send the Grad Admin the credit transfer request — the Graduate School considers it only after your first semester ${first.byEarlierProgram ? '(met by your finished earlier Notre Dame graduate program)' : '(done)'} and ${window.before} (§5.2)`
+          : `send the Grad Admin the credit transfer request once your first semester is complete — the Graduate School considers a transfer request only then, and ${window.before} (§5.2)`;
     // The cap's name says whose cap it is. A student with no prior graduate
     // program at all is under the smaller cap too, but is not "a prior program
     // that was not completed" (2026-09-11).
@@ -317,7 +317,7 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
     // Accepted and recorded already: said as a fact, nothing to send (P3-import-1).
     if (onRecord.length > 0) {
       parts.push(`On your Notre Dame record as accepted transfer credit: ${onRecord.map((c) => courseName(c.entry)).join(', ')}`, {
-        note: `The Graduate School approved this credit and recorded it (Academic Code §4.6), so it counts with no review or processing request${transfers.some((c) => c.transferOutsideCap === true) ? ' — in full: no document states a transfer limit for your record, so this page’s working limit covers only the courses the DGS still decides (DGS 2026-10-11)' : ''}`,
+        note: `The Graduate School approved this credit and recorded it (Academic Code §4.6), so it counts with no review or credit transfer request${transfers.some((c) => c.transferOutsideCap === true) ? ' — in full: no document states a transfer limit for your record, so this page’s working limit covers only the courses the DGS still decides (DGS 2026-10-11)' : ''}`,
       });
     }
     // A `yes` in the course rules counts outright (2026-09-27); the Grad
@@ -345,11 +345,11 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
     }
     // A Notre Dame retake of a transferred attempt in progress (DGS
     // 2026-11-03, question 14's reading (3): option (b)): the attempt counts,
-    // and its processing request waits for the retake's grade.
+    // and its credit transfer request waits for the retake's grade.
     const retakeHeld = transfers.filter((c) => !c.superseded && c.retakeHold !== undefined && c.ineligibleReason === undefined && c.approvalPending === undefined && c.ndPosting === undefined && admitted(c) > 0);
     for (const c of retakeHeld) {
-      parts.push(`${courseName(c.entry)}: its processing request waits for your ${termLabel(c.retakeHold!)} retake’s grade`, {
-        note: 'A passing retake replaces this attempt, so no transfer is needed; if the retake is not passed, send the processing request then',
+      parts.push(`${courseName(c.entry)}: its credit transfer request waits for your ${termLabel(c.retakeHold!)} retake’s grade`, {
+        note: 'A passing retake replaces this attempt, so no transfer is needed; if the retake is not passed, send the credit transfer request then',
       });
     }
     const toSend = countedTransfers.filter((c) => c.ndPosting === undefined && unrecorded(c));
@@ -399,7 +399,7 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
     parts.push({ note: `Your Notre Dame MSCSE courses (${ndMasters.map((c) => courseName(c.entry)).join(', ')}) are not transfer credit, so they are not counted here: the Graduate School treats the CSE MSCSE and Ph.D. as one graduate program, so MSCSE coursework not applied to your bachelor’s degree counts as Ph.D. coursework — outside this allowance and with no transfer approval. Each course’s own line shows how it counts` });
   }
   // The counted transfer courses (2026-09-06) — the card's own list. The
-  // processing request reads the report's `transferCredits` and submits only
+  // credit transfer request reads the report's `transferCredits` and submits only
   // the decided courses the cap admits (policy review round 3,
   // P3-prior-programs-5); held ones go through the DGS's own recommendation.
   // …and the posted credit outside the working limit (P4-transfer-2), which

@@ -40,7 +40,7 @@ describe('transfer credit the Grad Admin has still to process (P3-emails-1)', ()
     const s = student();
     const report = audit(s, rules, TODAY);
     const todo = actionItems(report, transfersOf(s, report));
-    assert.ok(todo.student.includes('Send the Grad Admin the processing request for COMPSCI 589, COMPSCI 682 (§5.2) — before the semester my degree is conferred.'), JSON.stringify(todo.student));
+    assert.ok(todo.student.includes('Send the Grad Admin the credit transfer request for COMPSCI 589, COMPSCI 682 (§5.2) — before the semester my degree is conferred.'), JSON.stringify(todo.student));
     assert.ok(todo.gradAdmin.includes('Submit the Transfer of Credits request to the Graduate School for COMPSCI 589, COMPSCI 682 — recommended by the DGS (§5.2).'), JSON.stringify(todo.gradAdmin));
     const { text } = advisorSummary(report, { todayIso: TODAY, entryTerm: 'Fall 2025', priorStudy: 'Completed prior M.S. or Ph.D.', transfers: transfersOf(s, report) });
     assert.doesNotMatch(text, /Nothing is pending with the DGS or the Grad Admin/);
@@ -56,11 +56,11 @@ describe('transfer credit the Grad Admin has still to process (P3-emails-1)', ()
 // The course's own line after the tick (policy review round 3, P3-import-5):
 // nothing is left to send once the Grad Admin recorded the transfer.
 describe('a transferred course’s line once the transfer is recorded (P3-import-5)', () => {
-  it('the Ph.D., a sheet yes: “recorded by the Grad Admin”, not “send the processing request”', () => {
+  it('the Ph.D., a sheet yes: “recorded by the Grad Admin”, not “send the credit transfer request”', () => {
     const line = (recorded: boolean) => audit(student(recorded), rules, TODAY).courseLines.find((l) => l.courseId === 'COMPSCI 589')!.text;
-    assert.match(line(false), /send the Grad Admin the processing request/);
+    assert.match(line(false), /send the Grad Admin the credit transfer request/);
     assert.match(line(true), /approved by the DGS in the course rules — recorded by the Grad Admin, as you ticked under Approvals \(§5\.2\)/);
-    assert.doesNotMatch(line(true), /processing request/);
+    assert.doesNotMatch(line(true), /credit transfer request/);
   });
   it('the MSCSE, a case-by-case course the ADGS approved and the student ticked', () => {
     const r = buildRules({ external: [{ university: UMASS, course_id: 'COMPSCI 589', course_title: 'Machine Learning', transferable_PhD: 'yes', transferable_MSCSE: 'adgs_approval', is_cse: 'yes' }] });

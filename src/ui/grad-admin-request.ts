@@ -1,4 +1,4 @@
-// The "Ask the Grad Admin to process" request — pure string building over an
+// The requests a student sends the Grad Admin — pure string building over an
 // AuditReport and the student record (no DOM), in the two clipboard flavours
 // the advisor summary uses (plain text; HTML with real tables).
 //
@@ -8,19 +8,31 @@
 // what has been decided and keeps the official record. §5.2: "A student
 // should send the credit transfer request to the Graduate Program Coordinator
 // and the DGS will approve and make a recommendation to the Graduate School."
-// So this request carries everything processable (the DGS's answer): transfer
-// credits ruled transferable in the ExternalCourses tab or already approved
-// (the student's §5.2 attestation), the qualifier completion form once the
-// components are done, the MSCSE along the way once its row is met, and EVERY
-// requirement the self-check shows as met, each as a table of what satisfies
-// it — the courses, the semesters, the date (DGS request, later that evening)
-// — with the DGS in cc. Since 2026-09-28 (DGS) the request also carries the
-// requirements still open — in progress and not started, each in the page's
-// own colour (green / amber / grey; red for overdue, blue for conditionally
-// met) — and highlights any deadline that falls in this semester or the next,
-// so the Grad Admin sees what is coming. Like the review request, the student's own words stay
-// above a marker line and the tables below it are not to be modified. Never
-// the word "audit" (the page is a self-check).
+//
+// ONE REQUEST PER ERRAND since 2026-12-19 (DGS: "For the Grad Admin request
+// button, separate them into several buttons. It's not always possible from
+// the transcript to infer whether credit has been transferred or the qualifier
+// completion has been recorded."). Until then one "processing request" carried
+// everything processable and ended with every requirement's standing (the
+// major events of 2026-10-15, the standing of 2026-09-28). Now each of the
+// three has its own button and its own email, with the DGS in cc:
+//   transfer  — "Request credit transfer" (§5.2): courses recommended for
+//               transfer and not yet on the Notre Dame record;
+//   qualifier — "Request recording of qualifier requirement completion"
+//               (§4.4), once the qualifier's course components are complete;
+//   masters   — the master's degree: the MSCSE along the way (§3.1, §4.5) on
+//               the Ph.D. tab, the Application for Admission to Master's
+//               Degree Candidacy (Academic Code §6.1.6) on either.
+// The Application for Admission to Doctoral Candidacy is no longer processed
+// here, and nothing is for the defense or the dissertation (DGS 2026-12-19:
+// "OCE and Defense/dissertation do not need to be processed in the app").
+// Each email opens in plain words — what is asked, why of this reader, what
+// happens next (email-html.ts RequestOpening) — and carries below the line
+// only the evidence for its own errand (DGS 2026-12-19, superseding the full
+// standing of 2026-09-28); the advisor summary keeps the whole standing. Like
+// the review request, the student's own words stay above a marker line and
+// what is below it is not to be modified. Never the word "audit" (the page is
+// a self-check).
 import { formatCredits } from '../engine/credits.ts';
 import type { Rules } from '../data/types.ts';
 import { classify, decidedCaseByCase, type ClassifiedCourse } from '../engine/allocate.ts';
@@ -31,11 +43,12 @@ import { shortenAfterFirst } from './first-mention.ts';
 import { decisionWording } from '../engine/decider.ts';
 import { transferKey, transferRecordedFor } from '../engine/transfer-recorded.ts';
 import { gpaText } from '../engine/requirements/shared.ts';
-import { ACTION_HEADING, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, esc, fullerTitle, htmlRequirementBlock, plural, programLabel, programShort, studentLineHtml, textRequirementBlock, unofficialTranscriptNote, type StandingColor, upperHeading } from './email-html.ts';
+import { countWord } from '../engine/requirements/context.ts';
+import { ACTION_HEADING, ALL_TRANSCRIPTS_ATTACHED, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, esc, fullerTitle, htmlRequirementBlock, openingHtml, openingText, programShort, studentLineHtml, textRequirementBlock, unofficialTranscriptNote, type RequestOpening, type StandingColor, upperHeading } from './email-html.ts';
 import type { ProgramHistory } from './program-history.ts';
 import { formatYmdLong } from './handbook.ts';
 import { allRequirementsMet } from './next-steps.ts';
-import { deadlineAlert, isNotStarted, standingColor, scoredRows, statusWord } from './report.ts';
+import { deadlineAlert, standingColor, statusWord } from './report.ts';
 import { firstPerson, msLimitPassedClause, whyFor } from './email-why.ts'; // not advisor-summary.ts, which loads at its button's click (2026-10-26)
 import { compareTerm } from '../engine/term.ts';
 import { courseSources, hasOwnStatements, sourceOf } from './provenance.ts';
@@ -44,33 +57,6 @@ import { ndPostingOf } from '../engine/nd-posting.ts';
 import { courseName, courseNameWithTitle } from '../data/external.ts';
 
 export { selfCheckFileName } from './state.ts';
-
-export interface MilestoneField {
-  key: keyof Milestones;
-  label: string;
-  section: string;
-  program: 'phd' | 'mscse' | 'both';
-}
-
-/** The dated milestones, as the milestones card labels them (keep in step
- * with `milestonesCard` in app.ts). */
-export const MILESTONE_FIELDS: readonly MilestoneField[] = [
-  { key: 'advisorIdentified', label: 'Advisor identified', section: '§2.3', program: 'both' },
-  { key: 'researchQualifierPassed', label: 'Research qualifier passed — advisor filed the form', section: '§4.4.3', program: 'phd' },
-  { key: 'qualifierFormFiled', label: 'Qualifier completion form filed with the Grad Admin', section: '§4.4', program: 'phd' },
-  { key: 'candidacyPassed', label: 'Oral Candidacy Exam (OCE) passed', section: '§4.5', program: 'phd' },
-  { key: 'candidacyAdmitted', label: 'Admitted to doctoral candidacy', section: 'Academic Code §6.2.9', program: 'phd' },
-  { key: 'rcrTrainingCompleted', label: 'Responsible Conduct of Research and ethics training completed', section: 'Academic Code §6.2.4', program: 'phd' },
-  { key: 'defensePassed', label: 'Dissertation defense passed', section: '§4.7', program: 'phd' },
-  { key: 'dissertationSubmitted', label: 'Final dissertation submitted to the Graduate School', section: 'Academic Code §6.2.12', program: 'phd' },
-  { key: 'thesisTopicApproved', label: 'Thesis topic approved', section: 'Academic Code §6.1.7', program: 'mscse' },
-  { key: 'thesisDefensePassed', label: 'Thesis defense passed', section: '§3.4', program: 'mscse' },
-  { key: 'thesisDefenseFailed', label: 'Thesis defense failed (first attempt)', section: 'Academic Code §6.1.5', program: 'mscse' },
-  { key: 'thesisSubmitted', label: 'Final thesis submitted to the Graduate School', section: 'Academic Code §6.1.8', program: 'mscse' },
-  { key: 'projectReportAccepted', label: 'Project report accepted by advisor', section: '§3.4', program: 'mscse' },
-  // 2026-10-04: the MSCSE's, or the Ph.D.'s MSCSE along the way.
-  { key: 'msCandidacyApplied', label: 'Application for Admission to Master’s Degree Candidacy submitted', section: 'Academic Code §6.1.6', program: 'both' },
-];
 
 /** Which milestone date a dated requirement row rests on. */
 const ROW_MILESTONE: Record<string, keyof Milestones> = {
@@ -136,6 +122,9 @@ export interface MetTable {
  * page's status word, its colour, what meets it so far, and its deadline —
  * flagged when it falls in this semester or the next, or has passed. */
 export interface StandingTable extends MetTable {
+  /** The requirement's id (audit.ts REQUIREMENT_IDS): each request picks its
+   * own rows by it (2026-12-19). */
+  id: string;
   word: string;
   color: StandingColor;
   deadline?: { text: string; alert?: 'this' | 'next' | 'passed' };
@@ -165,6 +154,10 @@ export interface CountedCourse {
   source: string;
 }
 
+/** The three errands, one request each (DGS 2026-12-19). */
+export type GradAdminRequestKind = 'transfer' | 'qualifier' | 'masters';
+export const GRAD_ADMIN_REQUEST_KINDS: readonly GradAdminRequestKind[] = ['transfer', 'qualifier', 'masters'];
+
 export interface ProcessingItems {
   transfers: ProcessingTransfer[];
   /** Decided courses the §5.2 cap has no room for: not submitted — the
@@ -172,49 +165,42 @@ export interface ProcessingItems {
    * request says which ones and that the DGS may choose (P3-prior-programs-5). */
   transfersOverCap: ProcessingTransfer[];
   transferCap?: number;
-  milestones: { label: string; date: string; section: string }[];
-  advisorName?: string;
+  /** The MSCSE along the way is met and the student asked for it (DGS
+   * 2026-10-11, question 3a: option (b)). */
   msAlongTheWay: boolean;
+  /** The qualifier's course components are complete and the student has not
+   * entered the date it was recorded (§4.4; P3-cse-4a-3, DGS 2026-10-07). */
   qualifierFormDue: boolean;
-  /** Every condition for admission to doctoral candidacy is met and no
-   * admission date is entered: "The program must initiate the Application for
-   * Admission to Doctoral Candidacy form" (DGS Handbook §3.22.3; DGS
-   * 2026-10-04 — admission is a step of its own after the OCE). */
-  candidacyApplicationDue: boolean;
   /** The master's candidacy application is open (2026-10-04): the row
    * `shared.msCandidacy` shows and is not dated. */
   msCandidacyDue: boolean;
-  /** Every met requirement (scored rows only), each with the courses,
-   * semesters or date that satisfy it. */
-  met: MetTable[];
-  /** Every scored requirement, met or not (DGS 2026-09-28), in the order the
-   * request prints them: overdue first, then met, conditionally met, in
-   * progress, not started, cannot evaluate. */
-  standing: StandingTable[];
-  /** Every course a standing row counts, once, with the rows it feeds. */
-  courses: CountedCourse[];
-  /** The numbered "Action requested" list (DGS 2026-09-28). */
-  actions: string[];
-  /** The counts behind the standing list, and the sentence that states them. */
-  tally: { met: number; conditional: number; inProgress: number; notStarted: number; cannot: number; overdue: number; dueSoon: number; text: string };
-  /** The card's item lines, one per processable thing — the major events
-   * (below) — and the over-cap courses, which are shown, never counted. */
-  lines: string[];
-  /** What goes along in the request for the record, never on its own (DGS
-   * 2026-10-15): the milestone dates, transfer credit already on the record,
-   * and the standing — one line for the card, undefined when there is none. */
-  forTheRecord?: string;
-  /** The MAJOR events only (DGS 2026-10-15: "Can you determine major events
-   * so that only when those happen, students need to submit…" — superseding
-   * 2026-09-06, when any met requirement counted): transfer credit to submit
-   * (§5.2), the qualifier completion form (§4.4), the MSCSE along the way
-   * (§4.5), and the applications for admission to doctoral (DGS Handbook
-   * §3.22.3) and master's (Academic Code §6.1.6) candidacy — the things the
-   * Grad Admin must act on, the same list as the advisor email's "What the
-   * Grad Admin needs to do". A milestone date (the committee's form is the
-   * record of an exam or defense; the advisor files the research qualifier's),
-   * the standing and transfer credit already recorded go along with a request,
-   * never start one. The button is active only when this is above zero. */
+  /** Which requests the record has something for — a button is active only
+   * then. The things only the student's request starts (the major events of
+   * DGS 2026-10-15, less the doctoral candidacy application, which left the
+   * app on 2026-12-19): transfer credit to submit (§5.2: "A student should
+   * send the credit transfer request to the Grad Admin"), the qualifier's
+   * completion to record (§4.4: "they must notify the CSE DGS office by
+   * filing the appropriate form"), and the master's degree — the MSCSE along
+   * the way (§3.1, §4.5) or the Application for Admission to Master's Degree
+   * Candidacy (Academic Code §6.1.6). Each switches off when the student
+   * records its outcome: the transfer tick, the recorded date, the
+   * application's date. A milestone date or a met requirement never makes
+   * one, and is in no request any more. */
+  ready: Record<GradAdminRequestKind, boolean>;
+  /** Each request's numbered "Action requested" list (DGS 2026-09-28). */
+  actions: Record<GradAdminRequestKind, string[]>;
+  /** The card's lines under each button — one per thing the request asks
+   * for; under the transfer button also the over-cap courses, which are
+   * shown, never submitted. */
+  lines: Record<GradAdminRequestKind, string[]>;
+  /** The requirement rows a request shows as its evidence (DGS 2026-12-19:
+   * "Only its own evidence"): the qualifier and its parts with the nine
+   * Notre Dame credits; the rows the master's degree rests on. The transfer
+   * request's evidence is its own tables. Empty while the request is not ready. */
+  evidence: Record<GradAdminRequestKind, StandingTable[]>;
+  /** Every course an evidence row counts, once, with the rows it feeds. */
+  courses: Record<GradAdminRequestKind, CountedCourse[]>;
+  /** How many requests are ready — the card's chip. */
   count: number;
 }
 
@@ -281,9 +267,8 @@ function metTable(r: RequirementResult, student: Student, countedEntries?: (cour
   return { heading, columns: [evidence], rows: [[r.detail || statusWord(r).toLowerCase()]] };
 }
 
-const STANDING_ORDER: Record<StandingColor, number> = { red: 0, green: 1, blue: 2, amber: 3, grey: 4 };
-
-/** Every scored requirement as the request prints it (DGS 2026-09-28). */
+/** A requirement as a request prints it (DGS 2026-09-28) — since 2026-12-19
+ * only the rows a request rests on, never the whole standing. */
 function standingTable(r: RequirementResult, student: Student, countedEntries?: (courseId: string) => CourseEntry[]): StandingTable {
   // A done deadline is the milestone's own date, already in the table.
   const alert = deadlineAlert(r);
@@ -314,7 +299,7 @@ function standingTable(r: RequirementResult, student: Student, countedEntries?: 
     // kept as a table below
   } else if (why && why.toLowerCase() !== `${statusWord(r).toLowerCase()}.` && !/^Not started\b/.test(why)) lines.push(`${lead}: ${why}`);
   const rows = table.columns[0] === 'Semester' ? table.rows : [];
-  return { ...table, rows, word: statusWord(r), color: standingColor(r), ...(deadline ? { deadline } : {}), lines, courseIds, courseEntries: courseIds.length > 0 ? (tableEntries ?? []) : [] };
+  return { ...table, id: r.id, rows, word: statusWord(r), color: standingColor(r), ...(deadline ? { deadline } : {}), lines, courseIds, courseEntries: courseIds.length > 0 ? (tableEntries ?? []) : [] };
 }
 
 /** The one course table: every course a standing row counts, with the rows
@@ -504,84 +489,44 @@ export function processingItems(report: AuditReport, student: Student, rules: Ru
     });
   const transfers: ProcessingTransfer[] = decided.filter((t) => !t.overCap).map(({ overCap: _o, ...t }) => t);
   const transfersOverCap: ProcessingTransfer[] = decided.filter((t) => t.overCap).map(({ overCap: _o, ...t }) => t);
-  const milestones = MILESTONE_FIELDS.filter((f) => f.program === 'both' || f.program === student.program).flatMap((f) => {
-    const date = student.milestones[f.key];
-    return typeof date === 'string' && date !== '' ? [{ label: f.label, date, section: f.section }] : [];
-  });
   const byId = new Map(report.requirements.map((r) => [r.id, r]));
   // Met AND requested (DGS 2026-10-11, question 3a: option (b)) — a record
   // that only qualifies ("Qualifies") sends nothing to the Grad Admin.
   const msAlongTheWay = byId.get('phd.msAlongTheWay')?.status === 'met' && byId.get('phd.msAlongTheWay')?.statusLabel !== 'Qualifies';
-  // A pass attested under the earlier rules (2026-09-21) was recorded back then; no form to chase.
+  // A pass attested under the earlier rules (2026-09-21) was recorded back then; nothing to ask.
   // Once the qualifier's course components are complete (P3-cse-4a-3; DGS
   // 2026-10-07: option (a)) — not the whole qualifier, whose research part
   // has the advisor's own form (§4.4.3).
   const qualifierFormDue = byId.get('phd.qualifier')?.qualifierCourseComponentsDone === true && !student.milestones.qualifierFormFiled && student.attestations.qualifierPassedUnderPriorRules !== true;
-  // The engine's admission row opens its note with "Every condition is met"
-  // when only the application is left (phd.ts candidacyAdmissionRow).
-  const admission = byId.get('phd.candidacyAdmission');
-  const candidacyApplicationDue =
-    admission !== undefined && (admission.status === 'in_progress' || admission.status === 'unmet') && (admission.detailParts ?? []).some((p) => typeof p === 'object' && 'note' in p && p.note.startsWith('Every condition is met'));
   // The master's candidacy application (Academic Code §6.1.6; 2026-10-04):
   // its row appears once the GPA and credits are in hand and stays open until dated.
   const msCandidacyDue = byId.get('shared.msCandidacy')?.status === 'unmet';
-  // Every scored row, met or not (DGS 2026-09-28); the Approvals row is the
-  // DGS's errand list, not a standing. Overdue rows lead, then the page's
-  // order of colours; within a colour, the report's own order.
-  // The transfer row is left out too: the transfer sections above carry what
-  // the Grad Admin may process, and a course still waiting for the DGS must
-  // not reach them by another door (2026-09-08).
-  // The counted registrations of each course id, in the classifier's order —
-  // what `satisfiedBy` lists (countedCourseIds: definite, not superseded).
-  // …and only those the report counts: a registration passed below C or cut
-  // to nothing by a cap is not the one to print (credit-transfer review
-  // 2026-10-28, #55 — the C- row stood in for the A that counted).
-  const refused = new Set(report.courseLines.filter((l) => l.mark === 'excluded' && l.entryIndex !== undefined).map((l) => l.entryIndex!));
-  const countedById = new Map<string, CourseEntry[]>();
-  for (const c of classified) {
-    if (c.superseded || c.tier !== 'definite' || refused.has(student.courses.indexOf(c.entry))) continue;
-    countedById.set(c.entry.courseId, [...(countedById.get(c.entry.courseId) ?? []), c.entry]);
-  }
-  const countedEntries = (id: string): CourseEntry[] => countedById.get(id) ?? [];
-  const standing = scoredRows(report)
-    .filter((r) => r.group !== 'Approvals' && !r.id.endsWith('.transfer'))
-    .map((r) => standingTable(r, student, countedEntries))
-    .sort((a, b) => STANDING_ORDER[a.color] - STANDING_ORDER[b.color] || (a.word === 'Not started' ? 0 : 1) - (b.word === 'Not started' ? 0 : 1));
-  const met = report.requirements
-    .filter((r) => r.status === 'met' && !r.informational && r.group !== 'Approvals')
-    .map((r) => {
-      const { entries: _e, ...t } = metTable(r, student, countedEntries);
-      return t;
-    });
-  const tally = {
-    met: standing.filter((s) => s.color === 'green').length,
-    conditional: standing.filter((s) => s.color === 'blue').length,
-    inProgress: standing.filter((s) => s.color === 'amber').length,
-    notStarted: standing.filter((s) => s.color === 'grey' && s.word === 'Not started').length,
-    cannot: standing.filter((s) => s.color === 'grey' && s.word !== 'Not started').length,
-    overdue: standing.filter((s) => s.color === 'red').length,
-    dueSoon: standing.filter((s) => s.deadline?.alert === 'this' || s.deadline?.alert === 'next').length,
+  // (No doctoral candidacy application since 2026-12-19: the OCE and what
+  // follows it are not processed in the app.)
+  // The rows each request shows as its evidence, in the order it prints them
+  // (DGS 2026-12-19): the qualifier, its parts, then §4.2's nine Notre Dame
+  // credits and the research component, which the advisor's form covers; for
+  // the master's degree, the award's own row with the OCE and the GPA
+  // (Ph.D.), or the GPA and the 30 credits the application rests on (MSCSE).
+  const tables = (ids: readonly string[]) => requirementTables(report, student, rules, ids, classified);
+  const qualifierIds = ['phd.qualifier', ...report.requirements.filter((r) => r.id.startsWith('phd.qualifier.core.')).map((r) => r.id), 'phd.qualifier.categories', 'phd.credits.nd', 'phd.qualifier.research'];
+  const mastersReady = msAlongTheWay || msCandidacyDue;
+  const qualifierTables = qualifierFormDue ? tables(qualifierIds) : undefined;
+  const evidence: Record<GradAdminRequestKind, StandingTable[]> = {
+    transfer: [],
+    qualifier: qualifierTables?.rows ?? [],
+    masters: mastersReady ? tables(report.program === 'phd' ? ['phd.msAlongTheWay', 'phd.candidacy', 'shared.gpa'] : ['shared.gpa', 'ms.credits.total']).rows : [],
   };
-  const tallyText = [
-    `${plural(tally.met, 'requirement')} met`,
-    ...(tally.overdue > 0 ? [`${tally.overdue} overdue`] : []),
-    ...(tally.conditional > 0 ? [`${tally.conditional} conditionally met`] : []),
-    `${tally.inProgress} in progress`,
-    `${tally.notStarted} not started`,
-    ...(tally.cannot > 0 ? [`${tally.cannot} cannot be evaluated`] : []),
-  ].join(', ');
-  const classifiedByEntry = new Map(classified.map((c) => [c.entry, c]));
-  const courses = countedCourses(standing, report, student, (c) => classifiedByEntry.get(c));
-  // The numbered actions (DGS 2026-09-28): one per processable thing, and
-  // the standing on file last.
+  // The master's degree rests on the coursework as a whole, which its own
+  // rows do not list (the along-the-way row gives totals): its course table
+  // is every course the credit rows count.
+  const mastersCourseRows = report.program === 'phd' ? ['phd.credits.total', 'phd.credits.regular'] : ['ms.credits.total', 'ms.credits.regular', 'ms.credits.project'];
+  const courses: Record<GradAdminRequestKind, CountedCourse[]> = { transfer: [], qualifier: qualifierTables?.courses ?? [], masters: mastersReady ? tables(mastersCourseRows).courses : [] };
+  // The numbered actions (DGS 2026-09-28): one per thing the request asks for.
   // The DGS RECOMMENDS a transfer; the Graduate School approves it (Academic
   // Code §4.6 criterion 5; DGS Handbook §10.3.11, the Transfer of Credits
   // eForm) — policy review 2026-10-04, P1-page-text-ui-3; DGS: "Apply the
-  // suggested fix". So the Grad Admin is asked to submit the request, and to
-  // check the record only once the student says the Graduate School approved it.
-  // Per transfer: one ticked as recorded goes along for the record; one
-  // decided after the tick is still to submit (#31).
-  const recorded = transfers.some((t) => t.recorded === true);
+  // suggested fix". So the Grad Admin is asked to submit the request.
   // Once the semester the student graduates in has begun (P3-import-4 (b)):
   // §5.2 considers a request only before it, so the item asks whether it was
   // sent in time rather than asking for it now; the warning sends the student
@@ -594,66 +539,96 @@ export function processingItems(report: AuditReport, student: Student, rules: Ru
     const reason = partReason(t, report.transferCap);
     return reason ? ` (${reason})` : '';
   };
-  // Transfer credit is a major event until the student ticks it recorded
-  // (DGS 2026-10-15): then it goes along for the record, nothing to do.
+  // A transfer is asked for until the student ticks it recorded (DGS
+  // 2026-10-15); one decided after the tick is still to submit (#31).
   const toProcess = transfers.filter((t) => t.recorded !== true);
-  // The numbered actions are the major events only (DGS 2026-10-15): a
-  // milestone date and the standing are below the line, for the record —
-  // each date is the evidence under its requirement — never an action.
-  const actions = [
-    ...toProcess.map(
+  const components = qualifierCourseComponents(report);
+  const actions: Record<GradAdminRequestKind, string[]> = {
+    transfer: toProcess.map(
       (t) =>
         `${closedWindow !== undefined ? 'Check whether the Transfer of Credits request was sent before ' + termLabel(closedWindow) + ', the semester I plan to graduate in, for' : 'Submit the Transfer of Credits request to the Graduate School for'} ${courseNameWithTitle(t)} (${t.institution ?? 'another university'}, ${t.termText}) — transfer ${transferAmount(t)}${why(t)}; ${recommendedBy(t)} (§5.2).`,
     ),
-    ...(qualifierFormDue ? ['Tell me what you need for the qualifier completion form — the qualifier’s course components are complete and the form is not filed yet (§4.4).'] : []),
-    ...(msAlongTheWay ? ['Process the MSCSE along the way — the self-check, which is the DGS’s review of the award (§3.1), shows its requirements met (§4.5).'] : []),
-    ...(candidacyApplicationDue ? ['Initiate my Application for Admission to Doctoral Candidacy — the self-check shows every condition met (DGS Handbook §3.22.3).'] : []),
-    // The 30 credits are DGS Handbook §3.21.1's, the application Academic Code
-    // §6.1.6's (P4-mscse-2, with P4-text-2's citation); a passed time limit is
-    // named beside it (option (b), DGS 2026-10-11).
-    ...(msCandidacyDue ? [`Initiate my Application for Admission to Master’s Degree Candidacy (Academic Code §6.1.6) — the self-check shows a 3.0 GPA and 30 credits, counting this semester’s (DGS Handbook §3.21.1)${msLimitPassedClause(report)}.`] : []),
-  ];
-  const lines = [
-    ...toProcess.map(
-      (t) =>
-        `${courseName(t)}${t.institution ? ` (${t.institution})` : ''} — transfer ${transferAmount(t)}${why(t)}, ${closedWindow !== undefined ? `${recommendedBy(t)} — was the request sent before ${termLabel(closedWindow)}, the semester I plan to graduate in? (§5.2)` : `${recommendedBy(t)}, to be submitted to the Graduate School (§5.2)`}`,
-    ),
-    ...transfersOverCap.map((t) => `${courseName(t)}${t.institution ? ` (${t.institution})` : ''} — ${overCapText(report.transferCap, t.cutBy, t.cutUnknown)}`),
-    ...(qualifierFormDue ? ['Qualifier completion form — not filed yet (§4.4)'] : []),
-    ...(msAlongTheWay ? ['MSCSE along the way — the self-check, which is the DGS’s review of the award (§3.1), shows its requirements met (§4.5)'] : []),
-    ...(candidacyApplicationDue ? ['Application for Admission to Doctoral Candidacy — the self-check shows every condition met (DGS Handbook §3.22.3)'] : []),
-    ...(msCandidacyDue ? [`Application for Admission to Master’s Degree Candidacy (Academic Code §6.1.6) — the self-check shows a 3.0 GPA and 30 credits, counting this semester’s (DGS Handbook §3.21.1)${msLimitPassedClause(report)}`] : []),
-  ];
-  // What goes along with a request, for the record (DGS 2026-10-15).
-  const alongside = [
-    ...(milestones.length > 0 ? [plural(milestones.length, 'milestone date')] : []),
-    ...(recorded && transfers.length > 0 ? ['the transfer credit already on your record'] : []),
-  ];
-  const forTheRecord =
-    alongside.length > 0 || met.length > 0
-      ? `Also in the request, for the record: ${alongside.length > 0 ? `${alongside.join(', ')} and ` : ''}your standing — ${tallyText}${tally.dueSoon > 0 ? ` (${plural(tally.dueSoon, 'deadline')} this semester or next, highlighted)` : ''}.`
-      : undefined;
+    qualifier: qualifierFormDue ? [`Record the completion of my ${byId.get('phd.qualifier')?.status === 'met' ? 'qualifying examination' : 'qualifier’s course components'} — the courses are listed below (§4.4).`] : [],
+    masters: [
+      ...(msAlongTheWay ? ['Process the MSCSE along the way — the self-check, which is the DGS’s review of the award (§3.1), shows its requirements met (§4.5).'] : []),
+      // The 30 credits are DGS Handbook §3.21.1's, the application Academic Code
+      // §6.1.6's (P4-mscse-2, with P4-text-2's citation); a passed time limit is
+      // named beside it (option (b), DGS 2026-10-11).
+      ...(msCandidacyDue ? [`Initiate my Application for Admission to Master’s Degree Candidacy (Academic Code §6.1.6) — the self-check shows a 3.0 GPA and 30 credits, counting this semester’s (DGS Handbook §3.21.1)${msLimitPassedClause(report)}.`] : []),
+    ],
+  };
+  const lines: Record<GradAdminRequestKind, string[]> = {
+    transfer: [
+      ...toProcess.map(
+        (t) =>
+          `${courseName(t)}${t.institution ? ` (${t.institution})` : ''} — transfer ${transferAmount(t)}${why(t)}, ${closedWindow !== undefined ? `${recommendedBy(t)} — was the request sent before ${termLabel(closedWindow)}, the semester I plan to graduate in? (§5.2)` : `${recommendedBy(t)}, to be submitted to the Graduate School (§5.2)`}`,
+      ),
+      ...transfersOverCap.map((t) => `${courseName(t)}${t.institution ? ` (${t.institution})` : ''} — ${overCapText(report.transferCap, t.cutBy, t.cutUnknown)}`),
+    ],
+    qualifier: qualifierFormDue ? [`The qualifier’s course components are complete — ${components} (§4.4)`] : [],
+    masters: [
+      ...(msAlongTheWay ? ['MSCSE along the way — the self-check, which is the DGS’s review of the award (§3.1), shows its requirements met (§4.5)'] : []),
+      ...(msCandidacyDue ? [`Application for Admission to Master’s Degree Candidacy (Academic Code §6.1.6) — the self-check shows a 3.0 GPA and 30 credits, counting this semester’s (DGS Handbook §3.21.1)${msLimitPassedClause(report)}`] : []),
+    ],
+  };
+  const ready: Record<GradAdminRequestKind, boolean> = { transfer: toProcess.length > 0, qualifier: qualifierFormDue, masters: mastersReady };
   return {
     transfers,
     transfersOverCap,
     ...(report.transferCap !== undefined ? { transferCap: report.transferCap } : {}),
-    milestones,
-    advisorName: [student.milestones.advisorName, student.milestones.advisorName2].filter((n): n is string => !!n).join(' and ') || undefined,
     msAlongTheWay,
     qualifierFormDue,
-    candidacyApplicationDue,
     msCandidacyDue,
-    met,
-    standing,
-    courses,
+    ready,
     actions,
-    tally: { ...tally, text: tallyText },
     lines,
-    ...(forTheRecord !== undefined ? { forTheRecord } : {}),
-    // The major events only (DGS 2026-10-15); the chip counts the card's
-    // item lines (2026-09-08), the over-cap courses excepted as before.
-    count: toProcess.length + (qualifierFormDue ? 1 : 0) + (msAlongTheWay ? 1 : 0) + (candidacyApplicationDue ? 1 : 0) + (msCandidacyDue ? 1 : 0),
+    evidence,
+    courses,
+    count: GRAD_ADMIN_REQUEST_KINDS.filter((k) => ready[k]).length,
   };
+}
+
+/** "core knowledge, specialization and nine credits of regular courses at
+ * Notre Dame" — §4.4's qualifier course requirement, the nine being §4.2's,
+ * read from the credits row (the rules sheet's `phd_nd_credits_min`). */
+export function qualifierCourseComponents(report: AuditReport): string {
+  const need = report.requirements.find((r) => r.id === 'phd.credits.nd')?.progress?.need;
+  return `core knowledge, specialization and ${need !== undefined ? `${countWord(need, need)} credits` : 'the credits'} of regular courses at Notre Dame`;
+}
+
+/** The requirement rows with these ids as a request prints them, in the order
+ * given (a row the record does not have, or one that does not apply, is left
+ * out), and every course they count, once, with the rows it feeds. Each
+ * request takes the rows it rests on (DGS 2026-12-19); until then the one
+ * processing request tabled every scored row. */
+export function requirementTables(
+  report: AuditReport,
+  student: Student,
+  rules: Rules,
+  ids: readonly string[],
+  // The page passes the render's own, dated classification (blue-team review
+  // 2026-10-17, W6); without one, as processingItems reads it.
+  classified: readonly ClassifiedCourse[] = classify(student, rules).classified,
+): { rows: StandingTable[]; courses: CountedCourse[] } {
+  const byId = new Map(report.requirements.map((r) => [r.id, r]));
+  // The counted registrations of each course id, in the classifier's order —
+  // what `satisfiedBy` lists (countedCourseIds: definite, not superseded).
+  // …and only those the report counts: a registration passed below C or cut
+  // to nothing by a cap is not the one to print (credit-transfer review
+  // 2026-10-28, #55 — the C- row stood in for the A that counted).
+  const refused = new Set(report.courseLines.filter((l) => l.mark === 'excluded' && l.entryIndex !== undefined).map((l) => l.entryIndex!));
+  const countedById = new Map<string, CourseEntry[]>();
+  for (const c of classified) {
+    if (c.superseded || c.tier !== 'definite' || refused.has(student.courses.indexOf(c.entry))) continue;
+    countedById.set(c.entry.courseId, [...(countedById.get(c.entry.courseId) ?? []), c.entry]);
+  }
+  const countedEntries = (id: string): CourseEntry[] => countedById.get(id) ?? [];
+  const rows = ids.flatMap((id) => {
+    const r = byId.get(id);
+    return r === undefined || r.status === 'not_applicable' ? [] : [standingTable(r, student, countedEntries)];
+  });
+  const classifiedByEntry = new Map(classified.map((c) => [c.entry, c]));
+  return { rows, courses: rows.length > 0 ? countedCourses(rows, report, student, (c) => classifiedByEntry.get(c)) : [] };
 }
 
 export interface GradAdminRequestOptions {
@@ -663,7 +638,7 @@ export interface GradAdminRequestOptions {
   priorStudy: string;
   gpa?: number;
   /** The Notre Dame programs (DGS 2026-09-28): `compact` for the subject,
-   * `earlier` for the standing paragraph. Optional for older callers. */
+   * `earlier` for the record block. Optional for older callers. */
   history?: ProgramHistory;
   /** "Checked with: …" — what the request was checked with (src/ui/stamp.ts;
    * DGS 2026-10-11, item 8), the request's last line, below the do-not-modify
@@ -671,218 +646,73 @@ export interface GradAdminRequestOptions {
   stamp?: string;
 }
 
-export function gradAdminRequest(
+/** One copied request: its subject and the two clipboard flavours. */
+export interface BuiltGradAdminRequest {
+  kind: GradAdminRequestKind;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+/** What the card, Next steps and the advisor summary read: what is ready, and
+ * the email built for each request that is. */
+export interface GradAdminRequests {
+  items: ProcessingItems;
+  requests: Partial<Record<GradAdminRequestKind, BuiltGradAdminRequest>>;
+}
+
+/** The Grad Admin processes; the DGS decides — so the second paragraph says
+ * why the request comes to this reader. */
+const WHY_LABEL = 'Why I am writing to you';
+
+export function gradAdminRequests(
   report: AuditReport,
   student: Student,
   rules: Rules,
   opts: GradAdminRequestOptions,
   classified?: readonly ClassifiedCourse[],
-): { subject: string; text: string; html: string; items: ProcessingItems } {
+): GradAdminRequests {
   const items = processingItems(report, student, rules, classified);
-  // No handbook sections anywhere in the request (DGS 2026-10-28: "Grad Admin
-  // is familiar with the handbook. No need to refer to handbook sections").
+  // No handbook sections anywhere in a request to the Grad Admin (DGS
+  // 2026-10-28: "Grad Admin is familiar with the handbook. No need to refer
+  // to handbook sections").
   const bare = (s: string): string => withoutCitations(s);
-  const subject = `Processing request (degree self-check) — ${opts.history?.compact ?? `${programLabel(report.program).replace(/ \(Handbook §\d\)$/, '')}, entered ${opts.entryTerm}`}`;
+  const p = student.program;
+  // "…toward my Ph.D." — the degree's own full stop ends the sentence.
+  const towardDegree = p === 'mscse' ? 'toward my MSCSE.' : 'toward my Ph.D.';
+  const history = opts.history?.compact ?? `${programShort(report.program)}, entered ${opts.entryTerm}`;
   const asOf = formatYmdLong(opts.todayIso.slice(0, 10)) ?? opts.todayIso.slice(0, 10);
   // Mid-sentence, lower-cased — not an acronym ("MSCSE at Notre Dame …", P3-prior-programs-6).
   const prior = /^[A-Z]{2}/.test(opts.priorStudy) ? opts.priorStudy : opts.priorStudy.charAt(0).toLowerCase() + opts.priorStudy.slice(1);
-  // "in cc" said once, in the intro; the closing's "The DGS is in cc." repeated
-  // the Cc line the mail client shows (trim review 2026-09-18, P-12).
-  const intro = 'Could you process the items below for my degree record? The DGS (in cc) decides eligibility; this request is only for processing.';
-  // (The self-check file is no longer attached — DGS 2026-09-15.) The
-  // "whichever apply" hedge instructs the student and lives in the dialog step
-  // (trim review 2026-09-18, P-14). Asked for only when there is transfer
-  // credit to process — nothing else in this request is decided from a
-  // transcript (P-45), and not once the student ticked it recorded (DGS
-  // 2026-10-15); the dialog step and the card hint follow the same condition
-  // (app.ts needsTranscripts).
-  // The official transcript goes from the registrar straight to the Graduate
-  // School (DGS 2026-10-04, P1-page-text-ui-5); the attached PDFs are copies.
-  const attached = items.transfers.some((t) => t.recorded !== true) ? 'Attached: copies of my transcripts (PDF); the official transcripts go directly from each university’s registrar to the Graduate School' : '';
-  // Which imported transcripts were unofficial copies (DGS 2026-10-03) —
-  // not for official processing (DGS 2026-10-16).
-  const unofficial = unofficialTranscriptNote(student.courses, 'gradAdmin');
   const earlier = opts.history?.earlier ?? '';
   // One closing, with no exception for the MSCSE along the way (DGS
-  // 2026-11-05: "let all be informational only"; its clause of 2026-10-11,
-  // item 6, is gone).
+  // 2026-11-05: "let all be informational only").
   const closing = 'Generated by the CSE degree self-check tool (alpha version under testing; informational only — every decision rests with the DGS).';
-  // The opening as short bullets (DGS 2026-10-28: "there are too many texts
-  // … turn [it] to short bullet points"): the standing, where the courses
-  // came from (item 6 — milestone dates and ticks are the student's own), the
-  // attachments; `strong` as before for what the Grad Admin must not miss.
+  // The record's facts, the last block below the line of every request. They
+  // opened the request as bullets from 2026-10-28 until 2026-12-19 (DGS:
+  // "Simplify the texts … the portion that students can revise"): where the
+  // courses came from and whose statements the dates and ticks are (DGS
+  // 2026-10-11, item 6) still go to the Grad Admin, below what is asked.
   const sources = courseSources(student);
-  const bullets: { text: string; strong?: true }[] = [
-    { text: `Program: ${programShort(report.program)}, entered ${opts.entryTerm}` },
-    ...(earlier ? [{ text: earlier.replace(/\.$/, '') }] : []),
-    { text: `Prior study: ${prior}` },
+  const about = [
+    `Program: ${programShort(report.program)}, entered ${opts.entryTerm}`,
+    ...(earlier ? [earlier.replace(/\.$/, '')] : []),
+    `Prior study: ${prior}`,
     // The first semester, no grade yet: no GPA exists (DGS 2026-10-14).
-    { text: `GPA: ${report.noGpaYet ? 'none yet' : opts.gpa !== undefined ? gpaText(opts.gpa) : 'not entered yet'}` },
-    ...(sources !== undefined ? [{ text: `Courses: ${sources}` }] : []),
-    ...(hasOwnStatements(student) ? [{ text: 'Milestone dates and ticked approvals: my own entries' }] : []),
-    ...(attached ? [{ text: attached, strong: true as const }] : []),
-    ...(unofficial ? [{ text: unofficial.replace(/\.$/, ''), strong: true as const }] : []),
-    { text: `Checked with the CSE degree self-check on ${asOf}` },
-  ].map((b) => ({ ...b, text: bare(b.text) }));
+    `GPA: ${report.noGpaYet ? 'none yet' : opts.gpa !== undefined ? gpaText(opts.gpa) : 'not entered yet'}`,
+    ...(sources !== undefined ? [`Courses: ${sources}`] : []),
+    ...(hasOwnStatements(student) ? ['Milestone dates and ticked approvals: my own entries'] : []),
+    `Checked with the CSE degree self-check on ${asOf}`,
+  ].map(bare);
 
-  const TRANSFER_COLUMNS = ['University', 'Course', 'Title', 'Credits', 'ND credits', 'Grade', 'Term', 'Source'];
-  const transferRow = (t: ProcessingTransfer): string[] => [
-    t.institution ?? '',
-    t.courseId,
-    t.title ?? '',
-    String(t.credits),
-    // Always the credits to transfer (DGS 2026-10-28: "Do not leave them empty").
-    `${formatCredits(t.cappedCredits ?? t.ndCredits ?? t.credits)}${t.cappedCredits !== undefined ? ` (${partReason(t, items.transferCap)})` : ''}`,
-    t.grade,
-    t.termText,
-    t.source,
-  ];
   type Section = { heading: string; badge?: { word: string; color: StandingColor }; deadline?: StandingTable['deadline']; columns?: string[]; table?: string[][]; lines?: string[]; plain?: string[] };
-  const sections: Section[] = [];
-  // A `yes` in the course rules the DGS may not have meant (DGS 2026-10-04,
-  // P1-sheet-48 / -c2: "a warning needs to be shown to ADGS/DGS/Grad Admin"):
-  // the first thing below the line, before the transfer tables. Not an item to process.
-  if ((report.staffChecks ?? []).length > 0) {
-    sections.push({ heading: 'Please check before processing', lines: report.staffChecks! });
-  }
-  const pre = items.transfers.filter((t) => t.state === 'pre-approved' && t.recorded !== true);
-  const approved = items.transfers.filter((t) => t.state === 'approved' && t.recorded !== true);
-  // Recommended by the DGS, approved by the Graduate School (2026-10-04,
-  // P1-page-text-ui-3): the sections say which step is asked for.
-  // Nothing to do for those ticked as recorded: on the record, as the
-  // student ticked — for the record (DGS 2026-10-15); the rest are still to
-  // submit (#31).
-  const recordedTransfers = items.transfers.filter((t) => t.recorded === true);
-  if (recordedTransfers.length > 0)
-    sections.push({ heading: 'Transfer credit the Graduate School approved (§5.2) — on my record, as I ticked', columns: TRANSFER_COLUMNS, table: recordedTransfers.map(transferRow) });
-  if (items.transfers.some((t) => t.recorded !== true)) {
-    // Once the semester of graduation has begun the window has closed, and the
-    // action above asks whether the request was sent in time; the heading says
-    // the same (policy review round 4, P4-transfer-1; DGS 2026-10-12).
-    const closed = report.transferRequestWindowClosed;
-    const lead = closed !== undefined ? `Transfer credit — was the request sent to the Graduate School before ${termLabel(closed)}, the semester I plan to graduate in? (§5.2)` : 'Transfer credit to submit to the Graduate School (§5.2)';
-    if (pre.length > 0) {
-      sections.push({
-        // The "Attached:" line above already says the transcripts are attached
-        // (trim review 2026-09-18, P-43).
-        heading: `${lead} — recommended by the DGS in the course rules`,
-        columns: TRANSFER_COLUMNS,
-        table: pre.map(transferRow),
-      });
-    }
-    if (approved.length > 0) {
-      sections.push({ heading: `${lead} — recommended by the DGS for my case, as I ticked`, columns: TRANSFER_COLUMNS, table: approved.map(transferRow) });
-    }
-  }
-  // Over the cap: for the record, not to submit (P3-prior-programs-5) — one
-  // section per cap that cut them (DGS 2026-10-27: the non-CSE allowance too).
-  const overCapGroups = new Map<string, ProcessingTransfer[]>();
-  for (const t of items.transfersOverCap) overCapGroups.set(t.cutBy ?? '', [...(overCapGroups.get(t.cutBy ?? '') ?? []), t]);
-  for (const [cutBy, group] of overCapGroups) {
-    const named = group.map((t) => `${courseName(t)}${t.institution ? ` (${t.institution}, ${t.termText})` : ''}`).join('; ');
-    sections.push(
-      cutBy === ''
-        ? {
-            heading: `Not submitted — over the ${items.transferCap !== undefined ? `${formatCredits(items.transferCap)}-credit ` : ''}transfer cap`,
-            // The fill order is the self-check's (posted credit, then CSE
-            // courses, then the rest — allocate.ts), not term order (credit-
-            // transfer review 2026-10-28, #33): say only that it is its choice.
-            lines: [`${named} — which courses fill it is the self-check’s choice, not a ruling; the DGS may choose.`],
-          }
-        : group[0]!.cutUnknown
-          ? { heading: 'Not submitted — cannot be checked yet', lines: [`${named} — ${cutBy}.`] }
-          : {
-              heading: `Not submitted — ${cutBy}`,
-              lines: [`${named} — which courses fill it is the self-check’s choice, not a ruling; the DGS may choose.`],
-            },
-    );
-  }
-  // ONE course table (DGS 2026-09-28): every course a requirement counts,
-  // with the requirements it feeds — the standing rows point here.
-  if (items.courses.length > 0) {
-    sections.push({
-      heading: 'Courses counted so far',
-      columns: ['Course', 'Title', 'Credits', 'Grade', 'Term', 'Where', 'Counts toward', 'Source'],
-      table: items.courses.map((c) => [c.courseId, c.title, c.credits, c.grade, c.term, c.where, c.countsToward.join('; '), c.source]),
-    });
-  }
-  if (items.qualifierFormDue) {
-    sections.push({
-      heading: 'Qualifier completion form (§4.4)',
-      lines: ['The self-check shows the qualifier’s course components complete (core knowledge, specialization and the nine Notre Dame credits; the research component has the advisor’s own form, §4.4.3), and the completion form is not filed yet — please tell me what you need from me.'],
-    });
-  }
-  if (items.msAlongTheWay) {
-    sections.push({
-      // P3-cse-3-2 (DGS 2026-10-07): the self-check is §3.1's DGS review.
-      heading: 'MSCSE along the way (§3.1, §4.5)',
-      lines: ['The self-check, which is the DGS’s review of the award (§3.1), shows the requirements for the MSCSE along the way met (the Oral Candidacy Exam (OCE) passed, the M.S. coursework completed at Notre Dame) — please process the award.'],
-    });
-  }
-  if (items.candidacyApplicationDue) {
-    sections.push({
-      heading: 'Admission to doctoral candidacy (Academic Code §6.2.9)',
-      lines: [
-        'The self-check shows every condition for admission to doctoral candidacy met — the Oral Candidacy Exam (OCE) passed, four consecutive full-time semesters, the coursework complete with a cumulative GPA of 3.0 or better, the Responsible Conduct of Research and ethics training, and a tenured or tenure-track dissertation advisor — please initiate the Application for Admission to Doctoral Candidacy.',
-      ],
-    });
-  }
-  if (items.msCandidacyDue) {
-    sections.push({
-      heading: 'Admission to master’s degree candidacy (Academic Code §6.1.6)',
-      lines: [
-        report.program === 'phd'
-          ? 'The self-check shows the requirements for the MSCSE along the way met — please initiate my Application for Admission to Master’s Degree Candidacy as well (DGS Handbook §3.21.1), by the Graduate School calendar’s deadline for the semester I graduate in.'
-          : `The self-check shows a cumulative GPA of 3.0 or better and 30 credits, counting this semester’s (DGS Handbook §3.21.1) — please initiate my Application for Admission to Master’s Degree Candidacy by the Graduate School calendar’s deadline for the semester I graduate in${msLimitPassedClause(report)}.`,
-      ],
-    });
-  }
-  // Once every requirement is met — or once the student named the semester —
-  // the Graduate School's last condition in the student's own words (Academic
-  // Code §3.7; DGS Handbook §3.23.1 — policy review 2026-10-03,
-  // P1-residency-enrollment-c6; the named semester 2026-10-04,
-  // P2-dh-3.21-3.24-24). A reminder, not an item to process: the count is unchanged.
-  const g = report.graduation;
-  if (g !== undefined || allRequirementsMet(report)) {
-    sections.push({
-      // Both sources (P3-emails-8): §3.7 is Roll Call and registration, DGS
-      // Handbook §3.23.1 the "at least one credit hour".
-      heading: 'Semester of graduation (Academic Code §3.7; DGS Handbook §3.23.1)',
-      lines: [
-        g === undefined
-          ? 'I will be registered for at least one credit hour (a zero-credit course in a summer session) and complete ND Roll Call in the semester I graduate.'
-          : g.incompletes !== undefined && g.incompletes.length > 0
-            ? // An I in that semester (P3-dh-3.1-3.13-3; DGS Handbook §3.23.1).
-              `I plan to graduate in ${termLabel(g.term)}, but ${g.incompletes.join(', ')} ${g.incompletes.length === 1 ? 'is' : 'are'} graded I in that semester — the degree is conferred only with no I grades in it, so I will have ${g.incompletes.length === 1 ? 'the grade' : 'the grades'} made final first (DGS Handbook §3.23.1)${g.registered ? '' : `; I will also register for at least one credit hour${g.term.season === 'summer' ? ' (a zero-credit course is enough in a summer session)' : ''} and complete ND Roll Call then`}.`
-            : g.registered
-            ? `I plan to graduate in ${termLabel(g.term)}; I am registered for it (${formatCredits(g.registeredCredits)} credits entered) and will complete ND Roll Call then.`
-            : `I plan to graduate in ${termLabel(g.term)}; I will register for at least one credit hour${g.term.season === 'summer' ? ' (a zero-credit course is enough in a summer session)' : ''} and complete ND Roll Call then.`,
-      ],
-    });
-  }
-  // Every milestone date the student entered, for the record — never an
-  // action (DGS 2026-10-15): not every one has a requirement row of its own
-  // below (the master's candidacy application, say), so they are listed here.
-  if (items.milestones.length > 0) {
-    sections.push({ heading: 'Milestone dates, for the record', lines: items.milestones.map((m) => `${m.label}: ${m.date}, as I entered it (${m.section})`) });
-  }
-  // Every requirement, met or not, with what satisfies it so far (2026-09-06
-  // evening; the open rows since 2026-09-28): the page's status word as a
-  // coloured badge, and the deadline highlighted when it is this semester,
-  // next semester, or already past.
-  sections.push({
-    heading: 'My standing, requirement by requirement',
-    lines: [`${items.tally.text}.`, ...(items.tally.dueSoon > 0 ? [`${plural(items.tally.dueSoon, 'deadline')} in this semester or the next — highlighted below.`] : [])],
-  });
-  for (const t of items.standing) sections.push({ heading: t.heading, badge: { word: t.word, color: t.color }, deadline: t.deadline, plain: t.lines, ...(t.rows.length > 0 ? { columns: t.columns, table: t.rows } : {}) });
 
   // ---- plain text ----
   // Plain text has no colour: the badge is a [WORD] tag before the heading,
   // and a near or passed deadline a "!!" line under it (email-html.ts — the
-  // advisor summary prints the same).
-  // A standing row is a block (email-html.ts, DGS 2026-09-28 evening): the
-  // tag and the heading, its deadline and evidence lines indented beneath.
-  // The heading is "title (§)"; the block wants them apart.
+  // advisor summary prints the same). A requirement is a block (DGS
+  // 2026-09-28 evening): the tag and the heading, its deadline and evidence
+  // lines indented beneath. The heading is "title (§)"; the block wants them apart.
   const split = (heading: string): { title: string; section: string } => {
     // A section of the Graduate School's documents too — "(Academic Code
     // §6.2.4)" read as no section and printed "()" (2026-10-04).
@@ -896,15 +726,6 @@ export function gradAdminRequest(
     (s.table && s.columns ? `${s.table.length > 0 && s.badge ? '    ' : ''}${s.columns.join('\t')}\n${s.table.map((r) => `${s.badge ? '    ' : ''}${r.map(bare).join('\t')}`).join('\n')}\n` : '') +
     (s.lines && s.lines.length > 0 ? s.lines.map((l) => `- ${bare(l)}`).join('\n') + '\n' : '') +
     '\n';
-  // The same skeleton as the other two emails (DGS 2026-09-28): the student
-  // line, the intro and standing, the numbered actions, the sign-off; the
-  // tables below the line.
-  const actionsText = items.actions.length > 0 ? `${ACTION_HEADING.toUpperCase()}\n${items.actions.map((a, i) => `${i + 1}. ${bare(a)}`).join('\n')}\n\n` : '';
-  const text =
-    `Subject: ${subject}\n\nDear Grad Admin,\n\n${STUDENT_LINE}\n\n${intro}\n${bullets.map((b) => `- ${b.text}`).join('\n')}\n\n${actionsText}Thank you!\n\n` +
-    `${EDITABLE_MARKER}\n${MARKER_DIVIDER}\n${DO_NOT_MODIFY_MARKER}\n\n` +
-    (sections.length > 0 ? sections.map(textSection).join('') : 'Nothing to process yet.\n\n') +
-    `${closing}\n${opts.stamp ? `${opts.stamp}\n` : ''}`;
 
   // ---- HTML ----
   const htmlTable = (columns: string[], rows: string[][]): string =>
@@ -917,14 +738,205 @@ export function gradAdminRequest(
       ? htmlRequirementBlock({ word: s.badge.word, color: s.badge.color, title: split(s.heading).title, section: '', lines: s.plain?.map(bare), deadline: s.deadline ? { text: s.deadline.text, alert: s.deadline.alert } : undefined }).replace(/<\/div>$/, (s.table && s.columns ? htmlTable(s.columns, s.table) : '') + '</div>')
       : `<p><strong>${esc(bare(s.heading))}</strong></p>` + (s.table && s.columns ? htmlTable(s.columns, s.table) : '')) +
     (s.lines ? `<ul>${s.lines.map((l) => `<li>${esc(bare(l))}</li>`).join('')}</ul>` : '');
-  const actionsHtml = items.actions.length > 0 ? `<p><strong>${esc(ACTION_HEADING)}</strong></p><ol>${items.actions.map((a) => `<li>${esc(bare(a))}</li>`).join('')}</ol>` : '';
-  const html =
-    `<p>Subject: ${esc(subject)}</p><p>Dear Grad Admin,</p>${studentLineHtml()}<p>${esc(intro)}</p><ul>${bullets.map((b) => `<li>${b.strong ? `<strong>${esc(b.text)}</strong>` : esc(b.text)}</li>`).join('')}</ul>${actionsHtml}<p>Thank you!</p>` +
-    `<p><strong>${esc(EDITABLE_MARKER)}</strong></p><hr><p><strong>${esc(DO_NOT_MODIFY_MARKER)}</strong></p>` +
-    (sections.length > 0 ? sections.map(htmlSection).join('') : '<p>Nothing to process yet.</p>') +
-    `<p>${esc(closing)}</p>${opts.stamp ? `<p>${esc(opts.stamp)}</p>` : ''}`;
 
+  // One skeleton for the three (DGS 2026-09-28: the same in every email): the
+  // student line, the opening — what is asked, why of this reader, what
+  // happens next (DGS 2026-12-19) — what is attached, the numbered actions,
+  // the sign-off; the evidence and the record's facts below the line.
   // "Oral Candidacy Exam (OCE)" once per flavour, then "OCE" (2026-09-06 evening).
-  const p = student.program;
-  return { subject: decisionWording(p, subject), text: decisionWording(p, shortenAfterFirst(text)), html: decisionWording(p, shortenAfterFirst(html)), items: { ...items, lines: items.lines.map((l) => decisionWording(p, l)) } };
+  const assemble = (kind: GradAdminRequestKind, subject: string, opening: RequestOpening, notes: readonly string[], sections: Section[]): BuiltGradAdminRequest => {
+    const actions = items.actions[kind];
+    const open: RequestOpening = { ...opening, ask: bare(opening.ask), why: bare(opening.why), next: bare(opening.next) };
+    const said = notes.map(bare);
+    const all: Section[] = [...sections, { heading: 'About this record', lines: about }];
+    const text =
+      `Subject: ${subject}\n\nDear Grad Admin,\n\n${STUDENT_LINE}\n\n${openingText(open)}\n${said.map((n) => `${n}\n`).join('')}\n` +
+      `${ACTION_HEADING.toUpperCase()}\n${actions.map((a, i) => `${i + 1}. ${bare(a)}`).join('\n')}\n\nThank you!\n\n` +
+      `${EDITABLE_MARKER}\n${MARKER_DIVIDER}\n${DO_NOT_MODIFY_MARKER}\n\n` +
+      all.map(textSection).join('') +
+      `${closing}\n${opts.stamp ? `${opts.stamp}\n` : ''}`;
+    const html =
+      `<p>Subject: ${esc(subject)}</p><p>Dear Grad Admin,</p>${studentLineHtml()}${openingHtml(open)}${said.map((n) => `<p><strong>${esc(n)}</strong></p>`).join('')}` +
+      `<p><strong>${esc(ACTION_HEADING)}</strong></p><ol>${actions.map((a) => `<li>${esc(bare(a))}</li>`).join('')}</ol><p>Thank you!</p>` +
+      `<p><strong>${esc(EDITABLE_MARKER)}</strong></p><hr><p><strong>${esc(DO_NOT_MODIFY_MARKER)}</strong></p>` +
+      all.map(htmlSection).join('') +
+      `<p>${esc(closing)}</p>${opts.stamp ? `<p>${esc(opts.stamp)}</p>` : ''}`;
+    return { kind, subject: decisionWording(p, subject), text: decisionWording(p, shortenAfterFirst(text)), html: decisionWording(p, shortenAfterFirst(html)) };
+  };
+
+  // The rows a request rests on, each with what satisfies it: ONE course
+  // table (DGS 2026-09-28), then a block per requirement — the page's status
+  // word as a coloured badge, and its deadline highlighted when it is this
+  // semester, next semester, or already past.
+  const evidenceSections = (kind: GradAdminRequestKind, courseHeading: string): Section[] => [
+    ...(items.courses[kind].length > 0
+      ? [
+          {
+            heading: courseHeading,
+            columns: ['Course', 'Title', 'Credits', 'Grade', 'Term', 'Where', 'Counts toward', 'Source'],
+            table: items.courses[kind].map((c) => [c.courseId, c.title, c.credits, c.grade, c.term, c.where, c.countsToward.join('; '), c.source]),
+          },
+        ]
+      : []),
+    ...items.evidence[kind].map((t) => ({ heading: t.heading, badge: { word: t.word, color: t.color }, deadline: t.deadline, plain: t.lines, ...(t.rows.length > 0 ? { columns: t.columns, table: t.rows } : {}) })),
+  ];
+
+  const requests: GradAdminRequests['requests'] = {};
+
+  // ---------- 1. the credit transfer (§5.2) ----------
+  if (items.ready.transfer) {
+    const toSubmit = items.transfers.filter((t) => t.recorded !== true);
+    const one = toSubmit.length === 1;
+    // Once the semester of graduation has begun the window has closed, and the
+    // request asks whether it was sent in time (policy review round 4,
+    // P4-transfer-1; DGS 2026-10-12).
+    const closed = report.transferRequestWindowClosed;
+    const opening: RequestOpening =
+      closed !== undefined
+        ? {
+            ask: `I am asking you to check whether my credit transfer request for the ${one ? 'course' : 'courses'} listed below reached the Graduate School before ${termLabel(closed)}, the semester I plan to graduate in.`,
+            whyLabel: WHY_LABEL,
+            why: `the department asks students to send a credit transfer request to the Grad Admin, and a request is considered only before the semester of graduation. The DGS (in cc) has already recommended ${one ? 'this course' : 'these courses'} for transfer.`,
+            next: 'you tell me whether the request was sent in time. If it was not, I will ask the DGS what can still be done.',
+          }
+        : {
+            ask: `I am asking you to start the transfer of the ${one ? 'course' : 'courses'} listed below to my Notre Dame record, so that ${one ? 'it counts' : 'they count'} ${towardDegree}`,
+            whyLabel: WHY_LABEL,
+            why: `the department asks students to send a credit transfer request to the Grad Admin. The DGS (in cc) has already recommended ${one ? 'this course' : 'these courses'} for transfer; the Graduate School makes the final decision.`,
+            next: 'you submit the Transfer of Credits request to the Graduate School. Once it is approved and the credit is on my Notre Dame record, I mark it as recorded in the degree self-check. If any of it is already on my record, please let me know.',
+          };
+    // The official transcript goes from the registrar straight to the Graduate
+    // School (DGS 2026-10-04, P1-page-text-ui-5); the attached PDFs are copies.
+    // Which imported transcripts were unofficial copies (DGS 2026-10-03) — not
+    // for official processing (DGS 2026-10-16).
+    const unofficial = unofficialTranscriptNote(student.courses, 'gradAdmin');
+    const notes = [`${ALL_TRANSCRIPTS_ATTACHED}; the official transcripts go directly from each university’s registrar to the Graduate School.`, ...(unofficial ? [unofficial] : [])];
+    const sections: Section[] = [];
+    // A `yes` in the course rules the DGS may not have meant (DGS 2026-10-04,
+    // P1-sheet-48 / -c2: "a warning needs to be shown to ADGS/DGS/Grad Admin"):
+    // the first thing below the line, before the transfer tables. Not an item to process.
+    if ((report.staffChecks ?? []).length > 0) sections.push({ heading: 'Please check before processing', lines: report.staffChecks! });
+    const TRANSFER_COLUMNS = ['University', 'Course', 'Title', 'Credits', 'ND credits', 'Grade', 'Term', 'Source'];
+    const transferRow = (t: ProcessingTransfer): string[] => [
+      t.institution ?? '',
+      t.courseId,
+      t.title ?? '',
+      String(t.credits),
+      // Always the credits to transfer (DGS 2026-10-28: "Do not leave them empty").
+      `${formatCredits(t.cappedCredits ?? t.ndCredits ?? t.credits)}${t.cappedCredits !== undefined ? ` (${partReason(t, items.transferCap)})` : ''}`,
+      t.grade,
+      t.termText,
+      t.source,
+    ];
+    // Recommended by the DGS, approved by the Graduate School (2026-10-04,
+    // P1-page-text-ui-3): the sections say which step is asked for.
+    const lead = closed !== undefined ? `Transfer credit — was the request sent to the Graduate School before ${termLabel(closed)}, the semester I plan to graduate in? (§5.2)` : 'Transfer credit to submit to the Graduate School (§5.2)';
+    const pre = toSubmit.filter((t) => t.state === 'pre-approved');
+    const approved = toSubmit.filter((t) => t.state === 'approved');
+    if (pre.length > 0) sections.push({ heading: `${lead} — recommended by the DGS in the course rules`, columns: TRANSFER_COLUMNS, table: pre.map(transferRow) });
+    if (approved.length > 0) sections.push({ heading: `${lead} — recommended by the DGS for my case, as I ticked`, columns: TRANSFER_COLUMNS, table: approved.map(transferRow) });
+    // Nothing to do for those ticked as recorded (DGS 2026-10-15; per transfer
+    // since #31): listed so the same credit is not submitted twice.
+    const recordedTransfers = items.transfers.filter((t) => t.recorded === true);
+    if (recordedTransfers.length > 0)
+      sections.push({ heading: 'Transfer credit the Graduate School approved (§5.2) — on my record, as I ticked', columns: TRANSFER_COLUMNS, table: recordedTransfers.map(transferRow) });
+    // Over the cap: for the record, not to submit (P3-prior-programs-5) — one
+    // section per cap that cut them (DGS 2026-10-27: the non-CSE allowance too).
+    const overCapGroups = new Map<string, ProcessingTransfer[]>();
+    for (const t of items.transfersOverCap) overCapGroups.set(t.cutBy ?? '', [...(overCapGroups.get(t.cutBy ?? '') ?? []), t]);
+    for (const [cutBy, group] of overCapGroups) {
+      const named = group.map((t) => `${courseName(t)}${t.institution ? ` (${t.institution}, ${t.termText})` : ''}`).join('; ');
+      sections.push(
+        cutBy === ''
+          ? {
+              heading: `Not submitted — over the ${items.transferCap !== undefined ? `${formatCredits(items.transferCap)}-credit ` : ''}transfer cap`,
+              // The fill order is the self-check's (posted credit, then CSE
+              // courses, then the rest — allocate.ts), not term order (credit-
+              // transfer review 2026-10-28, #33): say only that it is its choice.
+              lines: [`${named} — which courses fill it is the self-check’s choice, not a ruling; the DGS may choose.`],
+            }
+          : group[0]!.cutUnknown
+            ? { heading: 'Not submitted — cannot be checked yet', lines: [`${named} — ${cutBy}.`] }
+            : {
+                heading: `Not submitted — ${cutBy}`,
+                lines: [`${named} — which courses fill it is the self-check’s choice, not a ruling; the DGS may choose.`],
+              },
+      );
+    }
+    requests.transfer = assemble('transfer', `Credit transfer request (degree self-check) — ${history}`, opening, notes, sections);
+  }
+
+  // ---------- 2. the qualifier's completion (§4.4) ----------
+  // §4.4: "When the student has completed the qualifier course requirement,
+  // they must notify the CSE DGS office by filing the appropriate form." The
+  // handbook names no form, so the request asks the Grad Admin to record the
+  // completion and to say if one is needed (docs/HANDBOOK-REVISIONS.md).
+  if (items.ready.qualifier) {
+    const whole = report.requirements.find((r) => r.id === 'phd.qualifier')?.status === 'met';
+    const researchDone = report.requirements.find((r) => r.id === 'phd.qualifier.research')?.status === 'met';
+    const opening: RequestOpening = {
+      ask: whole ? 'I am asking you to record that I have completed the Ph.D. qualifying examination.' : 'I am asking you to record that I have completed the course components of the Ph.D. qualifying examination.',
+      whyLabel: WHY_LABEL,
+      why:
+        `the department asks students to notify the office when they complete the qualifier’s course requirement, and you keep the official record. The degree self-check shows the course components complete: ${qualifierCourseComponents(report)}. ` +
+        // The research component has the advisor's own form (§4.4.3).
+        `${researchDone ? 'The research component is complete too — my advisor filed its form.' : 'The research component is separate — my advisor files its own form.'} The DGS is in cc.`,
+      next: 'you check the courses listed below against my record and record the completion. If you need a form or anything else from me, please tell me; if it is already recorded, a short reply is enough. I then enter the date in the degree self-check.',
+    };
+    requests.qualifier = assemble('qualifier', `Qualifier completion to record (degree self-check) — ${history}`, opening, [`${ALL_TRANSCRIPTS_ATTACHED}.`], evidenceSections('qualifier', 'Courses that complete the qualifier’s course components'));
+  }
+
+  // ---------- 3. the master's degree (§3.1, §4.5; Academic Code §6.1.6) ----------
+  if (items.ready.masters) {
+    const phd = report.program === 'phd';
+    // What is asked is said once, in the opening and the numbered actions
+    // (P3-cse-3-2, DGS 2026-10-07: the self-check is §3.1's DGS review of the
+    // award); below the line are the rows it rests on and the courses counted.
+    const sections: Section[] = [];
+    sections.push(...evidenceSections('masters', 'Courses counted so far'));
+    // The Graduate School's last condition in the student's own words, on the
+    // MSCSE's request once every requirement is met or the semester is named
+    // (Academic Code §3.7; DGS Handbook §3.23.1 — policy review 2026-10-03,
+    // P1-residency-enrollment-c6; the named semester 2026-10-04,
+    // P2-dh-3.21-3.24-24). A reminder, not an item to process. A Ph.D.
+    // student's semester of graduation is the dissertation's, which the app
+    // does not process (DGS 2026-12-19).
+    const g = report.graduation;
+    if (!phd && (g !== undefined || allRequirementsMet(report))) {
+      sections.push({
+        // Both sources (P3-emails-8): §3.7 is Roll Call and registration, DGS
+        // Handbook §3.23.1 the "at least one credit hour".
+        heading: 'Semester of graduation (Academic Code §3.7; DGS Handbook §3.23.1)',
+        lines: [
+          g === undefined
+            ? 'I will be registered for at least one credit hour (a zero-credit course in a summer session) and complete ND Roll Call in the semester I graduate.'
+            : g.incompletes !== undefined && g.incompletes.length > 0
+              ? // An I in that semester (P3-dh-3.1-3.13-3; DGS Handbook §3.23.1).
+                `I plan to graduate in ${termLabel(g.term)}, but ${g.incompletes.join(', ')} ${g.incompletes.length === 1 ? 'is' : 'are'} graded I in that semester — the degree is conferred only with no I grades in it, so I will have ${g.incompletes.length === 1 ? 'the grade' : 'the grades'} made final first (DGS Handbook §3.23.1)${g.registered ? '' : `; I will also register for at least one credit hour${g.term.season === 'summer' ? ' (a zero-credit course is enough in a summer session)' : ''} and complete ND Roll Call then`}.`
+              : g.registered
+                ? `I plan to graduate in ${termLabel(g.term)}; I am registered for it (${formatCredits(g.registeredCredits)} credits entered) and will complete ND Roll Call then.`
+                : `I plan to graduate in ${termLabel(g.term)}; I will register for at least one credit hour${g.term.season === 'summer' ? ' (a zero-credit course is enough in a summer session)' : ''} and complete ND Roll Call then.`,
+        ],
+      });
+    }
+    const opening: RequestOpening = phd
+      ? {
+          ask: 'I would like to receive the MSCSE that Ph.D. students can be awarded along the way, and I am asking you to process it.',
+          whyLabel: WHY_LABEL,
+          why: 'the degree self-check shows the requirements for the MSCSE along the way met — the Oral Candidacy Exam (OCE) passed and the M.S. coursework completed at Notre Dame — and you process the award. The DGS is in cc.',
+          next: items.msCandidacyDue
+            ? 'you start my Application for Admission to Master’s Degree Candidacy with the Graduate School, which every master’s degree needs, and process the award. Please tell me the deadline and anything you need from me. I then enter the application’s date in the degree self-check.'
+            : 'you process the award; my Application for Admission to Master’s Degree Candidacy is already submitted. Please tell me if you need anything from me.',
+        }
+      : {
+          ask: `I am asking you to start my Application for Admission to Master’s Degree Candidacy${g !== undefined ? ` — I plan to graduate in ${termLabel(g.term)}` : ''}.`,
+          whyLabel: WHY_LABEL,
+          why: `the Graduate School requires this application before it awards a master’s degree, and it reaches the Graduate School through the department. The degree self-check shows a cumulative GPA of 3.0 or better and 30 credits, counting this semester’s${msLimitPassedClause(report)}. The DGS is in cc.`,
+          next: 'you submit the application by the Graduate School calendar’s deadline for the semester I graduate in. Please tell me if you need anything from me. I then enter its date in the degree self-check.',
+        };
+    requests.masters = assemble('masters', `${phd ? 'MSCSE along the way' : 'Master’s candidacy application'} (degree self-check) — ${history}`, opening, [`${ALL_TRANSCRIPTS_ATTACHED}.`], sections);
+  }
+
+  const voiced = (lines: string[]): string[] => lines.map((l) => decisionWording(p, l));
+  return { items: { ...items, lines: { transfer: voiced(items.lines.transfer), qualifier: voiced(items.lines.qualifier), masters: voiced(items.lines.masters) } }, requests };
 }

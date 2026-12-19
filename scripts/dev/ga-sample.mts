@@ -1,4 +1,6 @@
-// Print the Grad Admin request and the advisor summary for a scenario's
+// Print the requests to the Grad Admin (one per errand since 2026-12-19: the
+// credit transfer, the qualifier's completion, the master's degree — each
+// only when the record has something for it) and the advisor summary for a scenario's
 // student on a given day (dev aid, 2026-09-28; from a scenario file since
 // "Load example" was removed, 2026-10-17):
 //   node --experimental-strip-types scripts/dev/ga-sample.mts [tests/scenarios/<name>.json] [YYYY-MM-DD]
@@ -8,7 +10,7 @@ import { rulesFromCsvTexts, type CsvTexts } from '../../src/data/assemble.ts';
 import { audit } from '../../src/engine/audit.ts';
 import { termLabel } from '../../src/engine/term.ts';
 import { advisorSummary } from '../../src/ui/advisor-summary.ts';
-import { gradAdminRequest } from '../../src/ui/grad-admin-request.ts';
+import { GRAD_ADMIN_REQUEST_KINDS, gradAdminRequests } from '../../src/ui/grad-admin-request.ts';
 import { validateStudent } from '../../src/ui/state.ts';
 
 const file = process.argv[2] ?? 'tests/scenarios/clock-phd-qualifier-4-semesters-before.json';
@@ -21,10 +23,16 @@ const rules = rulesFromCsvTexts(snapshot.csv, { source: 'snapshot', syncedAt: sn
 const s = validateStudent(scenario.student);
 const r = audit(s, rules, today);
 const context = { todayIso: today, entryTerm: termLabel(s.entryTerm), priorStudy: 'No prior graduate study', gpa: s.gpa };
-const g = gradAdminRequest(r, s, rules, context);
-console.log(g.text);
-console.log('=====HTML');
-console.log(g.html);
+const g = gradAdminRequests(r, s, rules, context);
+console.log(`=====GRAD ADMIN: ${g.items.count} request(s) ready — ${GRAD_ADMIN_REQUEST_KINDS.filter((k) => g.items.ready[k]).join(', ') || 'none'}`);
+for (const k of GRAD_ADMIN_REQUEST_KINDS) {
+  const request = g.requests[k];
+  if (request === undefined) continue;
+  console.log(`=====${k.toUpperCase()} TEXT`);
+  console.log(request.text);
+  console.log(`=====${k.toUpperCase()} HTML`);
+  console.log(request.html);
+}
 // …and the advisor summary, in the same style (2026-09-28).
 const a = advisorSummary(r, { ...context, advisors: [s.milestones.advisorName ?? 'Prof. Example'] });
 console.log('=====ADVISOR TEXT');

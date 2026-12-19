@@ -36,8 +36,11 @@ describe('rulings for this student go to list B, once, with their text (P3-email
   const pending = coursesNeedingDgsReview(student, rules, TODAY);
   const { nd, external } = reviewRequestCourses(pending, () => 'Master’s');
   const { text } = buildCombinedReviewRequest({ priorStudy: 'Completed prior M.S. or Ph.D.', nd, external });
-  const listA = text.split('A. Please enter or complete these in the course rules')[1]?.split('B. Please decide these for me')[0] ?? '';
-  const listB = (text.split('B. Please decide these for me — a reply is needed:')[1] ?? '').split('Thank you!')[0]!;
+  // The headings in a new student's words (DGS 2026-12-19) — "A. Please
+  // enter or complete these in the course rules — no reply needed; …" and
+  // "B. Please decide these for me — a reply is needed:" until then.
+  const listA = text.split('A. Decide in the course rules — no reply needed:')[1]?.split('B. Decide for my record')[0] ?? '';
+  const listB = (text.split('B. Decide for my record — please reply:')[1] ?? '').split('Thank you!')[0]!;
   const rulings: [string, RegExp][] = [
     ['CSE 60111', /at most 12 such credits may count \(Academic Code §2\.3\)/],
     ['CSE 60641', /confirm whether the Graduate School extended my Incomplete, or the grade was posted \(Academic Code §4\.4\)/],
@@ -53,7 +56,10 @@ describe('rulings for this student go to list B, once, with their text (P3-email
   it('no B item has an empty ask', () => {
     for (const line of listB.split('\n').filter((l) => /^\d+\. /.test(l))) assert.match(line, / — \S/, line);
   });
-  it('the intro covers rulings made by reply', () => {
-    assert.match(text, /It cannot count them until they are decided — in the course rules, or by your reply where the question is about my record\./);
+  it('the opening covers rulings made by reply', () => {
+    // List B only (this record's three courses are all rulings for the student): no "list A" is named.
+    assert.equal(listA, '');
+    assert.match(text, /\nWhat happens next: you decide each course\. The question is about my own record, so I wait for your reply\.\n/);
+    assert.doesNotMatch(text, /For list A|no reply is needed/);
   });
 });

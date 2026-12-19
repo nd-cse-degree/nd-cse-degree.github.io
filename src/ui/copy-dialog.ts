@@ -1,6 +1,7 @@
 // The check-before-you-send dialog behind every copy button (DGS request
 // 2026-09-06 evening): the review request for the DGS, the summary for the
-// advisor, the processing request for the Grad Admin. A toast vanished in
+// advisor, the three requests for the Grad Admin (one per button since
+// 2026-12-19). A toast vanished in
 // four seconds; this stays until OK, showing WHO the message is for (name and
 // address from the contact card), its subject, and the message itself — so a
 // student can read it before pasting, and can still copy it by hand when the
@@ -49,7 +50,7 @@ export function typeAddressClause(r: CopyRecipient, addressMissing: boolean): st
 }
 
 export interface CopyDialogOptions {
-  /** "Review request", "Summary for your advisor", "Processing request". */
+  /** "Review request", "Summary for your advisor", "Credit transfer request". */
   what: string;
   recipient: CopyRecipient;
   subject: string;
@@ -58,12 +59,18 @@ export interface CopyDialogOptions {
   /** The steps after "paste it into a new email", in order — e.g. attaching
    * the original transcripts (emphasised), attaching the saved self-check
    * file (DGS request 2026-09-06 evening: numbered, step by step). The
-   * dialog adds the paste step first and "Send it" last. */
-  steps?: { text: string; emphasis?: boolean }[];
+   * dialog adds the paste step first and "Send it" last. `highlight` draws
+   * the step as a marked box, in bold — the one thing the student must not
+   * miss: attaching ALL the transcripts (DGS 2026-12-19: "In all the popup
+   * after clicking the button, highlight that the students must submit all
+   * transcripts … whether or not they have submitted these transcripts
+   * before"). */
+  steps?: { text: string; emphasis?: boolean; highlight?: boolean }[];
   /** Whether a step asks for the transcripts (red-team RT-191, 2026-12-10):
    * the email app's placeholder says to attach them only then. The review
-   * request always does; the processing request while §5.2 transfer credit is
-   * to be submitted (P-45); the advisor summary never. Omitted: true. */
+   * request and every request to the Grad Admin do (all of them, each time —
+   * DGS 2026-12-19, superseding P-45's "only with transfer credit"); the
+   * advisor summary never (W-CL878). Omitted: true. */
   attachTranscripts?: boolean;
   /** Pieces of the text and HTML the citation labels leave exactly as they
    * are — the review request's paste-ready sheet rows (red-team RT-194). */
@@ -151,6 +158,8 @@ function copyViaCommand(built: { text: string; html: string }): boolean {
  * address on file (the advisor's, DGS 2026-09-15) the link still opens the
  * email app — subject and body filled, the To field left for the student. */
 export const MAILTO_BODY_LIMIT = 1800;
+/** How the email app's placeholder ends when the dialog asks for the transcripts. */
+export const ATTACH_ALL_THEN = 'Then attach ALL your transcript PDFs — your current Notre Dame transcript and every earlier one — and send.';
 export function mailtoHref(
   r: CopyRecipient,
   subject: string,
@@ -170,7 +179,9 @@ export function mailtoHref(
   const body = encodeURIComponent(wellFormed(text));
   // The body when the message is too long for the link (DGS 2026-09-16: say
   // plainly that it was auto-copied and that THIS text is to be replaced).
-  const then = attachTranscripts ? 'Then attach your transcript PDFs and send.' : 'Then send.';
+  // ALL of them, the current Notre Dame transcript included (DGS 2026-12-19) —
+  // until then the DGS's sentence of 2026-09-16, "Then attach your transcript PDFs and send."
+  const then = attachTranscripts ? ATTACH_ALL_THEN : 'Then send.';
   const fallback = copied
     ? `[DELETE THIS LINE AND PASTE: the full message was automatically copied to your clipboard by the degree self-check page. Click here, select this text, and paste (Cmd+V on a Mac, Ctrl+V on Windows) to replace it with the message. ${then}]\n\n`
     : `[DELETE THIS LINE AND PASTE: copy the full message from the degree self-check page (select it and copy), then paste it here to replace this text. ${then}]\n\n`;
@@ -284,7 +295,7 @@ function showCopyDialog(opts: CopyDialogOptions, copied: boolean, closed: () => 
     'ol',
     { class: 'copy-steps' },
     el('li', {}, first),
-    ...(opts.steps ?? []).map((step) => el('li', {}, step.emphasis ? el('strong', {}, step.text) : step.text)),
+    ...(opts.steps ?? []).map((step) => el('li', step.highlight ? { class: 'copy-must' } : {}, step.emphasis || step.highlight ? el('strong', {}, step.text) : step.text)),
     // "the email is yours" restated "nothing is sent by this page" (trim
     // review 2026-09-18, P-38).
     el('li', {}, 'Send it. This page sends nothing.'),

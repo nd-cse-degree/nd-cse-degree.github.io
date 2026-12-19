@@ -5,7 +5,8 @@ import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import { coursesNeedingDgsReview } from '../src/engine/review.ts';
 import { approvalItems } from '../src/ui/advisor-summary.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { allTables } from './helpers/grad-admin.ts';
+import { withoutCitations } from '../src/ui/citations.ts';
 import { nextSteps } from '../src/ui/next-steps.ts';
 import { buildRules } from './helpers.ts';
 import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
@@ -30,8 +31,9 @@ describe('#36: the request’s course table prints the part a cap admitted of a 
   it('a 4-credit 40000-level course of which the six admit 3', () => {
     const rules = buildRules({ courses: [{ course_id: 'CSE 40567', set: { counts_toward_phd: 'yes', credits_default: '4', credit_max: '4' } }, { course_id: 'CSE 40113', set: { counts_toward_phd: 'yes' } }] });
     const s = phdStudent({ entryTerm: fall(2025), courses: [ndCourse('CSE 40113', { term: fall(2025) }), ndCourse('CSE 40567', { term: fall(2025), credits: 4 })] });
-    const { text } = gradAdminRequest(audit(s, rules, '2026-10-28'), s, rules, { todayIso: '2026-10-28', entryTerm: 'Fall 2025', priorStudy: 'x' });
-    assert.match(text, /CSE 40567\t[^\t]*\t3 of 4 \(the rest over the 6-credit cap on courses below the 60000 level\)\t/);
+    // The course table's own cell (each request prints the rows it rests on since 2026-12-19).
+    const row = allTables(audit(s, rules, '2026-10-28'), s, rules).courses.find((c) => c.courseId === 'CSE 40567');
+    assert.equal(withoutCitations(row?.credits ?? ''), '3 of 4 (the rest over the 6-credit cap on courses below the 60000 level)');
   });
 });
 
@@ -56,12 +58,12 @@ describe('#65: posted credit with no ExternalCourses row is asked for its row', 
 });
 
 describe('#73: Next steps once the graduation semester has begun', () => {
-  it('the processing step asks whether the transfer request went in time', () => {
+  it('the credit transfer step asks whether the transfer request went in time', () => {
     const rules = buildRules({ external: [{ university: 'PURDUE UNIVERSITY', course_id: 'CS 52500', course_title: 'CS 52500', transferable_PhD: 'yes', transferable_MSCSE: 'yes', is_cse: 'yes' }] });
     const s = phdStudent({ entryTerm: fall(2022), priorMs: 'completed', bachelorsAwarded: spring(2020), background: elsewhere, graduationTerm: fall(2026), courses: [transferCourse('CS 52500', 'CS 52500', { term: fall(2021), degreeLevel: 'masters' })] });
     const report = audit(s, rules, '2026-10-28');
-    const step = nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 1, processingTransfers: 1 }).find((x) => x.key === 'processing.send');
-    assert.match(step?.text ?? '', /whether your transfer request went to the Graduate School before Fall 2026; if it did not, ask the DGS/);
+    const step = nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 0 }, requests: { transfer: 1, qualifier: false, masters: false } }).find((x) => x.key === 'transfer.send');
+    assert.equal(step?.text, 'Send the credit transfer request (1 course) — it asks the Grad Admin whether your transfer request went to the Graduate School before Fall 2026; if it did not, ask the DGS.');
   });
 });
 

@@ -1,10 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseCsv, serializeCsv } from '../../src/data/csv.ts';
+import { applyPatch, fixtureCsvTexts } from '../../tests/helpers.ts';
 import { STAMP_RE } from './session-common.mjs';
-import { exampleRecord, loadExampleRecord, localToday } from './example-record.mjs';
+import { exampleRecord, loadExampleRecord, localToday, runFile } from './example-record.mjs';
 
 /** The links of an embedded page that would load another page of this app
  * INSIDE the frame: same origin, another path, and neither the top window nor
@@ -312,6 +311,11 @@ async function checkReadmissionBeforeEntry(s, baseUrl) {
   console.log('  a readmission in the entry semester:', JSON.stringify(same));
   if (JSON.stringify(same.stored) !== JSON.stringify({ season: 'fall', year: 2023 }) || same.invalid !== null || same.same !== 'Fall 2023 is also the semester you entered the program. A readmission is a return after time away from it — if you first enrolled in Fall 2023, leave this blank.') throw new Error('a readmission in the entry semester is kept, with a question under it: ' + JSON.stringify(same));
   await loadExampleRecord(s, 'phd', record('nd-mscse'));
+  // The second file must be the record on the page before the box is typed
+  // in: loadExampleRecord's own wait (a course table, the Ph.D. tab) is
+  // already true of the first record, so it says nothing about the second.
+  await s.waitFor(`JSON.parse(localStorage.getItem('cse-degree-audit/v1/student') || '{}').background?.graduate === 'nd-mscse'`);
+  await s.settle?.(150);
   await typeReadmission('fall', '2020');
   const kept = await state();
   console.log('  a readmission before entry, with the Notre Dame MSCSE before the Ph.D.:', JSON.stringify(kept));
@@ -548,7 +552,7 @@ async function checkWrongTypedFiles(s, baseUrl) {
   await loadExampleRecord(s, 'phd');
   const before = await s.evalJs(`localStorage.getItem('${KEY}')`);
   const tryFile = async (name, text) => {
-    const path = join(tmpdir(), name);
+    const path = runFile(name);
     writeFileSync(path, text);
     await s.evalJs(`document.querySelectorAll('.toast-stack .toast').forEach((t) => t.remove())`);
     await s.setFileInput('[data-key="save.fileinput"]', path);
@@ -607,13 +611,25 @@ async function checkNoteOnlyReviewRequest(s, baseUrl) {
   if (!card.head.startsWith('Ask the DGS to review a note') || card.processNote) throw new Error('a note-only review card: “a note”, and no process note about courses (RT-186): ' + JSON.stringify(card));
   await s.evalJs(`document.querySelector('[data-key="review.copy"]').click()`);
   await s.waitFor(`document.querySelector('dialog.copy-check[open] textarea')`);
-  const dlg = JSON.parse(await s.evalJs(`JSON.stringify({ subject: document.querySelector('dialog.copy-check .copy-subject')?.textContent ?? '', text: document.querySelector('dialog.copy-check textarea').value, steps: [...document.querySelectorAll('dialog.copy-check ol.copy-steps li')].map((li) => li.textContent), mail: decodeURIComponent(document.querySelector('dialog.copy-check [data-key="copy.email"]')?.getAttribute('href') ?? '') })`));
+  const dlg = JSON.parse(await s.evalJs(`JSON.stringify({ subject: document.querySelector('dialog.copy-check .copy-subject')?.textContent ?? '', text: document.querySelector('dialog.copy-check textarea').value, steps: [...document.querySelectorAll('dialog.copy-check ol.copy-steps li')].map((li) => li.textContent), must: [...document.querySelectorAll('dialog.copy-check ol.copy-steps li.copy-must')].map((li) => li.textContent), mail: decodeURIComponent(document.querySelector('dialog.copy-check [data-key="copy.email"]')?.getAttribute('href') ?? '') })`));
   await s.evalJs(`document.querySelector('dialog.copy-check').close()`);
-  const attach = dlg.steps.find((t) => t.startsWith('Attach copies of your transcripts')) ?? '';
-  // Short and without tables, the message itself fills the draft (no placeholder).
-  if (!/My transcripts are attached\./.test(dlg.mail)) throw new Error('a note-only review request fills the draft with the message itself: ' + dlg.mail.slice(-160));
-  if (!dlg.subject.startsWith('Subject: Review request (degree self-check)') || /these courses|Course details/.test(dlg.text) || !/My transcripts are attached\./.test(dlg.text) || /the courses/.test(attach) || !attach) throw new Error('a note-only review request asks for what it carries (RT-186): ' + JSON.stringify({ subject: dlg.subject, attach, courses: /these courses|Course details/.test(dlg.text) }));
-  console.log('  a review request of notes alone: “Review request”, no course wording, transcripts still attached');
+  // Every transcript with every request, the marked step (DGS 2026-12-19) —
+  // "Attach copies of your transcripts …" and "My transcripts are attached." until then.
+  const attach = dlg.steps.find((t) => t.startsWith('Attach ALL your transcripts as PDFs')) ?? '';
+  const ATTACHED = /Attached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\./;
+  // Without tables, the message itself fills the draft while it fits the
+  // link (copy-dialog.ts MAILTO_BODY_LIMIT); a longer one — the opening says
+  // why and what happens next since 2026-12-19 — is pasted, and the
+  // placeholder then asks for every transcript. Either way they are asked for.
+  const filled = ATTACHED.test(dlg.mail);
+  const pasted = /body=\[DELETE THIS LINE AND PASTE/.test(dlg.mail) && /Then attach ALL your transcript PDFs — your current Notre Dame transcript and every earlier one — and send\.\]/.test(dlg.mail);
+  console.log(`  a note-only review request: ${encodeURIComponent(dlg.text).length} characters in a link — the email app ${filled ? 'gets the message itself' : 'asks for a paste'}`);
+  if (!filled && !pasted) throw new Error('a note-only review request reaches the email app as the message itself, or as the paste reminder that asks for the transcripts: ' + dlg.mail.slice(-200));
+  if (!dlg.subject.startsWith('Subject: Review request (degree self-check)') || /these courses|Course details/.test(dlg.text) || !ATTACHED.test(dlg.text) || /the courses/.test(attach) || !attach) throw new Error('a note-only review request asks for what it carries (RT-186): ' + JSON.stringify({ subject: dlg.subject, attach, courses: /these courses|Course details/.test(dlg.text) }));
+  if (dlg.must.length !== 1 || dlg.must[0] !== attach || !/even if you have sent them before: the DGS reviews this request against them\.$/.test(attach)) throw new Error('the review dialog marks ONE step, the transcripts (DGS 2026-12-19): ' + JSON.stringify(dlg.must));
+  // In a new student's words (DGS 2026-12-19): what is asked, why, what happens next.
+  if (!/\n\nI am asking you to check the item below on my record\.\n\nWhy I am asking: [^\n]+\n\nWhat happens next: you reply with your decision, and I update the self-check\.\n/.test(dlg.text)) throw new Error('a note-only review request says what is asked, why and what happens next: ' + dlg.text.slice(0, 500));
+  console.log('  a review request of notes alone: “Review request”, no course wording, all transcripts attached (the marked step)');
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);
 }
@@ -648,13 +664,18 @@ async function checkHalfCharacterReviewRequest(s, baseUrl) {
 async function checkMscseGradAdminReason(s, baseUrl) {
   await s.open(baseUrl);
   await loadExampleRecord(s, 'mscse');
-  const title = await s.evalJs(`(() => { const b = document.querySelector('[data-key="gradadmin.copy"]'); return b?.getAttribute('aria-disabled') === 'true' ? (b.getAttribute('title') ?? '') : 'ACTIVE'; })()`);
-  await s.evalJs(`document.querySelector('[data-key="gradadmin.copy"]').click()`);
-  await s.waitFor(`[...document.querySelectorAll('.toast-stack .toast')].some((t) => t.textContent.startsWith('Nothing for the Grad Admin to process yet'))`);
-  const toastText = await s.evalJs(`[...document.querySelectorAll('.toast-stack .toast')].map((t) => t.textContent).find((t) => t.startsWith('Nothing for the Grad Admin to process yet')) ?? ''`);
+  // One button per request since 2026-12-19: the credit transfer button's
+  // reason is the one that names who recommends a transfer. The MSCSE has no
+  // qualifier button, and its third is the master's candidacy application.
+  const title = await s.evalJs(`(() => { const b = document.querySelector('[data-key="gradadmin.transfer"]'); return b?.getAttribute('aria-disabled') === 'true' ? (b.getAttribute('title') ?? '') : 'ACTIVE'; })()`);
+  await s.evalJs(`document.querySelector('[data-key="gradadmin.transfer"]').click()`);
+  await s.waitFor(`[...document.querySelectorAll('.toast-stack .toast')].some((t) => t.textContent.startsWith('No course is ready to transfer yet'))`);
+  const toastText = await s.evalJs(`[...document.querySelectorAll('.toast-stack .toast')].map((t) => t.textContent).find((t) => t.startsWith('No course is ready to transfer yet')) ?? ''`);
   const standalone = (t) => /\bDGS\b(?! Handbook)/.test(t);
-  if (!title.includes('transfer credit the ADGS approved for you') || standalone(title) || !toastText.includes('transfer credit the ADGS approved for you') || standalone(toastText)) throw new Error('the MSCSE Grad Admin card’s inactive reason names the ADGS in its tooltip and toast (RT-144): ' + JSON.stringify({ title, toastText }));
-  console.log('  MSCSE: the Grad Admin card’s inactive reason names the ADGS, in its tooltip and its toast');
+  if (!title.includes('once the ADGS has recommended a course') || standalone(title) || !toastText.includes('once the ADGS has recommended a course') || standalone(toastText)) throw new Error('the MSCSE Grad Admin card’s inactive reason names the ADGS in its tooltip and toast (RT-144): ' + JSON.stringify({ title, toastText }));
+  const msButtons = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('#grad-admin .ga-request')].map((b) => [b.dataset.request, b.querySelector('.btn')?.textContent ?? '']))`));
+  if (JSON.stringify(msButtons) !== JSON.stringify([['transfer', 'Request credit transfer'], ['masters', 'Request the master’s candidacy application']])) throw new Error('the MSCSE tab’s Grad Admin card: credit transfer and the master’s candidacy application, no qualifier: ' + JSON.stringify(msButtons));
+  console.log('  MSCSE: the Grad Admin card’s inactive reason names the ADGS, in its tooltip and its toast; two buttons, no qualifier');
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);
 }
@@ -781,11 +802,12 @@ async function checkMscseExamples(s, baseUrl) {
   await s.open(baseUrl);
 }
 
-/** The all-met line under the dial names the processing request only while
- * the Grad Admin card has an item (red-team RT-040, 2026-12-10): a finished
- * MSCSE record whose candidacy application is dated has nothing to process,
- * and the line said "send the processing request before you file" beside a
- * card of 0 items. Without the date, the application is the one item.
+/** The all-met line under the dial names a request to the Grad Admin only
+ * while one is ready (red-team RT-040, 2026-12-10): a finished MSCSE record
+ * whose candidacy application is dated has nothing to send, and the line
+ * said "send the processing request before you file" beside a card of 0
+ * items. Without the date, the application's request is the one ready
+ * (one request per errand since 2026-12-19).
  * Invented record. */
 async function checkAllMetRequest(s, baseUrl) {
   const nd = (courseId, season, year, grade) => ({ courseId, credits: 3, term: { season, year }, grade, origin: 'nd' });
@@ -808,7 +830,100 @@ async function checkAllMetRequest(s, baseUrl) {
   // The application is open in `one`: not counted, so the dial reads every
   // counted row met, and the headline and its line say so (red-team RT-307).
   if (one.headline !== 'All counted requirements are currently satisfied — the Application for Admission to Master’s Degree Candidacy is still open') throw new Error('only the master’s candidacy application open: the headline names it (RT-307): ' + JSON.stringify(one));
-  if (one.subline !== 'Every counted check passes — the ADGS still confirms eligibility, and the Grad Admin processes it: send the processing request before you file.') throw new Error('all counted rows met with the candidacy application to process: the request is named (RT-040), every counted check (RT-307): ' + JSON.stringify(one));
+  if (one.subline !== 'Every counted check passes — the ADGS still confirms eligibility, and a request to the Grad Admin is ready: send it before you file.') throw new Error('all counted rows met with the candidacy application to request: the request is named (RT-040), every counted check (RT-307): ' + JSON.stringify(one));
+  // …and it is the master's candidacy application's button that is active.
+  const msReady = JSON.parse(await s.evalJs(`JSON.stringify({ chip: document.querySelector('#grad-admin .chip-note')?.textContent ?? '', masters: document.querySelector('[data-key="gradadmin.masters"]')?.getAttribute('aria-disabled') ?? 'active', transfer: document.querySelector('[data-key="gradadmin.transfer"]')?.getAttribute('aria-disabled') ?? 'active' })`));
+  if (msReady.chip !== '1 request ready' || msReady.masters !== 'active' || msReady.transfer !== 'true') throw new Error('the open application makes its own button the one ready: ' + JSON.stringify(msReady));
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl);
+}
+
+/** All three requests to the Grad Admin ready at once, each button opening its
+ * own email (DGS 2026-12-19: "separate them into several buttons"). The record
+ * is the invented one of the scenario "phd-along-the-way-noncse-transfers":
+ * three courses from an earlier program recommended for transfer, the
+ * qualifier complete, and the MSCSE along the way asked for after the OCE.
+ * The page is served that scenario's test rules (the fixture sheet plus its
+ * three invented transferable courses) and its day, both through Chrome's
+ * Fetch domain in ONE handler — the session's own pageDate and serveSheetTabs
+ * each answer every request, so they cannot be on together. Chrome only. */
+async function checkThreeGradAdminRequests(s, baseUrl) {
+  if (typeof s.serveSheetTabs !== 'function' || typeof s.pageDate !== 'function') return;
+  const scenario = JSON.parse(readFileSync(new URL('../../tests/scenarios/phd-along-the-way-noncse-transfers.json', import.meta.url), 'utf8'));
+  const urls = JSON.parse(readFileSync(new URL('../../data/sheet-urls.json', import.meta.url), 'utf8'));
+  const gidOf = (tab) => /gid=([0-9]+)/.exec(urls[tab] ?? '')?.[1];
+  const tabs = applyPatch(fixtureCsvTexts(), scenario.rules.patch);
+  const bodies = new Map(Object.entries(tabs).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), Buffer.from(csv, 'utf8').toString('base64')]));
+  if (bodies.size !== 5) throw new Error('the five tabs of the test rules must each have a published gid: ' + [...bodies.keys()].join(', '));
+  const date = new Date(`${scenario.today}T17:00:00Z`).toUTCString();
+  const off = s.on('Fetch.requestPaused', (p) => {
+    const gid = /[?&]gid=([0-9]+)/.exec(p.request.url)?.[1];
+    const body = gid === undefined ? undefined : bodies.get(gid);
+    const answer = p.request.method === 'HEAD'
+      ? s.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Date', value: date }, { name: 'Cache-Control', value: 'no-store' }], body: '' })
+      : body !== undefined
+        ? s.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/csv; charset=utf-8' }, { name: 'Access-Control-Allow-Origin', value: '*' }, { name: 'Cache-Control', value: 'no-store' }], body })
+        : s.send('Fetch.continueRequest', { requestId: p.requestId });
+    answer.catch(() => {});
+  });
+  await s.send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
+  try {
+    await s.evalJs(`localStorage.clear()`);
+    await s.open(baseUrl);
+    await loadExampleRecord(s, 'phd', scenario.student);
+    await s.waitFor(`document.querySelector('[data-key="gradadmin.masters"]') && !document.querySelector('.grad-admin-request [aria-disabled="true"]')`);
+    const card = JSON.parse(await s.evalJs(`JSON.stringify((() => { const c = document.querySelector('.grad-admin-request'); return { chip: c.querySelector('.chip-note')?.textContent ?? '', blocks: [...c.querySelectorAll('.ga-request')].map((b) => { const btn = b.querySelector('.btn'); return { kind: b.dataset.request, ready: b.classList.contains('is-ready'), heading: b.querySelector('h3')?.textContent ?? '', label: btn?.textContent ?? '', inactive: btn?.getAttribute('aria-disabled'), lines: [...b.querySelectorAll('.review-line')].map((l) => l.textContent), next: b.querySelector('.ga-next')?.textContent ?? '' }; }) }; })())`));
+    console.log('  three requests ready (the test rules, on ' + scenario.today + '):', JSON.stringify({ chip: card.chip, blocks: card.blocks.map((b) => [b.kind, b.label, b.lines.length + ' line(s)']) }));
+    const WANT = [['transfer', 'Credit transfer', 'Request credit transfer'], ['qualifier', 'Qualifier completion', 'Request recording of qualifier requirement completion'], ['masters', 'MSCSE along the way', 'Request the MSCSE along the way']];
+    if (card.chip !== '3 requests ready' || JSON.stringify(card.blocks.map((b) => [b.kind, b.heading, b.label])) !== JSON.stringify(WANT) || card.blocks.some((b) => !b.ready || b.inactive === 'true' || !b.next.startsWith('What happens next: '))) throw new Error('three errands on the record: three active buttons, each saying what happens next: ' + JSON.stringify(card));
+    const [transfer, , masters] = card.blocks;
+    if (transfer.lines.length !== 3 || transfer.lines.some((l) => !/^INFO \d{4} \(Northeastern University\) — transfer 3 credits, recommended by the DGS in the course rules, to be submitted to the Graduate School \((?:CSE )?§5\.2\)$/.test(l))) throw new Error('the credit transfer block lists its three courses: ' + JSON.stringify(transfer.lines));
+    if (masters.lines.length !== 2 || !masters.lines[0].startsWith('MSCSE along the way — ') || !masters.lines[1].startsWith('Application for Admission to Master’s Degree Candidacy')) throw new Error('the MSCSE along the way block lists the award and its application: ' + JSON.stringify(masters.lines));
+    await s.shotElement('grad-admin-card-three-ready', '.grad-admin-request');
+    // …and on a phone the three blocks stack, each button inside the screen
+    // (the qualifier's label is the long one).
+    await s.setViewport({ width: 390, height: 900, mobile: true });
+    const phone = JSON.parse(await s.evalJs(`JSON.stringify((() => { for (const t of document.querySelectorAll('.toast-stack .toast')) t.remove(); const c = document.querySelector('.grad-admin-request'); return { screen: window.innerWidth, page: document.documentElement.scrollWidth, card: Math.round(c.getBoundingClientRect().width), buttons: [...c.querySelectorAll('.ga-request .btn')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }) }; })())`));
+    await s.shotElement('phone-grad-admin-three-ready', '.grad-admin-request');
+    await s.setViewport({ width: 1400, height: 1900 });
+    if (phone.page > phone.screen || phone.card < 250 || phone.buttons.length !== 3 || phone.buttons.some(([left, right]) => left < 0 || right > phone.screen)) throw new Error('on a phone the Grad Admin card and its three buttons fit the screen: ' + JSON.stringify(phone));
+    // Each button: its own dialog, its own email, nothing of the other two.
+    const ATTACH = 'Attach ALL your transcripts as PDFs — your current Notre Dame transcript and every earlier one, undergraduate and graduate — even if you have sent them before: the Grad Admin and the DGS review this request against them.';
+    const OFFICIAL = 'The official transcript is separate: each university’s registrar sends it directly to the Graduate School.';
+    const DIALOGS = {
+      transfer: { title: 'Credit transfer request', subject: 'Credit transfer request (degree self-check) — Ph.D., entered Fall 2025', mail: 'Credit%20transfer%20request', steps: 5, has: [/\nI am asking you to start the transfer of the courses listed below to my Notre Dame record, so that they count toward my Ph\.D\.\n/, /\nACTION REQUESTED\n1\. Submit the Transfer of Credits request to the Graduate School for INFO 6902 /, /\n3\. Submit the Transfer of Credits request [^\n]+\n\nThank you!/, /\nTRANSFER CREDIT TO SUBMIT TO THE GRADUATE SCHOOL — RECOMMENDED BY THE DGS IN THE COURSE RULES\n/], not: /qualifying examination|along the way|Master’s Degree Candidacy|COURSES THAT COMPLETE/ },
+      qualifier: { title: 'Qualifier completion request', subject: 'Qualifier completion to record (degree self-check) — Ph.D., entered Fall 2025', mail: 'Qualifier%20completion%20to%20record', steps: 4, has: [/\nI am asking you to record that I have completed the Ph\.D\. qualifying examination\.\n/, /\nACTION REQUESTED\n1\. Record the completion of my qualifying examination — [^\n]+\n\nThank you!/, /\nCOURSES THAT COMPLETE THE QUALIFIER’S COURSE COMPONENTS\n/], not: /Transfer of Credits|TRANSFER CREDIT|along the way|Master’s Degree Candidacy/ },
+      masters: { title: 'MSCSE along the way request', subject: 'MSCSE along the way (degree self-check) — Ph.D., entered Fall 2025', mail: 'MSCSE%20along%20the%20way', steps: 4, has: [/\nI would like to receive the MSCSE that Ph\.D\. students can be awarded along the way, and I am asking you to process it\.\n/, /\nACTION REQUESTED\n1\. Process the MSCSE along the way — [^\n]+\n2\. Initiate my Application for Admission to Master’s Degree Candidacy — [^\n]+\n\nThank you!/, /\n\[MET\] MSCSE awarded along the way\n/], not: /Transfer of Credits|TRANSFER CREDIT|qualifying examination|COURSES THAT COMPLETE/ },
+    };
+    for (const [kind, want] of Object.entries(DIALOGS)) {
+      await s.evalJs(`document.querySelector('[data-key="gradadmin.${kind}"]').click()`);
+      await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
+      const dlg = JSON.parse(await s.evalJs(`JSON.stringify((() => { const d = document.querySelector('dialog.copy-check'); return { title: d.querySelector('h2').textContent, to: [...d.querySelectorAll('.copy-to')].map((e) => e.textContent), subject: d.querySelector('.copy-subject').textContent, text: d.querySelector('textarea').value, steps: [...d.querySelectorAll('ol.copy-steps li')].map((li) => ({ must: li.classList.contains('copy-must'), text: li.textContent })), mail: d.querySelector('[data-key="copy.email"]')?.getAttribute('href') ?? '' }; })())`));
+      const problems = [];
+      if (!dlg.title.startsWith(want.title + ' ')) problems.push('title ' + JSON.stringify(dlg.title));
+      if (dlg.subject !== 'Subject: ' + want.subject) problems.push('subject ' + JSON.stringify(dlg.subject));
+      if (!dlg.to[0]?.startsWith('To: Graduate Program Administrator') || !dlg.to[1]?.startsWith('Cc: Director of Graduate Studies')) problems.push('to and cc ' + JSON.stringify(dlg.to));
+      if (!new RegExp(`^mailto:[^?]+\\?cc=[^&]+&subject=${want.mail}`).test(dlg.mail)) problems.push('the email-app link ' + dlg.mail.slice(0, 120));
+      // The ONE marked step, all transcripts, in every dialog (DGS 2026-12-19);
+      // only the credit transfer adds the official transcript's own route.
+      if (dlg.steps.length !== want.steps || dlg.steps.filter((t) => t.must).length !== 1 || !dlg.steps[2].must || dlg.steps[2].text !== ATTACH) problems.push('steps ' + JSON.stringify(dlg.steps.map((t) => (t.must ? '*' : '') + t.text.slice(0, 50))));
+      if ((kind === 'transfer') !== dlg.steps.some((t) => t.text === OFFICIAL)) problems.push('the official-transcript step belongs to the credit transfer only');
+      for (const re of want.has) if (!re.test(dlg.text)) problems.push('missing ' + re.source.slice(0, 70));
+      const other = want.not.exec(dlg.text);
+      if (other) problems.push('another errand in it: ' + other[0]);
+      if (/§/.test(dlg.text) || /\baudit/i.test(dlg.text) || /Doctoral Candidacy/.test(dlg.text)) problems.push('a section sign, the word audit or the doctoral candidacy application');
+      if (!/\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate[.;]/.test(dlg.text)) problems.push('the transcripts line of the email');
+      if (problems.length) throw new Error(`the ${kind} request’s own dialog and email: ` + problems.join('; '));
+      if (kind !== 'qualifier') await s.shot(`grad-admin-dialog-${kind}`);
+      await s.evalJs(`document.querySelector('[data-key="copy.ok"]').click()`);
+      await s.waitFor(`!document.querySelector('dialog.copy-check')`);
+      if ((await s.evalJs(`document.activeElement?.dataset?.key ?? ''`)) !== `gradadmin.${kind}`) throw new Error(`focus must return to the ${kind} request’s own button after OK`);
+    }
+    console.log('  each of the three buttons opens its own dialog and email: one marked transcripts step in each, the official-transcript step in the credit transfer’s only, nothing of another errand');
+  } finally {
+    off();
+    await s.send('Fetch.disable');
+  }
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);
 }
@@ -1318,6 +1433,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await checkStorageRefused(s, baseUrl);
   await checkResetClearsSimulation(s, baseUrl);
   await checkAllMetRequest(s, baseUrl);
+  await checkThreeGradAdminRequests(s, baseUrl);
   await checkSummaryNamesReviewCourses(s, baseUrl);
   await checkMscseGradAdminReason(s, baseUrl);
   await checkNoteOnlyReviewRequest(s, baseUrl);
@@ -2075,17 +2191,26 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   console.log('  coursework term cell:', termCell);
   if (!/^(FA|SP|SU)\d{2}\|(Fall|Spring|Summer) \d{4}$/.test(termCell)) throw new Error('coursework term cell must read e.g. "FA26" with the full name as tooltip: ' + termCell);
 
-  // The Grad Admin card (2026-09-06 evening) and its copy dialog, the DGS in cc.
-  // Active only for a major event (DGS 2026-10-15, superseding 2026-09-06):
-  // the example — an advisor identified, requirements met — has none, so the
-  // button is inactive and says why…
-  const gaCard = `JSON.stringify((() => { const card = document.querySelector('.grad-admin-request'); const b = card?.querySelector('[data-key="gradadmin.copy"]'); return { inactive: b?.getAttribute('aria-disabled') ?? null, reason: b?.getAttribute('title') ?? '', chip: card?.querySelector('.chip-note')?.textContent ?? '', hints: [...(card?.querySelectorAll('p.hint') ?? [])].map((p) => p.textContent), lines: [...(card?.querySelectorAll('.review-line') ?? [])].map((e) => e.textContent) }; })())`;
+  // The Grad Admin card (2026-09-06 evening): one button per request since
+  // 2026-12-19 (DGS: "separate them into several buttons. It's not always
+  // possible from the transcript to infer whether credit has been transferred
+  // or the qualifier completion has been recorded") — credit transfer and the
+  // qualifier's completion on the Ph.D. tab; the MSCSE along the way joins
+  // them once the student asked for it. The example — an advisor identified,
+  // requirements met — has no errand, so each button is inactive and says why…
+  const gaCard = `JSON.stringify((() => { const card = document.querySelector('.grad-admin-request'); const blocks = [...(card?.querySelectorAll('.ga-request') ?? [])].map((b) => { const btn = b.querySelector('.btn'); return { kind: b.dataset.request, ready: b.classList.contains('is-ready'), heading: b.querySelector('h3')?.textContent ?? '', label: btn?.textContent ?? '', key: btn?.dataset.key ?? '', inactive: btn?.getAttribute('aria-disabled') ?? null, reason: btn?.getAttribute('title') ?? '', lines: [...b.querySelectorAll('.review-line')].map((e) => e.textContent), next: b.querySelector('.ga-next')?.textContent ?? '', idle: b.querySelector('.ga-idle')?.textContent ?? '' }; }); return { heading: card?.querySelector('h2')?.textContent ?? '', chip: card?.querySelector('.chip-note')?.textContent ?? '', intro: card?.querySelector('p.hint')?.textContent ?? '', blocks }; })())`;
   const gaIdle = JSON.parse(await s.evalJs(gaCard));
-  console.log('  Grad Admin card, the example (advisor identified):', JSON.stringify({ ...gaIdle, reason: gaIdle.reason.slice(0, 80) }));
-  if (gaIdle.inactive !== 'true' || !/^Nothing for the Grad Admin to process yet\. This becomes active when there is something to process — transfer credit the DGS approved for you \((?:CSE )?§5\.2\), the qualifier completion form/.test(gaIdle.reason) || gaIdle.chip !== '0 items' || gaIdle.lines.length !== 0 || !/^Nothing to process yet — a request is needed only for transfer credit, the qualifier completion form, the MSCSE along the way or a candidacy application; your milestone dates and standing go along with it\./.test(gaIdle.hints[0] ?? '')) throw new Error('an advisor date and met requirements must leave the Grad Admin button inactive, saying why: ' + JSON.stringify(gaIdle));
+  console.log('  Grad Admin card, the example (advisor identified):', JSON.stringify({ ...gaIdle, intro: gaIdle.intro.slice(0, 60), blocks: gaIdle.blocks.map((b) => ({ ...b, reason: b.reason.slice(0, 50), idle: b.idle.slice(0, 50) })) }));
+  const GA_BUTTONS = [['transfer', 'gradadmin.transfer', 'Credit transfer', 'Request credit transfer'], ['qualifier', 'gradadmin.qualifier', 'Qualifier completion', 'Request recording of qualifier requirement completion']];
+  if (JSON.stringify(gaIdle.blocks.map((b) => [b.kind, b.key, b.heading, b.label])) !== JSON.stringify(GA_BUTTONS)) throw new Error('the Ph.D. tab’s Grad Admin card: one button for credit transfer, one for the qualifier (no MSCSE along the way until asked for): ' + JSON.stringify(gaIdle.blocks.map((b) => [b.kind, b.key, b.heading, b.label])));
+  if (!gaIdle.heading.startsWith('Ask the Grad Admin ') || gaIdle.chip !== 'nothing to request yet' || gaIdle.blocks.some((b) => b.inactive !== 'true' || b.ready || b.lines.length !== 0 || b.next !== '' || b.idle !== b.reason)) throw new Error('an advisor date and met requirements must leave every Grad Admin button inactive, its reason in sight: ' + JSON.stringify(gaIdle));
+  if (!/^No course is ready to transfer yet\. This becomes active once the DGS has recommended a course from your earlier graduate study for transfer — ask with the review request — and its final grade is on your transcript\.$/.test(gaIdle.blocks[0].reason) || !/^Your qualifier’s course components are not complete yet\. This becomes active once the self-check shows them complete: core knowledge, specialization and nine credits of regular courses at Notre Dame\.$/.test(gaIdle.blocks[1].reason)) throw new Error('each inactive Grad Admin button says what would make it active: ' + JSON.stringify(gaIdle.blocks.map((b) => b.reason)));
+  // Who the Grad Admin is, what a button does, that the page cannot see the
+  // Notre Dame record, and every transcript with every email (DGS 2026-12-19).
+  if (!/^The Grad Admin \(.+\) keeps your official record and handles your paperwork with the Graduate School\. Each button opens one email to the Grad Admin, with the DGS in cc\. This page cannot see what is already on your Notre Dame record — send only the requests you still need\. Attach ALL your transcripts as PDFs to each email — your current Notre Dame transcript and every earlier one, even if you have sent them before\.$/.test(gaIdle.intro)) throw new Error('the Grad Admin card’s opening paragraph: ' + JSON.stringify(gaIdle.intro));
   await s.shotElement('grad-admin-card-idle', '.grad-admin-request');
   // …until one happens: two finished courses complete the qualifier's
-  // specialization, so the completion form is due (§4.4).
+  // specialization, so its course components are complete (§4.4).
   await s.evalJs(`(() => {
     const entryYear = String(new Date().getFullYear() - 1); // the example entered last fall, a finished term
     const set = (key, value) => { const e = document.querySelector('[data-key="course.new.' + key + '"]'); e.value = value; e.dispatchEvent(new Event('change')); };
@@ -2095,55 +2220,67 @@ export async function driveApp(s, baseUrl, openSessionFor) {
       document.querySelector('[data-key="course.new.add"]').click();
     }
   })()`);
-  await s.waitFor(`document.querySelector('[data-key="gradadmin.copy"]')?.getAttribute('aria-disabled') !== 'true'`);
+  await s.waitFor(`document.querySelector('[data-key="gradadmin.qualifier"]')?.getAttribute('aria-disabled') !== 'true'`);
   const gaBusy = JSON.parse(await s.evalJs(gaCard));
-  console.log('  Grad Admin card with the qualifier form due:', JSON.stringify(gaBusy));
-  if (gaBusy.chip !== '1 item' || gaBusy.lines.length !== 1 || !/^Qualifier completion form — not filed yet \((?:CSE )?§4\.4\)$/.test(gaBusy.lines[0]) || !gaBusy.hints.some((h) => /^Also in the request, for the record: 1 milestone date and your standing — \d+ requirements? met, /.test(h))) throw new Error('the qualifier form makes the Grad Admin button active, the advisor date going along: ' + JSON.stringify(gaBusy));
-  const ga = await s.evalJs(`document.querySelector('.grad-admin-request')?.textContent ?? ''`);
-  if (!ga.includes('Ask the Grad Admin to process') || !ga.includes('Two people, two jobs')) throw new Error('Grad Admin card: ' + ga.slice(0, 120));
+  console.log('  Grad Admin card with the qualifier’s course components complete:', JSON.stringify({ chip: gaBusy.chip, blocks: gaBusy.blocks.map((b) => ({ kind: b.kind, ready: b.ready, inactive: b.inactive, lines: b.lines, next: b.next })) }));
+  const [gaTransfer, gaQualifier] = gaBusy.blocks;
+  if (gaBusy.chip !== '1 request ready' || gaBusy.blocks.length !== 2 || !gaQualifier.ready || gaQualifier.inactive !== null || gaQualifier.lines.length !== 1 || !/^The qualifier’s course components are complete — core knowledge, specialization and nine credits of regular courses at Notre Dame \((?:CSE )?§4\.4\)$/.test(gaQualifier.lines[0])) throw new Error('the complete course components make the qualifier button active, and only it: ' + JSON.stringify(gaBusy));
+  // What happens after it is sent, under the button's own request (DGS
+  // 2026-12-19: "Explain what will happen with these requests").
+  if (gaQualifier.next !== 'What happens next: the Grad Admin checks your courses against your record and records the completion — and tells you if a form is needed. Then enter the date under Milestones (“Qualifier completion recorded by the Grad Admin”).') throw new Error('the qualifier request says what happens next: ' + JSON.stringify(gaQualifier.next));
+  // The other request stays its own: nothing to transfer, so its button is still inactive.
+  if (gaTransfer.ready || gaTransfer.inactive !== 'true' || gaTransfer.lines.length !== 0) throw new Error('one request ready leaves the other button inactive: ' + JSON.stringify(gaTransfer));
   await s.shotElement('grad-admin-card', '.grad-admin-request');
-  await s.evalJs(`document.querySelector('[data-key="gradadmin.copy"]').click()`);
+  await s.evalJs(`document.querySelector('[data-key="gradadmin.qualifier"]').click()`);
   await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
   const gaDlg = JSON.parse(await s.evalJs(`JSON.stringify((() => { const d = document.querySelector('dialog.copy-check'); return { title: d.querySelector('h2').textContent, to: [...d.querySelectorAll('.copy-to')].map(p => p.textContent), subject: d.querySelector('.copy-subject').textContent, text: d.querySelector('textarea').value.slice(0, 200), full: d.querySelector('textarea').value }; })())`));
-  // The standing list (DGS 2026-09-28): every requirement with a [WORD] tag,
-  // and the near deadline highlighted.
-  if (!/\nMY STANDING, REQUIREMENT BY REQUIREMENT\n- \d+ requirements met, \d+ in progress, \d+ not started\.\n- 1 deadline in this semester or the next — highlighted below\.\n/.test(gaDlg.full) || !/\n\[MET\] /.test(gaDlg.full) || !/\n\[IN PROGRESS\] Qualifying examination — all components\n    !! DEADLINE NEXT SEMESTER: Due by the end of Spring \d{4} \(approximate\)\n/.test(gaDlg.full) || !/\n\[NOT STARTED\] Dissertation defense passed/.test(gaDlg.full)) throw new Error('Grad Admin request must list the standing with tags and the highlighted deadline: ' + gaDlg.full.slice(gaDlg.full.indexOf('MY STANDING'), gaDlg.full.indexOf('MY STANDING') + 400));
   console.log('  Grad Admin dialog:', gaDlg.title, '|', JSON.stringify(gaDlg.to), '|', gaDlg.subject);
   // What the request was checked with (DGS 2026-10-11, item 8): its last line.
-  if (!new RegExp(`\\nChecked with: ${STAMP_RE.source}\\.\\n?$`).test(gaDlg.full)) throw new Error('the processing request must end with its "Checked with" line: ' + JSON.stringify(gaDlg.full.slice(-260)));
-  console.log('  processing request ends with:', gaDlg.full.trimEnd().split('\n').pop());
-  if (!gaDlg.title.startsWith('Processing request') || !gaDlg.to[0].startsWith('To: Graduate Program Administrator') || !(gaDlg.to[1] ?? '').startsWith('Cc: Director of Graduate Studies') || !/^Subject: Processing request \(degree self-check\) — Ph\.D\., entered Fall \d{4}$/.test(gaDlg.subject) || !gaDlg.text.includes('Dear Grad Admin,')) throw new Error('Grad Admin dialog: ' + JSON.stringify(gaDlg));
-  // Two numbered steps for a student with no transfer credit (P-45, 2026-09-18;
-  // the self-check-file step dropped 2026-09-15): open/paste, send. The Grad
-  // Admin needs the original transcripts only for §5.2 transfer credit, so the
-  // emphasised '*Attach copies of your transcripts' step appears (copies since 2026-10-04 — the official one goes from the registrar to the Graduate School) — second of
-  // three — only when a course the DGS ruled transferable is in the request;
-  // the Ph.D. example has none.
-  const gaSteps = await s.evalJs(`[...document.querySelectorAll('dialog.copy-check ol.copy-steps li')].map(li => (li.querySelector('strong') ? '*' : '') + li.textContent)`);
-  console.log('  Grad Admin dialog steps:', JSON.stringify(gaSteps.map((t) => t.slice(0, 70))));
-  // Three since 2026-09-28: open/paste, fill in the Student line (name, netID, NDID), send.
-  if (gaSteps.length !== 3 || !/^Fill in your name, netID and NDID/.test(gaSteps[1]) || !/^Send it\./.test(gaSteps[2]) || gaSteps.some((t) => /Attach copies of your transcripts/.test(t))) throw new Error('Grad Admin dialog steps (no transfer → no attach step): ' + JSON.stringify(gaSteps));
+  if (!new RegExp(`\\nChecked with: ${STAMP_RE.source}\\.\\n?$`).test(gaDlg.full)) throw new Error('the qualifier request must end with its "Checked with" line: ' + JSON.stringify(gaDlg.full.slice(-260)));
+  console.log('  qualifier request ends with:', gaDlg.full.trimEnd().split('\n').pop());
+  if (!gaDlg.title.startsWith('Qualifier completion request') || !gaDlg.to[0].startsWith('To: Graduate Program Administrator') || !(gaDlg.to[1] ?? '').startsWith('Cc: Director of Graduate Studies') || !/^Subject: Qualifier completion to record \(degree self-check\) — Ph\.D\., entered Fall \d{4}$/.test(gaDlg.subject) || !gaDlg.text.includes('Dear Grad Admin,')) throw new Error('Grad Admin dialog: ' + JSON.stringify(gaDlg));
+  // The steps (DGS 2026-12-19: "In all the popup after clicking the button,
+  // highlight that the students must submit all transcripts … whether or not
+  // they have submitted these transcripts before"): open/paste, fill in the
+  // Student line, attach ALL the transcripts — the one marked step — send.
+  // (Until then the attach step came only with transfer credit, P-45.)
+  const gaSteps = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('dialog.copy-check ol.copy-steps li')].map((li) => ({ must: li.classList.contains('copy-must'), bold: !!li.querySelector('strong'), text: li.textContent, background: getComputedStyle(li).backgroundColor })))`));
+  console.log('  Grad Admin dialog steps:', JSON.stringify(gaSteps.map((t) => (t.must ? '*' : '') + t.text.slice(0, 70))));
+  if (gaSteps.length !== 4 || !/^Fill in your name, netID and NDID/.test(gaSteps[1].text) || !/^Send it\./.test(gaSteps[3].text)) throw new Error('Grad Admin dialog steps: ' + JSON.stringify(gaSteps));
+  if (gaSteps.filter((t) => t.must).length !== 1 || !gaSteps[2].must || !gaSteps[2].bold || gaSteps[2].text !== 'Attach ALL your transcripts as PDFs — your current Notre Dame transcript and every earlier one, undergraduate and graduate — even if you have sent them before: the Grad Admin and the DGS review this request against them.') throw new Error('the dialog marks ONE step, the transcripts, word for word (DGS 2026-12-19): ' + JSON.stringify(gaSteps));
+  // Marked for the eye too: a filled box, unlike its neighbours.
+  if (gaSteps[2].background === gaSteps[1].background || /rgba\(0, 0, 0, 0\)|transparent/.test(gaSteps[2].background)) throw new Error('the transcripts step must stand out from the other steps: ' + JSON.stringify(gaSteps.map((t) => t.background)));
   // "Open in my email app" (DGS 2026-09-13): a mailto: to the Grad Admin with
   // the DGS in cc and the subject; the body is the message itself only while
   // the address stays short enough for every client.
   const gaMail = await s.evalJs(`document.querySelector('dialog.copy-check [data-key="copy.email"]')?.getAttribute('href') ?? ''`);
-  if (!/^mailto:csalmons%40nd\.edu\?cc=tjung%40nd\.edu&subject=Processing%20request/.test(gaMail)) throw new Error('the Grad Admin dialog must open the email app with To, Cc and Subject: ' + gaMail.slice(0, 120));
+  if (!/^mailto:csalmons%40nd\.edu\?cc=tjung%40nd\.edu&subject=Qualifier%20completion%20to%20record/.test(gaMail)) throw new Error('the Grad Admin dialog must open the email app with To, Cc and Subject: ' + gaMail.slice(0, 120));
   if (!/&body=/.test(gaMail)) throw new Error('the mailto must carry a body');
-  // No attach step, so the placeholder asks for no transcripts (red-team RT-191).
-  if (/attach your transcript/.test(decodeURIComponent(gaMail)) || !/Then send\.\]/.test(decodeURIComponent(gaMail))) throw new Error('a processing request with no attach step: the email-app placeholder ends “Then send.” (RT-191): ' + decodeURIComponent(gaMail).slice(-160));
-  console.log('  Grad Admin dialog: "Open in my email app" → ' + decodeURIComponent(gaMail.slice(0, 80)) + '…');
+  // The request has tables, so the email app gets the paste reminder — which
+  // repeats the transcripts step (red-team RT-191; all of them since 2026-12-19).
+  if (!/Then attach ALL your transcript PDFs — your current Notre Dame transcript and every earlier one — and send\.\]/.test(decodeURIComponent(gaMail))) throw new Error('the email-app placeholder asks for every transcript (RT-191, DGS 2026-12-19): ' + decodeURIComponent(gaMail).slice(-200));
+  console.log('  Grad Admin dialog: "Open in my email app" → ' + decodeURIComponent(gaMail).slice(0, 80) + '…'); // decoded before it is cut: a cut inside a %-escape threw
   const gaLead = await s.evalJs(`document.querySelector('dialog.copy-check .copy-lead strong')?.textContent ?? ''`);
   if (!/copied to your clipboard\.$|blocked the clipboard\.$/.test(gaLead)) throw new Error('Grad Admin dialog must lead with the copied-to-clipboard line: ' + gaLead);
-  const gaText = await s.evalJs(`document.querySelector('dialog.copy-check textarea').value`);
-  if (!gaText.includes('(You may edit anything above this line)') || !gaText.includes('(DO NOT MODIFY ANYTHING BELOW THIS LINE)') || !gaText.includes('[MET] Cumulative GPA of at least 3.0\n')) throw new Error('Grad Admin text must carry the markers and the standing list: ' + gaText.slice(0, 300));
+  const gaText = gaDlg.full;
+  if (!gaText.includes('(You may edit anything above this line)') || !gaText.includes('(DO NOT MODIFY ANYTHING BELOW THIS LINE)')) throw new Error('Grad Admin text must carry the markers: ' + gaText.slice(0, 300));
   // No handbook sections in it (DGS 2026-10-28: "Grad Admin is familiar with the handbook").
   // (The "Checked with" stamp still names the handbook edition: that is no citation.)
   if (/§/.test(gaText)) throw new Error('the Grad Admin text must cite no section: ' + gaText.slice(Math.max(0, gaText.indexOf('§') - 80), gaText.indexOf('§') + 40));
-  // The one action is the major event; the advisor date goes along, for the record (DGS 2026-10-15).
-  if (!/\nACTION REQUESTED\n1\. Tell me what you need for the qualifier completion form — [^\n]*\n\nThank you!/.test(gaText) || !/\nMILESTONE DATES, FOR THE RECORD\n- Advisor identified: \d{4}-\d{2}-\d{2}, as I entered it\n/.test(gaText) || /Record the milestone|Keep my standing/.test(gaText)) throw new Error('the request asks only for the major event; milestone dates go along: ' + gaText.slice(gaText.indexOf('ACTION REQUESTED'), gaText.indexOf('ACTION REQUESTED') + 300));
+  // In a new student's words (DGS 2026-12-19): what is asked, why of this
+  // reader, what happens next, what is attached — then the one action.
+  if (!/\n\nI am asking you to record that I have completed the course components of the Ph\.D\. qualifying examination\.\n\nWhy I am writing to you: the department asks students to notify the office when they complete the qualifier’s course requirement, and you keep the official record\. [^\n]+\n\nWhat happens next: you check the courses listed below against my record and record the completion\. [^\n]+\n\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\.\n\nACTION REQUESTED\n1\. Record the completion of my qualifier’s course components — the courses are listed below\.\n\nThank you!\n\n\(You may edit anything above this line\)\n/.test(gaText)) throw new Error('the qualifier request opens with what is asked, why and what happens next, then its one action: ' + gaText.slice(0, 1500));
+  // Below the line, its own evidence only (DGS 2026-12-19; the whole
+  // standing and the milestone dates went along until then): the courses
+  // that complete the components, the qualifier's rows with their tags and
+  // the near deadline highlighted, and the record's facts.
+  if (!/\nCOURSES THAT COMPLETE THE QUALIFIER’S COURSE COMPONENTS\nCourse\tTitle\tCredits\tGrade\tTerm\tWhere\tCounts toward\tSource\n/.test(gaText) || !/\n\[IN PROGRESS\] Qualifying examination — all components\n    !! DEADLINE NEXT SEMESTER: Due by the end of Spring \d{4} \(approximate\)\n/.test(gaText) || !/\n\[MET\] Three specialization courses from three distinct groups, each B or higher\n/.test(gaText) || !/\nABOUT THIS RECORD\n- Program: Ph\.D\., entered Fall \d{4}\n/.test(gaText)) throw new Error('the qualifier request carries its own evidence, tagged, with the highlighted deadline: ' + gaText.slice(gaText.indexOf('(DO NOT MODIFY'), gaText.indexOf('(DO NOT MODIFY') + 900));
+  if (/MY STANDING, REQUIREMENT BY REQUIREMENT|MILESTONE DATES, FOR THE RECORD|Dissertation defense|Doctoral Candidacy|Transfer of Credits|Cumulative GPA of at least/.test(gaText)) throw new Error('the qualifier request carries nothing of another errand, nor the whole standing: ' + (gaText.match(/MY STANDING[^\n]*|MILESTONE DATES[^\n]*|Dissertation defense[^\n]*|Doctoral Candidacy[^\n]*|Transfer of Credits[^\n]*|Cumulative GPA[^\n]*/) ?? [''])[0]);
   await s.shot('grad-admin-dialog');
+  await s.shotElement('grad-admin-dialog-steps', 'dialog.copy-check ol.copy-steps');
   await s.evalJs(`document.querySelector('[data-key="copy.ok"]').click()`);
   await s.waitFor(`!document.querySelector('dialog.copy-check')`);
+  if ((await s.evalJs(`document.activeElement?.dataset?.key ?? ''`)) !== 'gradadmin.qualifier') throw new Error('focus must return to the request’s own button after OK');
 
   // The rule on the output side (2026-09-03): since 2026-10-03 it sits in each
   // card's Details, and names its document in full (DGS: CSE handbook,
@@ -2571,7 +2708,7 @@ async function checkResultsPage(s) {
   })()`));
   // A copy to open by hand after a run (the example record only — invented data),
   // and the copy the checks below open on its own.
-  const resultsFile = join(tmpdir(), 'cse-degree-audit-e2e-results-page.html');
+  const resultsFile = runFile('cse-degree-audit-e2e-results-page.html');
   writeFileSync(resultsFile, got.text ?? '');
   if (!got.text) throw new Error('Print must download the results page: ' + JSON.stringify({ files: got.files, printed: got.printed }));
   if (got.printed !== 0) throw new Error('Print must no longer open the browser’s print dialog');
@@ -2832,7 +2969,7 @@ async function driveSimulation(s, baseUrl) {
       real: localStorage.getItem('${LS}'),
     };
   })())`));
-  entered.inert = JSON.parse(await inertButtons(['gradadmin.copy', 'save.copy', 'save.summary', 'import.nd', 'review.copy']));
+  entered.inert = JSON.parse(await inertButtons(['gradadmin.transfer', 'gradadmin.qualifier', 'save.copy', 'save.summary', 'import.nd', 'review.copy'])); // one Grad Admin button per request since 2026-12-19
   console.log('  entered:', JSON.stringify({ ...entered, real: entered.real === realBefore ? 'unchanged' : 'CHANGED' }));
   if (!/^Simulation mode — this page is pretending it is (Spring|Summer|Fall) \d{4}; nothing here is your record\.$/.test(entered.lead)) throw new Error('the banner must name the semester: ' + entered.lead);
   if (!entered.picked || !entered.lead.includes(entered.picked) || !entered.title.startsWith('Simulating ' + entered.picked)) throw new Error('the banner, the picker and the tab title must name the same semester: ' + JSON.stringify([entered.lead, entered.picked, entered.title]));
@@ -2932,7 +3069,7 @@ async function driveSimulation(s, baseUrl) {
       real: localStorage.getItem('${LS}'),
     };
   })())`));
-  planned.inert = JSON.parse(await inertButtons(['review.copy', 'gradadmin.copy', 'save.copy', 'save.summary']));
+  planned.inert = JSON.parse(await inertButtons(['review.copy', 'gradadmin.transfer', 'gradadmin.qualifier', 'save.copy', 'save.summary']));
   console.log('  planned:', JSON.stringify({ ...planned, real: planned.real === realBefore ? 'unchanged' : 'CHANGED' }));
   if (!planned.row || planned.row.grade !== 'A' || planned.row.term.season !== laterSeason.toLowerCase() || planned.row.term.year !== Number(laterYear)) throw new Error('the planned course must be in the simulation key with its semester and grade: ' + JSON.stringify(planned.row));
   if (!planned.counts) throw new Error('a course planned with the grade expected must count: ' + JSON.stringify(planned.countsText));
@@ -2948,8 +3085,8 @@ async function driveSimulation(s, baseUrl) {
     if (v === 'absent' || v.disabled !== 'true' || !/^Not available in simulation mode — nothing is sent from a plan\./.test(v.reason)) throw new Error(`${k} must be inactive in the mode with the sending reason, got ${JSON.stringify(v)}`);
   }
   const simSteps = planned.steps.filter((st) => /^In simulation mode nothing is sent/.test(st.text));
-  if (simSteps.length !== 1 || !/this plan would put 1 (course|item) before the DGS( and \d+ items? before the Grad Admin)?\.$/.test(simSteps[0].text)) throw new Error('Next steps must carry ONE simulation step with both counts: ' + JSON.stringify(planned.steps));
-  const sending = planned.steps.filter((st) => !/^In simulation mode/.test(st.text) && (st.href === '#dgs-review' || st.href === '#grad-admin' || /^Send the summary to your advisor/.test(st.text) || /^Send the processing request/.test(st.text)));
+  if (simSteps.length !== 1 || !/this plan would put 1 (course|item) before the DGS( and \d+ requests? before the Grad Admin)?\.$/.test(simSteps[0].text)) throw new Error('Next steps must carry ONE simulation step with both counts: ' + JSON.stringify(planned.steps));
+  const sending = planned.steps.filter((st) => !/^In simulation mode/.test(st.text) && (st.href === '#dgs-review' || st.href === '#grad-admin' || /^Send the summary to your advisor/.test(st.text) || /^Send the credit transfer request|^Ask the Grad Admin to record|^Send the MSCSE along the way request/.test(st.text)));
   if (sending.length > 0) throw new Error('no request step may remain beside the simulation step: ' + JSON.stringify(sending));
   if (planned.real !== realBefore) throw new Error('planning courses in the simulation must not touch the real record’s key');
 
@@ -3016,7 +3153,7 @@ async function driveSimulation(s, baseUrl) {
   // The plan is stamped too (item 8): checked as of the simulated semester's date.
   if (!payload.stamp?.verdicts || !/^\d{4}-\d{2}-\d{2}$/.test(payload.stamp.auditDate ?? '') || Number(payload.stamp.auditDate.slice(0, 4)) !== Number(laterYear)) throw new Error('the simulation file must carry its stamp, dated in the simulated semester: ' + JSON.stringify(payload.stamp && { auditDate: payload.stamp.auditDate, rows: Object.keys(payload.stamp.verdicts ?? {}).length }));
   if (payload.simulation?.term?.season !== laterSeason.toLowerCase() || payload.simulation?.term?.year !== Number(laterYear) || !payload.student?.courses?.some((c) => c.courseId === 'CSE 60772')) throw new Error('the simulation file must carry the semester and the plan: ' + JSON.stringify({ simulation: payload.simulation, courses: payload.student?.courses?.length }));
-  const simFile = join(tmpdir(), 'cse-degree-audit-e2e-simulation.json');
+  const simFile = runFile('cse-degree-audit-e2e-simulation.json');
   writeFileSync(simFile, saved.text);
   if ((await s.evalJs(`localStorage.getItem('${LS}')`)) !== realBefore) throw new Error('saving the simulation to a file must not touch the real record’s key');
 

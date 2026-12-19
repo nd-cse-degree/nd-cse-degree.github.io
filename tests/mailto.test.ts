@@ -32,8 +32,11 @@ describe('mailto: behind the copy dialog', () => {
 });
 
 // RT-191 (red-team, 2026-12-10): the placeholder said "Then attach your
-// transcript PDFs and send." on every draft, where the advisor summary's and
-// a processing request's dialog without transfer credit ask for none (P-45).
+// transcript PDFs and send." on every draft, where the advisor summary's
+// dialog asks for none (W-CL878). Since 2026-12-19 every request to the DGS
+// and to the Grad Admin asks for ALL transcripts, the current Notre Dame one
+// included, whether or not they were sent before (DGS) — the placeholder
+// says so; the advisor summary's still ends "Then send."
 describe('the placeholder asks for transcripts only where the dialog does (RT-191)', () => {
   const dgs = { role: 'DGS', name: 'X', email: 'tjung@nd.edu' };
   const long = 'x'.repeat(MAILTO_BODY_LIMIT + 1);
@@ -41,12 +44,14 @@ describe('the placeholder asks for transcripts only where the dialog does (RT-19
     for (const copied of [true, false]) {
       const body = decodeURIComponent(mailtoHref(dgs, 'S', long, copied, false, false));
       assert.match(body, /Then send\.\]/);
-      assert.doesNotMatch(body, /attach your transcript/);
+      assert.doesNotMatch(body, /attach/i);
     }
   });
-  it('an attach step, or a caller that says nothing: the transcript sentence stays', () => {
-    assert.match(decodeURIComponent(mailtoHref(dgs, 'S', long, true, false, true)), /Then attach your transcript PDFs and send\.\]/);
-    assert.match(decodeURIComponent(mailtoHref(dgs, 'S', long, true)), /Then attach your transcript PDFs and send\.\]/);
+  it('an attach step, or a caller that says nothing: every transcript, named', () => {
+    const then = /Then attach ALL your transcript PDFs — your current Notre Dame transcript and every earlier one — and send\.\]/;
+    assert.match(decodeURIComponent(mailtoHref(dgs, 'S', long, true, false, true)), then);
+    assert.match(decodeURIComponent(mailtoHref(dgs, 'S', long, true)), then);
+    assert.match(decodeURIComponent(mailtoHref(dgs, 'S', long, false, false, true)), then, 'not copied: the same ending');
   });
 });
 

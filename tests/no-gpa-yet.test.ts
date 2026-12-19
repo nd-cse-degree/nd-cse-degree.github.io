@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import type { Student } from '../src/engine/types.ts';
 import { actionItems, advisorSummary } from '../src/ui/advisor-summary.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { buildRules } from './helpers.ts';
 import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
 
@@ -42,7 +42,7 @@ describe('the GPA card in the first semester, before any grade', () => {
     for (const r of report.requirements) assert.doesNotMatch(r.detail, /\b0\.00\b|GPA[^.]*below/, r.id);
     const email = advisorSummary(report, { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'No prior graduate degree', gpa: 0 });
     assert.doesNotMatch(email.text, /\b0\.00\b/);
-    const request = gradAdminRequest(report, s, rules, { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'No prior graduate degree', gpa: 0 });
+    const request = gradAdminAll(report, s, rules, { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'No prior graduate degree', gpa: 0 });
     assert.doesNotMatch(request.text, /\b0\.00\b/);
   });
 
@@ -120,11 +120,19 @@ describe('the GPA card in the first semester, before any grade', () => {
     const email = advisorSummary(report, { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'No prior graduate degree' });
     assert.match(email.text, /; no GPA yet\./);
     assert.doesNotMatch(email.text, /cumulative GPA not entered yet|Report my cumulative GPA/);
-    const request = gradAdminRequest(report, s, rules, { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'No prior graduate degree' });
-    // The opening's GPA bullet (DGS 2026-10-28): "none yet", not "not entered yet".
-    assert.match(request.text, /\n- GPA: none yet\n/);
+    // A new student has nothing for the Grad Admin (one request per errand
+    // since 2026-12-19 — until then a request could always be built).
+    assert.deepEqual(gradAdminAll(report, s, rules, { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'No prior graduate degree' }).requests, {});
+    // With transfer credit to submit, the request's record block says "none
+    // yet", not "not entered yet" (the GPA bullet of DGS 2026-10-28).
+    const UMASS = 'University of Massachusetts Amherst';
+    const withTransfer = buildRules({ external: [{ university: UMASS, course_id: 'COMPSCI 589', course_title: 'Machine Learning', transferable_PhD: 'yes', transferable_MSCSE: 'adgs_approval', is_cse: 'yes' }] });
+    const t = newStudent({ priorMs: 'completed', courses: [...inProgress, transferCourse('COMPSCI 589', 'Machine Learning', { term: { season: 'fall', year: 2024 }, institution: UMASS, degreeLevel: 'masters' })] });
+    const tReport = audit(t, withTransfer, '2026-10-14');
+    assert.equal(tReport.noGpaYet, true);
+    const request = gradAdminAll(tReport, t, withTransfer, { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'Completed prior M.S. or Ph.D.' }).requests.transfer;
+    assert.ok(request !== undefined, 'the transfer is ready to request');
+    assert.match(request.text, /\nABOUT THIS RECORD\n(?:- [^\n]*\n)*- GPA: none yet\n/);
     assert.doesNotMatch(request.text, /cumulative GPA not entered yet|GPA: not entered yet/);
-    const gpaLine = request.items.standing.find((t) => /^Cumulative GPA/.test(t.heading));
-    assert.deepEqual(gpaLine?.lines, ['Progress: No GPA yet.']);
   });
 });

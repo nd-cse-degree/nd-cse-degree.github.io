@@ -12,7 +12,7 @@ import type { CourseEntry, Student } from '../src/engine/types.ts';
 import { advisorSummary } from '../src/ui/advisor-summary.ts';
 import { parseGradeScale } from '../src/data/grade-scale.ts';
 import { applyGradeScale, changedFields, courseEntryOf } from '../src/ui/external-upload.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { BETA_NOTICE } from '../src/ui/handbook.ts';
 import { sourceOf, sourcesLine } from '../src/ui/provenance.ts';
 import { validateStudent } from '../src/ui/state.ts';
@@ -106,39 +106,49 @@ describe('the emails', () => {
     ),
   };
   const report = audit(student, rules, sc.today);
-  const ga = gradAdminRequest(report, student, rules, { todayIso: sc.today, entryTerm: 'Fall 2021', priorStudy: 'None' });
+  const ga = gradAdminAll(report, student, rules, { todayIso: sc.today, entryTerm: 'Fall 2021', priorStudy: 'None' });
 
-  it('the processing request labels each course and says the dates and ticks are the student’s own', () => {
+  it('a request to the Grad Admin labels each course and says the dates and ticks are the student’s own', () => {
     const n = student.courses.length;
-    // The opening's bullets (DGS 2026-10-28: short bullet points).
-    assert.ok(ga.text.includes(`\n- Courses: 1 typed by me; ${n - 1} imported from my Notre Dame transcript\n- Milestone dates and ticked approvals: my own entries\n`), ga.text.slice(0, 900));
+    // The record's facts, below the line since 2026-12-19 ("About this
+    // record") — the opening's bullets from 2026-10-28 until then.
+    assert.ok(ga.text.includes(`\nABOUT THIS RECORD\n`), ga.text.slice(-900));
+    assert.ok(ga.text.includes(`\n- Courses: 1 typed by me; ${n - 1} imported from my Notre Dame transcript\n- Milestone dates and ticked approvals: my own entries\n`), ga.text.slice(-900));
+    assert.ok(ga.text.indexOf('ABOUT THIS RECORD') > ga.text.indexOf('(DO NOT MODIFY ANYTHING BELOW THIS LINE)'));
     assert.doesNotMatch(ga.text, /My courses:/);
     assert.match(ga.text, /\nCourse\tTitle\tCredits\tGrade\tTerm\tWhere\tCounts toward\tSource\n/);
     assert.match(ga.text, /\ttyped by me\n/);
     assert.match(ga.text, /\timported from my Notre Dame transcript\n/);
-    // The date goes along under its requirement, as the student entered it (DGS 2026-10-15: not an action).
-    // No handbook section beside it (DGS 2026-10-28).
-    assert.match(ga.text, /\nMILESTONE DATES, FOR THE RECORD\n(?:- [^\n]*\n)*- (?:Oral Candidacy Exam \(OCE\)|OCE) passed: 2023-11-15, as I entered it\n/);
-    assert.doesNotMatch(ga.text, /Record the milestone/);
+    // The date the award rests on is its row's evidence, as the student
+    // entered it — never an action (DGS 2026-10-15), and no list of milestone
+    // dates "for the record" since 2026-12-19. No handbook section beside it
+    // (DGS 2026-10-28).
+    assert.match(ga.text, /\n\[MET\] (?:Oral Candidacy Exam \(OCE\)|OCE) passed\n    Evidence: date 2023-11-15, as I entered it\.\n/);
+    assert.doesNotMatch(ga.text, /Record the milestone|MILESTONE DATES, FOR THE RECORD/);
   });
 
   it('“informational only” is said of everything, the MSCSE along the way included (DGS 2026-11-05)', () => {
     assert.ok(ga.items.msAlongTheWay, 'the scenario’s award is met');
     // The one major event on this record (DGS 2026-10-15): its milestones are dated, its applications made.
     assert.equal(ga.items.count, 1);
-    assert.deepEqual(ga.items.actions.map((a) => a.slice(0, 40)), ['Process the MSCSE along the way — the se']);
+    assert.deepEqual(ga.items.ready, { transfer: false, qualifier: false, masters: true });
+    assert.deepEqual(ga.items.actions.masters.map((a) => a.slice(0, 40)), ['Process the MSCSE along the way — the se']);
     // The closing names no section (DGS 2026-10-28) and no exception for the
     // award it carries (DGS 2026-11-05: "let all be informational only").
     assert.match(ga.text, /\(alpha version under testing; informational only — every decision rests with the DGS\)\.\n/);
     assert.doesNotMatch(ga.text, /except the MSCSE along the way|DGS’s own review/);
     // Without the award in the request, the same sentence (the ADGS's on the
-    // MSCSE tab — the page's own DGS→ADGS rewrite).
+    // MSCSE tab — the page's own DGS→ADGS rewrite). The finished thesis
+    // record with its master's candidacy application still to submit: the
+    // one request an MSCSE record has besides a transfer.
     const msc = allScenarios().find((s) => s.name === 'life-mscse-thesis-finished')!;
     const r2 = buildRules(msc.rules.patch);
-    const ga2 = gradAdminRequest(audit(msc.student, r2, msc.today), msc.student, r2, { todayIso: msc.today, entryTerm: 'Fall 2024', priorStudy: 'None' });
+    const open: Student = { ...msc.student, milestones: { ...msc.student.milestones, msCandidacyApplied: undefined } };
+    const ga2 = gradAdminAll(audit(open, r2, msc.today), open, r2, { todayIso: msc.today, entryTerm: 'Fall 2024', priorStudy: 'None' });
+    assert.deepEqual(ga2.items.ready, { transfer: false, qualifier: false, masters: true });
     assert.match(ga2.text, /\(alpha version under testing; informational only — every decision rests with the ADGS\)\.\n/);
     // Thesis direction taken in two semesters is two rows of the course table, each with its term (2026-10-11).
-    assert.equal(ga2.items.courses.filter((c) => c.courseId === 'CSE 68901').map((c) => c.term).join(' | '), 'Fall 2025 | Spring 2026');
+    assert.equal(ga2.items.courses.masters.filter((c) => c.courseId === 'CSE 68901').map((c) => c.term).join(' | '), 'Fall 2025 | Spring 2026');
     // The alpha notice: the DGS's sentence word for word, with nothing after
     // it on the Ph.D. tab either (DGS 2026-11-05).
     const adv = advisorSummary(report, { todayIso: sc.today, entryTerm: 'Fall 2021', priorStudy: 'None', sources: sourcesLine(student) });

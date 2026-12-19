@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import type { CourseEntry, Student, Term } from '../src/engine/types.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { nextSteps } from '../src/ui/next-steps.ts';
 import { buildRules } from './helpers.ts';
 import { ndCourse } from './helpers/student.ts';
@@ -36,12 +36,18 @@ describe('an I in the graduation semester (P3-dh-3.1-3.13-3)', () => {
     assert.deepEqual(report.graduation?.incompletes, ['CSE 60876']);
   });
   it('the next step says to make it final, not "you are registered for it"', () => {
-    const steps = nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 }).map((x) => x.text);
+    const steps = nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 0 } }).map((x) => x.text);
     assert.ok(steps.some((x) => x.startsWith('Have the I in CSE 60876 made final before your degree is conferred')), steps.join(' | '));
     assert.ok(!steps.some((x) => /you are registered for it/.test(x)), steps.join(' | '));
   });
-  it('the processing request says the same', () => {
-    const { text } = gradAdminRequest(report, s, rules, { todayIso: TODAY, entryTerm: 'Fall 2025', priorStudy: 'None' });
+  // The section rides on the MSCSE's master's request since 2026-12-19 (one
+  // request per errand; until then a section of the one processing request):
+  // with a GPA on file the candidacy application is the record's open errand.
+  it('the master’s request says the same', () => {
+    const withGpa: Student = { ...s, gpa: 3.6 };
+    const built = gradAdminAll(audit(withGpa, rules, TODAY), withGpa, rules, { todayIso: TODAY, entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 3.6 });
+    assert.deepEqual(built.items.ready, { transfer: false, qualifier: false, masters: true });
+    const text = built.requests.masters!.text;
     // No handbook sections in the request (DGS 2026-10-28).
     assert.match(text, /\nSEMESTER OF GRADUATION\n- I plan to graduate in Fall 2026, but CSE 60876 is graded I in that semester — the degree is conferred only with no I grades in it, so I will have the grade made final first\.\n/);
     assert.doesNotMatch(text, /I am registered for it/);

@@ -384,12 +384,12 @@ export function advisorRow(ctx: Ctx): RequirementResult {
  * `ready`: for the MSCSE a cumulative GPA at the minimum and 30 credits counting
  * the ones in progress (the application is filed in the semester of
  * graduation, before its grades), for a Ph.D. student the MSCSE along the way
- * met — or once a date is entered; it is in the processing request while open. */
+ * met — or once a date is entered; the master's request to the Grad Admin asks for it while open. */
 export function msCandidacyApplicationRow(ctx: Ctx, args: { group: string; ready: boolean; alongTheWay: boolean; thesis?: boolean }): RequirementResult | undefined {
   const dated = ctx.student.milestones.msCandidacyApplied;
   if (dated === undefined && !args.ready) return undefined;
   const dates = ctx.rules.parameters.raw.get('candidacy_form_deadlines')?.value.trim();
-  const how = `the Grad Admin submits the Graduate School’s Application for Admission to Master’s Degree Candidacy by the Graduate School calendar’s deadline for the semester you graduate in${dates ? ` (${dates})` : ''} — it is in the processing request; enter the date under Milestones once it is submitted`;
+  const how = `the Grad Admin submits the Graduate School’s Application for Admission to Master’s Degree Candidacy by the Graduate School calendar’s deadline for the semester you graduate in${dates ? ` (${dates})` : ''} — ask with the ${args.alongTheWay ? 'MSCSE along the way request' : 'master’s candidacy application request'}; enter the date under Milestones once it is submitted`;
   return {
     id: 'shared.msCandidacy',
     group: args.group,
@@ -441,7 +441,7 @@ export function signOffActors(reason: string): SignOffActor[] {
   if (dual) return dual[1] ? signOffActors(dual[1]) : ['graduateSchool'];
   // (A course the DGS has decided carries no pending reason — its `yes` or its
   // tick settles it, allocate.ts — so no reason here belongs to the Grad
-  // Admin; the advisor summary reads the processing request's transfer list
+  // Admin; the advisor summary reads the credit transfer request's list
   // instead, P3-emails-1.)
   const actors: SignOffActor[] = [];
   if (/advisor/i.test(reason)) actors.push('advisor');

@@ -9,7 +9,9 @@ import { transferKey, transferRecordedFor } from '../src/engine/transfer-recorde
 import type { CourseEntry, Student } from '../src/engine/types.ts';
 import { labelCitations } from '../src/ui/citations.ts';
 import { absorbBlockRow, pairBlockRows } from '../src/ui/nd-posted.ts';
-import { advisorTransferList, gradAdminRequest, processingItems } from '../src/ui/grad-admin-request.ts';
+import { advisorTransferList, processingItems } from '../src/ui/grad-admin-request.ts';
+import { allTables, gradAdminAll } from './helpers/grad-admin.ts';
+import { withoutCitations } from '../src/ui/citations.ts';
 import { nextSteps } from '../src/ui/next-steps.ts';
 import { buildRules } from './helpers.ts';
 import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
@@ -100,10 +102,11 @@ describe('a course over the cap, once the rest is ticked as recorded', () => {
     assert.equal(report.requirements.find((r) => r.id === 'ms.transfer')!.status, 'met');
     assert.equal(report.transferRequestWindowClosed, undefined);
   });
-  it('the processing step asks nothing about a transfer the request does not carry', () => {
-    const ga = gradAdminRequest(report, s, rules, { todayIso: TODAY, entryTerm: 'Fall 2025', priorStudy: 'x' });
-    const step = nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: ga.items.count, processingTransfers: ga.items.transfers.filter((t) => t.recorded !== true).length, transferWindowClosed: fall(2026) }).find((x) => x.key === 'processing.send');
-    assert.doesNotMatch(step?.text ?? '', /whether your transfer request went/);
+  it('no step asks about a transfer that is not to be submitted', () => {
+    const ga = gradAdminAll(report, s, rules, { todayIso: TODAY, entryTerm: 'Fall 2025', priorStudy: 'x' });
+    const steps = nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 0 }, requests: { transfer: ga.items.ready.transfer ? ga.items.transfers.filter((t) => t.recorded !== true).length : 0, qualifier: ga.items.ready.qualifier, masters: ga.items.ready.masters }, transferWindowClosed: fall(2026) });
+    assert.equal(steps.find((x) => x.key === 'transfer.send'), undefined);
+    assert.doesNotMatch(steps.map((x) => x.text).join(' '), /whether your transfer request went/);
   });
 });
 
@@ -111,12 +114,12 @@ describe('the waiting step once the graduation semester has begun', () => {
   const s = phdStudent({ entryTerm: fall(2022), priorMs: 'completed', bachelorsAwarded: spring(2019), background: elsewhere, graduationTerm: fall(2026), courses: [transferCourse('CS 51000', 'CS 51000', { term: fall(2021), degreeLevel: 'masters' })] });
   const rules = buildRules({ external: [ext('PURDUE UNIVERSITY', 'CS 51000', 'dgs_approval')] });
   const report = audit(s, rules, TODAY);
-  const wait = (transfers: number) => nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 1, transfers }, processingCount: 0, transferWindowClosed: fall(2026) }).find((x) => x.key === 'review.wait')!.text;
+  const wait = (transfers: number) => nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 1, transfers }, transferWindowClosed: fall(2026) }).find((x) => x.key === 'review.wait')!.text;
   it('a transfer the DGS is deciding: the request will ask whether it went in time', () => {
-    assert.match(wait(1), /then send the processing request — it asks the Grad Admin whether your transfer request went to the Graduate School before Fall 2026; if it did not, ask the DGS\.$/);
+    assert.match(wait(1), /then send the credit transfer request — it asks the Grad Admin whether your transfer request went to the Graduate School before Fall 2026; if it did not, ask the DGS\.$/);
   });
   it('no transfer among them: the request only if the page asks for one (red-team RT-040)', () => {
-    assert.match(wait(0), /then send the processing request if the page asks for one\.$/);
+    assert.match(wait(0), /then send any request the Grad Admin card shows as ready\.$/);
   });
 });
 
@@ -187,8 +190,7 @@ describe('each registration counts toward its own rows', () => {
     assert.ok(feeds(1).includes('phd.credits.nd'), feeds(1).join());
   });
   it('the request tables the Notre Dame row under it', () => {
-    const { items } = gradAdminRequest(report, s, rules, { todayIso: '2027-01-20', entryTerm: 'Fall 2026', priorStudy: 'x' });
-    const nine = items.standing.find((t) => t.heading.startsWith('At least 9 credits of regular courses taken at Notre Dame'))!;
+    const nine = allTables(report, s, rules).rows.find((t) => t.heading.startsWith('At least 9 credits of regular courses taken at Notre Dame'))!;
     assert.deepEqual(nine.courseEntries.map((c) => `${c.courseId} ${c.origin}`).sort(), ['CSE 60111 nd', 'CSE 60641 nd']);
   });
 });
@@ -198,9 +200,9 @@ describe('the request’s table says how much of a course a row takes', () => {
     const renamed = [['CSE 60876', 'MATH 60850', '3'], ['CSE 60770', 'EE 60770', '3'], ['CSE 60535', 'ACMS 60535', '4']].map(([from, to, max]) => ({ course_id: from!, set: { course_id: to!, title: to!, credit_max: max!, credits_default: max!, category_group: '', core_area: '' } }));
     const rules = buildRules({ courses: renamed });
     const s = phdStudent({ entryTerm: fall(2025), courses: [ndCourse('MATH 60850', { term: fall(2025) }), ndCourse('EE 60770', { term: fall(2025) }), ndCourse('ACMS 60535', { term: spring(2026), credits: 4 })] });
-    const { text } = gradAdminRequest(audit(s, rules, '2026-10-28'), s, rules, { todayIso: '2026-10-28', entryTerm: 'Fall 2025', priorStudy: 'x' });
-    const row = text.split('\n').find((l) => l.startsWith('ACMS 60535\t'))!;
-    assert.match(row, /\t60 total credits; 24 regular-course credits: 3 of the 4; 9 regular credits at ND: 3 of the 4\t/);
+    const row = allTables(audit(s, rules, '2026-10-28'), s, rules).courses.find((c) => c.courseId === 'ACMS 60535')!;
+    // As a request prints the cell: without the handbook sections (DGS 2026-10-28).
+    assert.equal(withoutCitations(row.countsToward.join('; ')), '60 total credits; 24 regular-course credits: 3 of the 4; 9 regular credits at ND: 3 of the 4');
   });
 });
 

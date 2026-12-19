@@ -46,7 +46,7 @@ const rowsOf = (s: Student, today: string) => {
 };
 
 describe('a specialization completed after the four semesters (P3-cse-4a-2, option A)', () => {
-  it('goes to the DGS, and so does the qualifier — no "Complete", no form reminder', () => {
+  it('goes to the DGS, and so does the qualifier — no "Complete", no reminder to have it recorded', () => {
     const { report, find } = rowsOf(record(ndCourse('CSE 60535', { term: fall(2026) })), '2027-01-20');
     const cat = find('phd.qualifier.categories');
     assert.equal(cat.status, 'needs_dgs_review');
@@ -59,9 +59,9 @@ describe('a specialization completed after the four semesters (P3-cse-4a-2, opti
     assert.equal(q.completedLate, true);
     assert.equal(q.deadline?.label, 'Completed after the deadline — waiting for the DGS');
     assert.match(q.detail, /^3 of 3 parts done — 1 after the deadline, waiting for the DGS\./);
-    assert.match(q.detail, /Completed after the deadline: specialization \(§4\.4\.2\) in Fall 2026 — the DGS confirms the extension; then file the qualifier completion form with the Grad Admin \(§4\.4\)/);
-    assert.doesNotMatch(q.detail, /Remember to file|Overdue/);
-    assert.match(report.milestoneDeadlines?.qualifierFormFiled?.basis ?? '', /^No deadline of its own — every part is done, some after the deadline; once the DGS confirms the extension, file the completion form with the Grad Admin \(§4\.4\)$/);
+    assert.match(q.detail, /Completed after the deadline: specialization \(§4\.4\.2\) in Fall 2026 — the DGS confirms the extension; then ask the Grad Admin to record the qualifier’s completion \(§4\.4\)/);
+    assert.doesNotMatch(q.detail, /Remember to (?:file|ask)|Overdue/);
+    assert.match(report.milestoneDeadlines?.qualifierFormFiled?.basis ?? '', /^No deadline of its own — every part is done, some after the deadline; once the DGS confirms the extension, ask the Grad Admin to record the completion \(§4\.4\)$/);
     const dgs = actionItems(report).dgs;
     assert.ok(dgs.includes('Confirm that you extended my qualifier deadline — I completed the specialization courses in Fall 2026 after it (§4.4).'), JSON.stringify(dgs));
   });

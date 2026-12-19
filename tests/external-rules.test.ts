@@ -168,7 +168,10 @@ describe('the combined review request (one email for everything, 2026-09-03)', (
     assert.match(built.text, /Dear DGS,\n/);
     assert.doesNotMatch(built.text, /Grad Admin/);
     assert.match(built.text, /Prior graduate study: Completed prior M\.S\. or Ph\.D\./);
-    assert.match(built.text, /\nMy transcripts are attached\.\n/);
+    // Every transcript, each time (DGS 2026-12-19) — "My transcripts are attached." until then.
+    assert.match(built.text, /\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\.\n/);
+    // The opening in a new student's words (DGS 2026-12-19): what is asked, why, what happens next.
+    assert.match(built.text, /\n\nI am asking you to decide whether the courses listed below can count toward my Ph\.D\.\n\nWhy I am asking: the degree self-check counts a course only once the department has decided how it counts\. These courses have no decision yet, so the self-check leaves them out\.\n\nWhat happens next: you decide each course\. [^\n]+\n\nAttached: /);
     assert.ok(!built.text.includes('audit'), 'the request says self-check, never audit');
     // The human half (sign-off included) sits ABOVE one line; everything
     // machine-readable is below it, marked exactly once.
@@ -228,17 +231,22 @@ describe('the combined review request (one email for everything, 2026-09-03)', (
       ],
     });
     assert.equal(r.subject, 'Course review request (degree self-check) — Ph.D. (transferred Spring 2025 from the Notre Dame MSCSE, entered Fall 2023)');
-    assert.match(r.text, /^Subject: [^\n]+\n\nDear DGS,\n\nStudent: \[your name, netID and NDID\]\n\nCould you review/);
+    // The opening names each list only because this request has both (DGS 2026-12-19).
     assert.match(
       r.text,
-      /\nACTION REQUESTED\nA\. Please enter or complete these in the course rules — no reply needed; the self-check reads the rules the next time I open it:\n1\. MATH 60610 Real Analysis I \(Notre Dame, Fall 2026\) — new row: counts toward the Ph\.D\.: yes \/ no \/ case by case; core area \(§4\.4\.1\), if any\n2\. CS 51400 Data Structures II \(Purdue University, Fall 2024\) — complete the row: transferable to the Ph\.D\. \(§5\.2\): yes \/ no \/ case by case — the row is blank\nB\. Please decide these for me — a reply is needed:\n3\. CSE 40567 \(Notre Dame, Fall 2026\) — approve it for me \(the allowance for courses below the 60000 level\)\n4\. STAT 51200 Applied Regression Analysis \(Purdue University, Fall 2023\) — approve the transfer for me — the course rules say case by case \(§5\.2\)\n\nThank you!\n/,
+      /^Subject: [^\n]+\n\nDear DGS,\n\nStudent: \[your name, netID and NDID\]\n\nI am asking you to decide whether the courses listed below can count toward my Ph\.D\.\n\nWhy I am asking: the degree self-check counts a course only once the department has decided how it counts\. These courses have no decision yet, so the self-check leaves them out\.\n\nWhat happens next: you decide each course\. For list A you enter the decision in the department’s course rules and the self-check shows it the next time I open it — no reply is needed\. For list B the question is about my own record, so I wait for your reply\.\n\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\.\nPrior graduate study: No prior graduate degree\.\n\nACTION REQUESTED\n/,
+    );
+    assert.match(
+      r.text,
+      /\nACTION REQUESTED\nA\. Decide in the course rules — no reply needed:\n1\. MATH 60610 Real Analysis I \(Notre Dame, Fall 2026\) — new row: counts toward the Ph\.D\.: yes \/ no \/ case by case; core area \(§4\.4\.1\), if any\n2\. CS 51400 Data Structures II \(Purdue University, Fall 2024\) — complete the row: transferable to the Ph\.D\. \(§5\.2\): yes \/ no \/ case by case — the row is blank\nB\. Decide for my record — please reply:\n3\. CSE 40567 \(Notre Dame, Fall 2026\) — approve it for me \(the allowance for courses below the 60000 level\)\n4\. STAT 51200 Applied Regression Analysis \(Purdue University, Fall 2023\) — approve the transfer for me — the course rules say case by case \(§5\.2\)\n\nThank you!\n/,
     );
     // The student is writing: the engine's "your advisor" reads "my advisor" here.
     assert.match(r.text, /\n {3}Why: not in the course rules yet; a course from outside CSE also needs my advisor’s approval \(§4\.2\)\n/);
     assert.doesNotMatch(r.text, /your advisor/);
     assert.match(r.html, /<p>Dear DGS,<\/p><p>Student: <strong>\[your name, netID and NDID\]<\/strong><\/p>/);
-    assert.match(r.html, /<p><strong>Action requested<\/strong><\/p><p>A\. Please enter or complete[^<]*<\/p><ol start="1"><li>MATH 60610 Real Analysis I/);
-    assert.match(r.html, /<p>B\. Please decide these for me — a reply is needed:<\/p><ol start="3"><li>CSE 40567/);
+    assert.match(r.html, /<p>I am asking you to decide whether the courses listed below can count toward my Ph\.D\.<\/p><p><strong>Why I am asking:<\/strong> the degree self-check counts[^<]*<\/p><p><strong>What happens next:<\/strong> you decide each course\.[^<]*<\/p><p>Attached: all my transcripts[^<]*<br>Prior graduate study: No prior graduate degree\.<\/p>/);
+    assert.match(r.html, /<p><strong>Action requested<\/strong><\/p><p>A\. Decide in the course rules — no reply needed:<\/p><ol start="1"><li>MATH 60610 Real Analysis I/);
+    assert.match(r.html, /<p>B\. Decide for my record — please reply:<\/p><ol start="3"><li>CSE 40567/);
     // The earlier programs, when there are any, sit in the standing lines.
     const withEarlier = buildCombinedReviewRequest({ priorStudy: 'No prior graduate degree', nd: [], external: [], history: { compact: 'Ph.D., entered Fall 2025; B.S. at Notre Dame CSE, awarded Spring 2025', earlier: 'Earlier Notre Dame programs: B.S. at Notre Dame CSE, awarded Spring 2025.' } });
     assert.match(withEarlier.text, /\nEarlier Notre Dame programs: B\.S\. at Notre Dame CSE, awarded Spring 2025\.\nPrior graduate study: No prior graduate degree\.\n/);
@@ -299,7 +307,7 @@ describe('what a DGS ruling changes in the engine', () => {
     assert.match(classified[0]?.approvedNote ?? '', /^approved by the DGS in the course rules/);
     const l = audit(student([{ courseId: 'CS 50300' }]), rules, '2026-09-01').courseLines.find((c) => c.courseId === 'CS 50300')!;
     // Since 2026-10-03 the line also says WHEN the Graduate School takes the request (§5.2: after the first semester, before the conferral semester).
-    assert.ok(l.text.startsWith('counts toward regular courses (3 cr); approved by the DGS in the course rules — send the Grad Admin the processing request '), l.text);
+    assert.ok(l.text.startsWith('counts toward regular courses (3 cr); approved by the DGS in the course rules — send the Grad Admin the credit transfer request '), l.text);
     assert.match(l.text, /\(§5\.2\)/);
     // The core area is the line's second, qualifier line since 2026-09-27.
     assert.equal(l.qualifier?.text, 'satisfies the Operating Systems core-knowledge requirement (§4.4.1) — confirmed by the DGS', 'the fixture row also confirms a core area');
@@ -314,7 +322,7 @@ describe('what a DGS ruling changes in the engine', () => {
     assert.equal(transfer?.status, 'in_progress', 'a yes counts outright (2026-09-27); the Graduate School’s approval is what is still open (2026-10-03)');
     assert.equal(transfer?.statusLabel, 'Graduate School approval pending');
     // The course list is the fact; the processing instruction is a note behind the card's Details (2026-10-03).
-    assert.match(transfer?.detail ?? '', /Approved by the DGS in the course rules: CS 50300\. Send the Grad Admin the processing request/);
+    assert.match(transfer?.detail ?? '', /Approved by the DGS in the course rules: CS 50300\. Send the Grad Admin the credit transfer request/);
     const recorded = audit({ ...student([{ courseId: 'CS 50300' }]), attestations: { transferRecorded: true } }, rules, '2026-09-01');
     assert.equal(recorded.requirements.find((r) => r.id === 'phd.transfer')?.status, 'met', 'ticked “the Graduate School approved my transfer credit” → met');
     assert.doesNotMatch(transfer?.detail ?? '', /Not yet reviewed/);

@@ -13,7 +13,7 @@ import { rulesFingerprint } from '../src/data/fingerprint.ts';
 import { sameCsvContent } from '../src/data/rules-date.ts';
 import { audit } from '../src/engine/audit.ts';
 import { advisorSummary } from '../src/ui/advisor-summary.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { checkedWithLine, resultStamp, savedStamp, stampLine } from '../src/ui/stamp.ts';
 import { validateStudent } from '../src/ui/state.ts';
 import { buildCombinedReviewRequest } from '../src/ui/review-request.ts';
@@ -92,7 +92,7 @@ describe('the stamp line', () => {
     const r = buildRules(sc.rules.patch);
     const report = audit(sc.student, r, sc.today);
     const line = checkedWithLine(resultStamp(r, APP));
-    const ga = gradAdminRequest(report, sc.student, r, { todayIso: sc.today, entryTerm: 'Fall 2021', priorStudy: 'None', stamp: line });
+    const ga = gradAdminAll(report, sc.student, r, { todayIso: sc.today, entryTerm: 'Fall 2021', priorStudy: 'None', stamp: line });
     const adv = advisorSummary(report, { todayIso: sc.today, entryTerm: 'Fall 2021', priorStudy: 'None', stamp: line });
     const rev = buildCombinedReviewRequest({ priorStudy: 'None', nd: [], external: [], stamp: line });
     for (const [name, email] of [['processing request', ga], ['advisor summary', adv], ['review request', rev]] as const) {

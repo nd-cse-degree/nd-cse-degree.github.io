@@ -296,8 +296,12 @@ marked `dgs_approval`, or have blank verdicts show "needs DGS review", and the
 "Ask the DGS to review" card writes ONE review request for the student —
 covering their Notre Dame and external courses together — which they must
 email to you (since 2026-09-06 the review goes to you alone: you decide eligibility; what has
-been decided is then processed by the Grad Admin through the separate processing request the
-page also writes). For courses that are not
+been decided is then processed by the Grad Admin through the separate requests the page also
+writes — since 2026-12-19 one button and one email per request in the "Ask the Grad Admin" card:
+a credit transfer, the recording of the qualifier's completion, and the master's degree; the
+doctoral candidacy application, the defense and the dissertation are not processed through the
+page). Every one of these emails asks the student to attach ALL their transcripts, each time.
+For courses that are not
 in the sheet at all, the email contains paste-ready rows (`course_id`,
 `title`) — paste them into the **Courses** tab at a new row's `course_id`
 cell, fill in the remaining columns, and the student's page updates within
@@ -748,7 +752,7 @@ asks for the preview to be added to the record or cancelled first (the preview's
 record, not to a plan). Inside the mode, "Load a file" loads any file — a saved record or a saved plan — into the
 simulation, never into the real record (a plan brings its own semester with it; a record keeps the
 semester the page is in), and the toast says which happened. The buttons that would send something
-(the review request, the processing request, the advisor summary), the four
+(the review request, the requests to the Grad Admin, the advisor summary), the four
 transcript imports and the OCR opt-in are greyed, and say why on hover or click (a transcript is
 real data — it is imported outside the mode); the two request cards still list what the plan
 would put before the DGS and the Grad Admin, and the Next steps list says so in one line instead

@@ -598,3 +598,10 @@ not the app's:
     coursework. The DGS ruled on 2026-12-11 to ask each time: those courses keep counting, and the page names the
     interruption and asks the DGS whether they stand (red-team RT-271, Q10). §5.8 could add: *“An interruption inside a
     Notre Dame master’s degree since conferred does [not] forfeit that degree’s courses for the Ph.D.”*
+36. **§4.4 — which form, filed with whom?** §4.4: “When the student has completed the qualifier course requirement,
+    they must notify the CSE DGS office by filing the appropriate form.” It names no form. The
+    app (DGS 2026-12-19, the button “Request recording of qualifier requirement completion”) has the student email the
+    Grad Admin, with the DGS in cc, asking to record the completion of the qualifier’s course components, the courses
+    listed; the email adds “If you need a form or anything else from me, please tell me”, and the student enters the
+    date it was recorded. The research component has the advisor’s own form (§4.4.3). §4.4 could name the form, or say
+    *“… they must notify the Graduate Program Administrator, who records the completion.”*

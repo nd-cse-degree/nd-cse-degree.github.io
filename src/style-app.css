@@ -122,6 +122,9 @@ html:not(.embed):not(.opening-dialog):has(> body > dialog.consent[open]) { scrol
 .copy-check .copy-preview { display: block; width: 100%; box-sizing: border-box; height: 40vh; min-height: 160px; margin: 6px 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: var(--surface-soft); white-space: pre-wrap; resize: vertical; }
 .copy-check .copy-steps { margin: 8px 0 4px; padding-left: 22px; }
 .copy-check .copy-steps li { margin: 4px 0; }
+/* The step no request may be sent without (DGS 2026-12-19): attach ALL the
+   transcripts — a marked box, in the warning colours, its number inside. */
+.copy-check .copy-steps li.copy-must { list-style-position: inside; margin: 8px 0 8px -22px; padding: 8px 12px; border: 1px solid var(--warn-line); border-left: 4px solid var(--warn); border-radius: 6px; background: var(--warn-bg); color: var(--warn-ink-strong); }
 .copy-check .save-buttons { justify-content: flex-end; }
 @media (max-width: 600px) { .copy-check .copy-preview { height: 34vh; font-size: 16px; } }
 /* Phone tap targets (UI review, 2026-10-08): the preview's row boxes, the
@@ -178,6 +181,14 @@ table.courses .line-label { font-weight: 600; }
 .card h3.subhead { margin: 16px 0 6px; font-size: 14px; color: var(--navy); }
 /* The processing-request card (2026-09-06 evening) — the Grad Admin's half of the two roles. */
 .card.grad-admin-request { border-left: 4px solid var(--info); }
+/* One block per request (DGS 2026-12-19): its heading, what it asks for, what
+   happens next, its own button. A request with nothing to send is quiet. */
+.ga-request { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ga-request h3 { margin: 0 0 4px; font-size: 14px; color: var(--navy); }
+.ga-request:not(.is-ready) h3 { color: var(--muted); }
+.ga-request .hint { margin: 4px 0 6px; }
+.ga-request .hint.ga-next { color: var(--ink); }
+.ga-request .save-buttons { margin-top: 6px; }
 .chip-note { font-size: 12px; color: var(--gold-text); font-weight: 600; }
 
 .field { display: block; margin-bottom: 10px; }

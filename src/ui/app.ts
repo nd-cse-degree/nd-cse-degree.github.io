@@ -85,7 +85,7 @@ import { createFocusKeeper } from './focus-keeper.ts';
 import { type RefusedValues, applyRefusals, earlyYearRefusal, longYearRefusal, notADateRefusal, rangedNumber } from './refusals.ts';
 import { ownValue } from './own.ts';
 import { createToasts } from './toasts.ts';
-import { advisorTransferList, gradAdminRequest, processingItems } from './grad-admin-request.ts';
+import { advisorTransferList, gradAdminRequests, processingItems } from './grad-admin-request.ts';
 import { buildCombinedReviewRequest, reviewRequestCourses } from './review-request.ts'; // the DGS review request's builder — its own small module since W3 (2026-10-22), no longer the transcript parser's tail
 import { priorStudyLabel, programHistory } from './program-history.ts';
 import { ndUndergraduateClause, notFinishedSentence, totalCreditsWord, transferRuleText } from './coursework-text.ts';
@@ -1229,11 +1229,12 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // The courses waiting for a DGS decision, computed once from it (W6): the
     // next-steps counts and the review card list the same courses.
     const pending = coursesNeedingDgsReviewFor(classified, audited, rules.parameters);
-    // The Grad Admin request, built once per render (efficiency, 2026-10-07):
-    // the next-steps list counts its items, and the Grad Admin card shows and
-    // copies it. Its count comes from processingItems, which `history` does
-    // not touch, so this one call (the card's, with history) serves both.
-    const gaRequest = gradAdminRequest(report, audited, rules, { todayIso: todayIso(), entryTerm: termLabel(student.entryTerm), priorStudy: priorStudyLabel(student), gpa: student.gpa, history: programHistory(student), stamp: checkedWithLine(stamp) }, classified);
+    // The requests to the Grad Admin, built once per render (efficiency,
+    // 2026-10-07): the next-steps list reads which are ready, and the Grad
+    // Admin card shows and copies them. What is ready comes from
+    // processingItems, which `history` does not touch, so this one call (the
+    // card's, with history) serves both. One per errand since 2026-12-19.
+    const gaRequest = gradAdminRequests(report, audited, rules, { todayIso: todayIso(), entryTerm: termLabel(student.entryTerm), priorStudy: priorStudyLabel(student), gpa: student.gpa, history: programHistory(student), stamp: checkedWithLine(stamp) }, classified);
     // What the record calls for next (DGS 2026-09-27): read once here, drawn
     // under the dial, in the phone summary and as the numbered list.
     // The courses waiting for the STUDENT's answer, not the DGS (UI review,
@@ -1246,15 +1247,14 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         student: audited,
         needsAnswer,
         review: { unlisted: pending.filter((p) => p.unlisted).length, caseByCase: pending.filter((p) => !p.unlisted).length, earlierOnly: pending.length > 0 && pending.every((p) => p.kind !== 'nd'), transfers: pending.filter((p) => p.decidesTransfer === true).length },
-        processingCount: gaRequest.items.count,
-        processingTransfers: gaRequest.items.transfers.filter((t) => t.recorded !== true).length,
+        requests: { transfer: gaRequest.items.ready.transfer ? gaRequest.items.transfers.filter((t) => t.recorded !== true).length : 0, qualifier: gaRequest.items.ready.qualifier, masters: gaRequest.items.ready.masters },
         ...(conferralWindow(audited, todayIso()).closed !== undefined ? { transferWindowClosed: conferralWindow(audited, todayIso()).closed } : {}),
         // §5.2's opening side, as the transfer row and the advisor summary read it (RT-036).
         firstSemesterDone: firstSemesterComplete(audited, normalizeEntryTerm(student.entryTerm).term, todayIso()).done,
         simulation: simulation !== undefined, // the sending steps fold into one "nothing is sent" step (D7)
       }),
       nearest: nearestDeadline(report),
-      processingCount: gaRequest.items.count, // the all-met line names the request only then (RT-040)
+      requestCount: gaRequest.items.count, // the all-met line names a request only then (RT-040)
     };
     root.replaceChildren(); // one call, not a removal per child: a change fired by a removed box cannot unsettle it (RT-133)
     root.append(
@@ -1314,7 +1314,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
             coursesCard(plan && simulation ? planCourseLines(report.courseLines, plan, simulation.term) : report.courseLines),
             askDgsCard(requestCardArgs(), pending, report),
             milestonesCard(classified, report),
-            askGradAdminCard(requestCardArgs(), gaRequest),
+            askGradAdminCard(requestCardArgs(), gaRequest, report),
             saveCard(report),
             // …with a last_offered too late to be true (DGS 2026-11-08), dated by today.
             diagnosticsCard(pageSheetIssues(rules, termOfDate(realTodayIso))),
@@ -2648,7 +2648,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
             // (P3-import-1, Option 1; DGS 2026-10-05): the candidate rule
             // does not apply to it.
             g.entries.length > 0 && g.entries.every(({ c }) => ndPostingOf(c) !== undefined)
-            ? el('p', { class: 'hint' }, `Accepted transfer credit on your Notre Dame transcript: the Graduate School approved these courses and recorded them (Academic Code §4.6), so they count at the hours your record shows, with no review or processing request. Credit posted before you entered this program, or whose level the transcript does not show, waits for the DGS to confirm it counts toward this degree.`)
+            ? el('p', { class: 'hint' }, `Accepted transfer credit on your Notre Dame transcript: the Graduate School approved these courses and recorded them (Academic Code §4.6), so they count at the hours your record shows, with no review or credit transfer request. Credit posted before you entered this program, or whose level the transcript does not show, waits for the DGS to confirm it counts toward this degree.`)
             : // The student's own MSCSE is not transfer credit (P3-cse-5-6-3):
               // the standing card's sentence, not §5.2's paragraph.
               g.nd && holdsOwnMscse()
@@ -3668,7 +3668,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       // entries only when they are in progress"): a date field whose row reads
       // Not started stays hidden until a date is on file — nothing on file is
       // ever hidden. The OCE waits for its coursework (DGS 2026-10-05), so does
-      // its field, and the qualifier completion form appears with it.
+      // its field, and the date the qualifier’s completion was recorded appears with it.
       const notStarted = (id: string): boolean => {
         const r = report.requirements.find((x) => x.id === id);
         return r !== undefined && r.status === 'unmet' && /^Not started\b/.test(r.detail);
@@ -3691,7 +3691,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         // "(DGS office)" dropped (trim review 2026-09-18, P-51): the handbook's
         // phrase for the desk the page calls the Grad Admin, one card above
         // "two people, two jobs"; phd.ts and the advisor summary already read this way.
-        ...(m.qualifierFormFiled || qualifierDone || oceOpen ? [dateField('Qualifier completion form filed with the Grad Admin (§4.4)', 'qualifierFormFiled')] : []),
+        ...(m.qualifierFormFiled || qualifierDone || oceOpen ? [dateField('Qualifier completion recorded by the Grad Admin (§4.4)', 'qualifierFormFiled')] : []),
         // Academic Code §6.2.4; a candidacy condition per the DGS Handbook §3.22.3
         // (2026-10-03). Part of the candidacy card since 2026-10-04, so shown
         // once that card is under way (DGS 2026-10-05: "hide it until it
@@ -3812,7 +3812,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // the Grad Admin has processed the transfer (policy review 2026-10-03);
     // shown only while the record has transfer courses.
     if (classified.some((c) => c.entry.origin === 'transfer' && c.caps.includes('transfer'))) {
-      // The tick covers the transfers the processing request asks to submit
+      // The tick covers the transfers the credit transfer request asks to submit
       // now; one decided later is still to submit (credit-transfer review
       // 2026-10-28, #31).
       card.append(
@@ -4107,7 +4107,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
           if (loaded === undefined) return;
           const { advisorSummary, reviewForSummary } = loaded;
           const advisors = [student.milestones.advisorName, student.milestones.advisorName2].filter((n): n is string => typeof n === 'string' && n !== ''); // text only (RT-181)
-          // The processing request's transfer list (P3-emails-1), with the part
+          // The credit transfer request's list (P3-emails-1), with the part
           // of a course that transfers when a cap cut the rest (DGS 2026-10-27).
           // The render's own classification, read against today (credit-
           // transfer review 2026-10-28, #53: a lapsed Incomplete was listed).

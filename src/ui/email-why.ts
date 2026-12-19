@@ -1,6 +1,6 @@
 // How the generated emails say WHY a requirement stands as it does: the
 // engine's detail re-voiced for a message the student sends (the advisor
-// summary and the Grad Admin processing request), and the MSCSE time-limit
+// summary and the requests to the Grad Admin), and the MSCSE time-limit
 // clause both name beside the master's candidacy item.
 //
 // Moved verbatim out of advisor-summary.ts in the efficiency round
@@ -14,7 +14,7 @@ import { deadlineTermLabel } from '../engine/term.ts';
 
 /** The MSCSE's time limit when it has passed — Overdue, or every requirement
  * complete after it (“Eligibility at risk”) — named beside the master's
- * candidacy item in the advisor email and the processing request (policy
+ * candidacy item in the advisor email and the master’s request (policy
  * review round 4, P4-mscse-2; DGS 2026-10-11: option (b)). No document bars
  * filing the application while an extension is sought, so the item stays and
  * the Grad Admin sees the one fact they need beside it. Empty otherwise. */

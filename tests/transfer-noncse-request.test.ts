@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { allTables, gradAdminAll } from './helpers/grad-admin.ts';
 import { buildRules } from './helpers.ts';
 import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
 
@@ -73,7 +73,7 @@ describe('transfer credit past the non-CSE nine is not transferred (DGS 2026-10-
   });
 
   it('the Grad Admin request submits 17 credits: INFO 6904 in part, TELE 5908 not at all', () => {
-    const items = gradAdminRequest(report, student, rules, { todayIso: TODAY, entryTerm: 'Fall 2026', priorStudy: 'x' }).items;
+    const items = gradAdminAll(report, student, rules, { todayIso: TODAY, entryTerm: 'Fall 2026', priorStudy: 'x' }).items;
     const submitted = items.transfers.map((t) => [t.courseId, t.cappedCredits ?? t.credits]);
     assert.deepEqual(submitted, [
       ['INFO 5901', 4],
@@ -83,24 +83,24 @@ describe('transfer credit past the non-CSE nine is not transferred (DGS 2026-10-
       ['CSYE 7905', 4],
     ]);
     assert.equal(submitted.reduce((sum, [, c]) => sum + (c as number), 0), 17);
-    const info = items.actions.find((a) => a.includes('INFO 6904')) ?? '';
+    const info = items.actions.transfer.find((a) => a.includes('INFO 6904')) ?? '';
     // The credits to transfer said outright (DGS 2026-10-28: "explicitly state
     // how many credits need to be transferred"); the cap that cut the rest is
     // named in the course table.
     // A part says why the rest does not transfer (DGS 2026-10-28).
     assert.match(info, /\(Northeastern University, Spring 2025\) — transfer 1 of its 4 credits \(the rest over the 9-credit non-CSE cap\); recommended by the DGS in the course rules \(§5\.2\)\.$/);
     // Every action says its credits — the 17, not the full 24.
-    assert.deepEqual(items.actions.map((a) => / — transfer (\d+)(?: of its \d+)? credits?(?: \([^)]*\))?; /.exec(a)?.[1]), ['4', '4', '1', '4', '4']);
+    assert.deepEqual(items.actions.transfer.map((a) => / — transfer (\d+)(?: of its \d+)? credits?(?: \([^)]*\))?; /.exec(a)?.[1]), ['4', '4', '1', '4', '4']);
     // The ND credits cell: the number, and for a part the same short reason.
-    const { text } = gradAdminRequest(report, student, rules, { todayIso: TODAY, entryTerm: 'Fall 2026', priorStudy: 'x' });
+    const { text } = gradAdminAll(report, student, rules, { todayIso: TODAY, entryTerm: 'Fall 2026', priorStudy: 'x' });
     assert.match(text, /\tINFO 6904\tINFO 6904\t4\t1 \(the rest over the 9-credit non-CSE cap\)\tA\t/);
     assert.match(text, /\tINFO 5901\tINFO 5901\t4\t4\tA\t/);
-    assert.ok(!items.actions.some((a) => a.includes('TELE 5908')));
+    assert.ok(!items.actions.transfer.some((a) => a.includes('TELE 5908')));
     assert.deepEqual(items.transfersOverCap.map((t) => [t.courseId, t.cutBy]), [['TELE 5908', 'over the 9-credit non-CSE cap (§4.2)']]);
   });
 
   it('the request prints a "Not submitted" section for TELE 5908 under the cap that cut it', () => {
-    const { text } = gradAdminRequest(report, student, rules, { todayIso: TODAY, entryTerm: 'Fall 2026', priorStudy: 'x' });
+    const { text } = gradAdminAll(report, student, rules, { todayIso: TODAY, entryTerm: 'Fall 2026', priorStudy: 'x' });
     // The cap named, without its section (DGS 2026-10-28).
     assert.match(text, /^NOT SUBMITTED — OVER THE 9-CREDIT NON-CSE CAP$/m);
     assert.match(text, /TELE 5908 \(Northeastern University, Spring 2026\) — which courses fill it is the self-check’s choice, not a ruling; the DGS may choose\./);
@@ -125,17 +125,31 @@ describe('around the change: credit already posted, a missing limit', () => {
     const s = phdStudent({ ...base, courses: [...nd, posted] });
     const rep = audit(s, r, TODAY);
     assert.match(rep.requirements.find((x) => x.id === 'phd.credits.total')!.detail, /^12 of 60 credits complete/);
-    const cell = gradAdminRequest(rep, s, r, { todayIso: TODAY, entryTerm: 'Fall 2025', priorStudy: 'x' }).items.courses.find((c) => c.courseId === 'STAT 61000')?.credits;
+    const cell = allTables(rep, s, r).courses.find((c) => c.courseId === 'STAT 61000')?.credits;
     assert.equal(cell, '3');
   });
 
   it('a limit missing from the sheet: not submitted, "cannot be checked yet", not "over" anything', () => {
     const r = buildRules({
       parameters: { phd_noncse_6xxxx_credits_max: null },
-      external: [{ university: 'PURDUE UNIVERSITY', course_id: 'STAT 60200', course_title: 'Stat', transferable_PhD: 'yes', transferable_MSCSE: 'yes', is_cse: 'no', credit_system: 'semester' }],
+      external: [
+        { university: 'PURDUE UNIVERSITY', course_id: 'STAT 60200', course_title: 'Stat', transferable_PhD: 'yes', transferable_MSCSE: 'yes', is_cse: 'no', credit_system: 'semester' },
+        { university: 'PURDUE UNIVERSITY', course_id: 'CS 60200', course_title: 'Systems', transferable_PhD: 'yes', transferable_MSCSE: 'yes', is_cse: 'yes', credit_system: 'semester' },
+      ],
     });
-    const s = phdStudent({ ...base, courses: [transferCourse('STAT 60200', 'Stat', { credits: 3, term: fall(2024), degreeLevel: 'masters', institution: 'Purdue University' })] });
-    const req = gradAdminRequest(audit(s, r, TODAY), s, r, { todayIso: TODAY, entryTerm: 'Fall 2025', priorStudy: 'x' });
+    const stat = transferCourse('STAT 60200', 'Stat', { credits: 3, term: fall(2024), degreeLevel: 'masters', institution: 'Purdue University' });
+    // Alone, the course leaves nothing to submit: no credit transfer request
+    // is built (one request per errand since 2026-12-19), and the card's line
+    // says why.
+    const alone = phdStudent({ ...base, courses: [stat] });
+    const none = gradAdminAll(audit(alone, r, TODAY), alone, r, { todayIso: TODAY, entryTerm: 'Fall 2025', priorStudy: 'x' });
+    assert.deepEqual(none.requests, {});
+    assert.equal(none.items.ready.transfer, false);
+    assert.match(none.items.lines.transfer.join('\n'), /^STAT 60200 \(Purdue University\) — [^\n]*cannot be counted yet/);
+    // Beside a course that does transfer, the request names it as not submitted.
+    const s = phdStudent({ ...base, courses: [stat, transferCourse('CS 60200', 'Systems', { credits: 3, term: fall(2024), degreeLevel: 'masters', institution: 'Purdue University' })] });
+    const req = gradAdminAll(audit(s, r, TODAY), s, r, { todayIso: TODAY, entryTerm: 'Fall 2025', priorStudy: 'x' });
+    assert.deepEqual(req.items.transfers.map((t) => t.courseId), ['CS 60200']);
     assert.deepEqual(req.items.transfersOverCap.map((t) => [t.courseId, t.cutUnknown]), [['STAT 60200', true]]);
     assert.match(req.text, /^NOT SUBMITTED — CANNOT BE CHECKED YET$/m);
     // No handbook section in the request (DGS 2026-10-28).
@@ -158,7 +172,7 @@ describe('transfer courses fill the non-CSE nine first (DGS 2026-10-28)', () => 
       const rep = audit(s, r, TODAY);
       assert.match(rep.requirements.find((x) => x.id === 'phd.transfer')!.detail, /17 of the 24 credits you may transfer are counted/);
       assert.match(rep.requirements.find((x) => x.id === 'phd.credits.total')!.detail, grade === 'A' ? /^20 of 60 credits complete/ : /^17 of 60 credits complete/);
-      const items = gradAdminRequest(rep, s, r, { todayIso: TODAY, entryTerm: 'Fall 2026', priorStudy: 'x' }).items;
+      const items = gradAdminAll(rep, s, r, { todayIso: TODAY, entryTerm: 'Fall 2026', priorStudy: 'x' }).items;
       assert.equal(items.transfers.reduce((sum, t) => sum + (t.cappedCredits ?? t.credits), 0), 17);
     });
   }

@@ -85,7 +85,7 @@ describe('courses still In progress after their semester ended (U21)', () => {
     // After the transcripts and what they set (next-step.ts ORDER), before the rest of the list.
     assert.ok(ORDER.indexOf('step:grades.update') > ORDER.indexOf('import:phd') && ORDER.indexOf('step:grades.update') < ORDER.indexOf('step:coursework.degrees'));
     const report = audit(imported, rules, sc.today);
-    const steps = nextSteps({ report, student: imported, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 });
+    const steps = nextSteps({ report, student: imported, review: { unlisted: 0, caseByCase: 0 } });
     const step = steps.find((s) => s.key === 'grades.update');
     assert.deepEqual(step, {
       key: 'grades.update',
@@ -94,14 +94,14 @@ describe('courses still In progress after their semester ended (U21)', () => {
     });
     assert.equal(steps[0]?.key, 'grades.update', 'nothing to confirm from a typed record, so the step leads');
     // In simulation mode the imports are inert (DGS 2026-10-09): the grade path alone, at Coursework.
-    const sim = nextSteps({ report, student: imported, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0, simulation: true }).find((s) => s.key === 'grades.update');
+    const sim = nextSteps({ report, student: imported, review: { unlisted: 0, caseByCase: 0 }, simulation: true }).find((s) => s.key === 'grades.update');
     assert.deepEqual(sim, { key: 'grades.update', text: 'Fall 2026 has ended and CSE 60770, CSE 60876 still read In progress — set each course’s grade under Coursework.', href: '#coursework' });
     // Two ended semesters: one step naming both.
     const two: Student = { ...imported, courses: [...imported.courses, { courseId: 'CSE 60321', credits: 3, term: { season: 'spring', year: 2026 }, grade: 'IP', origin: 'nd', fromNdTranscript: true }] };
-    const both = nextSteps({ report: audit(two, rules, sc.today), student: two, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 }).find((s) => s.key === 'grades.update');
+    const both = nextSteps({ report: audit(two, rules, sc.today), student: two, review: { unlisted: 0, caseByCase: 0 } }).find((s) => s.key === 'grades.update');
     assert.match(both?.text ?? '', /^Spring 2026 and Fall 2026 have ended and CSE 60321, CSE 60770, CSE 60876 still read In progress — import/);
     // No stale course, no step.
-    assert.equal(nextSteps({ report: audit(imported, rules, '2026-11-01'), student: imported, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 }).some((s) => s.key === 'grades.update'), false);
+    assert.equal(nextSteps({ report: audit(imported, rules, '2026-11-01'), student: imported, review: { unlisted: 0, caseByCase: 0 } }).some((s) => s.key === 'grades.update'), false);
   });
   // Red-team RT-283: an import never updates a course the student typed, so
   // "Import again" was advice that changed nothing, every time.
@@ -111,7 +111,7 @@ describe('courses still In progress after their semester ended (U21)', () => {
     for (const student of [typed, unmarked]) {
       const report = audit(student, rules, sc.today);
       assert.deepEqual(report.warnings.filter((w) => /has ended and/.test(w)), ['Fall 2026 has ended and CSE 60770, CSE 60876 still read In progress — set each course’s grade.']);
-      const step = nextSteps({ report, student, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 }).find((s) => s.key === 'grades.update');
+      const step = nextSteps({ report, student, review: { unlisted: 0, caseByCase: 0 } }).find((s) => s.key === 'grades.update');
       assert.deepEqual(step, { key: 'grades.update', text: 'Fall 2026 has ended and CSE 60770, CSE 60876 still read In progress — set each course’s grade under Coursework.', href: '#coursework' });
     }
     // The Notre Dame preview says what the record holds when the transcript grades it otherwise.

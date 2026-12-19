@@ -5,10 +5,10 @@ import { describe, it } from 'node:test';
 import type { CourseEntry, Student } from '../src/engine/types.ts';
 import { audit } from '../src/engine/audit.ts';
 import { advisorSummary } from '../src/ui/advisor-summary.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { priorStudyLabel, programHistory } from '../src/ui/program-history.ts';
 import { buildRules } from './helpers.ts';
-import { phdStudent } from './helpers/student.ts';
+import { ndCourse, phdStudent } from './helpers/student.ts';
 
 const nd = (courseId: string, level: 'bachelors' | 'masters', season: 'fall' | 'spring', year: number): CourseEntry => ({
   courseId, credits: 3, term: { season, year }, grade: 'A', origin: 'transfer', institution: 'University of Notre Dame', degreeLevel: level,
@@ -87,7 +87,13 @@ describe('the emails’ prior graduate study (P3-prior-programs-6)', () => {
       assert.equal(priorStudyLabel(s), 'MSCSE at Notre Dame (one graduate program with the Ph.D.); no graduate degree elsewhere');
       const report = audit(s, buildRules(), '2026-10-07');
       const opts = { todayIso: '2026-10-07', entryTerm: 'Fall 2025', priorStudy: priorStudyLabel(s), history: programHistory(s) };
-      for (const text of [advisorSummary(report, opts).text, gradAdminRequest(report, s, buildRules(), opts).text]) {
+      // A request to the Grad Admin is built only for an errand (one request
+      // each since 2026-12-19): the same student with the qualifier's course
+      // components complete — its record block carries the line.
+      const done: Student = { ...s, courses: ['CSE 60641', 'CSE 60111', 'CSE 60321', 'CSE 60427', 'CSE 60535'].map((id, i) => ndCourse(id, { term: { season: i < 3 ? 'fall' : 'spring', year: i < 3 ? 2025 : 2026 } })) };
+      const request = gradAdminAll(audit(done, buildRules(), '2026-10-07'), done, buildRules(), opts).requests.qualifier;
+      assert.ok(request !== undefined, 'the qualifier request is built');
+      for (const text of [advisorSummary(report, opts).text, request.text]) {
         assert.doesNotMatch(text, /No prior graduate degree/);
         assert.match(text, /MSCSE at Notre Dame \(one graduate program with the Ph\.D\.\); no graduate degree elsewhere/);
       }

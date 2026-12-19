@@ -9,7 +9,7 @@ import { looksNonRegularTitle, looksUndergraduateNumber } from '../src/data/cour
 import { parseExternalTab } from '../src/data/parse.ts';
 import type { SheetIssue } from '../src/data/types.ts';
 import { audit } from '../src/engine/audit.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { buildRules } from './helpers.ts';
 import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
 
@@ -67,7 +67,7 @@ describe('the sheet check warns the DGS', () => {
   });
 });
 
-describe('the review and processing requests carry the checks for a student’s own courses', () => {
+describe('the review and credit transfer requests carry the checks for a student’s own courses', () => {
   const rules = buildRules({
     external: [
       { university: 'GEORGIA INSTITUTE OF TECHNOLOGY', course_id: 'ECE 4804', course_title: 'Special Topics', satisfies_core_area: 'none', transferable_PhD: 'yes', transferable_MSCSE: 'no', is_cse: 'yes' },
@@ -93,9 +93,11 @@ describe('the review and processing requests carry the checks for a student’s 
     );
   });
 
-  it('the processing request says them before anything is processed', () => {
+  it('the credit transfer request says them before anything is processed', () => {
     const r = audit(student, rules, '2027-01-15');
-    const { text } = gradAdminRequest(r, student, rules, { todayIso: '2027-01-15', entryTerm: 'Fall 2026', priorStudy: 'Completed prior M.S. or Ph.D.', gpa: 3.6 });
+    const built = gradAdminAll(r, student, rules, { todayIso: '2027-01-15', entryTerm: 'Fall 2026', priorStudy: 'Completed prior M.S. or Ph.D.', gpa: 3.6 });
+    assert.deepEqual(built.list.map((x) => x.kind), ['transfer']);
+    const text = built.requests.transfer!.text;
     // First below the line, before the transfer tables.
     assert.match(text, /\(DO NOT MODIFY ANYTHING BELOW THIS LINE\)\n\nPLEASE CHECK BEFORE PROCESSING\n- /);
     assert.match(text, /\n- ECE 4804 \(Georgia Institute of Technology\): the course rules let it transfer, but its number looks like an undergraduate course/);
@@ -103,10 +105,11 @@ describe('the review and processing requests carry the checks for a student’s 
     // "(§4.2)" is dropped, the sentence after it kept.
     assert.match(text, /\n- CS 8903 \(Georgia Institute of Technology\) “Special Problems”: the course rules let it transfer, and it counts toward the regular-course credits, but its title suggests independent study, research or a seminar, which are not regular courses\. Check it, and correct its ExternalCourses row if so\.\n/);
     assert.match(text, /\n- ECE 4804 \(Georgia Institute of Technology\): the course rules let it transfer, but its number looks like an undergraduate course — only graduate courses transfer\. Check that it is the graduate version, and correct its ExternalCourses row if not\.\n/);
-    // The Graduate School's own rows print their title alone now — and never
-    // an empty bracket (one printed "()" until 2026-10-04).
-    // (The RCR training's own line merged into admission to candidacy on 2026-10-04.)
-    assert.match(text, /\n\[NOT STARTED\] Admitted to doctoral candidacy\n/);
+    // Never an empty bracket where a section was dropped (one printed "()"
+    // until 2026-10-04) — and no row of the standing: a credit transfer
+    // request carries its own tables only (DGS 2026-12-19; until then every
+    // requirement followed, "Admitted to doctoral candidacy" among them).
+    assert.doesNotMatch(text, /Admitted to doctoral candidacy|\[NOT STARTED\]|\[IN PROGRESS\]/);
     assert.doesNotMatch(text, /\(\)/);
     assert.doesNotMatch(text, /§/);
   });

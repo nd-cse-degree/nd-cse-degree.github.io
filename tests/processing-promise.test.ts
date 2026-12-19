@@ -1,4 +1,4 @@
-// No sentence names a processing request the Grad Admin card does not offer
+// No sentence names a request the Grad Admin card does not offer
 // (red-team RT-040, 2026-12-10; DECISIONS 2026-10-15: only a major event makes
 // a request). The all-met line under the dial said "send the processing
 // request before you file" beside a card of 0 items and an inactive button.
@@ -8,9 +8,12 @@ import { allMetSubline, mastersApplicationOpen } from '../src/ui/report.ts';
 import { audit } from '../src/engine/audit.ts';
 import { buildRules, loadScenario } from './helpers.ts';
 
-describe('the all-met line asks for the request only when it has an item (RT-040)', () => {
-  it('an item to process: the instruction', () => {
-    assert.equal(allMetSubline(1), 'All automatic checks pass — the DGS still confirms eligibility, and the Grad Admin processes it: send the processing request before you file.');
+describe('the all-met line asks for a request only when one is ready (RT-040)', () => {
+  // One request per errand since 2026-12-19: the line counts requests and no
+  // longer names "the processing request".
+  it('a request ready: the instruction', () => {
+    assert.equal(allMetSubline(1), 'All automatic checks pass — the DGS still confirms eligibility, and a request to the Grad Admin is ready: send it before you file.');
+    assert.equal(allMetSubline(2), 'All automatic checks pass — the DGS still confirms eligibility, and requests to the Grad Admin are ready: send them before you file.');
   });
   it('nothing to process, or nothing known: no request named', () => {
     assert.equal(allMetSubline(0), 'All automatic checks pass — the DGS still confirms eligibility.');
@@ -25,7 +28,7 @@ describe('the all-met line asks for the request only when it has an item (RT-040
 // counted check (DECISIONS 2026-10-14, round 5 item 32).
 describe('the all-met line while the master’s candidacy application is open (RT-307)', () => {
   it('every counted check, not every check', () => {
-    assert.equal(allMetSubline(1, true), 'Every counted check passes — the DGS still confirms eligibility, and the Grad Admin processes it: send the processing request before you file.');
+    assert.equal(allMetSubline(1, true), 'Every counted check passes — the DGS still confirms eligibility, and a request to the Grad Admin is ready: send it before you file.');
     assert.equal(allMetSubline(0, true), 'Every counted check passes — the DGS still confirms eligibility.');
   });
   it('the open application is read from the MSCSE report only', () => {

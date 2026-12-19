@@ -16,7 +16,7 @@
 //     DGS/ADGS/Grad Admin." (DGS 2026-10-04)
 // Both are read from the course number and title, which differ from school to
 // school, so they only WARN — the sheet check (for the DGS) and the review and
-// processing requests (for the ADGS/DGS and the Grad Admin). Nothing is
+// credit transfer requests (for the ADGS/DGS and the Grad Admin). Nothing is
 // counted or refused on them. The number is checked on every course from
 // another institution that could count — ruled `yes`, case by case, or not in
 // the course rules yet; the title only on a `yes` (a case-by-case or unlisted

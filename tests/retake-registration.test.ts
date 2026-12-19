@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import type { CourseEntry, Student, Term } from '../src/engine/types.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { nextSteps } from '../src/ui/next-steps.ts';
 import { buildRules } from './helpers.ts';
 import { ndCourse, phdStudent } from './helpers/student.ts';
@@ -43,10 +43,21 @@ describe('the semester of graduation counts a retake (Academic Code §3.7)', () 
     const report = audit(retakeStudent, rules, TODAY);
     assert.deepEqual(report.graduation, { term: fall(2026), registeredCredits: 3, registered: true });
     assert.ok(!report.warnings.some((w) => w.startsWith('You plan to graduate in Fall 2026')), JSON.stringify(report.warnings));
-    const steps = nextSteps({ report, student: retakeStudent, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 });
+    const steps = nextSteps({ report, student: retakeStudent, review: { unlisted: 0, caseByCase: 0 } });
     assert.ok(!steps.some((s) => s.text.startsWith('Register for at least one credit hour in Fall 2026')));
-    const { text } = gradAdminRequest(report, retakeStudent, rules, { todayIso: TODAY, entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 2.95 });
-    assert.match(text, /I plan to graduate in Fall 2026; I am registered for it \(3 credits entered\)/);
+    // The sentence rides on the MSCSE's master's request (one request per
+    // errand since 2026-12-19; until then on the one processing request, which
+    // any record could build). This record has none yet — the application
+    // waits for a 3.0 GPA and the 30 credits — so the same retake on a record
+    // whose application is due says it.
+    assert.deepEqual(gradAdminAll(report, retakeStudent, rules, { todayIso: TODAY, entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 2.95 }).requests, {});
+    const thirty = ['CSE 60641', 'CSE 60321', 'CSE 60427', 'CSE 60535', 'CSE 60762', 'CSE 60770', 'CSE 60876', 'CSE 60868'].map((id, i) => ndCourse(id, { term: i < 4 ? fall(2025) : spring(2026) }));
+    const raised: Student = { ...mscse([...thirty, ndCourse('CSE 68902', { term: spring(2026), credits: 6 }), ndCourse('CSE 60111', { term: fall(2025), grade: 'C' }), ndCourse('CSE 60111', { term: fall(2026), grade: 'IP' })]), gpa: 3.2 };
+    const raisedReport = audit(raised, rules, TODAY);
+    assert.deepEqual(raisedReport.graduation, { term: fall(2026), registeredCredits: 3, registered: true });
+    const request = gradAdminAll(raisedReport, raised, rules, { todayIso: TODAY, entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 3.2 }).requests.masters;
+    assert.match(request?.text ?? '', /\nSEMESTER OF GRADUATION\n- I plan to graduate in Fall 2026; I am registered for it \(3 credits entered\)/);
+    assert.doesNotMatch(request?.text ?? '', /I will register/);
   });
   it('the full-time record and the graduation check agree on the term', () => {
     const report = audit(retakeStudent, rules, TODAY);

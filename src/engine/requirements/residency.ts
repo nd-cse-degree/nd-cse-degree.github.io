@@ -205,7 +205,7 @@ export function ongoingFullTimeRun(records: readonly FullTimeTermRecord[], today
 }
 
 /** The semesters of the longest run of consecutive full-time fall/spring
- * terms — what satisfies the residency rows, for the processing request
+ * terms — what satisfies the residency rows, for the tables the emails print
  * (2026-09-06 evening). Mirrors maxConsecutiveFullTime() in term.ts. */
 export function longestFullTimeRun(records: { term: Term; fullTime: boolean }[]): Term[] {
   const byseq = new Map<number, Term>();

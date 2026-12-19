@@ -27,6 +27,7 @@ import { deadlineTermLabel, dueTermPhrase, termLabel } from '../engine/term.ts';
 import { shortenAfterFirst } from './first-mention.ts';
 import { decisionWording } from '../engine/decider.ts';
 import { ADVISOR_FLAG, graduationSemesterSteps, waitsForEarlierDegrees } from './next-steps.ts';
+import { ASK_TO_RECORD_QUALIFIER } from '../engine/requirements/phd.ts';
 import { DUAL_PLAN_REASON, gpaText } from '../engine/requirements/shared.ts';
 import { ACTION_HEADING, STUDENT_LINE, esc, htmlRequirementBlock, plural, programLabel, programShort, studentLineHtml, textRequirementBlock, type DeadlineAlert, type StandingColor, upperHeading } from './email-html.ts';
 import { BETA_NOTICE, HANDBOOK_URL, formatYmdLong } from './handbook.ts';
@@ -51,7 +52,7 @@ export interface AdvisorSummaryOptions {
   /** The unofficial-transcript warning (email-html.ts unofficialTranscriptNote;
    * DGS 2026-10-03), when any imported external transcript was unofficial. */
   unofficialNote?: string;
-  /** The transfers the processing request carries (grad-admin-request.ts
+  /** The transfers the credit transfer request carries (grad-admin-request.ts
    * processingItems(...).transfers — policy review round 3, P3-emails-1): the
    * same list, so a course still waiting for the DGS never reaches the Grad
    * Admin (2026-09-08). Optional for older callers. */
@@ -74,7 +75,7 @@ export interface AdvisorSummaryOptions {
   sources?: string;
 }
 
-/** P3-emails-1: what the processing request would carry for transfer credit. */
+/** P3-emails-1: what the credit transfer request would carry. */
 export interface AdvisorTransfers {
   courses: string[];
   /** The student ticked that the Grad Admin recorded the transfer. */
@@ -651,7 +652,7 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
   // Admission to candidacy, the Graduate School's own step after the OCE (DGS
   // 2026-10-04). Its to-dos start once the OCE is DATED — met, or a late or
   // short-coursework pass waiting for the DGS — so the summary agrees with the
-  // processing request; before that, the OCE's own items are the work. The
+  // page; before that, the OCE's own items are the work. The
   // engine opens the row's note with "Every condition is met" when only the
   // application is left.
   const admission = byId.get('phd.candidacyAdmission');
@@ -659,8 +660,11 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
   if (admission && oceDated) {
     if (isOpen(admission.status)) {
       if (/Every condition is met/.test(textOf(admission))) {
+        // The student's step only: the application is no longer processed
+        // through the app, so nothing is listed for the Grad Admin (DGS
+        // 2026-12-19: "OCE and Defense/dissertation do not need to be
+        // processed in the app").
         out.student.push(`Apply for admission to doctoral candidacy through the Grad Admin${due(admission)} ${section(admission)}.`);
-        out.gradAdmin.push('Submit my Application for Admission to Doctoral Candidacy to the Graduate School (DGS Handbook §3.22.3).');
       } else out.student.push(`Complete the remaining conditions for admission to doctoral candidacy${due(admission)} ${section(admission)}.`);
       if (overdue(admission)) out.dgs.push(`Advise the student on the Graduate School’s consequence for the missed candidacy-admission deadline (DGS Handbook §3.22.3).`);
       // A dated admission waiting only for the OCE's coursework question asks
@@ -673,12 +677,13 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
   }
 
   // Processing — the Grad Admin's side (2026-09-06 evening): the MSCSE along
-  // the way once its row is met, and the qualifier completion form once every
-  // component is done but no form date is entered.
+  // the way once its row is met, and the qualifier's completion once its
+  // course components are done but no recorded date is entered. Each is its
+  // own request since 2026-12-19, named here as the Grad Admin card names it.
   // Only once the student asked for it (DGS 2026-10-11, question 3a: option (b)).
   if (byId.get('phd.msAlongTheWay')?.status === 'met' && byId.get('phd.msAlongTheWay')?.statusLabel !== 'Qualifies') {
     out.gradAdmin.push('Process the MSCSE awarded along the way (§3.1, §4.5).');
-    out.student.push('Send the Grad Admin the processing request for the MSCSE along the way (§3.1, §4.5).');
+    out.student.push('Send the Grad Admin the MSCSE along the way request (§3.1, §4.5).');
   }
   // The master's candidacy application, the MSCSE's or the MSCSE along the
   // way's (Academic Code §6.1.6; 2026-10-04): open while its row is.
@@ -688,9 +693,9 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
     out.gradAdmin.push(`Submit my Application for Admission to Master’s Degree Candidacy to the Graduate School (Academic Code §6.1.6)${late}.`);
   }
   // Once the course components are complete (P3-cse-4a-3; DGS 2026-10-07: option (a)).
-  if (qualifier?.qualifierCourseComponentsDone === true && /qualifier (completion )?form/.test(textOf(qualifier))) {
-    out.student.push('File the qualifier completion form with the Grad Admin (§4.4).');
-    out.gradAdmin.push(qualifier.status === 'met' ? 'Record the completed qualifier once my form arrives (§4.4).' : 'Record the qualifier’s completed course components once my form arrives (§4.4).');
+  if (qualifier?.qualifierCourseComponentsDone === true && textOf(qualifier).includes(ASK_TO_RECORD_QUALIFIER)) {
+    out.student.push('Ask the Grad Admin to record my qualifier’s completion (§4.4).');
+    out.gradAdmin.push(qualifier.status === 'met' ? 'Record the completed qualifier once my request arrives (§4.4).' : 'Record the qualifier’s completed course components once my request arrives (§4.4).');
   }
 
   // Course-level approvals — the per-course sign-off list.
@@ -765,12 +770,12 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
   // Transfer credit the DGS has decided (a `yes` in the course rules, or the
   // tick on a case-by-case course) and the Grad Admin has still to submit
   // (policy review round 3, P3-emails-1; DGS 2026-10-06: "apply the suggested
-  // handling"): read from the processing request's own list. CSE §5.2: "A
+  // handling"): read from the credit transfer request's own list. CSE §5.2: "A
   // student should send the credit transfer request to the Grad Admin and the
   // DGS will approve and make a recommendation to the Graduate School." Gone
   // once the student ticks that the Grad Admin recorded it.
   // Once the semester of graduation has begun, §5.2's window has closed: the
-  // email says what the card and the processing request say — was it sent in
+  // email says what the card and the credit transfer request say — was it sent in
   // time? — and before then it names that semester (policy review round 4,
   // P4-transfer-1; DGS 2026-10-12: "apply the suggested handling").
   if (transfers !== undefined && transfers.courses.length > 0 && !transfers.recorded) {
@@ -782,7 +787,7 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
       out.gradAdmin.push(`Check whether the Transfer of Credits request for ${courses} was sent before ${termLabel(closed)}, the semester I plan to graduate in (§5.2).`);
     } else {
       out.student.push(
-        `Send the Grad Admin the processing request for ${courses} (§5.2)${transfers.firstSemesterDone ? '' : ' once my first semester is complete'} — before ${graduating !== undefined ? `${termLabel(graduating)}, the semester I plan to graduate in` : 'the semester my degree is conferred'}.`,
+        `Send the Grad Admin the credit transfer request for ${courses} (§5.2)${transfers.firstSemesterDone ? '' : ' once my first semester is complete'} — before ${graduating !== undefined ? `${termLabel(graduating)}, the semester I plan to graduate in` : 'the semester my degree is conferred'}.`,
       );
       out.gradAdmin.push(`Submit the Transfer of Credits request to the Graduate School for ${courses} — recommended by the DGS (§5.2).`);
     }
@@ -793,8 +798,8 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
   // The semester of graduation, as Next steps say it (red-team RT-312:
   // "The emails follow the page", DECISIONS 2026-10-07): an I that blocks the
   // conferral, the registration and ND Roll Call. A record with every row met
-  // read "Nothing at the moment" beside them, and with the processing request
-  // empty the summary is the only message the student sends.
+  // read "Nothing at the moment" beside them, and with no request for the Grad
+  // Admin the summary is the only message the student sends.
   for (const step of graduationSemesterSteps(report)) out.student.push(firstPerson(step.text));
 
   // Missing rules-sheet parameters: the DGS's tool to fix.

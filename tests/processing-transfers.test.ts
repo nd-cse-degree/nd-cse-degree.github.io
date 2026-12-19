@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import type { Student, Term } from '../src/engine/types.ts';
-import { gradAdminRequest, processingItems } from '../src/ui/grad-admin-request.ts';
+import { processingItems } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { allScenarios, buildRules } from './helpers.ts';
 import { phdStudent, transferCourse } from './helpers/student.ts';
 
@@ -51,7 +52,7 @@ describe('credit over the §5.2 cap is not submitted (P3-prior-programs-5)', () 
     assert.equal(report.transferCap, 9);
     assert.equal(items.transfers.reduce((n, x) => n + (x.cappedCredits ?? x.credits), 0), 9);
     assert.equal(items.transfersOverCap.length, 1);
-    const { text } = gradAdminRequest(report, s, rules, { todayIso: '2026-03-01', entryTerm: 'Fall 2025', priorStudy: 'Completed prior M.S. or Ph.D.' });
+    const { text } = gradAdminAll(report, s, rules, { todayIso: '2026-03-01', entryTerm: 'Fall 2025', priorStudy: 'Completed prior M.S. or Ph.D.' });
     assert.match(text, /Not submitted — over the 9-credit transfer cap/i); // no section in the request (DGS 2026-10-28)
     assert.doesNotMatch(text, /§/);
     // Which courses fill it is the self-check's own choice, not term order (credit-transfer review 2026-10-28, #33).

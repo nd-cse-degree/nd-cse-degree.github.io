@@ -81,10 +81,53 @@ export const FILL_IN_STEP = 'Fill in your name, netID and NDID on the "Student:"
  * skeleton in all three emails (DGS 2026-09-28). */
 export const ACTION_HEADING = 'Action requested';
 
+/** How every request opens since DGS 2026-12-19 ("Make it easy for a new PhD
+ * student who knows nothing about the degree requirements to understand why
+ * they are sending these to DGS and Grad Admin. Explain what will happen with
+ * these requests."): what is asked, why of this reader, and what happens
+ * next — three short paragraphs in the student's own voice, above the
+ * numbered actions. The staff facts that used to open the Grad Admin request
+ * (program, GPA, where the rows came from) are below the line since then. */
+export interface RequestOpening {
+  ask: string;
+  /** "Why I am asking" (the DGS decides) or "Why I am writing to you" (the
+   * Grad Admin processes). */
+  whyLabel: string;
+  why: string;
+  next: string;
+}
+export const NEXT_LABEL = 'What happens next';
+export function openingText(o: RequestOpening): string {
+  return `${o.ask}\n\n${o.whyLabel}: ${o.why}\n\n${NEXT_LABEL}: ${o.next}\n`;
+}
+export function openingHtml(o: RequestOpening): string {
+  return `<p>${esc(o.ask)}</p><p><strong>${esc(o.whyLabel)}:</strong> ${esc(o.why)}</p><p><strong>${esc(NEXT_LABEL)}:</strong> ${esc(o.next)}</p>`;
+}
+
+/** Every request goes with ALL the student's transcripts (DGS 2026-12-19: "the
+ * students must submit all transcripts (prior undergrad and/or grad
+ * transcripts as well as the current ND transcript) for DGS/Grad Admin review
+ * whether or not they have submitted these transcripts before") — superseding
+ * the trim review's P-45 (2026-09-18), which asked the Grad Admin's reader for
+ * them only while transfer credit was in the request. The email's own line;
+ * the copy dialog's highlighted step is `attachAllTranscriptsStep`. */
+export const ALL_TRANSCRIPTS_ATTACHED = 'Attached: all my transcripts (PDF) — my current Notre Dame transcript and every earlier one, undergraduate and graduate';
+/** The dialog's highlighted step, in every request popup. `readers` names who
+ * reads them with its verb — "the DGS reviews", "the Grad Admin and the DGS
+ * review": the dialog sits outside the part of the page the MSCSE tab rewrites
+ * to "ADGS", so the caller names the decider itself (red-team RT-144). */
+export function attachAllTranscriptsStep(readers: string): string {
+  return `Attach ALL your transcripts as PDFs — your current Notre Dame transcript and every earlier one, undergraduate and graduate — even if you have sent them before: ${readers} this request against them.`;
+}
+/** The official transcript is a separate errand (DGS 2026-10-04,
+ * P1-page-text-ui-5): said after the attach step wherever a course from
+ * another university is in the request. */
+export const OFFICIAL_TRANSCRIPT_STEP = 'The official transcript is separate: each university’s registrar sends it directly to the Graduate School.';
+
 /** The markers every copied request carries (DGS wording 2026-09-03 / 2026-09-06):
  * students reword only their own half; the tables below stay machine-readable.
  * Shared by the DGS review request (review-request.ts) and the Grad Admin's
- * processing request (grad-admin-request.ts). Here, not beside the review
+ * requests (grad-admin-request.ts). Here, not beside the review
  * builder, since W3 (2026-10-22): when they sat in src/transcript/external.ts
  * the Grad Admin request's static import of them dragged the whole
  * transcript parser into every first load. */

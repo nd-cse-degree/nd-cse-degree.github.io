@@ -313,5 +313,5 @@ named — UC San Diego on quarters, the other ten on semesters.
   graduate courses transfer (Academic Code §4.6), and a transferred `yes` counts toward the
   regular-course credits. A guess from the number and title, so nothing is refused: for a student
   who has such a course — or an undergraduate-numbered course not in the tab yet — the same check is
-  copied to the review request (for the DGS/ADGS) and the processing request (for the Grad Admin) —
+  copied to the review request (for the DGS/ADGS) and the credit transfer request (for the Grad Admin) —
   `src/data/course-checks.ts`.

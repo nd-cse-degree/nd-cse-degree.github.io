@@ -218,7 +218,7 @@ describe('8, 9, 10: posted credit', () => {
 // 11: the request's course table prints what the §5.2 cap counts.
 describe('11: a course the §5.2 cap counts in part', () => {
   it('two 4-credit Purdue courses against an unfinished master’s six', async () => {
-    const { gradAdminRequest } = await import('../src/ui/grad-admin-request.ts');
+    const { allTables, gradAdminAll } = await import('./helpers/grad-admin.ts');
     const r = buildRules({
       external: ['CS 50300', 'CS 58000'].map((id) => ({ university: 'PURDUE UNIVERSITY', course_id: id, course_title: '', transferable_PhD: 'yes', transferable_MSCSE: 'yes', is_cse: 'yes', credit_system: 'semester' })),
     });
@@ -232,18 +232,18 @@ describe('11: a course the §5.2 cap counts in part', () => {
       ],
     });
     const report = audit(s, r, '2025-03-01');
-    const rows = gradAdminRequest(report, s, r, { todayIso: '2025-03-01', entryTerm: 'Fall 2024', priorStudy: 'x' }).items.courses;
+    const rows = allTables(report, s, r).courses;
     assert.equal(rows.find((c) => c.courseId === 'CS 50300')?.credits, '4');
     assert.equal(rows.find((c) => c.courseId === 'CS 58000')?.credits, '2 of 4 (the rest over the 6-credit transfer cap)');
     // The action says the part and why (DGS 2026-10-28).
-    const actions = gradAdminRequest(report, s, r, { todayIso: '2025-03-01', entryTerm: 'Fall 2024', priorStudy: 'x' }).items.actions;
+    const actions = gradAdminAll(report, s, r, { todayIso: '2025-03-01', entryTerm: 'Fall 2024', priorStudy: 'x' }).items.actions.transfer;
     assert.ok(actions.some((a) => a.includes('CS 58000') && a.includes('— transfer 2 of its 4 credits (the rest over the 6-credit transfer cap);')), JSON.stringify(actions));
   });
   // Verification, transfer-1: a cap other than §5.2's that cuts the course is
   // the one the table names, and the request does not call it over §5.2's.
   // Since DGS 2026-10-27 only the part that cap admits is submitted.
   it('a course the non-CSE allowance cuts names that allowance, not §5.2, and only its admitted part is submitted', async () => {
-    const { gradAdminRequest } = await import('../src/ui/grad-admin-request.ts');
+    const { allTables, gradAdminAll } = await import('./helpers/grad-admin.ts');
     const r = buildRules({
       parameters: { ms_noncse_credits_max: '3' },
       external: ['MA 51100', 'MA 52000'].map((id) => ({ university: 'PURDUE UNIVERSITY', course_id: id, course_title: '', transferable_PhD: 'yes', transferable_MSCSE: 'yes', is_cse: 'no', credit_system: 'semester' })),
@@ -261,8 +261,8 @@ describe('11: a course the §5.2 cap counts in part', () => {
     const entry = report.transferCredits?.find((x) => x.courseId === 'MA 52000');
     assert.equal(entry?.counted, 1);
     assert.match(entry?.restOver ?? '', /non-CSE cap \(§3\.2\)/);
-    const req = gradAdminRequest(report, s, r, { todayIso: '2025-03-01', entryTerm: 'Fall 2024', priorStudy: 'x' });
-    const cell = req.items.courses.find((c) => c.courseId === 'MA 52000')?.credits ?? '';
+    const req = gradAdminAll(report, s, r, { todayIso: '2025-03-01', entryTerm: 'Fall 2024', priorStudy: 'x' });
+    const cell = allTables(report, s, r).courses.find((c) => c.courseId === 'MA 52000')?.credits ?? '';
     assert.match(cell, /^1 of 3 \(the rest over the 3-credit non-CSE cap \(§3\.2\)\)$/);
     assert.doesNotMatch(cell, /§5\.2/);
     // Only the credit the allowance admits transfers (DGS 2026-10-27: "If
@@ -272,13 +272,15 @@ describe('11: a course the §5.2 cap counts in part', () => {
     const ma = req.items.transfers.find((t) => t.courseId === 'MA 52000');
     assert.equal(ma?.cappedCredits, 1);
     assert.match(ma?.cutBy ?? '', /^over the 3-credit non-CSE cap \(§3\.2\)$/);
-    const action = req.items.actions.find((a) => a.includes('MA 52000')) ?? '';
+    const action = req.items.actions.transfer.find((a) => a.includes('MA 52000')) ?? '';
     // The credits to transfer said outright (DGS 2026-10-28: "explicitly state
     // how many credits need to be transferred"); the cap that cut the rest is
     // named in the course table, without its section in the request.
     assert.match(action, /^Submit the Transfer of Credits request to the Graduate School for MA 52000 Analysis \(Purdue University, Spring 2023\) — transfer 1 of its 3 credits \(the rest over the 3-credit non-CSE cap\); recommended by the DGS in the course rules \(§5\.2\)\.$/);
     assert.match(req.text, /\nPurdue University\tMA 52000\tAnalysis\t3\t1 \(the rest over the 3-credit non-CSE cap\)\tA\tSpring 2023\t/, 'ND credits: the 1 to transfer, and why');
-    assert.match(req.text, /\nMA 52000\tAnalysis\t1 of 3 \(the rest over the 3-credit non-CSE cap\)\tA\tSpring 2023\t/);
+    // (The course table's own cell is `cell` above: the credit transfer
+    // request carries the transfer table, not the courses counted — 2026-12-19.)
+    assert.doesNotMatch(req.text, /COURSES COUNTED SO FAR/);
     assert.doesNotMatch(req.text, /§5\.2/);
   });
 });
@@ -486,7 +488,7 @@ describe('25, 26, 27: emails and Next steps', async () => {
   it('26: a “no” advisor answer does not skip the earlier-degrees wait', () => {
     const s = phdStudent({ courses: [transferCourse('CS 59999', 'Unlisted', { term: fall(2024), degreeLevel: 'masters' })], milestones: { advisorIdentified: '2026-09-01', advisorName: 'Prof. X', advisorTtt: 'no' } });
     const report = audit(s, rules, '2026-10-14');
-    const steps = nextSteps({ report, student: s, review: { unlisted: 1, caseByCase: 0, earlierOnly: true }, processingCount: 0 }).map((x) => x.text);
+    const steps = nextSteps({ report, student: s, review: { unlisted: 1, caseByCase: 0, earlierOnly: true } }).map((x) => x.text);
     assert.ok(!steps.some((t) => /^Send the review request/.test(t)), JSON.stringify(steps));
     assert.ok(steps.some((t) => /^Your advisor is not tenured or tenure-track CSE faculty/.test(t)), JSON.stringify(steps));
   });

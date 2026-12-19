@@ -9,9 +9,9 @@ import { audit } from '../src/engine/audit.ts';
 import { openDeadline } from '../src/engine/status.ts';
 import { deadlineHorizon } from '../src/engine/term.ts';
 import type { RequirementResult } from '../src/engine/types.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { dueWording, isDueSoon, pillLabel } from '../src/ui/report.ts';
-import { buildRules } from './helpers.ts';
+import { buildRules, loadScenario } from './helpers.ts';
 import { phdStudent } from './helpers/student.ts';
 
 const rules = buildRules();
@@ -93,20 +93,21 @@ describe('the alert on the page and in the Grad Admin request', () => {
     assert.equal(isDueSoon(late), false);
   });
 
-  it('the Grad Admin request highlights the deadline in plain text and in HTML, and counts it', () => {
-    const today = '2026-09-28';
-    const s = phdStudent({ entryTerm: { season: 'fall', year: 2025 }, milestones: { advisorIdentified: '2025-09-01', advisorName: 'Prof. Example' } });
-    const built = gradAdminRequest(audit(s, rules, today), s, rules, { todayIso: today, entryTerm: 'Fall 2025', priorStudy: 'No prior graduate study', gpa: s.gpa });
-    assert.equal(built.items.tally.dueSoon, 1, 'the qualifier umbrella; its parts are unscored');
-    assert.match(built.text, /\n- 1 deadline in this semester or the next — highlighted below\.\n/);
+  // A request to the Grad Admin carries only the rows it rests on since
+  // 2026-12-19 (until then every requirement's standing, with a count of the
+  // near deadlines in its opening): the qualifier's request shows the
+  // qualifier and its parts, and a deadline this semester is highlighted there.
+  it('the qualifier request highlights a near deadline in plain text and in HTML', () => {
+    const sc = loadScenario('clock-phd-research-qualifier-18-months-before');
+    const r = buildRules(sc.rules.patch);
+    const built = gradAdminAll(audit(sc.student, r, sc.today), sc.student, r, { todayIso: sc.today, entryTerm: 'Fall 2021', priorStudy: 'No prior graduate study', gpa: sc.student.gpa });
+    assert.deepEqual(built.items.ready, { transfer: false, qualifier: true, masters: false });
+    const { text, html } = built.requests.qualifier!;
     // The heading is the title alone — no handbook sections (DGS 2026-10-28).
-    assert.match(built.text, /\n\[IN PROGRESS\] Qualifying examination — all components\n    !! DEADLINE NEXT SEMESTER: Due by the end of Spring 2027 \(approximate\)\n/);
-    assert.match(built.html, /<p style="[^"]*background:#ffe3c9;color:#8a3a00;border-left:4px solid #e0863a"><strong>Deadline next semester:<\/strong> Due by the end of Spring 2027 \(approximate\)<\/p>/);
-    // A row whose deadline is further off states it without the highlight.
-    // The OCE is shown inside the admission card since 2026-10-04 (DGS: "Can
-    // they be merged into one card?"), so the admission line carries the date;
-    // Not started until the qualifier is due to be complete (DGS 2026-10-04).
-    assert.match(built.text, /\n\[NOT STARTED\] Admitted to doctoral candidacy\n    Deadline: Due by the end of Spring 2029 — semester 8 \(approximate\)\n/);
-    assert.doesNotMatch(built.text, /!! DEADLINE [A-Z]+ SEMESTER: Due by the end of Spring 2029/);
+    assert.match(text, /\n\[IN PROGRESS\] Qualifying examination — all components\n    !! DEADLINE THIS SEMESTER: Due by the end of Spring 2023 \(approximate\)\n/);
+    assert.match(html, /<strong>Deadline this semester:<\/strong> Due by the end of Spring 2023 \(approximate\)<\/p>/);
+    // A met part states no deadline; nothing after the qualifier is in the request.
+    assert.match(text, /\n\[MET\] Core knowledge: Algorithms\n    Evidence: /);
+    assert.doesNotMatch(text, /doctoral candidacy|dissertation|deadlines? in this semester or the next/i);
   });
 });

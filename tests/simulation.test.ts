@@ -404,6 +404,9 @@ describe('app.ts invariants the mode rests on (read from the source — the page
     assert.equal((cards.match(/simulationChip\(\)\)/g) ?? []).length, 2, 'one chip per card heading (the review card, the Grad Admin card)');
     assert.doesNotMatch(cards, /isEmbedded\(\)/);
     assert.match(src, /askDgsCard\(requestCardArgs\(\), pending, report\)/);
-    assert.match(src, /askGradAdminCard\(requestCardArgs\(\), gaRequest\)/);
+    assert.match(src, /askGradAdminCard\(requestCardArgs\(\), gaRequest, report\)/);
+    // One button per request since 2026-12-19, each inert in the mode with
+    // the same note (D7: nothing can be sent from a plan).
+    assert.equal((cards.match(/simulationSendNote\(/g) ?? []).length >= 2, true, 'the review card and the Grad Admin card’s buttons');
   });
 });

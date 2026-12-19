@@ -22,7 +22,8 @@ import { coursesNeedingDgsReview } from '../src/engine/review.ts';
 import type { CourseEntry, Student, Term } from '../src/engine/types.ts';
 import { parseTranscript } from '../src/transcript/parse.ts';
 import { applyBackground, completeBackground } from '../src/ui/background.ts';
-import { gradAdminRequest, processingItems } from '../src/ui/grad-admin-request.ts';
+import { processingItems } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { nextSteps } from '../src/ui/next-steps.ts';
 import { validateStudent } from '../src/ui/state.ts';
 import { buildRules } from './helpers.ts';
@@ -75,7 +76,7 @@ describe('the Application for Admission to Master’s Degree Candidacy (Academic
       courses: [...REGULAR.map((id, i) => ndCourse(id, { term: [fall(2025), spring(2026), fall(2026), spring(2026)][i % 4]! })), ndCourse('CSE 68902', { term: spring(2027), credits: 6, grade: 'IP' })],
       milestones: { advisorIdentified: '2025-10-01', advisorName: 'Prof. Example', ...milestones },
     });
-  it('appears once a 3.0 GPA and 30 credits, counting this semester’s, are in hand — uncounted, open, in the processing request and the next steps', () => {
+  it('appears once a 3.0 GPA and 30 credits, counting this semester’s, are in hand — uncounted, open, its own request to the Grad Admin and a next step', () => {
     const s = ready();
     const r = row(s, 'shared.msCandidacy')!;
     assert.equal(r.status, 'unmet');
@@ -85,28 +86,36 @@ describe('the Application for Admission to Master’s Degree Candidacy (Academic
     const items = processingItems(report, s, rules);
     assert.equal(items.msCandidacyDue, true);
     assert.equal(items.count, 1, 'the application is a major event (DGS 2026-10-15)');
-    assert.ok(items.lines.some((l) => l.startsWith('Application for Admission to Master’s Degree Candidacy')));
-    assert.ok(items.actions.some((a) => a.startsWith('Initiate my Application for Admission to Master’s Degree Candidacy')));
+    // …and the master's request's alone (one request per errand, DGS 2026-12-19).
+    assert.deepEqual(items.ready, { transfer: false, qualifier: false, masters: true });
+    assert.ok(items.lines.masters.some((l) => l.startsWith('Application for Admission to Master’s Degree Candidacy')));
+    assert.ok(items.actions.masters.some((a) => a.startsWith('Initiate my Application for Admission to Master’s Degree Candidacy')));
     // The 30 credits are DGS Handbook §3.21.1's, the application Academic Code
     // §6.1.6's — the code sets the GPA and the thesis, no credit count (policy
     // review round 4, P4-text-2; DGS 2026-10-12).
-    const action = items.actions.find((a) => a.startsWith('Initiate my Application for Admission to Master’s Degree Candidacy'))!;
+    const action = items.actions.masters.find((a) => a.startsWith('Initiate my Application for Admission to Master’s Degree Candidacy'))!;
     assert.match(action, /^Initiate my Application for Admission to Master’s Degree Candidacy \(Academic Code §6\.1\.6\) — the self-check shows a 3\.0 GPA and 30 credits, counting this semester’s \(DGS Handbook §3\.21\.1\)/);
-    const steps = nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: items.count });
-    assert.ok(steps.some((st) => st.text.startsWith('Ask the Grad Admin to submit your Application for Admission to Master’s Degree Candidacy')));
+    const steps = nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 0 }, requests: { transfer: 0, qualifier: false, masters: items.ready.masters } });
+    // The step names the request that asks for it, and points at its button.
+    const step = steps.find((st) => st.key === 'ms-candidacy')!;
+    assert.equal(step.text, 'Ask the Grad Admin to submit your Application for Admission to Master’s Degree Candidacy by the Graduate School calendar’s deadline for the semester you graduate in — send the master’s candidacy application request (Academic Code §6.1.6).');
+    assert.equal(step.href, '#grad-admin');
+    // The email: what is asked, why of the Grad Admin, what happens next (DGS 2026-12-19).
+    const { text } = gradAdminAll(report, s, rules, { todayIso: '2027-03-01', entryTerm: 'Fall 2025', priorStudy: 'None' }).requests.masters!;
+    assert.match(text, /^Subject: Master’s candidacy application \(degree self-check\) — /);
+    assert.match(text, /\nI am asking you to start my Application for Admission to Master’s Degree Candidacy\.\n\nWhy I am writing to you: the Graduate School requires this application before it awards a master’s degree, and it reaches the Graduate School through the department\. /);
+    assert.match(text, /\nWhat happens next: you submit the application by the Graduate School calendar’s deadline for the semester I graduate in\. /);
   });
-  it('dated: done, and recorded in the processing request instead', () => {
+  it('dated: done — no request is left to send', () => {
     const s = ready({ msCandidacyApplied: '2027-02-20' });
     assert.equal(row(s, 'shared.msCandidacy')!.status, 'met');
     assert.match(row(s, 'shared.msCandidacy')!.detail, /^Submitted 2027-02-20/);
     const items = processingItems(audit(s, rules, '2027-03-01'), s, rules);
     assert.equal(items.msCandidacyDue, false);
-    // A milestone date goes along for the record, never as an action (DGS 2026-10-15).
-    assert.ok(!items.actions.some((a) => a.startsWith('Record the milestone')));
+    // A milestone date is no request (DGS 2026-10-15), and since 2026-12-19
+    // none is listed "for the record" either: nothing is built.
     assert.equal(items.count, 0);
-    const text = gradAdminRequest(audit(s, rules, '2027-03-01'), s, rules, { todayIso: '2027-03-01', entryTerm: 'Fall 2025', priorStudy: 'None' }).text;
-    // No handbook section beside the date (DGS 2026-10-28).
-    assert.match(text, /\nMILESTONE DATES, FOR THE RECORD\n(?:- [^\n]*\n)*- Application for Admission to Master’s Degree Candidacy submitted: 2027-02-20, as I entered it\n/);
+    assert.deepEqual(gradAdminAll(audit(s, rules, '2027-03-01'), s, rules, { todayIso: '2027-03-01', entryTerm: 'Fall 2025', priorStudy: 'None' }).requests, {});
   });
   it('not before its conditions: short of 30 credits, or below a 3.0 GPA', () => {
     assert.equal(row(ms({ courses: REGULAR.slice(0, 4).map((id) => ndCourse(id, { term: fall(2025) })) }), 'shared.msCandidacy'), undefined);
@@ -124,11 +133,16 @@ describe('the Application for Admission to Master’s Degree Candidacy (Academic
     assert.equal(row(s, 'phd.msAlongTheWay')!.status, 'met');
     // P3-cse-3-2 (DGS 2026-10-07): "This app's checking is equivalent to the
     // DGS review" (§3.1) — met goes straight to the Grad Admin.
-    assert.match(row(s, 'phd.msAlongTheWay')!.detail, /This self-check is the DGS’s review of the award \(§3\.1\), so with every requirement met the Grad Admin processes it with no further DGS step; it is in the processing request \(§4\.5\)/);
-    const { text, items } = gradAdminRequest(audit(s, rules, '2026-10-04'), s, rules, { todayIso: '2026-10-04', entryTerm: 'Fall 2024', priorStudy: 'None', gpa: 3.6 });
+    assert.match(row(s, 'phd.msAlongTheWay')!.detail, /This self-check is the DGS’s review of the award \(§3\.1\), so with every requirement met the Grad Admin processes it with no further DGS step: send the MSCSE along the way request \(§4\.5\)/);
+    const { text, items } = gradAdminAll(audit(s, rules, '2026-10-04'), s, rules, { todayIso: '2026-10-04', entryTerm: 'Fall 2024', priorStudy: 'None', gpa: 3.6 });
     // The request prints it without handbook sections (DGS 2026-10-28); the item keeps them.
     assert.match(text, /\n\d\. Process the MSCSE along the way — the self-check, which is the DGS’s review of the award, shows its requirements met\.\n/);
-    assert.ok(items.actions.includes('Process the MSCSE along the way — the self-check, which is the DGS’s review of the award (§3.1), shows its requirements met (§4.5).'), JSON.stringify(items.actions));
+    assert.ok(items.actions.masters.includes('Process the MSCSE along the way — the self-check, which is the DGS’s review of the award (§3.1), shows its requirements met (§4.5).'), JSON.stringify(items.actions));
+    // The award's own request, in a new student's words (DGS 2026-12-19).
+    const along = gradAdminAll(audit(s, rules, '2026-10-04'), s, rules, { todayIso: '2026-10-04', entryTerm: 'Fall 2024', priorStudy: 'None', gpa: 3.6 }).requests.masters!;
+    assert.match(along.subject, /^MSCSE along the way \(degree self-check\) — /);
+    assert.match(along.text, /\nI would like to receive the MSCSE that Ph\.D\. students can be awarded along the way, and I am asking you to process it\.\n/);
+    assert.match(along.text, /\nWhat happens next: you start my Application for Admission to Master’s Degree Candidacy with the Graduate School, which every master’s degree needs, and process the award\. /);
     const r = row(s, 'shared.msCandidacy')!;
     assert.equal(r.status, 'unmet');
     assert.match(r.title, /MSCSE along the way/);
@@ -145,7 +159,7 @@ describe('the semester of graduation (DGS Handbook §3.23.1; Academic Code §3.7
     const early = audit(s, rules, '2026-11-01');
     assert.deepEqual(early.graduation, { term: spring(2027), registeredCredits: 0, registered: false });
     assert.ok(!early.warnings.some((w) => w.startsWith('You plan to graduate in Spring 2027')));
-    const steps = nextSteps({ report: early, student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 });
+    const steps = nextSteps({ report: early, student: s, review: { unlisted: 0, caseByCase: 0 } });
     assert.ok(steps.some((st) => st.text === 'Register for at least one credit hour in Spring 2027 and complete ND Roll Call — the Graduate School confers your degree only then (Academic Code §3.7; DGS Handbook §3.23.1).'));
     const late = audit(s, rules, '2027-02-01');
     assert.ok(late.warnings.some((w) => w.startsWith('You plan to graduate in Spring 2027, but no Notre Dame course of at least one credit is entered for it')));

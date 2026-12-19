@@ -97,13 +97,13 @@ describe('where the record stands against it', () => {
     assert.equal(deadlineText(past.dissertationSubmitted!), 'Overdue — the deadline was the start of Fall 2025 — the 8-year limit (§4.3) — extended by one year for students enrolled in Spring 2020 (Academic Code Appendix A)');
   });
 
-  it('the qualifier passed under the earlier rules: the research boxes do not apply; the form is still asked for', () => {
+  it('the qualifier passed under the earlier rules: the research boxes do not apply; its recording is still asked for', () => {
     const d = deadlines(phdStudent({ entryTerm: fall(2020), attestations: { qualifierPassedUnderPriorRules: true } }), '2026-10-04');
     assert.equal(deadlineText(d.researchQualifierPassed!), 'Does not apply — you passed the qualifying examination under the earlier requirements');
-    assert.equal(deadlineText(d.qualifierFormFiled!), 'No deadline of its own — you passed the qualifying examination under the earlier requirements; if the completion form is not on file, file it with the Grad Admin (§4.4)');
+    assert.equal(deadlineText(d.qualifierFormFiled!), 'No deadline of its own — you passed the qualifying examination under the earlier requirements; if the completion is not recorded yet, ask the Grad Admin to record it (§4.4)');
   });
 
-  it('a complete qualifier: the form has no date of its own', () => {
+  it('a complete qualifier: its recording has no date of its own', () => {
     const s = phdStudent({
       entryTerm: fall(2022),
       courses: [ndCourse('CSE 60111', { term: fall(2022) }), ndCourse('CSE 60321', { term: fall(2022) }), ndCourse('CSE 60641', { term: spring(2023) })],
@@ -111,7 +111,7 @@ describe('where the record stands against it', () => {
     });
     const r = audit(s, rules, '2026-10-04');
     assert.equal(r.requirements.find((x) => x.id === 'phd.qualifier')!.status, 'met');
-    assert.equal(deadlineText(r.milestoneDeadlines!.qualifierFormFiled!), 'No deadline of its own — the qualifier is complete; file the completion form with the Grad Admin (§4.4)');
+    assert.equal(deadlineText(r.milestoneDeadlines!.qualifierFormFiled!), 'No deadline of its own — the qualifier is complete; ask the Grad Admin to record it (§4.4)');
   });
 
   it('after a fail, both research boxes use the committee’s six months; only the pass box carries a state', () => {

@@ -13,7 +13,7 @@ import { buildCombinedReviewRequest } from '../src/ui/review-request.ts';
 import { advisorSummary } from '../src/ui/advisor-summary.ts';
 import { unofficialTranscriptNote, unofficialTranscriptSlots } from '../src/ui/email-html.ts';
 import { unofficialSlotNote, unofficialWarning } from '../src/ui/external-upload.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { buildRules } from './helpers.ts';
 
 const row = (courseId: string, degreeLevel: CourseEntry['degreeLevel'], unofficial: boolean): CourseEntry => ({
@@ -99,18 +99,20 @@ describe('the three emails carry the warning', () => {
   const note = unofficialTranscriptNote(student.courses, 'gradAdmin');
   assert.match(note, /bachelor’s and master’s transcripts/);
 
-  it('Grad Admin request: after the "Attached:" line, in text and HTML', () => {
-    const built = gradAdminRequest(report, student, rules, opts);
-    // Bullets since DGS 2026-10-28: the note is the one after "Attached:", its
-    // closing "(§5.2)." dropped with every handbook section.
-    const attached = 'Attached: copies of my transcripts (PDF); the official transcripts go directly from each university’s registrar to the Graduate School';
-    const bullet = note.replace(/ \(§5\.2\)\.$/, '');
-    assert.notEqual(bullet, note, 'the note ends with its section');
-    assert.ok(built.text.includes(`\n- ${attached}\n- ${bullet}\n`), built.text.slice(0, 900));
-    assert.ok(built.html.includes(`<li><strong>${attached}</strong></li><li><strong>${bullet}</strong></li>`), 'HTML carries the note, bold, after the Attached bullet');
+  it('credit transfer request: after the "Attached:" line, in text and HTML', () => {
+    const built = gradAdminAll(report, student, rules, opts).requests.transfer!;
+    // Its own line after "Attached: …", above the actions (the opening's
+    // paragraphs since 2026-12-19; a bullet from 2026-10-28 until then), its
+    // "(§5.2)" dropped with every handbook section. Every transcript is
+    // attached, the current Notre Dame one included (DGS 2026-12-19).
+    const attached = 'Attached: all my transcripts (PDF) — my current Notre Dame transcript and every earlier one, undergraduate and graduate; the official transcripts go directly from each university’s registrar to the Graduate School.';
+    const line = note.replace(/ \(§5\.2\)\.$/, '.');
+    assert.notEqual(line, note, 'the note ends with its section');
+    assert.ok(built.text.includes(`\n${attached}\n${line}\n\nACTION REQUESTED\n`), built.text.slice(0, 1600));
+    assert.ok(built.html.includes(`<p><strong>${attached}</strong></p><p><strong>${line}</strong></p><p><strong>Action requested</strong></p>`), 'HTML carries the note, bold, after the Attached line');
   });
   it('Grad Admin request: the transfer from the unofficial copy is marked (DGS 2026-10-16)', () => {
-    const built = gradAdminRequest(report, student, rules, opts);
+    const built = gradAdminAll(report, student, rules, opts);
     assert.deepEqual(built.items.transfers.map((t) => [t.courseId, t.unofficial]), [['CS 50300', true]]);
   });
   it('advisor summary: in the standing paragraph when the app passes the note', () => {
@@ -120,11 +122,12 @@ describe('the three emails carry the warning', () => {
     assert.ok(built.html.includes(advisorNote.replace(/&/g, '&amp;')));
     assert.ok(!advisorSummary(report, opts).text.includes('unofficial copy'), 'nothing without the note');
   });
-  it('review request: among the context lines after "My transcripts are attached."', () => {
+  it('review request: among the context lines, right after the "Attached:" line', () => {
     const reviewNote = unofficialTranscriptNote(student.courses, 'review');
     const built = buildCombinedReviewRequest({ priorStudy: opts.priorStudy, nd: [], external: [], unofficial: reviewNote });
-    assert.ok(built.text.includes('My transcripts are attached.'), built.text.slice(0, 600));
-    assert.ok(built.text.indexOf(reviewNote) > built.text.indexOf('My transcripts are attached.'), built.text.slice(0, 900));
+    // "My transcripts are attached." until 2026-12-19.
+    const attached = 'Attached: all my transcripts (PDF) — my current Notre Dame transcript and every earlier one, undergraduate and graduate.';
+    assert.ok(built.text.includes(`\n${attached}\n${reviewNote}\n`), built.text.slice(0, 900));
     assert.ok(built.html.includes(reviewNote.replace(/&/g, '&amp;')));
     assert.match(reviewNote, /for your informal review/);
   });

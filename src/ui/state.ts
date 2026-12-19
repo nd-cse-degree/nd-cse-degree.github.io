@@ -295,7 +295,7 @@ const MILESTONE_DATE_LABELS: Record<string, string> = {
   advisorIdentified: 'Advisor identified',
   researchQualifierPassed: 'Research qualifier passed',
   researchQualifierFailed: 'Research qualifier failed',
-  qualifierFormFiled: 'Qualifier completion form filed',
+  qualifierFormFiled: 'Qualifier completion recorded',
   candidacyPassed: 'Oral Candidacy Exam (OCE) passed',
   candidacyAdmitted: 'Admitted to doctoral candidacy',
   rcrTrainingCompleted: 'Responsible Conduct of Research training completed',

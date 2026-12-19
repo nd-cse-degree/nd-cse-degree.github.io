@@ -22,21 +22,22 @@ export interface NextInfo {
   sentence?: string;
   steps: NextStep[];
   nearest?: string;
-  /** Items in the Grad Admin's processing request (`gradAdminRequest`): the
-   * all-met line asks for the request only when it has one (red-team RT-040). */
-  processingCount?: number;
+  /** How many requests to the Grad Admin are ready (`gradAdminRequests`): the
+   * all-met line asks for one only then (red-team RT-040). */
+  requestCount?: number;
 }
 
-/** The line under the dial when everything checkable is met. It names the
- * processing request only while the request has an item: since 2026-10-15
- * only a major event makes one, and it sat beside a card of 0 items and an
- * inactive button (red-team RT-040, 2026-12-10). */
-export function allMetSubline(processingCount: number | undefined, applicationOpen = false): string {
+/** The line under the dial when everything checkable is met. It names a
+ * request to the Grad Admin only while one is ready: since 2026-10-15 only a
+ * major event makes one, and the line sat beside a card with nothing to send
+ * and an inactive button (red-team RT-040, 2026-12-10). One request per
+ * errand since 2026-12-19, so the line no longer names "the processing request". */
+export function allMetSubline(requestCount: number | undefined, applicationOpen = false): string {
   // With the master's candidacy application open, not every check passes —
   // every counted one does (red-team RT-307, below).
   const lead = applicationOpen ? 'Every counted check passes' : 'All automatic checks pass';
-  return processingCount !== undefined && processingCount > 0
-    ? `${lead} — the DGS still confirms eligibility, and the Grad Admin processes it: send the processing request before you file.`
+  return requestCount !== undefined && requestCount > 0
+    ? `${lead} — the DGS still confirms eligibility, and ${requestCount === 1 ? 'a request to the Grad Admin is ready: send it' : 'requests to the Grad Admin are ready: send them'} before you file.`
     : `${lead} — the DGS still confirms eligibility.`;
 }
 
@@ -261,11 +262,11 @@ function dial(report: AuditReport, untouched = false): HTMLElement {
             ]),
           );
   // The subline under the headline survives only in the all-met state —
-  // with its instruction, "send the processing request before you file",
-  // while the request has an item (RT-040). The self-check reminder it used
+  // with its instruction, "a request to the Grad Admin is ready: send it
+  // before you file", while one is ready (RT-040). The self-check reminder it used
   // to give in every other state is on the notice line above the report, in
   // the footer and in the print header (trim review 2026-09-18, P-10).
-  const subline = remaining === 0 && scored > 0 ? el('div', { class: 'subline' }, allMetSubline(currentNext?.processingCount, mastersApplicationOpen(report))) : null;
+  const subline = remaining === 0 && scored > 0 ? el('div', { class: 'subline' }, allMetSubline(currentNext?.requestCount, mastersApplicationOpen(report))) : null;
   // The coursework sentence under the headline on every record with courses
   // (DGS 2026-09-27; P-10's all-met sentence stays above it).
   const coursework = currentNext?.sentence && !untouched ? el('div', { class: 'subline coursework-line' }, currentNext.sentence) : null;
@@ -874,7 +875,8 @@ export function attentionRows(report: AuditReport, covered: ReadonlySet<string> 
   const candidacyPassed = report.requirements.some((r) => r.id === 'phd.candidacy' && r.status === 'met');
   // Admission waits only for the OCE to be DATED: a late pass (or one the DGS
   // must confirm for coursework) still leaves the application to make — as the
-  // advisor summary and the processing request say (2026-10-04).
+  // advisor summary says (2026-10-04; the Grad Admin's request carried the
+  // application until 2026-12-19, when the OCE and what follows left the app's requests).
   const oceOpen = report.requirements.some((r) => r.id === 'phd.candidacy' && (r.status === 'in_progress' || r.status === 'unmet'));
   const unreachable = (r: RequirementResult): boolean =>
     /^(?:Not yet available:|You can take the exam once)/.test(r.detail) ||
@@ -1207,7 +1209,7 @@ export function glossaryEntries(program: 'mscse' | 'phd', summerFullTimeCredits?
     [
       'Grad Admin',
       program === 'phd'
-        ? 'The Graduate Program Administrator: processes what the DGS has decided and keeps the official record — transfer credit (§5.2), the qualifier form (§4.4), exam and defense forms (§4.5–4.7), the MSCSE along the way (§4.5).'
+        ? 'The Graduate Program Administrator: processes what the DGS has decided and keeps the official record — transfer credit (§5.2), the qualifier’s completion (§4.4), exam and defense forms (§4.5–4.7), the MSCSE along the way (§4.5).'
         : 'The Graduate Program Administrator: processes what the ADGS has decided and keeps the official record — transfer credit (§5.2), and the exam and defense forms (§3.4).',
       '§5.2',
     ],

@@ -14,7 +14,7 @@ import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import { classify, overMaxTerms } from '../src/engine/allocate.ts';
 import type { AuditReport, CourseEntry, RequirementResult, Student, Term } from '../src/engine/types.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { GRADUATION_SEMESTER_STEP, nextSteps } from '../src/ui/next-steps.ts';
 import { buildRules } from './helpers.ts';
 import { ndCourse, phdStudent } from './helpers/student.ts';
@@ -130,7 +130,7 @@ describe('the Ph.D. residency row names the Code’s “normally” where a run 
 describe('the semester of graduation, once every requirement is met (P1-residency-enrollment-c6)', () => {
   const fake = (met: number, scored: number): AuditReport =>
     ({ program: 'phd', requirements: [], courseLines: [], summary: { met, conditional: 0, scored }, warnings: [], tracks: [], reviewFlags: [] }) as unknown as AuditReport;
-  const input = (report: AuditReport, student: Student = phdStudent()) => ({ report, student, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 });
+  const input = (report: AuditReport, student: Student = phdStudent()) => ({ report, student, review: { unlisted: 0, caseByCase: 0 } });
 
   it('is a next step only when every scored requirement is met', () => {
     assert.ok(nextSteps(input(fake(12, 12))).some((s) => s.text === GRADUATION_SEMESTER_STEP));
@@ -142,16 +142,24 @@ describe('the semester of graduation, once every requirement is met (P1-residenc
     );
   });
 
-  it('and a section of the processing request, in the student’s words', () => {
-    const s = phdStudent({ gpa: 3.5 });
+  // The section belongs to the MSCSE's master's request since 2026-12-19: a
+  // Ph.D. student's semester of graduation is the dissertation's, which the
+  // app does not process, and the three requests have no other place for it
+  // (until then a section of the one processing request, on either tab).
+  it('and a section of the MSCSE’s master’s request, in the student’s words', () => {
+    const s = phdStudent({ program: 'mscse', msOption: 'project', gpa: 3.5 });
     const opts = { todayIso: '2032-05-01', entryTerm: 'Fall 2026', priorStudy: 'None' };
-    const all = gradAdminRequest(fake(12, 12), s, rules, opts);
+    // Every counted requirement met, the master's candidacy application still open (it is not counted — RT-307).
+    const open = (met: number): AuditReport => ({ ...fake(met, 12), program: 'mscse', requirements: [{ id: 'shared.msCandidacy', status: 'unmet', unscored: true, title: 'Application for admission to master’s degree candidacy', detail: 'Not submitted yet', citation: { section: 'Academic Code §6.1.6', quote: '' } }] }) as unknown as AuditReport;
+    const all = gradAdminAll(open(12), s, rules, opts).requests.masters!;
     // The heading is the title alone — no handbook sections in the request (DGS
     // 2026-10-28); a capitals heading keeping the documents' names is upperHeading's
     // own test (email-heading-labels.test.ts). A non-source bracket stays.
     assert.match(all.text, /\nSEMESTER OF GRADUATION\n- I will be registered for at least one credit hour \(a zero-credit course in a summer session\) and complete ND Roll Call in the semester I graduate\.\n/);
     assert.doesNotMatch(all.text, /§/);
-    assert.doesNotMatch(gradAdminRequest(fake(11, 12), s, rules, opts).text, /ND Roll Call/);
+    assert.doesNotMatch(gradAdminAll(open(11), s, rules, opts).text, /ND Roll Call/);
+    // A Ph.D. record with every requirement met sends the Grad Admin nothing for it.
+    assert.deepEqual(gradAdminAll(fake(12, 12), phdStudent({ gpa: 3.5 }), rules, opts).requests, {});
   });
 });
 
@@ -193,18 +201,19 @@ describe('a registered semester counts toward residence once it begins (red-team
     assert.doesNotMatch(res.detail, /restarts the run/);
   });
 
-  it('…and admission to candidacy waits for it too: no “apply now”, no application for the Grad Admin', () => {
+  it('…and admission to candidacy waits for it too: no “apply now”', () => {
     const s = record(nextSpring(9));
     const r = audit(s, rules, '2026-12-10');
     const adm = row(r, 'phd.candidacyAdmission');
     assert.match(adm.detail, /4 consecutive full-time semesters: 3 so far \(Fall 2025–Fall 2026\)/);
     assert.doesNotMatch(adm.detail, /Every condition is met/);
-    const ga = gradAdminRequest(r, s, rules, { todayIso: '2026-12-10', entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 3.6 }).items;
-    assert.equal(ga.candidacyApplicationDue ?? false, false);
-    assert.equal(ga.actions.some((a) => /Application for Admission to Doctoral Candidacy/.test(a)), false, JSON.stringify(ga.actions));
+    // (The application itself is no longer sent to the Grad Admin through the
+    // app, before or after — DGS 2026-12-19.)
+    const ga = gradAdminAll(r, s, rules, { todayIso: '2026-12-10', entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 3.6 });
+    assert.equal([...ga.actions, ...ga.lines].some((a) => /Doctoral Candidacy/i.test(a)), false, JSON.stringify(ga.actions));
   });
 
-  it('once the semester begins it counts, and the application is due', () => {
+  it('once the semester begins it counts, and the card says to apply', () => {
     const s = record(nextSpring(9));
     const r = audit(s, rules, '2027-01-15');
     const res = row(r, 'phd.residency');
@@ -212,8 +221,8 @@ describe('a registered semester counts toward residence once it begins (red-team
     assert.deepEqual(res.satisfiedBy, ['Fall 2025', 'Spring 2026', 'Fall 2026', 'Spring 2027']);
     assert.doesNotMatch(res.detail, /Not begun yet/);
     assert.match(row(r, 'phd.candidacyAdmission').detail, /Every condition is met: apply now/);
-    const ga = gradAdminRequest(r, s, rules, { todayIso: '2027-01-15', entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 3.6 }).items;
-    assert.equal(ga.candidacyApplicationDue, true);
+    const ga = gradAdminAll(r, s, rules, { todayIso: '2027-01-15', entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 3.6 });
+    assert.equal([...ga.actions, ...ga.lines].some((a) => /Doctoral Candidacy/i.test(a)), false, JSON.stringify(ga.actions));
   });
 
   it('a full-time tick on a semester not begun waits for it in the same way', () => {

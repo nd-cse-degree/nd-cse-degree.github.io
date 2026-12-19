@@ -206,8 +206,11 @@ const CONTROL: Partial<Record<StepKey, (doc: Document, step: NextStep) => Elemen
   'advisor.tenure': (d) => firstUnanswered(d.querySelector('[data-key^="milestone.advisorTtt."]')?.closest('fieldset') ?? null),
   'advisor.approved': (d) => d.querySelector('[data-key^="attest.my-advisor-approved-my-coursework"]'),
   'thesis.topic': (d) => d.querySelector('[data-key="milestone.thesisTopicApproved"]'),
-  'processing.send': (d) => d.querySelector('[data-key="gradadmin.copy"]'),
-  'ms-candidacy': (d) => d.querySelector('[data-key="gradadmin.copy"]'),
+  // Each request has its own button since 2026-12-19.
+  'transfer.send': (d) => d.querySelector('[data-key="gradadmin.transfer"]'),
+  'qualifier.send': (d) => d.querySelector('[data-key="gradadmin.qualifier"]'),
+  'ms-candidacy': (d) => d.querySelector('[data-key="gradadmin.masters"]'),
+  'masters.send': (d) => d.querySelector('[data-key="gradadmin.masters"]'),
 };
 
 /** A transcript row's Import, ringed with its row (W-CL525). */

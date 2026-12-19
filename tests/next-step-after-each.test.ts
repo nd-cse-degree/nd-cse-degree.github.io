@@ -28,14 +28,15 @@ describe('the order the steps are taken in', () => {
   it('the list itself comes in that order', () => {
     const s: Student = { ...phdStudent(), courses: [ndCourse('CSE 60641')] };
     s.entryTermInferred = { how: 'the admit-term line on your transcript' };
-    const steps = nextSteps({ report: report([row('shared.advisor', 'unmet'), row('shared.approvals', 'needs_dgs_review')]), student: s, needsAnswer: ['CSE 40113'], review: { unlisted: 1, caseByCase: 0 }, processingCount: 2 });
+    const steps = nextSteps({ report: report([row('shared.advisor', 'unmet'), row('shared.approvals', 'needs_dgs_review')]), student: s, needsAnswer: ['CSE 40113'], review: { unlisted: 1, caseByCase: 0 }, requests: { transfer: 2, qualifier: true, masters: true } });
     const keys = steps.map((x) => x.key);
-    assert.deepEqual(keys, ['standing.check', 'earlier-degrees', 'coursework.degrees', 'review.send', 'advisor.name', 'advisor.approved', 'review.wait', 'processing.send', 'advisor-summary']);
+    // One step per request to the Grad Admin that is ready (DGS 2026-12-19).
+    assert.deepEqual(keys, ['standing.check', 'earlier-degrees', 'coursework.degrees', 'review.send', 'advisor.name', 'advisor.approved', 'review.wait', 'transfer.send', 'qualifier.send', 'masters.send', 'advisor-summary']);
     assert.deepEqual([...keys].sort((a, b) => STEP_KEYS.indexOf(a) - STEP_KEYS.indexOf(b)), keys);
   });
   it('a step that waits on someone else says so', () => {
     const s: Student = { ...phdStudent(), background: { bachelors: 'elsewhere', graduate: 'none' }, courses: [ndCourse('CSE 60641')] };
-    const steps = nextSteps({ report: report([row('shared.advisor', 'met'), row('shared.approvals', 'needs_dgs_review')]), student: s, review: { unlisted: 1, caseByCase: 0 }, processingCount: 0 });
+    const steps = nextSteps({ report: report([row('shared.advisor', 'met'), row('shared.approvals', 'needs_dgs_review')]), student: s, review: { unlisted: 1, caseByCase: 0 } });
     assert.deepEqual(steps.filter((x) => x.waiting).map((x) => x.key), ['review.wait']);
   });
 });

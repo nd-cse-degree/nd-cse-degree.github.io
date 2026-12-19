@@ -151,7 +151,7 @@ export interface ClassifiedCourse {
   transferHold?: string;
   /** A Notre Dame retake of this transferred attempt is in progress — the
    * term of the latest: a passing retake replaces the attempt, so its
-   * processing request waits for the retake's grade (DGS 2026-11-03,
+   * credit transfer request waits for the retake's grade (DGS 2026-11-03,
    * question 14's reading (3): option (b)). The attempt still counts. */
   retakeHold?: Term;
   rule?: RuleCourse;
@@ -1745,7 +1745,7 @@ export function classify(student: Student, rules: Rules, today?: string): {
     // The DGS's ruling on a held course, recorded with its tick (P4-ac-2 (a)).
     const ticked = (cc: ClassifiedCourse, note: string): ClassifiedCourse => ({ ...cc, dgsHoldTicked: true, approvedNote: cc.approvedNote ? `${cc.approvedNote}; ${note}` : note });
     // A held course is not approved for processing: its line names the hold,
-    // not "send the Grad Admin the processing request" (credit-transfer
+    // not "send the Grad Admin the credit transfer request" (credit-transfer
     // review 2026-10-28, #7 — as the two-programs hold already does).
     // Only the instruction goes: credit already on the Notre Dame record still
     // says so, which the DGS needs for the ruling (review of the fix, 2026-10-29).
@@ -3023,12 +3023,12 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
   const processWhen = transferRecordedFor(student, c)
     ? 'recorded by the Grad Admin, as you ticked under Approvals (§5.2)'
     : retakeHold !== undefined
-      ? `its processing request waits for the grade of your ${termLabel(retakeHold)} retake — a passing retake replaces this attempt, and no transfer is needed`
+      ? `its credit transfer request waits for the grade of your ${termLabel(retakeHold)} retake — a passing retake replaces this attempt, and no transfer is needed`
     : window.closed !== undefined
       ? `${grade === 'IP' ? 'no final grade yet (§5.2 needs a B or better); ' : ''}${transferWindowClosedText(window.closed)}`
       : firstSemesterDone
-        ? `${noGradeYet}send the Grad Admin the processing request to have it recorded — ${window.before} (§5.2)`
-        : `${noGradeYet}send the Grad Admin the processing request once your first semester is complete — the Graduate School considers transfer requests only then, and ${window.before} (§5.2)`;
+        ? `${noGradeYet}send the Grad Admin the credit transfer request to have it recorded — ${window.before} (§5.2)`
+        : `${noGradeYet}send the Grad Admin the credit transfer request once your first semester is complete — the Graduate School considers transfer requests only then, and ${window.before} (§5.2)`;
   return {
     ...extBase,
     reviewed,
@@ -3112,7 +3112,7 @@ export function outsideIncompleteNote(c: Pick<CourseEntry, 'institution'>): stri
  * transcript from the institution where the course/s were taken is required
  * before credits will be added to a student's record"), so it counts — inside
  * §5.2's allowance, at the hours Notre Dame recorded, with no ExternalCourses
- * row, no review request and no processing request. §5.2's other criteria (the
+ * row, no review request and no credit transfer request. §5.2's other criteria (the
  * grade, the window, graduate status, approval before a course taken after
  * admission) were the Graduate School's to check before it approved, and the
  * block's date is the term the credit was RECORDED, not taken (fix (a)), so

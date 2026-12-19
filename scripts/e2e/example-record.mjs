@@ -5,9 +5,24 @@
 // mid-degree record per program, built from courses the sheet carries,
 // dated against today (src/ui/example.ts until 2026-10-17, without its
 // `isExample` / `fromExample` markers — a file the student loads is theirs).
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+/** Where a run's drivers write the files they hand to the page (a record to
+ * load, a file of the wrong type): one folder per preview port. Two runs side
+ * by side each have their own E2E_PORT, so neither reads the other's files; a
+ * later run on the same port reuses its folder, so nothing piles up. Until
+ * 2026-12-19 every run wrote "…-example-phd.json" in the temp folder itself,
+ * and with two engines side by side a browser now and then loaded the record
+ * the OTHER run had just written — a check then failed on a record that was
+ * never its own (Chrome's readmission check and WebKit's note-only review
+ * request, both that day). The name is kept: some checks read it on the page. */
+const RUN_DIR = join(tmpdir(), `cse-degree-audit-e2e-${process.env.E2E_PORT || '4273'}`);
+export function runFile(name) {
+  mkdirSync(RUN_DIR, { recursive: true });
+  return join(RUN_DIR, name);
+}
 
 /** Today on this machine, as the page reads it (YYYY-MM-DD, local time). */
 export function localToday() {
@@ -69,7 +84,7 @@ export function exampleRecord(program, todayIso = localToday()) {
 /** Put the record on the page through "Load a file" (the storage card's
  * file input), as a student loading a saved file would, and wait for it. */
 export async function loadExampleRecord(s, program = 'phd', record = exampleRecord(program)) {
-  const file = join(tmpdir(), `cse-degree-audit-e2e-example-${program}.json`);
+  const file = runFile(`cse-degree-audit-e2e-example-${program}.json`);
   writeFileSync(file, JSON.stringify({ savedAt: new Date().toISOString(), student: record }));
   await s.setFileInput('[data-key="save.fileinput"]', file);
   await s.waitFor(`document.querySelectorAll('table.courses tr').length > 3 && document.querySelector('.program-name')?.textContent.includes('${program === 'mscse' ? 'M.S.' : 'Ph.D.'}')`);

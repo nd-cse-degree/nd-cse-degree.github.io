@@ -6496,7 +6496,7 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
       ? (true as const)
       : undefined;
   // Spelled out for everyone who reads it (DGS 2026-09-08): the student,
-  // the DGS review request and the Grad Admin processing request.
+  // the DGS review request and the Grad Admin's credit transfer request.
   const named = withCampus(guessedUniversity(lines), lines);
   // Johns Hopkins prints school.department.course, "EN.601.433"; its two-cell
   // layout reads the same code as "EN 601.433". Written back in the school's

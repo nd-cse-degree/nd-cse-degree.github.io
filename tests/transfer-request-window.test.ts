@@ -10,7 +10,7 @@ import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import type { Student } from '../src/engine/types.ts';
 import { actionItems, advisorSummary } from '../src/ui/advisor-summary.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { buildRules } from './helpers.ts';
 import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
 
@@ -31,7 +31,7 @@ const lineOf = (s: Student, today: string) => audit(s, rules, today).courseLines
 
 describe('the §5.2 request window, by the semester you graduate in (P3-import-4 (b))', () => {
   it('before that semester: the line names it', () => {
-    assert.match(lineOf(student(), '2026-03-01'), /send the Grad Admin the processing request to have it recorded — before Fall 2026, the semester you plan to graduate in \(§5\.2\)/);
+    assert.match(lineOf(student(), '2026-03-01'), /send the Grad Admin the credit transfer request to have it recorded — before Fall 2026, the semester you plan to graduate in \(§5\.2\)/);
     assert.equal(audit(student(), rules, '2026-03-01').transferRequestWindowClosed, undefined);
   });
   it('once it has begun: the line, the card and a warning say so; the count stands', () => {
@@ -40,7 +40,7 @@ describe('the §5.2 request window, by the semester you graduate in (P3-import-4
     assert.ok(r.warnings.includes('You plan to graduate in Fall 2026; §5.2 considers a transfer request only before that semester — if yours was not sent before then, ask the ADGS.'), JSON.stringify(r.warnings)); // the MSCSE's decider
     assert.deepEqual(r.transferRequestWindowClosed, { season: 'fall', year: 2026 });
     assert.match(lineOf(student(), '2026-10-05'), /^counts toward regular courses/, 'still counted');
-    const { text } = gradAdminRequest(r, student(), rules, { todayIso: '2026-10-05', entryTerm: 'Fall 2025', priorStudy: 'Completed prior M.S. or Ph.D.', gpa: 3.6 });
+    const { text } = gradAdminAll(r, student(), rules, { todayIso: '2026-10-05', entryTerm: 'Fall 2025', priorStudy: 'Completed prior M.S. or Ph.D.', gpa: 3.6 });
     assert.match(text, /\d\. Check whether the Transfer of Credits request was sent before Fall 2026, the semester I plan to graduate in, for COMPSCI 589 Machine Learning/);
   });
   it('recorded, as ticked: nothing to say', () => {
@@ -52,7 +52,7 @@ describe('the §5.2 request window, by the semester you graduate in (P3-import-4
   });
 });
 
-// The advisor email and the processing request's heading and card line follow
+// The advisor email and the credit transfer request's heading and card line follow
 // the window too (policy review round 4, P4-transfer-1; DGS 2026-10-12): once
 // the semester has begun nothing asks to "submit" — they ask whether it was
 // sent in time — and before it the email names the semester.
@@ -60,7 +60,7 @@ describe('the advisor email and the request heading, by the same window (P4-tran
   const transfers = { courses: ['COMPSCI 589'], recorded: false, firstSemesterDone: true };
   it('before that semester: the email names it', () => {
     const todo = actionItems(audit(student(), rules, '2026-03-01'), transfers);
-    assert.ok(todo.student.includes('Send the Grad Admin the processing request for COMPSCI 589 (§5.2) — before Fall 2026, the semester I plan to graduate in.'), JSON.stringify(todo.student));
+    assert.ok(todo.student.includes('Send the Grad Admin the credit transfer request for COMPSCI 589 (§5.2) — before Fall 2026, the semester I plan to graduate in.'), JSON.stringify(todo.student));
     assert.ok(todo.gradAdmin.includes('Submit the Transfer of Credits request to the Graduate School for COMPSCI 589 — recommended by the DGS (§5.2).'), JSON.stringify(todo.gradAdmin));
   });
   it('once it has begun: the email asks whether it was sent in time, and nothing says “submit”', () => {
@@ -72,14 +72,16 @@ describe('the advisor email and the request heading, by the same window (P4-tran
     // The MSCSE's decider in the email itself (decisionWording).
     const email = advisorSummary(r, { todayIso: '2026-10-05', entryTerm: 'Fall 2025', priorStudy: 'Completed prior M.S. or Ph.D.', transfers }).text;
     assert.match(email, /if mine was not sent before then, I will ask the ADGS\./);
-    const { text, items } = gradAdminRequest(r, student(), rules, { todayIso: '2026-10-05', entryTerm: 'Fall 2025', priorStudy: 'Completed prior M.S. or Ph.D.', gpa: 3.6 });
+    const { text, items } = gradAdminAll(r, student(), rules, { todayIso: '2026-10-05', entryTerm: 'Fall 2025', priorStudy: 'Completed prior M.S. or Ph.D.', gpa: 3.6 });
     // The text flavour upper-cases section headings.
     assert.doesNotMatch(text, /Transfer credit to submit to the Graduate School/i);
     // No handbook sections in the request (DGS 2026-10-28).
     assert.match(text, /\nTransfer credit — was the request sent to the Graduate School before Fall 2026, the semester I plan to graduate in\? — recommended by the (A)?DGS in the course rules\n/i);
     // …and the action says how many credits (DGS 2026-10-28).
     assert.match(text, /\n1\. Check whether the Transfer of Credits request was sent before Fall 2026, the semester I plan to graduate in, for COMPSCI 589 Machine Learning \(University of Massachusetts Amherst, Fall 2024\) — transfer 3 credits; recommended by the (A)?DGS in the course rules\.\n/);
+    // The request's opening asks the same question, in a new student's words (DGS 2026-12-19).
+    assert.match(text, /\nI am asking you to check whether my credit transfer request for the course listed below reached the Graduate School before Fall 2026, the semester I plan to graduate in\.\n\nWhy I am writing to you: the department asks students to send a credit transfer request to the Grad Admin, and a request is considered only before the semester of graduation\. The ADGS \(in cc\) has already recommended this course for transfer\.\n\nWhat happens next: you tell me whether the request was sent in time\. If it was not, I will ask the ADGS what can still be done\.\n/);
     // The card's line keeps its section.
-    assert.ok(items.lines.some((l) => /^COMPSCI 589 \(University of Massachusetts Amherst\) — transfer 3 credits, recommended by the (A)?DGS in the course rules — was the request sent before Fall 2026, the semester I plan to graduate in\? \(§5\.2\)$/.test(l)), JSON.stringify(items.lines));
+    assert.ok(items.lines.transfer.some((l) => /^COMPSCI 589 \(University of Massachusetts Amherst\) — transfer 3 credits, recommended by the (A)?DGS in the course rules — was the request sent before Fall 2026, the semester I plan to graduate in\? \(§5\.2\)$/.test(l)), JSON.stringify(items.lines));
   });
 });

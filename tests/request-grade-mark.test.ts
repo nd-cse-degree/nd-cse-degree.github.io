@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import { coursesNeedingDgsReview } from '../src/engine/review.ts';
 import type { Student } from '../src/engine/types.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { buildCombinedReviewRequest, reviewRequestCourses } from '../src/ui/review-request.ts';
 import { buildRules, loadScenario } from './helpers.ts';
 
@@ -29,12 +29,12 @@ describe('the requests carry the printed mark of a letter the student chose (RT-
   });
   it('the processing request: the same, in its transfer table', () => {
     const s = withCourse('COMP 6101', 'B+', '73');
-    const { text } = gradAdminRequest(audit(s, rules, sc.today), s, rules, opts);
+    const { text } = gradAdminAll(audit(s, rules, sc.today), s, rules, opts);
     assert.match(text, /COMP 6101[^\n]*B\+ \(my reading of the mark “73”; the grade table reads it as B-\)/);
   });
   it('a letter the table agrees with stays the plain letter', () => {
     const s = withCourse('COMP 6101', 'B', '76');
-    const { text } = gradAdminRequest(audit(s, rules, sc.today), s, rules, opts);
+    const { text } = gradAdminAll(audit(s, rules, sc.today), s, rules, opts);
     assert.match(text, /COMP 6101[^\n]*\tB\t/);
     assert.doesNotMatch(text, /mark “76”/);
   });

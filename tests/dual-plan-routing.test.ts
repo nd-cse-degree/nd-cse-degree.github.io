@@ -39,7 +39,7 @@ describe('the dual-degree plan is the Graduate School’s (P3-dh-front-1-2-2)', 
     assert.ok(items.student.includes('Get the Graduate School’s approval of my dual-degree plan of study, which counts CSE 60641 toward both degrees (DGS Handbook §2.9).'), JSON.stringify(items.student));
   });
   it('the next steps name the tick, not a review request', () => {
-    const steps = nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 }).map((x) => x.text);
+    const steps = nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 0 } }).map((x) => x.text);
     assert.ok(steps.includes('Once the Graduate School approves your dual-degree plan of study, tick it under Approvals you already have (DGS Handbook §2.9).'), steps.join(' | '));
     assert.ok(!steps.some((x) => /review request/.test(x)), steps.join(' | '));
   });

@@ -1,5 +1,6 @@
 // The two request cards: "Ask the DGS to review" (one review request,
-// 2026-09-03) and "Ask the Grad Admin to process" (2026-09-06 evening). Moved
+// 2026-09-03) and "Ask the Grad Admin" (2026-09-06 evening; one button per
+// request since 2026-12-19). Moved
 // out of src/ui/app.ts on 2026-10-22 (blue-team review 2026-10-17, W11) with
 // their bodies unchanged: neither calls update, render or persist — the copy
 // dialogs do the work — so each takes what it reads in one args object, built
@@ -7,14 +8,15 @@
 import { normalizeUniversity, universityCreditFactor, universityCreditSystem } from '../data/external.ts';
 import type { Rules } from '../data/types.ts';
 import { deciderTitle } from '../engine/decider.ts';
+import { alongTheWayWanted } from '../engine/requirements/phd.ts';
 import { reviewRequestSummary, type PendingDgsReview } from '../engine/review.ts';
 import type { AuditReport, Student } from '../engine/types.ts';
 import { GRAD_ADMIN, deciderContact, mailto } from './contacts.ts';
 import { copyDialog } from './copy-dialog.ts';
 import { el, inactiveButton, simulationSendNote } from './dom.ts';
-import { FILL_IN_STEP, plural, unofficialTranscriptNote, unofficialTranscriptSlots } from './email-html.ts';
+import { FILL_IN_STEP, NEXT_LABEL, OFFICIAL_TRANSCRIPT_STEP, attachAllTranscriptsStep, plural, unofficialTranscriptNote, unofficialTranscriptSlots } from './email-html.ts';
 import { DEGREE_SLOTS } from './external-upload.ts';
-import type { gradAdminRequest } from './grad-admin-request.ts';
+import { qualifierCourseComponents, type GradAdminRequestKind, type GradAdminRequests } from './grad-admin-request.ts';
 import { priorStudyLabel, programHistory } from './program-history.ts';
 import { buildCombinedReviewRequest, reviewCardLine, reviewRequestCourses } from './review-request.ts'; // the DGS review request's builder — its own small module since W3 (2026-10-22), no longer the transcript parser's tail
 import { type ResultStamp, checkedWithLine } from './stamp.ts';
@@ -127,7 +129,11 @@ export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsRe
             // The DGS's own sentence (2026-09-15) and the attach reminder
             // (2026-09-03); the email's format and the two-roles statement are
             // said by the dialog and the Grad Admin card (trim review 2026-09-18, P-5).
-            '). Attach your transcript PDFs (whichever apply) to the same email.',
+            // ALL of them, each time (DGS 2026-12-19) — until then "Attach
+            // your transcript PDFs (whichever apply) to the same email."
+            '). ',
+            el('strong', {}, 'Attach ALL your transcripts as PDFs to the same email'),
+            ' — your current Notre Dame transcript and every earlier one, even if you have sent them before.',
           ),
           // The process (DGS 2026-09-27): a course not in the course rules is
           // entered by the DGS after this request — yes, no, or case by case —
@@ -171,7 +177,7 @@ export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsRe
             // in the first load; the `import()` this replaced had resolved to code that
             // was already loaded, because the parser it named was in the first load too.)
             const { nd: ndReq, external: extReq } = reviewRequestCourses(pending, slotOf);
-            const built = buildCombinedReviewRequest({ priorStudy: priorStudyLabel(student), nd: ndReq, external: extReq, notes, history: programHistory(student), unofficial: unofficialTranscriptNote(student.courses, 'review'), decider: deciderTitle(student.program), stamp: checkedWithLine(stamp), universityRow: (u) => (universityCreditSystem(rules.universityCreditSystems, u) !== undefined || universityCreditFactor(rules.universities, u) !== undefined ? 'set' : rules.universities.some((r) => r.universityKey === normalizeUniversity(u)) ? 'blank' : 'absent') });
+            const built = buildCombinedReviewRequest({ priorStudy: priorStudyLabel(student), nd: ndReq, external: extReq, notes, history: programHistory(student), unofficial: unofficialTranscriptNote(student.courses, 'review'), decider: deciderTitle(student.program), stamp: checkedWithLine(stamp), transfers: pending.some((p) => p.decidesTransfer === true), universityRow: (u) => (universityCreditSystem(rules.universityCreditSystems, u) !== undefined || universityCreditFactor(rules.universities, u) !== undefined ? 'set' : rules.universities.some((r) => r.universityKey === normalizeUniversity(u)) ? 'blank' : 'absent') });
             void copyDialog({
               what: 'Review request',
               // Step 1's short name for an unusable address (red-team RT-193).
@@ -181,7 +187,11 @@ export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsRe
               html: built.html,
               steps: [
                 { text: FILL_IN_STEP },
-                { text: `Attach copies of your transcripts as PDFs (Bachelor’s / Master’s / Ph.D. — whichever apply) — the ${deciderTitle(student.program)} ${pending.length > 0 ? 'cannot review the courses without them' : 'checks your record against them'}. The official transcript must be sent directly to the Graduate School by each university’s registrar.`, emphasis: true }, // a request of notes alone holds no course (RT-186)
+                // Every transcript, each time — the marked step (DGS
+                // 2026-12-19); until then "Attach copies of your transcripts
+                // as PDFs (Bachelor’s / Master’s / Ph.D. — whichever apply) …".
+                { text: attachAllTranscriptsStep(`the ${deciderTitle(student.program)} reviews`), highlight: true },
+                { text: OFFICIAL_TRANSCRIPT_STEP }, // DGS 2026-10-04, P1-page-text-ui-5
               ],
               attachTranscripts: true, // RT-191: step 3 always asks for them
               verbatim: built.verbatim, // the sheet rows stay as they are (RT-194)
@@ -195,136 +205,218 @@ export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsRe
   );
 }
 
-// "Ask the Grad Admin to process" (DGS request 2026-09-06 evening): the
-// other half of the two roles. The DGS decides eligibility (the review
-// request above); the Grad Admin processes what has been decided and keeps
-// the official record. Placed after the milestones, whose dates it reports.
-export function askGradAdminCard(args: RequestCardArgs, built: ReturnType<typeof gradAdminRequest>): HTMLElement {
+// "Ask the Grad Admin" (DGS request 2026-09-06 evening): the other half of the
+// two roles. The DGS decides eligibility (the review request above); the Grad
+// Admin processes what has been decided and keeps the official record. Placed
+// after the milestones, where the student records each request's outcome.
+//
+// One button per request since 2026-12-19 (DGS: "For the Grad Admin request
+// button, separate them into several buttons. It's not always possible from
+// the transcript to infer whether credit has been transferred or the qualifier
+// completion has been recorded."): the credit transfer, the qualifier's
+// completion (Ph.D.), and the master's degree — the MSCSE along the way once a
+// Ph.D. student asked for it, the master's candidacy application on the MSCSE
+// tab. Each opens its own email (grad-admin-request.ts). A button is shown
+// all the time and inactive, with its reason, until the record has something
+// for it (DGS 2026-10-15); the student, who knows what is already on the
+// Notre Dame record, sends only the ones still needed.
+export function askGradAdminCard(args: RequestCardArgs, built: GradAdminRequests, report: AuditReport): HTMLElement {
   const { student, toast, simulationChip } = args;
   const simulation = args.inSimulation; // as in askDgsCard
-  const n = built.items.count;
+  const { items, requests } = built;
+  const n = items.count;
   const decider = deciderContact(student.program);
-  // The Grad Admin needs the original transcripts only to process §5.2
-  // transfer credit; nothing else in the request is decided from a PDF, so
-  // the attach step, the email's "Attached:" line and the card's clause
-  // appear only when a transfer is in it (trim review 2026-09-18, P-45).
-  // …and only while that credit is still to submit: transfer credit the
-  // student ticked as recorded goes along for the record (DGS 2026-10-15).
-  // (Per transfer since the credit-transfer review, 2026-10-28, #31.)
-  const needsTranscripts = built.items.transfers.some((t) => t.recorded !== true);
+  // A tooltip and a toast leave the render root the MSCSE tab's "DGS → ADGS"
+  // rewrite covers, and so does the dialog: those name the decider themselves
+  // (red-team RT-144).
+  const who = deciderTitle(student.program);
+  const phd = student.program === 'phd';
   // Transfer credit to submit from a transcript marked unofficial waits for
   // the official one (DGS 2026-10-16: "an unofficial transcript will not be
-  // accepted for official processing").
-  const unofficialSlots = needsTranscripts
-    ? unofficialTranscriptSlots(student.courses.filter((c) => built.items.transfers.some((t) => t.unofficial === true && t.courseId === c.courseId && t.institution === c.institution)))
-    : undefined;
-  // The major events, the only things that make the button active (DGS
-  // 2026-10-15; grad-admin-request.ts ProcessingItems.count) — the MSCSE has
-  // no qualifier form and no MSCSE along the way.
-  const phd = student.program === 'phd';
-  const label = 'Initiate the request';
-  const attrs = { class: 'btn', 'data-key': 'gradadmin.copy' };
-  const button = simulation
-    ? // In the mode nothing is sent (D7): inactive with its reason, whatever the count.
-      inactiveButton(attrs, simulationSendNote('the processing request'), toast, label)
-    : n === 0
-      ? inactiveButton(
-          attrs,
-          phd
-            ? 'Nothing for the Grad Admin to process yet. This becomes active when there is something to process — transfer credit the DGS approved for you (§5.2), the qualifier completion form (§4.4), the MSCSE along the way (§4.5), or an application for doctoral or master’s candidacy. Milestone dates and requirements met need no request of their own; they go along with the next one.'
-            : // The ADGS decides for an MSCSE student (DECISIONS 2026-09-12): a
-              // tooltip and a toast leave the render root the tab's rewrite
-              // covers, so the sentence names the decider itself (red-team RT-144).
-              `Nothing for the Grad Admin to process yet. This becomes active when there is something to process — transfer credit the ${deciderTitle(student.program)} approved for you (§5.2) or your application for master’s degree candidacy (Academic Code §6.1.6). Milestone dates and requirements met need no request of their own; they go along with the next one.`,
-          toast,
-          label,
-        )
-      : el(
-          'button',
+  // accepted for official processing"). Per transfer since #31 (2026-10-28).
+  const toSubmit = items.transfers.filter((t) => t.recorded !== true);
+  const unofficialSlots = toSubmit.length > 0 ? unofficialTranscriptSlots(student.courses.filter((c) => toSubmit.some((t) => t.unofficial === true && t.courseId === c.courseId && t.institution === c.institution))) : undefined;
+  const m = student.milestones;
+
+  // What each request is, on the page: its heading, its button, the name the
+  // dialog and the simulation note give it, what happens after it is sent (in
+  // the student's second person — the email says the same in the first), and
+  // why its button is inactive while the record has nothing for it.
+  interface Block {
+    kind: GradAdminRequestKind;
+    heading: string;
+    label: string;
+    what: string;
+    next: string;
+    idle: string;
+  }
+  const blocks: Block[] = [
+    {
+      kind: 'transfer',
+      heading: 'Credit transfer',
+      label: 'Request credit transfer',
+      what: 'Credit transfer request',
+      next:
+        report.transferRequestWindowClosed !== undefined
+          ? 'the Grad Admin tells you whether the request reached the Graduate School in time. If it did not, ask the DGS what can still be done.'
+          : 'the Grad Admin submits the Transfer of Credits request to the Graduate School, which decides. Once the credit is on your Notre Dame record, tick “The Graduate School approved my transfer credit and the Grad Admin recorded it” under Approvals.',
+      idle:
+        items.transfers.length > 0
+          ? 'Nothing to transfer now: every course recommended for transfer is ticked as recorded on your Notre Dame record.'
+          : items.transfersOverCap.length > 0
+            ? // Only courses a cap leaves out (shown above the button, never submitted).
+              `Nothing to transfer now: ${items.transfersOverCap.length === 1 ? 'the course listed here is not submitted, for the reason beside it' : 'the courses listed here are not submitted, for the reason beside each'}.`
+            : `No course is ready to transfer yet. This becomes active once the ${who} has recommended a course from your earlier graduate study for transfer — ask with the review request — and its final grade is on your transcript.`,
+    },
+    // The MSCSE has no qualifier.
+    ...(phd
+      ? [
           {
-            ...attrs,
-            onclick: () => {
-              if (args.refusedAsNewDay?.()) return; // RT-013
-              void copyDialog({
-                what: 'Processing request',
-                recipient: {
-                  role: GRAD_ADMIN.role,
-                  name: GRAD_ADMIN.name,
-                  email: GRAD_ADMIN.email,
-                  addressPhrase: 'the Grad Admin’s email address', // RT-193
-                  cc: { role: decider.role, name: decider.name, email: decider.email, addressPhrase: `the ${deciderTitle(student.program)}’s address` },
-                },
-                subject: built.subject,
-                text: built.text,
-                html: built.html,
-                steps: [{ text: FILL_IN_STEP }, ...(needsTranscripts ? [{ text: 'Attach copies of your transcripts as PDFs (Bachelor’s / Master’s / Ph.D. — whichever apply); the official transcript must be sent directly to the Graduate School by each university’s registrar.', emphasis: true }] : [])],
-                attachTranscripts: needsTranscripts, // RT-191
-                returnFocusKey: 'gradadmin.copy',
-              });
-            },
+            kind: 'qualifier' as const,
+            heading: 'Qualifier completion',
+            label: 'Request recording of qualifier requirement completion',
+            what: 'Qualifier completion request',
+            next: 'the Grad Admin checks your courses against your record and records the completion — and tells you if a form is needed. Then enter the date under Milestones (“Qualifier completion recorded by the Grad Admin”).',
+            idle: m.qualifierFormFiled
+              ? `Already recorded: you entered ${m.qualifierFormFiled} under Milestones as the date the Grad Admin recorded your qualifier’s completion.`
+              : student.attestations.qualifierPassedUnderPriorRules === true
+                ? 'Not needed: you passed the qualifier under the earlier rules, and it was recorded then.'
+                : `Your qualifier’s course components are not complete yet. This becomes active once the self-check shows them complete: ${qualifierCourseComponents(report)}.`,
           },
-          label,
-        );
+        ]
+      : []),
+    // The master's degree: on the Ph.D. tab only once the student asked for
+    // the MSCSE along the way (DGS 2026-10-11, question 3a: option (b) — the
+    // tick under Milestones, or a dated application).
+    // …and never to a student who already holds the Notre Dame MSCSE, whose
+    // record has no along-the-way row (§4.5's MSCSE cannot be earned twice).
+    ...(phd
+      ? alongTheWayWanted(student) && report.requirements.some((r) => r.id === 'phd.msAlongTheWay')
+        ? [
+            {
+              kind: 'masters' as const,
+              heading: 'MSCSE along the way',
+              label: 'Request the MSCSE along the way',
+              what: 'MSCSE along the way request',
+              next: items.msCandidacyDue
+                ? 'the Grad Admin starts your Application for Admission to Master’s Degree Candidacy with the Graduate School and processes the award. Enter the application’s date under Milestones once it is submitted.'
+                : 'the Grad Admin processes the award and tells you if anything else is needed.',
+              idle: 'The MSCSE along the way is not ready to request yet. This becomes active once the self-check shows its requirements met: the Oral Candidacy Exam (OCE) passed and the M.S. coursework completed at Notre Dame.',
+            },
+          ]
+        : []
+      : [
+          {
+            kind: 'masters' as const,
+            heading: 'Master’s candidacy application',
+            label: 'Request the master’s candidacy application',
+            what: 'Master’s candidacy application request',
+            next: 'the Grad Admin submits your Application for Admission to Master’s Degree Candidacy to the Graduate School by its deadline for the semester you graduate in. Enter its date under Milestones once it is submitted.',
+            idle: m.msCandidacyApplied
+              ? `Already submitted: you entered ${m.msCandidacyApplied} under Milestones as the date of your master’s candidacy application.`
+              : 'Not ready yet. This becomes active once the self-check shows a cumulative GPA of 3.0 or better and 30 credits, counting this semester’s.',
+          },
+        ]),
+  ];
+
+  const block = (b: Block): HTMLElement => {
+    const request = requests[b.kind];
+    const key = `gradadmin.${b.kind}`;
+    const attrs = { class: 'btn', 'data-key': key };
+    const button = simulation
+      ? // In the mode nothing is sent (D7): inactive with its reason, ready or not.
+        // ("the credit transfer request"; a name that opens with an acronym keeps it — "the MSCSE along the way request".)
+        inactiveButton(attrs, simulationSendNote(`the ${/^[A-Z]{2}/.test(b.what) ? b.what : b.what.charAt(0).toLowerCase() + b.what.slice(1)}`), toast, b.label)
+      : request === undefined
+        ? inactiveButton(attrs, b.idle, toast, b.label)
+        : el(
+            'button',
+            {
+              ...attrs,
+              onclick: () => {
+                if (args.refusedAsNewDay?.()) return; // RT-013
+                void copyDialog({
+                  what: b.what,
+                  recipient: {
+                    role: GRAD_ADMIN.role,
+                    name: GRAD_ADMIN.name,
+                    email: GRAD_ADMIN.email,
+                    addressPhrase: 'the Grad Admin’s email address', // RT-193
+                    cc: { role: decider.role, name: decider.name, email: decider.email, addressPhrase: `the ${who}’s address` },
+                  },
+                  subject: request.subject,
+                  text: request.text,
+                  html: request.html,
+                  steps: [
+                    { text: FILL_IN_STEP },
+                    // Every transcript with every request (DGS 2026-12-19) —
+                    // until then only with transfer credit (P-45, RT-191).
+                    { text: attachAllTranscriptsStep(`the Grad Admin and the ${who} review`), highlight: true },
+                    ...(b.kind === 'transfer' ? [{ text: OFFICIAL_TRANSCRIPT_STEP }] : []), // DGS 2026-10-04, P1-page-text-ui-5
+                  ],
+                  attachTranscripts: true,
+                  returnFocusKey: key,
+                });
+              },
+            },
+            b.label,
+          );
+    const ready = request !== undefined;
+    return el(
+      'div',
+      { class: `ga-request${ready ? ' is-ready' : ''}`, 'data-request': b.kind },
+      el('h3', {}, b.heading),
+      // What the request asks for (the over-cap courses under the transfer
+      // button are shown, never submitted).
+      ...items.lines[b.kind].map((text) => el('div', { class: 'review-line', 'data-keep-dgs': '' }, text)),
+      ...(b.kind === 'transfer' && ready && unofficialSlots !== undefined
+        ? [
+            el(
+              'p',
+              { class: 'hint warn', 'data-key': 'gradadmin.unofficial' },
+              unofficialSlots.one
+                ? `The ${unofficialSlots.list} transcript you imported appears to be an unofficial copy (this may be a false alarm). If so, the Grad Admin can process its transfer credit only once the university’s registrar has sent the official transcript to the Graduate School.`
+                : `The ${unofficialSlots.list} transcripts you imported appear to be unofficial copies (this may be a false alarm). If so, the Grad Admin can process their transfer credit only once each university’s registrar has sent the official transcript to the Graduate School.`,
+            ),
+          ]
+        : []),
+      ready
+        ? // "What happens next" (DGS 2026-12-19: "Explain what will happen with these requests").
+          el('p', { class: 'hint ga-next' }, el('strong', {}, `${NEXT_LABEL}: `), b.next)
+        : // Why the button is inactive, in sight — the tooltip and the click say the same.
+          simulation
+          ? ''
+          : el('p', { class: 'hint ga-idle' }, b.idle),
+      el('div', { class: 'save-buttons' }, button),
+    );
+  };
+
   return el(
     'section',
     { class: 'card grad-admin-request', id: 'grad-admin' },
-    el('h2', {}, 'Ask the Grad Admin to process ', el('span', { class: 'chip-note' }, plural(n, 'item')), simulationChip()), // the mode repeated on the card (D9; in every mode since the review fix of 2026-10-09)
-    // Two people, two jobs (DGS 2026-09-06; the button sentence DGS
-    // 2026-09-15). While there is nothing to send, the paragraph told the
-    // student to click a button that does nothing, so the n = 0 state is
-    // one line and the full paragraph returns with the first item (trim
-    // review 2026-09-18, P-4). The full paragraph no longer points at "the
-    // review request above" (a card most students never see) or repeats
-    // "the page itself sends nothing" (step 3 of the dialog) — P-19.
-    // In simulation mode (D7) the paragraph is one sentence: nothing is
-    // sent from a plan; the item list below stays.
+    el('h2', {}, 'Ask the Grad Admin ', el('span', { class: 'chip-note' }, n === 0 ? 'nothing to request yet' : `${plural(n, 'request')} ready`), simulationChip()), // the mode repeated on the card (D9; in every mode since the review fix of 2026-10-09)
+    // Two people, two jobs (DGS 2026-09-06), in a new student's words since
+    // 2026-12-19: who the Grad Admin is, what a button does, and that the
+    // page cannot see the Notre Dame record — the reason for one button per
+    // request. In simulation mode (D7) one sentence: nothing is sent from a plan.
     simulation
       ? el(
           'p',
           { class: 'hint simulation-hint' },
           n === 0
             ? 'In simulation mode nothing is sent — and nothing in this plan is ready for the Grad Admin yet.'
-            : `In simulation mode nothing is sent: these are the ${plural(n, 'item')} this plan would put before the Grad Admin — exit the simulation to send the processing request from your record.`,
-        )
-      : n === 0
-      ? el(
-          'p',
-          { class: 'hint' },
-          phd
-            ? 'Nothing to process yet — a request is needed only for transfer credit, the qualifier completion form, the MSCSE along the way or a candidacy application; your milestone dates and standing go along with it. The Grad Admin ('
-            : 'Nothing to process yet — a request is needed only for transfer credit or your master’s candidacy application; your milestone dates and standing go along with it. The Grad Admin (',
-          `${GRAD_ADMIN.name}, `,
-          mailto(GRAD_ADMIN.email),
-          ') processes what the DGS has decided.',
+            : `In simulation mode nothing is sent: ${n === 1 ? 'this is the request' : `these are the ${plural(n, 'request')}`} this plan would put before the Grad Admin — exit the simulation to send ${n === 1 ? 'it' : 'them'} from your record.`,
         )
       : el(
           'p',
           { class: 'hint' },
-          // Shortened in place (UI review item 3; DGS 2026-10-09: option
-          // (b)): the bold sentence, every role and § kept.
-          el('strong', {}, 'Two people, two jobs. '),
-          'The DGS decides; the Grad Admin (',
+          'The Grad Admin (',
           `${GRAD_ADMIN.name}, `,
           mailto(GRAD_ADMIN.email),
-          phd
-            ? ') processes it — transfer credit (§5.2), the qualifier completion form (§4.4), the MSCSE along the way (§4.5), the candidacy applications; your milestone dates and standing go along. '
-            : ') processes it — transfer credit (§5.2), the master’s candidacy application (Academic Code §6.1.6); your milestone dates and standing go along. ',
-          `The button opens the request in your email app, to the Grad Admin with the DGS in cc${needsTranscripts ? ' — attach your transcript PDFs' : ''}.`,
+          ') keeps your official record and handles your paperwork with the Graduate School. Each button opens one email to the Grad Admin, with the DGS in cc. This page cannot see what is already on your Notre Dame record — send only the requests you still need. ',
+          el('strong', {}, 'Attach ALL your transcripts as PDFs to each email'),
+          ' — your current Notre Dame transcript and every earlier one, even if you have sent them before.',
         ),
-    ...built.items.lines.map((text) => el('div', { class: 'review-line', 'data-keep-dgs': '' }, text)),
-    ...(n > 0 && unofficialSlots !== undefined
-      ? [
-          el(
-            'p',
-            { class: 'hint warn', 'data-key': 'gradadmin.unofficial' },
-            unofficialSlots.one
-              ? `The ${unofficialSlots.list} transcript you imported appears to be an unofficial copy (this may be a false alarm). If so, the Grad Admin can process its transfer credit only once the university’s registrar has sent the official transcript to the Graduate School.`
-              : `The ${unofficialSlots.list} transcripts you imported appear to be unofficial copies (this may be a false alarm). If so, the Grad Admin can process their transfer credit only once each university’s registrar has sent the official transcript to the Graduate School.`,
-          ),
-        ]
-      : []),
-    // What goes along, never on its own (DGS 2026-10-15).
-    ...(n > 0 && built.items.forTheRecord !== undefined ? [el('p', { class: 'hint for-the-record' }, built.items.forTheRecord)] : []),
-    el('div', { class: 'save-buttons' }, button),
+    ...blocks.map(block),
   );
 }

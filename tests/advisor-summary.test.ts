@@ -389,11 +389,11 @@ describe('to-dos: the Grad Admin list (2026-09-06 evening)', () => {
     group,
     citation: { section, quote: '' },
   });
-  it('a pre-approved transfer is the Grad Admin’s to process, not the DGS’s to decide; the MSCSE and the qualifier form are processing too', () => {
+  it('a pre-approved transfer is the Grad Admin’s to process, not the DGS’s to decide; the MSCSE and the qualifier’s completion are the Grad Admin’s too', () => {
     const r: AuditReport = {
       program: 'phd',
       requirements: [
-        { ...req('phd.qualifier', 'Qualifying examination — all components', 'met', 'Three components complete. Remember to file the qualifier completion form with the Grad Admin (§4.4)', 'Qualifying examination — §4.4', '§4.4'), qualifierCourseComponentsDone: true },
+        { ...req('phd.qualifier', 'Qualifying examination — all components', 'met', 'Three components complete. Remember to ask the Grad Admin to record the qualifier’s completion (§4.4)', 'Qualifying examination — §4.4', '§4.4'), qualifierCourseComponentsDone: true },
         { ...req('phd.msAlongTheWay', 'MSCSE awarded along the way', 'met', 'OCE passed 2029-04-01, with 24 regular course credits and 6 research credits completed at Notre Dame.', 'Oral Candidacy Exam (OCE) — §4.5', '§4.5'), informational: true },
         {
           ...req('shared.approvals', 'Courses still to be approved or processed', 'needs_dgs_review', '', 'Approvals', '§3.2/§4.2/§5.2'),
@@ -411,18 +411,21 @@ describe('to-dos: the Grad Admin list (2026-09-06 evening)', () => {
       summary: { met: 2, conditional: 0, scored: 3 },
       warnings: [], tracks: [],
     };
-    // The transfer the processing request carries (P3-emails-1, 2026-10-06):
-    // passed in, as the page passes processingItems(...).transfers.
+    // The transfer the credit transfer request carries (P3-emails-1,
+    // 2026-10-06): passed in, as the page passes processingItems(...).transfers.
+    // Each errand is its own request since 2026-12-19, and the to-dos name it.
     const todo = actionItems(r, { courses: ['CS 50300'], recorded: false, firstSemesterDone: true });
     assert.deepEqual(todo.gradAdmin, [
       'Process the MSCSE awarded along the way (§3.1, §4.5).',
-      'Record the completed qualifier once my form arrives (§4.4).',
+      'Record the completed qualifier once my request arrives (§4.4).',
       'Submit the Transfer of Credits request to the Graduate School for CS 50300 — recommended by the DGS (§5.2).',
     ]);
     assert.deepEqual(todo.dgs, ['Recommend the transfer credit for CS 77777 (§5.2).']);
-    assert.ok(todo.student.includes('Send the Grad Admin the processing request for the MSCSE along the way (§3.1, §4.5).'));
-    assert.ok(todo.student.includes('File the qualifier completion form with the Grad Admin (§4.4).'));
-    assert.ok(todo.student.includes('Send the Grad Admin the processing request for CS 50300 (§5.2) — before the semester my degree is conferred.'), JSON.stringify(todo.student));
+    assert.ok(todo.student.includes('Send the Grad Admin the MSCSE along the way request (§3.1, §4.5).'), JSON.stringify(todo.student));
+    assert.ok(todo.student.includes('Ask the Grad Admin to record my qualifier’s completion (§4.4).'), JSON.stringify(todo.student));
+    assert.ok(todo.student.includes('Send the Grad Admin the credit transfer request for CS 50300 (§5.2) — before the semester my degree is conferred.'), JSON.stringify(todo.student));
+    // The doctoral candidacy application is not sent through the app (DGS 2026-12-19).
+    assert.ok(![...todo.student, ...todo.gradAdmin].some((t) => /Doctoral Candidacy/i.test(t)));
     assert.ok(todo.student.includes('Send the DGS the review request for CS 77777.'));
     const { text, html, subject } = advisorSummary(r, { todayIso: '2029-05-01', entryTerm: 'Fall 2026', priorStudy: 'Completed prior M.S. or Ph.D.', gpa: 3.5 });
     assert.equal(subject, 'Degree self-check — Ph.D., entered Fall 2026 — 2 of 3 met, 1 conditionally met');
@@ -562,20 +565,22 @@ describe('a lapsed Incomplete, Spring 2020 cohort (P4-ac-1)', () => {
   });
 });
 
-// The qualifier completion form follows the course components (P3-cse-4a-3
-// (a)); with only the research component late or open, nothing ties the form
-// to it any more (policy review round 4, P4-phd-7; DGS 2026-10-12).
-describe('the qualifier form and the research component (P4-phd-7)', () => {
+// Recording the qualifier's completion follows the course components
+// (P3-cse-4a-3 (a)); with only the research component late or open, nothing
+// ties the request to it any more (policy review round 4, P4-phd-7; DGS
+// 2026-10-12). "Ask the Grad Admin to record" since 2026-12-19 — §4.4 names
+// no form ("file the qualifier completion form" until then).
+describe('recording the qualifier and the research component (P4-phd-7)', () => {
   const T = (season: 'fall' | 'spring', year: number) => ({ season, year });
-  it('research passed late, the courses on time: the late note does not hold the form', () => {
+  it('research passed late, the courses on time: the late note does not hold the request', () => {
     const s = phdStudent({ entryTerm: T('fall', 2024), gpa: 3.8, courses: [ndCourse('CSE 60641', { term: T('fall', 2024) }), ndCourse('CSE 60111', { term: T('spring', 2025) }), ndCourse('CSE 60321', { term: T('spring', 2025) })] });
     s.milestones = { advisorName: 'Prof. X', advisorTtt: 'yes', researchQualifierPassed: '2026-05-01' };
     const q = audit(s, buildRules(), '2026-10-11').requirements.find((r) => r.id === 'phd.qualifier')!;
     assert.equal(q.qualifierCourseComponentsDone, true, q.detail);
     assert.equal(q.completedLate, true, q.detail);
     assert.match(q.detail, /the DGS confirms the extension\./);
-    assert.doesNotMatch(q.detail, /then file the qualifier completion form/);
-    assert.match(q.detail, /file the qualifier completion form with the Grad Admin now/);
+    assert.doesNotMatch(q.detail, /then ask the Grad Admin to record/);
+    assert.match(q.detail, /The qualifier’s course components are complete — ask the Grad Admin to record them now \(§4\.4\)/);
   });
   it('research still open in its 18 months: no “Complete all three qualifier components”', () => {
     const s = phdStudent({ gpa: 3.8, courses: [ndCourse('CSE 60641', { term: T('fall', 2026) }), ndCourse('CSE 60111', { term: T('fall', 2026) }), ndCourse('CSE 60321', { term: T('spring', 2027) })] });

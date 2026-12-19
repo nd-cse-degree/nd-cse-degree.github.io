@@ -6,10 +6,9 @@
 // "not yet reviewed" and the copy-ready review request appears).
 // `pdfs` is the name → path map run.mjs builds from tests/fixtures/.
 import { copyFileSync, renameSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STAMP_RE, hideForShot, showAfterShot } from './session-common.mjs';
+import { runFile } from './example-record.mjs';
 import { nextStepShown } from './drive-a11y.mjs';
 
 // The English model an earlier build kept in IndexedDB (red-team RT-294):
@@ -275,13 +274,13 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   // sent (blue-team review 2026-10-17, U14).
   const mathLine = await s.evalJs(`[...document.querySelectorAll('.dgs-review .review-line')].map((e) => e.textContent).find((t) => t.startsWith('MATH 60610')) ?? ''`);
   if (!/^MATH 60610 \(Notre Dame\) — .+ — no title entered$/.test(mathLine)) throw new Error('a pending Notre Dame course without a title must say so on the review card: ' + JSON.stringify(mathLine));
-  // The Grad Admin button is active only for a major event (DGS 2026-10-15,
-  // superseding 2026-09-06, when met requirements alone made it active): the
-  // imported courses complete the qualifier's course components, so the
-  // completion form is due (§4.4) — the one item; the met rows go along.
-  const gaState = JSON.parse(await s.evalJs(`JSON.stringify((() => { const card = document.querySelector('.grad-admin-request'); const b = card?.querySelector('[data-key="gradadmin.copy"]'); return { inactive: b?.getAttribute('aria-disabled') ?? null, chip: card?.querySelector('.chip-note')?.textContent, lines: [...(card?.querySelectorAll('.review-line') ?? [])].map((e) => e.textContent), record: card?.querySelector('p.for-the-record')?.textContent ?? '' }; })())`));
+  // One Grad Admin button per request (DGS 2026-12-19): the imported courses
+  // complete the qualifier's course components, so the qualifier's button is
+  // the one active (§4.4) — nothing to transfer, and nothing "for the record"
+  // goes along any more.
+  const gaState = JSON.parse(await s.evalJs(`JSON.stringify((() => { const card = document.querySelector('.grad-admin-request'); const state = (kind) => { const b = card?.querySelector('[data-key="gradadmin.' + kind + '"]'); return b ? (b.getAttribute('aria-disabled') ?? 'active') : 'absent'; }; return { qualifier: state('qualifier'), transfer: state('transfer'), masters: state('masters'), chip: card?.querySelector('.chip-note')?.textContent, lines: [...(card?.querySelectorAll('.review-line') ?? [])].map((e) => e.textContent), next: [...(card?.querySelectorAll('.ga-next') ?? [])].map((e) => e.textContent), record: card?.querySelector('p.for-the-record')?.textContent ?? '' }; })())`));
   console.log('  Grad Admin card after the ND import:', JSON.stringify(gaState));
-  if (gaState.inactive !== null || gaState.chip !== '1 item' || gaState.lines.length !== 1 || !/^Qualifier completion form — not filed yet \((?:CSE )?§4\.4\)$/.test(gaState.lines[0]) || !/^Also in the request, for the record: your standing — \d+ requirements? met, \d+ in progress, \d+ not started/.test(gaState.record)) throw new Error('the qualifier form, a major event, makes the Grad Admin button active; the met rows go along: ' + JSON.stringify(gaState));
+  if (gaState.qualifier !== 'active' || gaState.transfer !== 'true' || gaState.masters !== 'absent' || gaState.chip !== '1 request ready' || gaState.lines.length !== 1 || !/^The qualifier’s course components are complete — core knowledge, specialization and nine credits of regular courses at Notre Dame \((?:CSE )?§4\.4\)$/.test(gaState.lines[0]) || gaState.next.length !== 1 || !/^What happens next: the Grad Admin checks your courses against your record and records the completion/.test(gaState.next[0]) || gaState.record !== '') throw new Error('the complete course components make the qualifier’s own button active, and only it: ' + JSON.stringify(gaState));
   await s.shotElement('grad-admin-after-nd-import', '.grad-admin-request');
   // The review card at the top of the window: the page leaves room for the
   // floating boxes at its end since 2026-10-10, so a shot left at the end showed
@@ -312,8 +311,19 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   if (!/^Subject: Course review request \(degree self-check\) — Ph\.D\., entered Fall \d{4}$/.test(dlg.subject) || !dlg.text.startsWith('Subject: Course review request')) throw new Error('copy dialog subject/text: ' + dlg.subject + ' | ' + dlg.text);
   // The emphasised lead line (DGS request 2026-09-06, late evening) sits right above the message and says it is on the clipboard.
   if (!/^(✓ This message has been copied to your clipboard\.|The following message was NOT copied — your browser blocked the clipboard\.)$/.test(dlg.lead) || !dlg.leadBeforeMessage) throw new Error('copy dialog lead line: ' + JSON.stringify(dlg.lead) + ' before message: ' + dlg.leadBeforeMessage);
-  // Numbered steps (2026-09-06 evening): paste, attach copies of the transcripts (emphasised), send.
+  // Numbered steps (2026-09-06 evening): paste, fill in the Student line,
+  // attach ALL the transcripts — the one marked step (DGS 2026-12-19: "In all
+  // the popup after clicking the button, highlight that the students must
+  // submit all transcripts … whether or not they have submitted these
+  // transcripts before") — the official transcript's own route, send.
+  const reviewSteps = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('dialog.copy-check ol.copy-steps li')].map((li) => ({ must: li.classList.contains('copy-must'), text: li.textContent })))`));
+  const marked = reviewSteps.filter((t) => t.must);
+  if (reviewSteps.length !== 5 || marked.length !== 1 || marked[0].text !== 'Attach ALL your transcripts as PDFs — your current Notre Dame transcript and every earlier one, undergraduate and graduate — even if you have sent them before: the DGS reviews this request against them.' || reviewSteps[2].text !== marked[0].text || !/^The official transcript is separate: /.test(reviewSteps[3].text)) throw new Error('the review dialog marks ONE step, the transcripts (DGS 2026-12-19): ' + JSON.stringify(reviewSteps));
+  // In a new student's words (DGS 2026-12-19): what is asked, why, what happens next.
+  const reviewText = await s.evalJs(`document.querySelector('dialog.copy-check textarea').value`);
+  if (!/\n\nI am asking you to decide whether the courses listed below can count toward my Ph\.D\.\n\nWhy I am asking: the degree self-check counts a course only once the department has decided how it counts\. These courses have no decision yet, so the self-check leaves them out\.\n\nWhat happens next: you decide each course\. [^\n]+\n\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\.\n/.test(reviewText)) throw new Error('the review request opens with what is asked, why and what happens next: ' + reviewText.slice(0, 900));
   await s.shot('copy-dialog');
+  await s.shotElement('copy-dialog-steps', 'dialog.copy-check ol.copy-steps');
   await s.evalJs(`document.querySelector('[data-key="copy.ok"]').click()`);
   await s.waitFor(`!document.querySelector('dialog.copy-check')`);
   if ((await s.evalJs(`document.activeElement?.dataset?.key ?? ''`)) !== 'review.copy') throw new Error('focus must return to the copy button after OK');
@@ -336,8 +346,9 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     const got = JSON.parse(await s.evalJs(`JSON.stringify({ fired: window.__copiedFired, html: window.__copiedHtml ?? '', mail: decodeURIComponent(document.querySelector('dialog.copy-check [data-key="copy.email"]')?.getAttribute('href') ?? '') })`));
     if (got.fired && !/<table\b/.test(got.html)) throw new Error('the iframe fallback copied no HTML table: ' + got.html.slice(0, 80));
     if (!/body=\[DELETE THIS LINE AND PASTE/.test(got.mail)) throw new Error('a request with tables must be pasted, not pre-filled: ' + got.mail.slice(0, 120));
-    // Its step 3 asks for the transcripts, so the placeholder does too (red-team RT-191).
-    if (!/Then attach your transcript PDFs and send\.\]/.test(got.mail)) throw new Error('the review request’s email-app placeholder asks for the transcripts (RT-191): ' + got.mail.slice(-160));
+    // Its step 3 asks for the transcripts, so the placeholder does too
+    // (red-team RT-191) — ALL of them since 2026-12-19.
+    if (!/Then attach ALL your transcript PDFs — your current Notre Dame transcript and every earlier one — and send\.\]/.test(got.mail)) throw new Error('the review request’s email-app placeholder asks for every transcript (RT-191, DGS 2026-12-19): ' + got.mail.slice(-200));
     await s.evalJs(`document.querySelector('[data-key="copy.ok"]').click()`);
     await s.waitFor(`!document.querySelector('dialog.copy-check')`);
     console.log(`  tables survive: iframe-style fallback ${got.fired ? 'copied HTML tables' : 'not exercised (no copy event in this browser)'}; the email app asks for a paste`);
@@ -608,7 +619,7 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   await s.waitFor(`!document.querySelector('.ocr-optin')`);
   // …and under a 64-character name with no space, on a phone (red-team RT-229):
   // the offer quotes the name, which pushed the page sideways.
-  const longName = join(tmpdir(), 'e2e-' + 'x'.repeat(56) + '.pdf');
+  const longName = runFile('e2e-' + 'x'.repeat(56) + '.pdf');
   copyFileSync(noLinesPdf, longName);
   await s.setViewport({ width: 390, height: 844, mobile: true, settleMs: 250 });
   try {
@@ -1958,7 +1969,7 @@ async function checkUndoKeepsAnswer(s, baseUrl, pdfs) {
 // replace, and ticking it only undid the student's confirmation.
 async function checkEntryTermOffer(s, baseUrl, pdfs) {
   const load = async (season, year) => {
-    const file = join(tmpdir(), 'cse-degree-audit-e2e-entry-term.json');
+    const file = runFile('cse-degree-audit-e2e-entry-term.json');
     writeFileSync(file, JSON.stringify({ savedAt: new Date().toISOString(), student: { schemaVersion: 1, program: 'phd', entryTerm: { season, year }, priorMs: 'none', background: { bachelors: 'nd-cse', graduate: 'none' }, courses: [] } }));
     await s.evalJs(`window.confirm = () => true`);
     await s.setFileInput('[data-key="save.fileinput"]', file);
@@ -2405,7 +2416,7 @@ async function checkNoReadingToast(s, where) {
 }
 
 async function checkUnreadablePdf(s, pdfs) {
-  const file = join(tmpdir(), 'cse-audit-e2e-not-a-pdf.pdf');
+  const file = runFile('cse-audit-e2e-not-a-pdf.pdf');
   writeFileSync(file, 'This is plain text, not a PDF.\n');
   const TOO_OLD = 'This browser is too old to read a PDF here. Update it (Safari 16.4, Chrome 94 or Firefox 93, or newer) and import again, or add your courses manually.';
   const UPDATED = 'This page was updated since you opened it, so its transcript reader could not load. Reload the page — your record stays in this browser — and import the transcript again.';

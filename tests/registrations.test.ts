@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { allTables, gradAdminAll } from './helpers/grad-admin.ts';
 import { buildRules } from './helpers.ts';
 import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
 
@@ -23,16 +23,16 @@ describe('one row per registration', () => {
       ],
     });
     const report = audit(s, rules, '2027-01-15');
-    const items = gradAdminRequest(report, s, rules, { todayIso: '2027-01-15', entryTerm: 'Fall 2026', priorStudy: 'x' }).items;
+    const items = gradAdminAll(report, s, rules, { todayIso: '2027-01-15', entryTerm: 'Fall 2026', priorStudy: 'x' }).items;
     assert.deepEqual(items.transfers.map((t) => [t.title, t.cappedCredits ?? t.credits]), [['Special Topics: Networks', 4], ['Special Topics: Crypto', 2]]);
   });
 
   it('#55: the request’s table prints the registration that counts, not a C- beside it', () => {
     const s = phdStudent({ program: 'mscse', msOption: 'project', entryTerm: fall(2026), courses: [ndCourse('CSE 60641', { term: fall(2026) }), ndCourse('CSE 68902', { term: fall(2026), grade: 'C-' }), ndCourse('CSE 68902', { term: spring(2027) })] });
     const rules = buildRules();
-    const { text } = gradAdminRequest(audit(s, rules, '2027-06-01'), s, rules, { todayIso: '2027-06-01', entryTerm: 'Fall 2026', priorStudy: 'x' });
-    assert.match(text, /CSE 68902\t[^\n]*\tA\tSpring 2027/);
-    assert.doesNotMatch(text, /CSE 68902\t[^\n]*\tC-\t/);
+    // The course table's own rows (each request prints the rows it rests on since 2026-12-19).
+    const rows = allTables(audit(s, rules, '2027-06-01'), s, rules).courses.filter((c) => c.courseId === 'CSE 68902');
+    assert.deepEqual(rows.map((c) => [c.grade, c.term]), [['A', 'Spring 2027']]);
   });
 
   it('#21: an in-progress registration will count; it does not count now because a graded one does', () => {

@@ -217,7 +217,7 @@ describe('the results page names no grade (DGS 2026-11-22)', () => {
       // (report.ts sentence), which hid "…: 3.70." from the rule (RT-157).
       // The file is the report column with its Next steps box (DECISIONS
       // 2026-11-22, row 73), so the steps are scanned too (red-team RT-162).
-      const steps = nextSteps({ report: r, student: sc.student, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 }).map((s) => s.text);
+      const steps = nextSteps({ report: r, student: sc.student, review: { unlisted: 0, caseByCase: 0 } }).map((s) => s.text);
       for (const t of [...pageTexts(r), ...steps].flatMap((x) => [x, /[.!?]$/.test(x) ? x : `${x}.`])) {
         const l = leaks(withoutGrades(t));
         if (l.length > 0) leaked.push(`${sc.name}: ${l.join(', ')} — ${withoutGrades(t).slice(0, 160)}`);

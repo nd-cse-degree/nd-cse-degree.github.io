@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
-import { gradAdminRequest } from '../src/ui/grad-admin-request.ts';
+import { gradAdminAll } from './helpers/grad-admin.ts';
 import { programHistory } from '../src/ui/program-history.ts';
 import { allScenarios, buildRules } from './helpers.ts';
 
@@ -15,7 +15,7 @@ describe('the Grad Admin request over every scenario (DGS 2026-10-28)', () => {
     for (const sc of allScenarios()) {
       const rules = buildRules(sc.rules?.patch);
       const report = audit(sc.student, rules, sc.today);
-      const req = gradAdminRequest(report, sc.student, rules, { todayIso: sc.today, entryTerm: 'Fall 2026', priorStudy: 'x', gpa: sc.student.gpa, history: programHistory(sc.student) });
+      const req = gradAdminAll(report, sc.student, rules, { todayIso: sc.today, entryTerm: 'Fall 2026', priorStudy: 'x', gpa: sc.student.gpa, history: programHistory(sc.student) });
       for (const [flavour, body] of [['text', req.text], ['html', req.html]] as const) {
         const bad = /§|\(\s*\)/.exec(body);
         if (bad) problems.push(`${sc.name} (${flavour}): …${body.slice(Math.max(0, bad.index - 60), bad.index + 30)}…`);

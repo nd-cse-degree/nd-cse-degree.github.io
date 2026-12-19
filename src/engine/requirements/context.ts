@@ -152,7 +152,7 @@ export function missingParamDetail(key: string): string {
  * never a default"). The 2026-10-10 review found eight keys whose absence
  * skipped a check instead — with gpa_min gone, a student below the 3.0 floor
  * read Met for admission to candidacy, the defense and the MSCSE along the
- * way, which goes straight into the Grad Admin's processing request. Only a
+ * way, which goes straight into a request to the Grad Admin. Only a
  * row that would claim something (Met, or Conditionally met) is held; one
  * that is not done keeps its own status. The pill's own wording goes with the
  * status it described. */
@@ -569,7 +569,7 @@ export function thresholdRow(args: {
    * with the six project credits in progress was told to register for them,
    * clarity review 2026-09-26). */
   extraDetailWhenShort?: true;
-  /** The courses whose definite credits count here (processing request, 2026-09-06). */
+  /** The courses whose definite credits count here (the requests to the Grad Admin, 2026-09-06). */
   satisfiedBy?: string[];
   /** The courses whose credits will count here once passed/approved (2026-09-08). */
   pendingBy?: string[];
@@ -613,7 +613,7 @@ export function thresholdRow(args: {
     );
     if (onGraduateSchool) {
       parts.push(`${awaiting >= sums.definite - 1e-6 ? `All ${n(awaiting)}` : `${n(awaiting)} of them`} are transfer credit the Graduate School has not approved yet`);
-      parts.push({ note: 'Transfer credit is final only once the Graduate School has approved it and the Grad Admin has recorded it (§5.2, criterion 5): send the Grad Admin the processing request when Next steps offers it, then tick “The Graduate School approved my transfer credit” under Approvals' });
+      parts.push({ note: 'Transfer credit is final only once the Graduate School has approved it and the Grad Admin has recorded it (§5.2, criterion 5): send the Grad Admin the credit transfer request when Next steps offers it, then tick “The Graduate School approved my transfer credit” under Approvals' });
     }
     if (sums.in_progress > 0) parts.push(`${n(sums.in_progress)} in progress`);
     if (sums.provisional > 0) parts.push(`${n(sums.provisional)} pending review/approval`);
@@ -656,7 +656,7 @@ export function thresholdRow(args: {
 
 /** The ids of the courses whose DEFINITE credits (passed, no approval
  * pending) count toward a pool, by `pick` (e.g. the regular-pool credits) —
- * what the processing request tables as "which courses meet this
+ * what a request to the Grad Admin tables as "which courses meet this
  * requirement" (DGS request 2026-09-06 evening). */
 export function countedCourseIds(ctx: Ctx, pick: (p: CourseAllocation) => number): string[] {
   return ctx.alloc.perCourse

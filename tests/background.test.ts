@@ -246,11 +246,11 @@ describe('a transfer from the MSCSE with its semester not entered', () => {
   it('Next steps asks for the semester, and only while it is blank', () => {
     const s = phdStudent({ entryTerm: { season: 'fall', year: 2024 }, background: base } as Partial<Student>);
     const report = audit(s, buildRules(), '2026-12-10');
-    const step = nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 }).find((x) => x.key === 'transfer-term');
+    const step = nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 0 } }).find((x) => x.key === 'transfer-term');
     assert.equal(step?.text, 'Enter the semester you transferred into the Ph.D. — “Change” beside your earlier degrees in the Transcripts card. Until you do, the §4.4 qualifier clocks and the first-year seminars count from the semester you started the MSCSE.');
     assert.equal(step?.href, '#earlier-degrees');
     const given = { ...s, background: { ...base, transferredTerm: { season: 'fall' as const, year: 2026 } } };
-    assert.equal(nextSteps({ report: audit(given, buildRules(), '2026-12-10'), student: given, review: { unlisted: 0, caseByCase: 0 }, processingCount: 0 }).some((x) => x.key === 'transfer-term'), false);
+    assert.equal(nextSteps({ report: audit(given, buildRules(), '2026-12-10'), student: given, review: { unlisted: 0, caseByCase: 0 } }).some((x) => x.key === 'transfer-term'), false);
   });
 });
 

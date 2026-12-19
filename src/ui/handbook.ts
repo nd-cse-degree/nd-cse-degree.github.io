@@ -36,7 +36,7 @@ export const BETA_NOTICE =
 // the way' an exception. Just make it simple and let all be informational
 // only"): the Ph.D. tab's along-the-way sentence of 2026-10-11 (item 6,
 // `ALONG_THE_WAY_NOTICE`) is gone from the strip, its Details, the footer,
-// the advisor summary and the processing request's closing line.
+// the advisor summary and the Grad Admin requests' closing line.
 
 /** What is NOT in beta: the course rules themselves (DGS wording, 2026-09-01).
  * Shown in bold beside the alpha notice at the top of the page (app.ts), so a

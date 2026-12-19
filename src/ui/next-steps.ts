@@ -17,7 +17,7 @@ import { plural } from './email-html.ts'; // the one plural (W9, 2026-10-22): th
  * the next things to do"): a key that was on the list and is gone is a step
  * the student finished, and next-step.ts highlights the one after it. In the
  * order the steps are listed. */
-export const STEP_KEYS = ['standing.entry', 'standing.check', 'grades.update', 'earlier-degrees', 'transfer-term', 'coursework.degrees', 'review.send', 'advisor.faculty', 'dual-plan', 'advisor.name', 'advisor.tenure', 'advisor.approved', 'thesis.topic', 'review.wait', 'processing.send', 'ms-candidacy', 'incomplete', 'graduation', 'advisor-summary', 'simulation'] as const;
+export const STEP_KEYS = ['standing.entry', 'standing.check', 'grades.update', 'earlier-degrees', 'transfer-term', 'coursework.degrees', 'review.send', 'advisor.faculty', 'dual-plan', 'advisor.name', 'advisor.tenure', 'advisor.approved', 'thesis.topic', 'review.wait', 'transfer.send', 'qualifier.send', 'ms-candidacy', 'masters.send', 'incomplete', 'graduation', 'advisor-summary', 'simulation'] as const;
 export type StepKey = (typeof STEP_KEYS)[number];
 
 export interface NextStep {
@@ -40,14 +40,14 @@ export interface NextStepsInput {
   /** Courses the DGS still has to act on — the review card's list, split
    * (DGS 2026-09-27): not in the course rules yet (the DGS enters them),
    * or listed as case by case (the DGS decides for this student). */
-  review: { unlisted: number; caseByCase: number; /** Every course in it is earlier coursework (from before this program). */ earlierOnly?: boolean; /** How many of them the DGS's answer makes a transfer the processing request submits (`decidesTransfer`). */ transfers?: number };
-  /** Items the Grad Admin could process now — the processing request's count. */
-  processingCount: number;
-  /** Transfer courses in that request still to submit — not ticked as
-   * recorded. The closed-window question is asked only when there is one
-   * (review of the fixes, 2026-10-29: a request carrying no transfer was
-   * said to ask about one). */
-  processingTransfers?: number;
+  review: { unlisted: number; caseByCase: number; /** Every course in it is earlier coursework (from before this program). */ earlierOnly?: boolean; /** How many of them the DGS's answer makes a transfer the credit transfer request submits (`decidesTransfer`). */ transfers?: number };
+  /** Which requests to the Grad Admin the record has something for — one
+   * button, one email and one step each since 2026-12-19
+   * (grad-admin-request.ts `ready`; until then one "processing request" and
+   * its item count). `transfer` is the number of courses still to submit —
+   * not ticked as recorded; the closed-window question is asked only when
+   * there is one (review of the fixes, 2026-10-29). Not given: none is ready. */
+  requests?: GradAdminReady;
   /** The semester the student plans to graduate in, once it has begun —
    * §5.2's window for a transfer request has closed (`conferralWindow`). */
   transferWindowClosed?: Term;
@@ -63,11 +63,25 @@ export interface NextStepsInput {
   needsAnswer?: string[];
   /** Simulation mode (DGS 2026-10-09: "no DGS request, grad admin request,
    * or advisor report should be possible"): true while the mode is on. The
-   * steps that send something — the review request, the processing request,
-   * what follows the DGS's answer, the candidacy application, the advisor
+   * steps that send something — the review request, the requests to the Grad
+   * Admin, what follows the DGS's answer, the candidacy application, the advisor
    * summary — are folded into ONE "nothing is sent" step that carries the
    * union of their `covers`, so the attention list below reads the same. */
   simulation?: boolean;
+}
+
+export interface GradAdminReady {
+  /** Transfer courses to submit now (0: the credit transfer request is not ready). */
+  transfer: number;
+  /** The qualifier's course components are complete and not yet recorded. */
+  qualifier: boolean;
+  /** The MSCSE along the way, or the master's candidacy application. */
+  masters: boolean;
+}
+
+/** How many requests are ready — the Grad Admin card's chip. */
+export function readyRequestCount(r: GradAdminReady | undefined): number {
+  return r === undefined ? 0 : (r.transfer > 0 ? 1 : 0) + (r.qualifier ? 1 : 0) + (r.masters ? 1 : 0);
 }
 
 /** The advisor summary's step — a constant so the simulation fold can tell
@@ -78,20 +92,20 @@ const ADVISOR_SUMMARY_STEP = 'Send the summary to your advisor whenever you like
  * (D7): the first of them keeps its place in the list, the rest go, and the
  * union of their `covers` stays so attentionRows is unchanged. Nothing to
  * fold → the list as it is. */
-function foldSentSteps(steps: NextStep[], dgs: { count: number; allCourses: boolean }, processingCount: number): NextStep[] {
+function foldSentSteps(steps: NextStep[], dgs: { count: number; allCourses: boolean }, requestCount: number): NextStep[] {
   const sends = (s: NextStep): boolean => s.href === '#dgs-review' || s.href === '#grad-admin' || s.text === ADVISOR_SUMMARY_STEP;
   const first = steps.findIndex(sends);
   if (first < 0) return steps;
   const covers = [...new Set(steps.filter(sends).flatMap((s) => s.covers ?? []))];
   const before = dgs.count > 0 ? `${plural(dgs.count, dgs.allCourses ? 'course' : 'item')} before the DGS` : '';
-  const toRecord = processingCount > 0 ? `${plural(processingCount, 'item')} before the Grad Admin` : '';
+  const toRecord = requestCount > 0 ? `${plural(requestCount, 'request')} before the Grad Admin` : '';
   const text =
     before && toRecord
       ? `In simulation mode nothing is sent: this plan would put ${before} and ${toRecord}.`
       : before || toRecord
         ? `In simulation mode nothing is sent: this plan would put ${before || toRecord}.`
         : 'In simulation mode nothing is sent — no request or summary goes out from a plan.';
-  const href = dgs.count > 0 ? '#dgs-review' : processingCount > 0 ? '#grad-admin' : undefined;
+  const href = dgs.count > 0 ? '#dgs-review' : requestCount > 0 ? '#grad-admin' : undefined;
   const folded: NextStep = { key: 'simulation', waiting: true, text, ...(href ? { href } : {}), ...(covers.length > 0 ? { covers } : {}) };
   return [...steps.slice(0, first), folded, ...steps.slice(first + 1).filter((s) => !sends(s))];
 }
@@ -192,7 +206,8 @@ export function waitsForEarlierDegrees(report: AuditReport, student: Student, ea
 }
 
 export function nextSteps(input: NextStepsInput): NextStep[] {
-  const { report, student, review, processingCount } = input;
+  const { report, student, review } = input;
+  const requests: GradAdminReady = input.requests ?? { transfer: 0, qualifier: false, masters: false };
   const steps: NextStep[] = [];
   const hasCourses = student.courses.length > 0;
   // 1. What the transcript set and the student has not yet confirmed.
@@ -374,35 +389,49 @@ export function nextSteps(input: NextStepsInput): NextStep[] {
       key: 'review.wait',
       waiting: true,
       // With no transfer among the courses, an approval may open nothing to
-      // send — or a candidacy application, a qualifier form: the request is
-      // named only as the page asks for it (red-team RT-040).
-      text: `When the DGS answers, come back to this page — it reads the latest course rules — and tick the box next to each course approved for you; then send the processing request${reviewWindow !== undefined ? ` — ${reviewWindow}` : (input.review.transfers ?? 0) === 0 ? ' if the page asks for one.' : beforeFirstSemester ? ` ${FIRST_SEMESTER}` : ', and the Grad Admin records it.'}`,
+      // send — or the qualifier's request, a master's one: a request is named
+      // only as the page asks for it (red-team RT-040). With one, it is the
+      // credit transfer request (one request per errand since 2026-12-19).
+      text: `When the DGS answers, come back to this page — it reads the latest course rules — and tick the box next to each course approved for you; then send ${
+        (input.review.transfers ?? 0) === 0
+          ? 'any request the Grad Admin card shows as ready.'
+          : `the credit transfer request${reviewWindow !== undefined ? ` — ${reviewWindow}` : beforeFirstSemester ? ` ${FIRST_SEMESTER}` : ', and the Grad Admin submits it to the Graduate School.'}`
+      }`,
       href: '#grad-admin',
       covers: ['shared.approvals'],
     });
-  const processingTransfers = input.processingTransfers ?? 0;
-  const processingWindow = processingTransfers > 0 ? askWindow(report.transferRequestWindowClosed) : undefined;
-  if (processingCount > 0) {
-    const items = plural(processingCount, 'item');
-    if (processingWindow === undefined && beforeFirstSemester && processingTransfers > 0)
-      steps.push(
-        // Only transfers in it: nothing to send yet. Other items too: those
-        // can go now, and the step says when the transfers are considered.
-        processingCount === processingTransfers
-          ? { key: 'processing.send', waiting: true, text: `Send the processing request (${items}) ${FIRST_SEMESTER}`, href: '#grad-admin' }
-          : { key: 'processing.send', text: `Send the processing request (${items}) — the Grad Admin records it; the Graduate School considers its transfer courses only once your first semester is complete (§5.2).`, href: '#grad-admin' },
-      );
-    else steps.push({ key: 'processing.send', text: `Send the processing request (${items}) — ${processingWindow ?? 'the Grad Admin records it.'}`, href: '#grad-admin' });
+  // One step per request to the Grad Admin that is ready (DGS 2026-12-19) —
+  // until then one "Send the processing request (N items)".
+  // The credit transfer (§5.2).
+  const transferWindow = requests.transfer > 0 ? askWindow(report.transferRequestWindowClosed) : undefined;
+  if (requests.transfer > 0) {
+    const courses = plural(requests.transfer, 'course');
+    steps.push(
+      transferWindow !== undefined
+        ? { key: 'transfer.send', text: `Send the credit transfer request (${courses}) — ${transferWindow}`, href: '#grad-admin' }
+        : beforeFirstSemester
+          ? // Nothing to send yet: the step says when it is considered (RT-036).
+            { key: 'transfer.send', waiting: true, text: `Send the credit transfer request (${courses}) ${FIRST_SEMESTER}`, href: '#grad-admin' }
+          : { key: 'transfer.send', text: `Send the credit transfer request (${courses}) — the Grad Admin submits it to the Graduate School.`, href: '#grad-admin' },
+    );
   }
+  // The qualifier's completion (§4.4): "When the student has completed the
+  // qualifier course requirement, they must notify the CSE DGS office by
+  // filing the appropriate form."
+  if (requests.qualifier) steps.push({ key: 'qualifier.send', text: 'Ask the Grad Admin to record your qualifier’s completion — its course components are complete (§4.4).', href: '#grad-admin' });
   // The master's candidacy application, once its conditions are in hand
   // (Academic Code §6.1.6 — policy review 2026-10-04, P2-dh-front-1-2-2).
-  if (report.requirements.some((r) => r.id === 'shared.msCandidacy' && r.status === 'unmet'))
+  const applicationOpen = report.requirements.some((r) => r.id === 'shared.msCandidacy' && r.status === 'unmet');
+  if (applicationOpen)
     steps.push({
       key: 'ms-candidacy',
-      text: 'Ask the Grad Admin to submit your Application for Admission to Master’s Degree Candidacy by the Graduate School calendar’s deadline for the semester you graduate in — it is in the processing request (Academic Code §6.1.6).',
+      text: `Ask the Grad Admin to submit your Application for Admission to Master’s Degree Candidacy by the Graduate School calendar’s deadline for the semester you graduate in — send the ${report.program === 'phd' ? 'MSCSE along the way request' : 'master’s candidacy application request'} (Academic Code §6.1.6).`,
       href: '#grad-admin',
       covers: ['shared.msCandidacy'],
     });
+  // …and the MSCSE along the way with its application already dated: the
+  // award itself is still the Grad Admin's to process (§4.5).
+  else if (requests.masters) steps.push({ key: 'masters.send', text: 'Send the MSCSE along the way request — the Grad Admin processes the award (§4.5).', href: '#grad-admin' });
   // 5. The semester of graduation (graduationSemesterSteps, above).
   steps.push(...graduationSemesterSteps(report));
   // 6. The advisor summary, any time.
@@ -410,8 +439,8 @@ export function nextSteps(input: NextStepsInput): NextStep[] {
   // Simulation mode (D7): the sending steps become one "nothing is sent"
   // step naming what the plan would put before the DGS (the review card's
   // courses, plus the advisor and the other items when there are any) and
-  // before the Grad Admin (the processing request's count).
-  if (input.simulation) return foldSentSteps(steps, { count: reviewCount + (advisorToDgs ? 1 : 0) + otherItems, allCourses: !advisorToDgs && otherItems === 0 }, processingCount);
+  // before the Grad Admin (how many requests are ready).
+  if (input.simulation) return foldSentSteps(steps, { count: reviewCount + (advisorToDgs ? 1 : 0) + otherItems, allCourses: !advisorToDgs && otherItems === 0 }, readyRequestCount(requests));
   return steps;
 }
 
