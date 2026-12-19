@@ -10,6 +10,11 @@
 // the stamp's date are listed as candidates, never one of them as the
 // student's version (a day often has several), and no worktree command is
 // printed, since git could not resolve it.
+//
+// A second rewrite on 2026-12-19 (DECISIONS 2026-12-19) renamed the ten
+// commits of 2026-12-17 to 2026-12-19 that followed the first one holding a
+// student's given name in docs/STATE.md. A file saved in those three days may
+// name one of them; it is answered the same way, with that rewrite named.
 
 export interface AppStamp {
   commit: string;
@@ -33,7 +38,12 @@ export function appVersionLines(stamp: AppStamp, head: string, file: string, git
     lines.push(`  git worktree add ../reproduce-${stamp.commit} ${stamp.commit} && cd ../reproduce-${stamp.commit} && npm ci && npm run reproduce -- ${file}`);
     return lines;
   }
-  lines.push(`  ${stamp.commit} is not in this clone: it names a build from before the 2026-12-04 history rewrite, which renamed every commit from 2026-09-05 on. The exact build cannot be identified.`);
+  // ISO dates compare as text. Only an unresolved name reaches here, so a commit of
+  // 2026-12-17 that the second rewrite left alone has already been answered above.
+  const secondRewrite = stamp.date !== undefined && stamp.date >= '2026-12-17' && stamp.date <= '2026-12-19';
+  lines.push(secondRewrite
+    ? `  ${stamp.commit} is not in this clone: it names a build from before the 2026-12-19 history rewrite, which renamed ten commits of 2026-12-17 to 2026-12-19. The exact build cannot be identified.`
+    : `  ${stamp.commit} is not in this clone: it names a build from before the 2026-12-04 history rewrite, which renamed every commit from 2026-09-05 on. The exact build cannot be identified.`);
   const candidates = stamp.date ? git.commitsOn(stamp.date) : [];
   if (candidates.length > 0) {
     lines.push(`  Commits of ${stamp.date} after the rewrite — the student's build was one of these or close to them (the stamp cannot say which):`);

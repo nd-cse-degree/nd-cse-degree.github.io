@@ -435,7 +435,9 @@ last edit (see "Sync" below).
   snapshot commits — they ARE the record of which rules a student saw. The rules are matched by
   content, so the 2026-12-04 history rewrite did not break that half; the app version is a commit
   name, and a file saved before the rewrite names one no clone has since: reproduce says so and
-  lists the rewritten commits of that date as candidates (red-team RT-245).
+  lists the rewritten commits of that date as candidates (red-team RT-245). The second rewrite, of
+  2026-12-19, renamed ten commits of 2026-12-17 to 2026-12-19; a file saved in those days is answered
+  the same way.
 - **Browsers** (cross-browser review, 2026-10-10). The pages are built for Vite's default floor —
   no `build.target` in `vite.config.ts`, so Safari 14, Chrome 87, Firefox 78 — and verified in
   Chrome, Safari's engine (WebKit) and Firefox; Edge, Opera, Brave and Samsung Internet are

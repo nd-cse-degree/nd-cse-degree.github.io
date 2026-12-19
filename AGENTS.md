@@ -25,7 +25,8 @@ The non-negotiables, spelled out in `CLAUDE.md`:
   (use `npm run diagnose`, which prints shapes only). Nothing read from a record enters the repo:
   on GitHub only synthetic records may appear, in code, tests, docs and commit messages alike —
   and nothing from a transcript at all (DGS 2026-12-04): no line, title, name, date or key wording.
-  A clone from before the 2026-12-04 history rewrite is never pushed from or merged back — re-clone
+  A clone from before the history rewrites (2026-12-04; 2026-12-19, a student's given name in a quoted
+  request) is never pushed from or merged back — re-clone
   (`tests/no-pre-purge-history.test.ts` fails in one).
 - Never alter a university name in the ExternalCourses tab: each is what the import read from an
   official transcript, and future transcripts must read the same name (DGS 2026-10-07). The

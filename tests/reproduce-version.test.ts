@@ -22,6 +22,15 @@ describe('what reproduce says about the student’s app version (red-team RT-245
     assert.match(text, /cannot be identified/);
     assert.match(text, /1111111 2026-10-09 One change\n.*2222222 2026-10-09 Another change/);
   });
+  it('a commit the 2026-12-19 rewrite renamed: that rewrite named, that day’s commits as candidates only', () => {
+    const lines = appVersionLines({ commit: 'aaaa111', date: '2026-12-18' }, 'def5678', 'saved.json', gitWith([], { '2026-12-18': ['3333333 2026-12-18 A change'] }));
+    const text = lines.join('\n');
+    assert.doesNotMatch(text, /git worktree add/);
+    assert.match(text, /before the 2026-12-19 history rewrite/);
+    assert.doesNotMatch(text, /2026-12-04/);
+    assert.match(text, /cannot be identified/);
+    assert.match(text, /3333333 2026-12-18 A change/);
+  });
   it('the same commit as this checkout: nothing more to say', () => {
     assert.equal(appVersionLines({ commit: 'def5678' }, 'def5678', 'saved.json', gitWith([])).length, 1);
   });

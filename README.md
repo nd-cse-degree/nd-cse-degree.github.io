@@ -329,8 +329,8 @@ npm run reproduce -- ~/Downloads/cse-degree-audit-phd-2026-10-12.json
 It finds the saved copy of the sheet with that fingerprint, re-runs the check on the date the
 student saved, prints every row and lists any row that now reads differently. A row that differs
 was changed by an edit to the code since then (the output says how to re-run with the student's
-exact version — except for a file saved before 2026-12-04: the history was rewritten that day,
-so its version names no commit here, and the output lists that day's commits instead); a row that reads the same but is wrong is a bug to fix — add the case as a
+exact version — except for a file saved before 2026-12-04, or from 2026-12-17 to 2026-12-19: the history was rewritten on 2026-12-04 and 2026-12-19,
+so its version may name no commit here, and the output then lists that day's commits instead); a row that reads the same but is wrong is a bug to fix — add the case as a
 scenario (Track B). The file is the student's record: keep it on your own Mac, never in the
 repository.
 

@@ -2654,8 +2654,9 @@ pure half (tests: `tests/simulation.test.ts`); the plumbing is in `src/ui/app.ts
    swapping words in a record’s line (2026-12-06: five tests made that way were rewritten). Before
    committing a fix found on a real record, compare the diff’s added lines and the commit message
    with the record’s text in the scratchpad — its cells, quoted strings and three-word phrases. Only
-   layout vocabulary, generic English and university names the sheet already lists may match. A clone from before the
-   rewrite is never pushed from or merged back: `tests/no-pre-purge-history.test.ts` fails when HEAD's
+   layout vocabulary, generic English and university names the sheet already lists may match. The history was rewritten a second time on 2026-12-19
+   (a student's given name in a request quoted in STATE.md — a quoted request is read for a name before it is committed; DECISIONS 2026-12-19). A clone from before the
+   later rewrite is never pushed from or merged back: `tests/no-pre-purge-history.test.ts` fails when HEAD's
    history holds a pre-purge commit (GitHub's “recontamination” warning), so the merge-test-push
    routine stops there — re-clone instead. The production build ships source maps (`vite.config.ts`
    `sourcemap: true`; `npm run bundle-report` reads them), so a comment in `src/` also reaches the
