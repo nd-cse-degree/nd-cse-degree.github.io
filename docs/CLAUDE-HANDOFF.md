@@ -2752,9 +2752,11 @@ are dates only”).
 - **Retired key:** `research_qualifier_remediation_months` (`RETIRED_PARAMETER_KEYS`,
   src/data/types.ts): ignored, with a warning in the sheet sync's log telling the DGS the row can be
   deleted (students see the diagnostics box only when the sheet has an error). The row was deleted
-  from the live sheet on 2026-12-19, and the Changelog tab's row 168 records the change and the
-  deletion; before that, the test suite was run against a copy of `data/snapshot.json` without the
-  row and with a new sync time, as the sync will leave it, and passed in full.
+  from the live sheet on 2026-12-19, and the Changelog tab's row dated 2026-12-19 records the change
+  and the deletion (cite a Changelog row by its date, never its number: the same day 21 rows for
+  2026-12-09 to 2026-12-17 went in above this one and its number moved from 168 to 189); before
+  that, the test suite was run against a copy of `data/snapshot.json` without the row and with a
+  new sync time, as the sync will leave it, and passed in full.
 - **A sheet text a line still quotes:** the optional, display-only `candidacy_form_deadlines` row —
   this year's Graduate School dates for the candidacy application — in the last sentence of the
   admission line's Relevant Policies (`admissionLine`), as the card did, and on the master's
