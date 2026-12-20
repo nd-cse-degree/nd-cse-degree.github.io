@@ -16,6 +16,14 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
 
 ## Non-obvious engineering decisions (and why — don't undo these casually)
 
+- **OCR can join a grade to its point or read a watermark as a word** (2026-12-20).
+  Check these before layout, while the original pixels and individual word boxes are
+  available. `rereadTasks` in `src/transcript/ocr-reread.ts` supplies both `ocr.ts` and
+  the Node benchmark. A title gap has to be free of ink. A grade needs two clear
+  readings of its own crop and confirmation from the same columns of the table.
+  Keep the row flagged and leave the parser's grade-scale checks in place.
+  `tests/scenarios/ocr-split-grade.test.ts` takes invented word boxes through the parser.
+
 - **Every number box has a range and it is enforced** (src/engine/ranges.ts, 2026-09-18). The table is
   the single source for the form, `validateStudent()`, the transcript preview and the engine — add a
   number field and give it a range here, or it will be as decorative as the `min`/`max` attributes were

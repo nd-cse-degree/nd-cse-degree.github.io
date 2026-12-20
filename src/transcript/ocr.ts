@@ -16,7 +16,7 @@ import { forgetCachedOcrModel, ocrDownloadError, wasmSimdSupported } from './ocr
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines, type GridEngine, type RuledTable } from './ocr-grid.ts';
 import type { OcrReducedPage } from './preview-layout.ts';
 import { stripPageSize } from './scan-strip.ts';
-import { agreedReread, eraseCrossingRules, REREAD_PSM, REREAD_WIDTH_SCALES, rereadBox, rereadCandidates, rereadWords, withRereadWords, type RereadWord } from './ocr-reread.ts';
+import { eraseCrossingRules, REREAD_PSM, rereadBox, rereadTasks, rereadWords, withRereadWords, type RereadWord } from './ocr-reread.ts';
 
 export type { OcrLine } from './ocr-lines.ts';
 export { lineGeometry } from './ocr-lines.ts';
@@ -329,16 +329,22 @@ async function rereadCrop(worker: OcrWorker, page: HTMLCanvasElement, box: OcrBo
   }
 }
 
-/** A page reading's weak course-code words read again one by one
- * (ocr-reread.ts): each at the `REREAD_WIDTH_SCALES`, a text the readings
- * agree on put in its place when the engine is more confident in it than in
- * the word. The blocks come back as they were when no word changed. */
-async function rereadWeakCodes(worker: OcrWorker, page: HTMLCanvasElement, blocks: OcrBlockLike[] | null, offset: { x: number; y: number }): Promise<OcrBlockLike[] | null> {
+/** Recheck weak words on the original image. A possible watermark needs
+ * only its pixels. For a code or a merged grade cell, the readings of the
+ * crop must agree (ocr-reread.ts). */
+async function rereadWeakWords(worker: OcrWorker, page: HTMLCanvasElement, blocks: OcrBlockLike[] | null, offset: { x: number; y: number }): Promise<OcrBlockLike[] | null> {
   const replace = new Map<RereadWord, readonly RereadWord[]>();
-  for (const word of rereadCandidates(blocks)) {
+  for (const task of rereadTasks(blocks)) {
+    const { word } = task;
+    if (task.kind === 'gap') {
+      const { x0, y0, x1, y1 } = word.bbox;
+      const image = page.getContext('2d')?.getImageData(x0 + offset.x, y0 + offset.y, x1 - x0, y1 - y0);
+      if (image && task.empty(image.data)) replace.set(word, []);
+      continue;
+    }
     const readings: RereadWord[][] = [];
-    for (const scale of REREAD_WIDTH_SCALES) readings.push(await rereadCrop(worker, page, word.bbox, offset, scale));
-    const chosen = agreedReread(word, readings);
+    for (const scale of task.widths) readings.push(await rereadCrop(worker, page, word.bbox, offset, scale));
+    const chosen = task.choose(readings);
     if (chosen !== undefined) replace.set(word, chosen);
   }
   return replace.size > 0 ? withRereadWords(blocks, replace) : blocks;
@@ -496,17 +502,14 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
           if (grid.score <= pageScore(best.blocks, grid.tables.map((t) => t.box))) grid = undefined;
         }
       }
-      // A weak course code read again on its own (ocr-reread.ts): its word
-      // box cropped from the page as rendered, the rules crossing it erased,
-      // narrowed, read at three widths, and the reading two of them agree on
-      // kept when the engine is more confident in it than in the page
-      // reading's word — not where the grid's reading is kept.
+      // Recheck weak words on the original page, except where the grid's
+      // cell-by-cell reading won (ocr-reread.ts).
       if (grid === undefined) {
         if ('parts' in best && best.parts !== undefined) {
           const parts: typeof best.parts = [];
-          for (const part of best.parts) parts.push({ ...part, blocks: await rereadWeakCodes(worker, best.canvas, part.blocks, { x: part.region.x0, y: part.region.y0 }) });
+          for (const part of best.parts) parts.push({ ...part, blocks: await rereadWeakWords(worker, best.canvas, part.blocks, { x: part.region.x0, y: part.region.y0 }) });
           best = { ...best, parts, blocks: parts.flatMap((r) => r.blocks ?? []) };
-        } else best = { ...best, blocks: await rereadWeakCodes(worker, best.canvas, best.blocks, { x: 0, y: 0 }) };
+        } else best = { ...best, blocks: await rereadWeakWords(worker, best.canvas, best.blocks, { x: 0, y: 0 }) };
       }
       // The page as it was read, kept small for the preview's scanned-line
       // strips; the engine's canvas goes.

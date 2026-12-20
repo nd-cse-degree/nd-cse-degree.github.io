@@ -4,7 +4,10 @@
 // times, at three widths. A text two of the readings agree on replaces the
 // word only when the engine itself is more confident in it than in the page
 // reading's word: an independent engine reading, never a substitution by
-// rule (DGS 2026-10-12). Pure helpers here; the canvas work is ocr.ts's.
+// rule (DGS 2026-10-12). A scan can also put a word on blank paper before
+// the title, or join two printed cells (rereadTasks below). Pure helpers
+// here, with the canvas work in ocr.ts and the Node benchmark.
+import { LIGHT_PAPER_ABOVE } from './ocr-clean.ts';
 import type { OcrBlockLike, OcrBox } from './ocr-lines.ts';
 
 /** A code word the page reading vouched for under this is read again: the
@@ -35,7 +38,7 @@ export const REREAD_INK_BELOW = 150;
  * margins leave at 1 / (1 + 2 × REREAD_MARGIN_SHARE) ≈ 71 % of the crop. */
 export const REREAD_RULE_SHARE = 0.9;
 
-/** At most this many words of a page are read again — its least sure ones
+/** At most this many words of a page are checked again. Weak codes go first
  * (three engine calls of about 13 ms each a word: the bachelor's record this
  * was measured on read 38 on its fullest page, about 1.5 s). A scan read so
  * badly that it holds more weak codes than this keeps the rest as read,
@@ -65,6 +68,96 @@ export function rereadCandidates(blocks: readonly OcrBlockLike[] | null | undefi
   if (out.length <= max) return out;
   const kept = new Set([...out].sort((x, y) => x.confidence - y.confidence).slice(0, max));
   return out.filter((w) => kept.has(w));
+}
+
+type Readings = readonly (readonly RereadWord[])[];
+type RereadTask =
+  | { kind: 'gap'; word: RereadWord; empty: (pixels: Uint8ClampedArray) => boolean }
+  | { kind: 'code' | 'grade'; word: RereadWord; widths: readonly number[]; choose: (readings: Readings) => readonly RereadWord[] | undefined };
+
+/** A watermark can make the engine see a word in the gap after a code.
+ * Inspect the original box without padding: even one ink pixel keeps it. */
+function paperOnly(pixels: Uint8ClampedArray): boolean {
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (0.299 * pixels[i]! + 0.587 * pixels[i + 1]! + 0.114 * pixels[i + 2]! <= LIGHT_PAPER_ABOVE) return false;
+  }
+  return pixels.length > 0;
+}
+
+type GradePair = { letter: RereadWord; point: RereadWord };
+const height = (w: RereadWord) => w.bbox.y1 - w.bbox.y0;
+const pointDigits = (w: RereadWord) => w.text.replace(/[.,]/, '');
+
+/** A stray mark that spans two lines between a course code and a title.
+ * A normal-height word, even a very short one, stays in the title. */
+function possibleWatermark(prev: RereadWord, word: RereadWord, next: RereadWord): boolean {
+  return (
+    word.confidence === 0 && /^[a-z]{1,3}$/.test(word.text) &&
+    codeLikeWord(prev) && /^[A-Z]{3}/.test(next.text) &&
+    word.bbox.x1 > word.bbox.x0 && word.bbox.x0 >= prev.bbox.x1 && word.bbox.x1 <= next.bbox.x0 &&
+    height(word) > 0 && height(word) >= 2 * Math.max(height(prev), height(next))
+  );
+}
+
+/** A grade and its point must be two separate cells. As in external.ts
+ * gradePointTail, the scan can have lost the point's decimal separator. */
+function gradePair(letter: RereadWord, point: RereadWord): boolean {
+  return /^[A-F][+-]?$/.test(letter.text) && /^[0-4][.,]?\d$/.test(point.text) && point.bbox.x0 - letter.bbox.x1 >= height(letter);
+}
+
+/** Allow half a character height for the different widths of the glyphs. */
+function spansPair(word: RereadWord, letter: RereadWord, point: RereadWord): boolean {
+  const tolerance = height(word) / 2;
+  return Math.abs(letter.bbox.x0 - word.bbox.x0) <= tolerance && Math.abs(point.bbox.x1 - word.bbox.x1) <= tolerance;
+}
+
+/** Require two clear readings of the crop itself, including the sign and
+ * point, with no confident dissent. Other rows can confirm a pair, never
+ * supply it. The parser still checks the transcript's key. Keep the first
+ * reading's low confidence so the preview asks the student to check it. */
+function agreedGrade(word: RereadWord, peers: GradePair[], readings: Readings): RereadWord[] | undefined {
+  const clear = readings.filter((r) => r.length > 0 && r.every((w) => w.confidence >= REREAD_BELOW));
+  if (clear.length < REREAD_AGREE) return undefined;
+  const [letter, point] = clear[0]!;
+  if (!letter || !point) return undefined;
+  for (const [a, b, extra] of clear) {
+    if (!a || !b || extra || !gradePair(a, b) || !spansPair(word, a, b)) return undefined;
+    if (a.text !== letter.text || pointDigits(b) !== pointDigits(point)) return undefined;
+  }
+  const sameLetter = peers.filter((p) => p.letter.text === letter.text);
+  if (sameLetter.length < 2 || sameLetter.some((p) => pointDigits(p.point) !== pointDigits(point))) return undefined;
+  return [{ ...letter, confidence: word.confidence }, point];
+}
+
+/** The browser and the benchmark use the same bounded list. Only consider
+ * a wide, weak word after a credit value when other rows print separate
+ * grade and point cells at its two ends. Read at close to full width: the
+ * narrower code crops can turn a plus into a minus. */
+export function rereadTasks(blocks: readonly OcrBlockLike[] | null | undefined): RereadTask[] {
+  const tasks: RereadTask[] = rereadCandidates(blocks).map((word) => ({
+    kind: 'code', word, widths: REREAD_WIDTH_SCALES, choose: (readings) => agreedReread(word, readings),
+  }));
+  const pairs: GradePair[] = [];
+  const wide: RereadWord[] = [];
+  for (const block of blocks ?? []) for (const paragraph of block.paragraphs ?? []) for (const line of paragraph.lines ?? []) {
+    const words = line.words ?? [];
+    for (let i = 1; i < words.length; i++) {
+      const prev = words[i - 1]!;
+      const word = words[i]!;
+      const next = words[i + 1];
+      if (next && possibleWatermark(prev, word, next)) {
+        tasks.push({ kind: 'gap', word, empty: paperOnly });
+      }
+      if (!/^\d{1,2}(?:[.,]\d{1,2})?$/.test(prev.text)) continue;
+      if (next && gradePair(word, next)) pairs.push({ letter: word, point: next });
+      if (word.confidence < REREAD_BELOW && /^[a-zA-Z]{2,3}$/.test(word.text) && height(word) > 0 && word.bbox.x1 - word.bbox.x0 >= 4 * height(word)) wide.push(word);
+    }
+  }
+  for (const word of wide.slice(0, REREAD_MAX_PER_PAGE)) {
+    const peers = pairs.filter((p) => Math.abs(p.letter.bbox.y0 - word.bbox.y0) >= height(word) && spansPair(word, p.letter, p.point));
+    if (peers.length >= 3) tasks.push({ kind: 'grade', word, widths: [1, 0.95, 0.9], choose: (readings) => agreedGrade(word, peers, readings) });
+  }
+  return tasks.slice(0, REREAD_MAX_PER_PAGE);
 }
 
 /** The crop of a word box: the box with `REREAD_MARGIN_SHARE` of its height
