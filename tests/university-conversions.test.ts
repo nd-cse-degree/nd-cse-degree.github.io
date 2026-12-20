@@ -186,6 +186,18 @@ describe('the import preview', () => {
     assert.equal(entry.grade, 'A');
     assert.equal(entry.transcriptMark, '95');
   });
+  it('converts a numeric mark with a single raised resit sign and retains that sign on save', () => {
+    const scale = scaleOf(TABLE);
+    for (const mark of ['87*', '87°', '87†']) {
+      const r = row(mark);
+      applyGradeScale([r], scale);
+      const entry = courseEntryOf(r, { slot: 'bachelors' }, LAKESIDE);
+      assert.deepEqual([entry.grade, entry.transcriptMark], ['B', mark]);
+      applyGradeScale([r], undefined);
+      assert.equal(r.grade, '');
+    }
+    for (const mark of ['*87', '87**', '87°1', '87+', '87?', 'A*']) assert.equal(gradeFromScale(scale, mark), undefined);
+  });
   it('follows the university: another name’s table, or none, replaces the letters a table gave', () => {
     const rows = [row('95'), row('87', 'B+')];
     applyGradeScale(rows, scaleOf(TABLE));

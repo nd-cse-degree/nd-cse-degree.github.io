@@ -46,6 +46,11 @@ describe('a table headed “Credits Record   Exam Date” (DGS 2026-12-07)', () 
   it('reads it the same from a scan', () => {
     assert.deepEqual(rows(...ocr([...HEAD, ...ROWS, ...FOOT])), rows([...HEAD, ...ROWS, ...FOOT]));
   });
+  it('removes a scan gap inside a parenthesized title suffix, preserving spacing outside it', () => {
+    const lines = [...HEAD, '10000016   Beacon Workshop( Field Work)   2   91   2031-05', ...ROWS];
+    assert.equal(parseExternalTranscript(...ocr(lines)).courses[0]?.title, 'Beacon Workshop(Field Work)');
+    assert.equal(parseExternalTranscript(lines).courses[0]?.title, 'Beacon Workshop( Field Work)');
+  });
 });
 
 describe('examMonthTerm — the term an exam month names (the 2026-09-26 rule, a row’s exam date)', () => {

@@ -6392,6 +6392,9 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
   if (confidences !== undefined) {
     const NUMERAL_READ: Record<string, string> = { '[': 'I', '|': 'I', '[I': 'II', '|I': 'II', 'I[': 'II', 'I|': 'II', '11': 'II', ll: 'II', lI: 'II', Il: 'II', lll: 'III', Ill: 'III', IIl: 'III', lIl: 'III', llI: 'III', I11: 'III' };
     for (const c of courses) {
+      // OCR can split off a final parenthesized label just inside
+      // its opening bracket. Keep any space before the bracket.
+      if (c.title) c.title = c.title.replace(/\( +(?=\p{L}[^()]*\)$)/u, '(');
       if (c.title) c.title = c.title.replace(/(\p{L}{3,}) (\S{1,3})$/u, (all, word: string, tail: string) => (NUMERAL_READ[tail] !== undefined ? `${word} ${NUMERAL_READ[tail]}` : all));
       // Both halves print the same short title and numeral. Do not
       // split ordinary words merely because they end in a stroke.

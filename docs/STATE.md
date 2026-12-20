@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-20
 
+2026-12-20 — **Checking converted grades.** The preview and saved record retain a raised
+resit sign while the university table reads the number. Scanned titles lose a stray space
+inside the opening parenthesis of a final label. The Universities tab holds the new grade
+tables and their sources. Check the actual grade selectors when verifying an import,
+including courses behind the omitted-rows toggle. The private folder log records exceptions.
+
 2026-12-20 — **Ten-point grade conversion.** The Universities tab now holds the DGS’s
 scale for Vietnam National University in Ho Chi Minh City. The import uses the ten-point
 mark when both scales are printed. A synthetic preview test in `tests/dual-scale-and-scan-codes.test.ts`

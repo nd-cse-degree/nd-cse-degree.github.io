@@ -129,7 +129,9 @@ function endsBefore(a: GradeBand, b: GradeBand): boolean {
  * "16/20", the 61 of "61 CR" (a band printed beside it) — or undefined when the
  * result is not a mark ("PAS", "WDN", "Very Good"). */
 export function markNumber(mark: string): number | undefined {
-  const m = new RegExp(String.raw`^\s*(${NUMBER})\s*(?:%|\/\s*\d{1,3})?(?:\s+[A-Za-z]{1,3})?\s*$`).exec(mark);
+  // The transcript reader retains a raised resit sign (and its OCR
+  // look-alikes). Ignore it only on a standalone number during lookup.
+  const m = new RegExp(String.raw`^\s*(${NUMBER})(?:[*°†]|\s*(?:%|\/\s*\d{1,3})?(?:\s+[A-Za-z]{1,3})?)\s*$`).exec(mark);
   return m ? toNumber(m[1]!) : undefined;
 }
 
