@@ -200,3 +200,37 @@ describe('the reader on a grid’s lines (DGS 2026-12-09)', () => {
     assert.equal(parseExternalTranscript(LINES).courses.some((c) => c.title === 'Rope Work'), false);
   });
 });
+
+it('checks weak scores and a wrapped title against repeated native cell readings', async () => {
+  const [table] = ruledTables(page({ heading: [1] }), W, H);
+  const row = table!.rows[2]!;
+  const engine: GridEngine = {
+    ink: () => 55,
+    async strip() { return [{ text: 'Twne Ryy', confidence: 24, y: (row.y0 + row.y1) / 2 }]; },
+    async line(box, scale, mode) {
+      if (mode === 'block') return { text: 'Twine Work\nin Miniature', confidence: 91 };
+      if (scale === 1) return { text: '58', confidence: 96 };
+      return { text: '38', confidence: 72 };
+    },
+  };
+  const [read] = await readGrid([table!], engine);
+  const result = gridLines(read!).find(l => l.box!.y0 === row.y0);
+  assert.match(result!.text, /^Twine Work in Miniature   58/);
+  assert.ok(result!.confidence < 80);
+});
+
+it('requires both a series and a crop reading before revising a part label', async () => {
+  const [table] = ruledTables(page(), W, H);
+  const titles = ['Woodcut Ql (I)', 'Woodcut Ql (IT)', 'Care of IT (IT)', 'Colour (I)', 'Colour (II)', 'Colour (IIT)', 'Colour (IV)'];
+  const engine: GridEngine = {
+    ink: () => 98,
+    async strip() { return titles.map((text, i) => ({ text, confidence: 89, y: table!.rows[i]!.y0 + 6 })); },
+    async line(box, scale, mode) {
+      const i = table!.rows.findIndex(r => r.y1 > box.y0);
+      const text = mode && titles[i] ? titles[i]!.replace('Ql', 'Q1').replace('(IT)', '(II)').replace('(IIT)', '(III)') : '81';
+      return { text, confidence: 95 };
+    },
+  };
+  const [read] = await readGrid([table!], engine);
+  assert.deepEqual(read!.titleLines.map(l => l.text), ['Woodcut Q1 (I)', 'Woodcut Q1 (II)', 'Care of IT (IT)', 'Colour (I)', 'Colour (II)', 'Colour (III)', 'Colour (IV)']);
+});

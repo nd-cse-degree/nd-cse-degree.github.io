@@ -12,6 +12,7 @@ import { termIndex, termOfDate } from '../engine/term.ts';
 import type { Grade, Season } from '../engine/types.ts';
 import { looksLikeNotreDameTranscript } from './nd-markers.ts';
 import { resolveCampus } from './campus.ts';
+import { examCopies } from './ocr-exam.ts';
 import { memoRowTerm, readMarksMemo } from './marks-memo.ts';
 import type { LineGeometry } from './ocr-lines.ts';
 import { MONTHS, dateOnLine } from './parse.ts';
@@ -2537,6 +2538,7 @@ export interface ExternalParseOptions {
 }
 
 export function parseExternalTranscript(lines: string[], confidences?: number[], options: ExternalParseOptions = {}): ExternalParseResult {
+  if (confidences) ({ lines, confidences } = examCopies(lines, confidences));
   const allText = lines.join('\n');
   if (allText.replace(/\s+/g, '').length < 200) {
     return { hasTextLayer: false, looksLikeNotreDame: false, courses: [] };
@@ -4714,7 +4716,7 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     const titleTokens = title.split(/\s+/);
     // A title starts with a letter or a parenthesis — or with a full stop
     // right before a letter, as a product name may (DGS 2026-12-05).
-    if (!/^(?:[\p{L}(]|\.\p{L})/u.test(title) || (title.match(/[\p{L}]/gu) ?? []).length < 4 || title.length > 90) return undefined;
+    if (!/^(?:[\p{L}(]|\.\p{L})/u.test(title) || (title.match(/[\p{L}]/gu) ?? []).length < 4 || title.length > (ocrLines && post.includes('credits') && (post.includes('grade') || post.includes('mark')) ? 150 : 90)) return undefined;
     // Under a type column a title may hold one colon between words ("Harbour
     // Rhetoric: Signals and Tides", DGS 2026-12-07) — a label's colon has no
     // type code before it.
@@ -4833,7 +4835,7 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     const season = term === null ? undefined : rowTerm?.year !== undefined || rowTerm?.season !== undefined ? rowTerm?.season : currentSeason;
     pushCodeless(
       {
-        title: sliceWhole(into.titleParts.join(' '), 90),
+        title: sliceWhole(into.titleParts.join(' '), ocrLines ? 150 : 90),
         credits: into.credits,
         grade: into.grade,
         rawGrade: into.rawGrade,
@@ -5686,6 +5688,16 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
       if (corrected) ({ scan, read: ocrRead } = corrected);
     }
     const { into, mapped } = scan;
+    // A combined term/title heading followed by a repeat flag. Keep a
+    // short final acronym when OCR grouped it with the title, separated
+    // the credit and grade, and the flag column itself is empty.
+    if (ocrLines && mapped && columnKinds?.join(' ') === 'title term flag credits grade') {
+      const [extra, credit, grade, rest] = lead.tokens.slice(into.titleParts.length);
+      if (extra && /^[A-Z]{3,4}$/.test(extra) && !rest && credit === into.creditsText && grade === into.gradeText &&
+          flat.endsWith(' ' + [...into.titleParts, extra].join(' ') + '  ' + credit + ' ' + grade)) {
+        into.titleParts.push(extra);
+      }
+    }
     const rowLevel: Level | undefined = scan.rowLevel;
     // The credits printed before the code (`leadCode`'s leading cells).
     const leadCredits = lead.leadCells?.credits ?? lead.leadCells?.ects;
@@ -5949,7 +5961,7 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
       // part of the number (Columbia "COMS W4111", BITS "SS ZG519"), and
       // IIIT Hyderabad's "CS1.301" stays as printed (2026-09-26).
       courseId: /^[A-Z]{2}\d\.\d{3}$/.test(lead.code) ? lead.code : lead.code.replace(/^([A-Z]{2,}(?: [A-Z]{3,})?)[- ]?(\d{2,})/, '$1 $2'),
-      title: sliceWhole(into.titleParts.join(' '), 90) || undefined,
+      title: sliceWhole(into.titleParts.join(' '), ocrLines && into.credits !== undefined && into.grade !== undefined ? 150 : 90) || undefined,
       credits: into.credits,
       grade: into.grade,
       rawGrade: into.rawGrade,
@@ -6381,6 +6393,24 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     const NUMERAL_READ: Record<string, string> = { '[': 'I', '|': 'I', '[I': 'II', '|I': 'II', 'I[': 'II', 'I|': 'II', '11': 'II', ll: 'II', lI: 'II', Il: 'II', lll: 'III', Ill: 'III', IIl: 'III', lIl: 'III', llI: 'III', I11: 'III' };
     for (const c of courses) {
       if (c.title) c.title = c.title.replace(/(\p{L}{3,}) (\S{1,3})$/u, (all, word: string, tail: string) => (NUMERAL_READ[tail] !== undefined ? `${word} ${NUMERAL_READ[tail]}` : all));
+      // Both halves print the same short title and numeral. Do not
+      // split ordinary words merely because they end in a stroke.
+      if (c.title) c.title = c.title.replace(/^(\p{L}{3,}?)[lI]{3} - \1 III$/u, '$1 III - $1 III');
+    }
+    // A type column instead of codes, with several Roman sequences
+    // including a paired first and second part. A lone 1 on other
+    // records can be an Arabic part number and stays as printed.
+    if (lines.some(l => /^type\s+course title\s+credits\s+grade$/i.test(l.trim()))) {
+      const titles = courses.filter(c => c.codeMissing).map(c => c.title ?? '');
+      const second = new Set(titles.filter(t => t.endsWith(' II')).map(t => t.slice(0, -3).toLowerCase()));
+      if (second.size >= 2 && !titles.some(t => / [2-9]$/.test(t)) && titles.filter(t => t.endsWith(' I')).length >= 2 &&
+          titles.some(t => t.endsWith(' 1') && second.has(t.slice(0, -2).toLowerCase()))) {
+        for (const c of courses) {
+          if (!c.codeMissing || !c.title || !/(\p{L}{3,}) 1$/u.test(c.title)) continue;
+          c.title = c.title.slice(0, -1) + 'I';
+          c.lowConfidence = true;
+        }
+      }
     }
   }
   // Per-row level (2026-09-05): the row's or block's own marker first; else,

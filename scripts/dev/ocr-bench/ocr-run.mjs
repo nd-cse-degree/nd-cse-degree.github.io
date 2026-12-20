@@ -106,6 +106,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { pdfToPagePngsAt } from '../pdf-lines-node.mts';
 import { cleanScanImage, RULED_PAGE_MIN_RULES, withoutRuleMarks } from '../../../src/transcript/ocr-clean.ts';
+import { paintTableCrop, reviewPageTables, reviewTable, tableHeading } from '../../../src/transcript/ocr-table-review.ts';
 import { eraseCrossingRules, REREAD_PSM, rereadBox, rereadTasks, rereadWords, withRereadWords } from '../../../src/transcript/ocr-reread.ts';
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines } from '../../../src/transcript/ocr-grid.ts';
 import { linesFromBlocks as engineLinesFromBlocks, meanWordConfidence, OCR_CLEAN_PART_MARGIN, OCR_CLEAN_RETRY_BELOW, OCR_DARK_INK_RETRY_BELOW, OCR_ENGINE_PARAMETERS, OCR_LINE_CONFIDENCE, OCR_ORIENTATION_TRIAL_MARGIN, OCR_ORIENTATION_TRIAL_SKIP_ABOVE, OCR_TRIAL_TURNS, ocrKeepSpaces, ocrLineText, ocrPageLayout, ocrRegionsLayout, ocrRenderScale, ruledPanelRegions } from '../../../src/transcript/ocr-lines.ts';
@@ -393,7 +394,7 @@ async function recognizeParts(worker, input, regions, config, options, { keepBlo
   if (config.reread !== false && border === 0) {
     const again = [];
     for (const r of reads) {
-      const re = await rereadBlocks(worker, input, r.blocks, { x: r.region.x0, y: r.region.y0 }, options);
+      const re = await rereadBlocks(worker, input, r.blocks, { x: r.region.x0, y: r.region.y0 }, options, reads.flatMap(part => part.blocks ?? []));
       seconds += re.seconds;
       again.push(re.blocks === r.blocks ? r : { ...r, blocks: re.blocks });
     }
@@ -411,9 +412,9 @@ const REREAD_PAD = 8;
 
 /** The app's second look at weak words (ocr.ts rereadWeakWords) in Node.
  * The crop and pixel boxes are relative to the part given by offset. */
-async function rereadBlocks(worker, image, blocks, offset, options) {
+async function rereadBlocks(worker, image, blocks, offset, options, context) {
   const candidates = rereadTasks(blocks);
-  if (candidates.length === 0) return { blocks, seconds: 0 };
+  if (!blocks?.length) return { blocks, seconds: 0 };
   const { createCanvas, loadImage } = await import('@napi-rs/canvas');
   const img = await loadImage(image);
   const replace = new Map();
@@ -456,7 +457,16 @@ async function rereadBlocks(worker, image, blocks, offset, options) {
     const chosen = task.choose(readings);
     if (chosen !== undefined) replace.set(word, chosen);
   }
-  return { blocks: replace.size > 0 ? withRereadWords(blocks, replace) : blocks, seconds, changed: replace.size };
+  const words = replace.size > 0 ? withRereadWords(blocks, replace) : blocks;
+  const reviewed = await reviewTable(words, async (...args) => {
+    const canvas = createCanvas(1, 1);
+    paintTableCrop(canvas, img, offset, ...args);
+    const t0 = process.hrtime.bigint();
+    const { data } = await worker.recognize(canvas.toBuffer('image/png'), { ...options, tessedit_pageseg_mode: REREAD_PSM, ...(args[4] ? { tessedit_char_whitelist: '0123456789-' } : {}) }, { blocks: true, text: false });
+    seconds += Number(process.hrtime.bigint() - t0) / 1e9;
+    return (data.blocks ?? []).flatMap(b => b.paragraphs.flatMap(p => p.lines.flatMap(l => l.words)));
+  }, context);
+  return { blocks: reviewed, changed: replace.size + Number(reviewed !== words), seconds };
 }
 
 /** The app's cell-by-cell reading of a ruled grid (ocr.ts, src/transcript/
@@ -472,7 +482,7 @@ export async function gridRead(worker, image, options = {}, page = undefined) {
   ctx.drawImage(img, 0, 0);
   const tables = ruledTables(ctx.getImageData(0, 0, img.width, img.height).data, img.width, img.height);
   if (tables.length === 0 || (page !== undefined && !gridWorthReading(tables, page.blocks, page.confidence))) return undefined;
-  const crop = (box, scale, blackAndWhite = true) => {
+  const crop = (box, scale, blackAndWhite = true, threshold = GRID_BLACK_BELOW) => {
     const w = box.x1 - box.x0;
     const h = box.y1 - box.y0;
     const c = createCanvas(Math.round(w * scale) + 2 * GRID_CELL_MARGIN, Math.round(h * scale) + 2 * GRID_CELL_MARGIN);
@@ -483,7 +493,7 @@ export async function gridRead(worker, image, options = {}, page = undefined) {
     if (!blackAndWhite) return c.toBuffer('image/png');
     const px = cx.getImageData(0, 0, c.width, c.height);
     for (let i = 0; i < px.data.length; i += 4) {
-      const v = 0.299 * px.data[i] + 0.587 * px.data[i + 1] + 0.114 * px.data[i + 2] < GRID_BLACK_BELOW ? 0 : 255;
+      const v = 0.299 * px.data[i] + 0.587 * px.data[i + 1] + 0.114 * px.data[i + 2] < threshold ? 0 : 255;
       px.data[i] = px.data[i + 1] = px.data[i + 2] = v;
     }
     cx.putImageData(px, 0, 0);
@@ -496,8 +506,8 @@ export async function gridRead(worker, image, options = {}, page = undefined) {
       for (const b of data.blocks ?? []) for (const p of b.paragraphs ?? []) for (const l of p.lines ?? []) lines.push({ text: l.text, confidence: l.confidence, y: box.y0 + (l.bbox.y0 + l.bbox.y1) / 2 - GRID_CELL_MARGIN });
       return lines;
     },
-    async line(box, scale) {
-      const { data } = await worker.recognize(crop(box, scale), { ...options, tessedit_pageseg_mode: GRID_LINE_PSM }, { text: true });
+    async line(box, scale, mode) {
+      const { data } = await worker.recognize(crop(box, scale, !mode || mode === 'light', mode === 'light' ? 180 : GRID_BLACK_BELOW), { ...options, tessedit_pageseg_mode: mode === 'block' ? '6' : GRID_LINE_PSM }, { text: true });
       return { text: data.text ?? '', confidence: data.confidence ?? 0 };
     },
     ink(box) {
@@ -588,8 +598,21 @@ export async function recognizePage(worker, image, config = BASELINE_CONFIG, { k
       const relaid = linesFromBlocks(re.blocks, { width, height, scale, hint, engineLines: config.engineLines, interword: config.interword, lineConfidence: config.lineConfidence, words: config.words });
       Object.assign(out, { lines: keptRuled ? relaid.lines.map((l) => ({ ...l, text: withoutRuleMarks(l.text) })) : relaid.lines, hint: relaid.hint, reread: re.changed });
       if (keepBlocks) out.blocks = trimBlocks(re.blocks);
-      return out;
     }
+    if (out.lines.some(tableHeading)) {
+      const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+      const img = await loadImage(input);
+      const ctx = createCanvas(width, height).getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const canvas = createCanvas(1, 1);
+      await reviewPageTables(out.lines, ctx.getImageData(0, 0, width, height).data, width, img, canvas, async psm => {
+        const t0 = process.hrtime.bigint();
+        const { data } = await worker.recognize(canvas.toBuffer('image/png'), { ...options, tessedit_pageseg_mode: psm }, { blocks: true });
+        out.seconds += Number(process.hrtime.bigint() - t0) / 1e9;
+        return (data.blocks ?? []).flatMap(b => b.paragraphs.flatMap(p => p.lines));
+      });
+    }
+    if (re.blocks !== keptBlocks) return out;
   }
   if (out.cleaned) return out;
   if (keepBlocks) out.blocks = trimBlocks(blocks);

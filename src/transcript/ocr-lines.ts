@@ -22,6 +22,8 @@ export type { ColumnHint } from './layout.ts';
 
 /** One OCR line as the parser receives it. */
 export interface OcrLine {
+  /** Additional cell reads on a two-column memo, kept in memory only. */
+  memoCells?: { semester: number; title?: string; credits?: number }[];
   text: string;
   /** 0–100: the least confident word on the line (`OCR_LINE_CONFIDENCE`);
    * rows read from a line under the parser's floor are flagged. */
@@ -52,6 +54,7 @@ export interface OcrLineRun {
  * scan's geometry (`ExternalParseOptions.geometry`, DGS 2026-12-09). Held in
  * memory only, for one reading: never on a row, in the record or its export. */
 export interface LineGeometry {
+  memoCells?: OcrLine['memoCells'];
   page?: number;
   runs: readonly OcrLineRun[];
   /** Where the line's box starts and ends down the page image, in its pixels
@@ -66,7 +69,7 @@ export interface LineGeometry {
 export function lineGeometry(lines: readonly OcrLine[]): (LineGeometry | undefined)[] {
   return lines.map((l) =>
     l.runs !== undefined
-      ? { ...(l.page !== undefined ? { page: l.page } : {}), runs: l.runs, ...(l.box !== undefined ? { top: l.box.y0, bottom: l.box.y1 } : {}) }
+      ? { ...(l.memoCells ? { memoCells: l.memoCells } : {}), ...(l.page !== undefined ? { page: l.page } : {}), runs: l.runs, ...(l.box !== undefined ? { top: l.box.y0, bottom: l.box.y1 } : {}) }
       : undefined,
   );
 }

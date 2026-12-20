@@ -16,6 +16,19 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
 
 ## Non-obvious engineering decisions (and why — don't undo these casually)
 
+- **A table re-read uses the original page** (2026-12-20). Keep the browser and benchmark
+  adapters on the same `reviewTable` and `reviewPageTables` paths in `ocr-table-review.ts`.
+  The panel reader requires complete bands. Memo cells stay attached to their own semester
+  through `lineGeometry`. Shifted columns require table boundaries, matching counts and a
+  balanced total. A second exam table must repeat the unique code sequence. Never interpret a
+  bare stroke as a credit or infer a grade from a neighbouring row.
+- **Mixed originals and translations** (2026-12-20). Keep the embedded lines in memory with
+  the pending OCR offer. Only after opt-in may `ocr-translation.ts` compare them with the
+  rendered pages. Check the original term, unique course, row values, visible translated grade
+  and the printed key before repairing a grade. A lone status is no grade. Keep the preview
+  editable and local. See the exceptions in `docs/DECISIONS.md` and the invented scenarios in
+  `tests/scenarios/ocr-*.test.ts`.
+
 - **OCR can join a grade to its point or read a watermark as a word** (2026-12-20).
   Check these before layout, while the original pixels and individual word boxes are
   available. `rereadTasks` in `src/transcript/ocr-reread.ts` supplies both `ocr.ts` and

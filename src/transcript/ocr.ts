@@ -16,6 +16,8 @@ import { forgetCachedOcrModel, ocrDownloadError, wasmSimdSupported } from './ocr
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines, type GridEngine, type RuledTable } from './ocr-grid.ts';
 import type { OcrReducedPage } from './preview-layout.ts';
 import { stripPageSize } from './scan-strip.ts';
+import { needsTranslationReview, reviewedTranslation } from './ocr-translation.ts';
+import { paintTableCrop, reviewPageTables, reviewTable, tableHeading } from './ocr-table-review.ts';
 import { eraseCrossingRules, REREAD_PSM, rereadBox, rereadTasks, rereadWords, withRereadWords, type RereadWord } from './ocr-reread.ts';
 
 export type { OcrLine } from './ocr-lines.ts';
@@ -227,7 +229,7 @@ type OcrWorker = Awaited<ReturnType<typeof startOcrWorker>>;
 async function readRuledGrid(worker: OcrWorker, page: HTMLCanvasElement, tables: readonly RuledTable[], onCell: (done: number, total: number) => void): Promise<{ tables: { box: OcrBox; lines: OcrLine[] }[]; score: number }> {
   const pageCtx = page.getContext('2d');
   if (!pageCtx) throw new Error('no canvas 2d context');
-  const crop = (box: OcrBox, scale: number, blackAndWhite: boolean): HTMLCanvasElement => {
+  const crop = (box: OcrBox, scale: number, blackAndWhite: boolean, threshold = GRID_BLACK_BELOW): HTMLCanvasElement => {
     const w = box.x1 - box.x0;
     const h = box.y1 - box.y0;
     const canvas = document.createElement('canvas');
@@ -241,7 +243,7 @@ async function readRuledGrid(worker: OcrWorker, page: HTMLCanvasElement, tables:
     if (blackAndWhite) {
       const px = c.getImageData(0, 0, canvas.width, canvas.height);
       for (let i = 0; i < px.data.length; i += 4) {
-        const v = 0.299 * px.data[i]! + 0.587 * px.data[i + 1]! + 0.114 * px.data[i + 2]! < GRID_BLACK_BELOW ? 0 : 255;
+        const v = 0.299 * px.data[i]! + 0.587 * px.data[i + 1]! + 0.114 * px.data[i + 2]! < threshold ? 0 : 255;
         px.data[i] = px.data[i + 1] = px.data[i + 2] = v;
       }
       c.putImageData(px, 0, 0);
@@ -264,12 +266,12 @@ async function readRuledGrid(worker: OcrWorker, page: HTMLCanvasElement, tables:
         releaseCanvas(canvas);
       }
     },
-    async line(box, scale) {
-      const canvas = crop(box, scale, true);
+    async line(box, scale, mode) {
+      const canvas = crop(box, scale, !mode || mode === 'light', mode === 'light' ? 180 : GRID_BLACK_BELOW);
       try {
         // A Tesseract parameter for this call only (tesseract.js sets it and
         // restores it after).
-        const { data } = await worker.recognize(canvas, { tessedit_pageseg_mode: GRID_LINE_PSM } as Parameters<OcrWorker['recognize']>[1], { text: true });
+        const { data } = await worker.recognize(canvas, { tessedit_pageseg_mode: mode === 'block' ? '6' : GRID_LINE_PSM } as Parameters<OcrWorker['recognize']>[1], { text: true });
         return { text: data.text ?? '', confidence: data.confidence ?? 0 };
       } finally {
         releaseCanvas(canvas);
@@ -332,7 +334,7 @@ async function rereadCrop(worker: OcrWorker, page: HTMLCanvasElement, box: OcrBo
 /** Recheck weak words on the original image. A possible watermark needs
  * only its pixels. For a code or a merged grade cell, the readings of the
  * crop must agree (ocr-reread.ts). */
-async function rereadWeakWords(worker: OcrWorker, page: HTMLCanvasElement, blocks: OcrBlockLike[] | null, offset: { x: number; y: number }): Promise<OcrBlockLike[] | null> {
+async function rereadWeakWords(worker: OcrWorker, page: HTMLCanvasElement, blocks: OcrBlockLike[] | null, offset: { x: number; y: number }, context?: OcrBlockLike[] | null): Promise<OcrBlockLike[] | null> {
   const replace = new Map<RereadWord, readonly RereadWord[]>();
   for (const task of rereadTasks(blocks)) {
     const { word } = task;
@@ -347,13 +349,23 @@ async function rereadWeakWords(worker: OcrWorker, page: HTMLCanvasElement, block
     const chosen = task.choose(readings);
     if (chosen !== undefined) replace.set(word, chosen);
   }
-  return replace.size > 0 ? withRereadWords(blocks, replace) : blocks;
+  const words = replace.size > 0 ? withRereadWords(blocks, replace) : blocks;
+  return reviewTable(words, async (...args) => {
+    const canvas = document.createElement('canvas');
+    try {
+      paintTableCrop(canvas, page, offset, ...args);
+      const { data } = await worker.recognize(canvas, { tessedit_pageseg_mode: REREAD_PSM, ...(args[4] ? { tessedit_char_whitelist: '0123456789-' } : {}) } as Parameters<OcrWorker['recognize']>[1], { blocks: true });
+      return (data.blocks ?? []).flatMap(b => b.paragraphs.flatMap(p => p.lines.flatMap(l => l.words)));
+    } finally {
+      releaseCanvas(canvas);
+    }
+  }, context);
 }
 
 /** OCR a scanned PDF into text lines with per-line confidence. Throws when the
  * browser cannot run the engine (very old browsers without WASM SIMD), or when
  * the page may not compile WebAssembly at all. */
-export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgress) => void): Promise<OcrReadResult> {
+export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgress) => void, layer?: string[]): Promise<OcrReadResult> {
   const worker = await startOcrWorker(onProgress);
   const loadingTask = pdfjs.getDocument({ data, isEvalSupported: false });
   try {
@@ -361,6 +373,7 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
     const pagesTotal = doc.numPages;
     const pagesRead = Math.min(pagesTotal, MAX_PAGES);
     const lines: OcrLine[] = [];
+    const mixed = layer !== undefined && needsTranslationReview(layer);
     const reducedPages: OcrReducedPage[] = [];
     const pageImages = new Map<number, OcrPageImage>();
     // The previous page's column layout, handed on as pdf.ts hands a text
@@ -507,7 +520,7 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
       if (grid === undefined) {
         if ('parts' in best && best.parts !== undefined) {
           const parts: typeof best.parts = [];
-          for (const part of best.parts) parts.push({ ...part, blocks: await rereadWeakWords(worker, best.canvas, part.blocks, { x: part.region.x0, y: part.region.y0 }) });
+          for (const part of best.parts) parts.push({ ...part, blocks: await rereadWeakWords(worker, best.canvas, part.blocks, { x: part.region.x0, y: part.region.y0 }, best.blocks) });
           best = { ...best, parts, blocks: parts.flatMap((r) => r.blocks ?? []) };
         } else best = { ...best, blocks: await rereadWeakWords(worker, best.canvas, best.blocks, { x: 0, y: 0 }) };
       }
@@ -515,7 +528,6 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
       // strips; the engine's canvas goes.
       const kept = keepPageCopy(best.canvas);
       if (kept) pageImages.set(p, kept);
-      releaseCanvas(best.canvas);
       // The pure stage (ocr-lines.ts): word boxes → layout.ts → the parser's
       // lines, in the canvas's pixels over the page's scale = PDF units — a
       // page read part by part, part by part.
@@ -529,10 +541,23 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
         return ruledParts.some((r) => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1);
       };
       const pageLines = ruledPage || ruledParts.length > 0 ? read.lines.map((line) => (ruledPage || inRuledPart(line) ? { ...line, text: withoutRuleMarks(line.text) } : line)) : read.lines;
+      if (!grid && pixels && (mixed || pageLines.some(tableHeading))) {
+        const image = pixels.getImageData(0, 0, best.width, best.height);
+        const crop = document.createElement('canvas');
+        try {
+          await reviewPageTables(pageLines, image.data, best.width, best.canvas, crop, async psm => {
+            const { data } = await worker.recognize(crop, { tessedit_pageseg_mode: psm } as Parameters<OcrWorker['recognize']>[1], { blocks: true });
+            return (data.blocks ?? []).flatMap(b => b.paragraphs.flatMap(p => p.lines));
+          }, mixed);
+        } finally {
+          releaseCanvas(crop);
+        }
+      }
+      releaseCanvas(best.canvas);
       for (const line of grid !== undefined ? withGridLines(pageLines, grid.tables) : pageLines) lines.push({ ...line, page: p });
       lines.push({ text: '', confidence: 100 }); // page break, like pdfToLines
     }
-    return { lines, pagesRead, pagesTotal, reducedPages, turned, pageImages };
+    return { lines: mixed ? reviewedTranslation(layer, lines) : lines, pagesRead, pagesTotal, reducedPages, turned, pageImages };
   } finally {
     await loadingTask.destroy();
     await worker.terminate();

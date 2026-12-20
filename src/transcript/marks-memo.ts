@@ -394,6 +394,14 @@ export function readMarksMemo(lines: readonly string[], geometry?: readonly (Lin
     });
   }
   if (rows.length === 0) return undefined;
+  for (const row of rows) {
+    const cell = geometry?.[row.line]?.memoCells?.find(c => c.semester === row.semester);
+    if (cell?.title) row.title = cell.title;
+    if (cell?.credits !== undefined && row.credits !== cell.credits) {
+      row.ocrRead = { ...row.ocrRead, credits: row.ocrRead?.credits ?? String(row.credits ?? '—') };
+      row.credits = cell.credits;
+    }
+  }
   // The credits earned, unless the figure is plainly misread: less than half
   // what the rows add to (a figure that lost a digit). More than they add to is kept —
   // rows are missing, which the preview's check then says.

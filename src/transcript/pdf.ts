@@ -16,6 +16,7 @@ import type { TextItem } from 'pdfjs-dist/types/src/display/api';
 // Vite turns this into a relative asset URL inside dist/ at build time.
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { pageLayout, runsFromTextItems, type ColumnHint } from './layout.ts';
+import { needsTranslationReview } from './ocr-translation.ts';
 import { pageScanLayer } from './scanner-layer.ts';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -56,6 +57,8 @@ async function readPdf(data: ArrayBuffer, scanCheck: boolean): Promise<{ lines: 
   const plainLines: string[] = [];
   let plainHint: ColumnHint | undefined;
   let everyPageScanned = false;
+  const empty: number[] = [];
+  let mixedTranslation = false;
   try {
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p);
@@ -68,6 +71,7 @@ async function readPdf(data: ArrayBuffer, scanCheck: boolean): Promise<{ lines: 
       lines.push(...read.lines);
       lines.push(''); // page break
       if (scanCheck) {
+        if (!read.lines.some(l => l.trim())) empty.push(p);
         const plain = pageLayout(runs, width, plainHint);
         plainHint = plain.hint;
         plainLines.push(...plain.lines, '');
@@ -76,11 +80,22 @@ async function readPdf(data: ArrayBuffer, scanCheck: boolean): Promise<{ lines: 
     if (scanCheck && doc.numPages > 0 && lines.some((l) => /\S/.test(l))) {
       everyPageScanned = true;
       for (let p = 1; p <= doc.numPages && everyPageScanned; p++) everyPageScanned = (await pageScanLayer(await doc.getPage(p), pdfjs.OPS)).imageBacked;
+      // A cover and a visible translation can hide image-only pages
+      // in the original. Offer the same opt-in when the grade key also
+      // contradicts the embedded text. Keep the visible layout intact.
+      if (!everyPageScanned && empty.length && needsTranslationReview(lines)) {
+        for (const p of empty) {
+          if ((await pageScanLayer(await doc.getPage(p), pdfjs.OPS)).imageBacked) {
+            mixedTranslation = true;
+            break;
+          }
+        }
+      }
     }
   } finally {
     await loadingTask.destroy();
   }
   // A scanner's invisible layer keeps its lines as the engine set them: it is
   // read as flagged with OCR offered beside it, and is not re-joined.
-  return { lines: everyPageScanned ? plainLines : lines, scannedTextLayer: everyPageScanned };
+  return { lines: everyPageScanned ? plainLines : lines, scannedTextLayer: everyPageScanned || mixedTranslation };
 }

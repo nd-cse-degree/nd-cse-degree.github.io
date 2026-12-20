@@ -457,7 +457,7 @@ export interface GridEngine {
   strip(box: OcrBox): Promise<(CellRead & { y: number })[]>;
   /** One cell, or one heading row, grown `scale` times, turned black and
    * white at GRID_BLACK_BELOW and read as a single line. */
-  line(box: OcrBox, scale: number): Promise<CellRead>;
+  line(box: OcrBox, scale: number, mode?: 'block' | 'grayscale' | 'light'): Promise<CellRead>;
   /** How many of the box's pixels are darker than GRID_BLACK_BELOW. */
   ink(box: OcrBox): number;
 }
@@ -476,6 +476,58 @@ async function readCell(engine: GridEngine, box: OcrBox): Promise<CellRead> {
     if (best === undefined || read.confidence > best.confidence) best = read;
   }
   return best!;
+}
+
+// Magnification can close the openings in a small digit. Check a weak
+// number at native size, both with and without the ink threshold. Neither
+// reading alone can override the first pass or drop a printed annotation.
+async function checkNumber(engine: GridEngine, box: OcrBox, first: CellRead): Promise<CellRead> {
+  const old = cellText(first.text);
+  if (first.confidence >= 90 || (old && !/^\d{1,3}$/.test(old))) return first;
+  const plain = await engine.line(box, 1, 'grayscale');
+  const text = cellText(plain.text);
+  if (!/^\d{1,3}$/.test(text) || text === old || plain.confidence < 90 || (old && old.length !== text.length)) return first;
+  const binary = await engine.line(box, 1);
+  if (cellText(binary.text) !== text || binary.confidence < 90) return first;
+  return { text, confidence: Math.min(first.confidence, 70) };
+}
+
+/** A title strip can run the two lines of a small cell together. Let the
+ * engine find the line breaks inside the cell itself at two resolutions. */
+async function checkTitle(engine: GridEngine, box: OcrBox, first: CellRead): Promise<CellRead | undefined> {
+  if (first.confidence >= 80) return;
+  const plain = await engine.line(box, 1, 'block');
+  const text = cellText(plain.text);
+  if (text === cellText(first.text) || !/\p{L}{3,}/u.test(text) || plain.confidence <= first.confidence) return;
+  const enlarged = await engine.line(box, 1.3, 'block');
+  if (cellText(enlarged.text) === text && enlarged.confidence > first.confidence) return { text, confidence: first.confidence };
+}
+
+// The strip can confuse a small parenthesized part number with an
+// acronym. Require other parts of this exact title and fresh readings
+// of its own pixels. Keep a genuine stand-alone abbreviation intact.
+async function checkPart(engine: GridEngine, box: OcrBox, title: CellRead, series: Set<string>) {
+  const m = /^(.+) \((I|IT|IIT)\)$/.exec(cellText(title.text));
+  if (!m) return;
+  const stem = m[1]!;
+  const part = m[2]!;
+  const paired = series.has(stem + ' (I)') && (series.has(stem + ' (IT)') || series.has(stem + ' (II)'));
+  const label = paired && / [A-Z]l$/.test(stem);
+  if (!paired || (part === 'I' && !label)) return;
+  const corrected = stem.slice(0, -1) + '1';
+  const samples: string[] = [];
+  for (const scale of [1.6, 1.7, 1.8, 2, 3]) samples.push(cellText((await engine.line(box, scale, 'block')).text));
+  const hasDigit = label && samples.filter(t => t.startsWith(corrected + ' ')).length >= 2;
+  let numeral = part;
+  if (part === 'IT' && samples.filter(t => t.endsWith(' (II)')).length >= 2) numeral = 'II';
+  if (part === 'IIT' && series.has(stem + ' (II)') && series.has(stem + ' (IV)')) {
+    const ink = await engine.line(box, 2, 'light');
+    if (cellText(ink.text) === stem + ' (III)' || samples.includes(stem + ' (III)')) numeral = 'III';
+  }
+  if (hasDigit || numeral !== part) {
+    title.text = (hasDigit ? corrected : stem) + ' (' + numeral + ')';
+    title.confidence = Math.min(title.confidence, 70);
+  }
 }
 
 /** Every table read: its title column as one strip — inside its rules all
@@ -498,6 +550,7 @@ export async function readGrid(tables: readonly RuledTable[], engine: GridEngine
     const strip = { x0, y0: table.box.y0, x1, y1: table.box.y1 };
     const titleLines = x1 - x0 >= 8 && engine.ink(strip) >= GRID_BLANK_BELOW_PX ? await engine.strip(strip) : [];
     step();
+    const series = new Set(titleLines.map(t => cellText(t.text)));
     const cells: (CellRead | undefined)[][] = [];
     const headings: (CellRead | undefined)[] = [];
     for (const row of table.rows) {
@@ -509,11 +562,19 @@ export async function readGrid(tables: readonly RuledTable[], engine: GridEngine
         headings.push(undefined);
         for (let c = 0; c < table.columns.length; c++) {
           if (c === titleColumn) {
+            const parts = titleLines.filter(l => l.y >= row.y0 && l.y < row.y1);
+            if (parts.length === 1) {
+              const first = parts[0]!;
+              const better = await checkTitle(engine, cellBox(table, row, c, 0), first);
+              if (better) first.text = better.text;
+              await checkPart(engine, cellBox(table, row, c, 0), first, series);
+            }
             rowCells.push(undefined);
             continue;
           }
           const box = cellBox(table, row, c);
-          rowCells.push(box.x1 - box.x0 >= 4 && box.y1 - box.y0 >= 4 ? await readCell(engine, box) : undefined);
+          const first = box.x1 - box.x0 >= 4 && box.y1 - box.y0 >= 4 ? await readCell(engine, box) : undefined;
+          rowCells.push(first && engine.ink(box) >= GRID_BLANK_BELOW_PX ? await checkNumber(engine, cellBox(table, row, c, 0), first) : first);
           step();
         }
       }

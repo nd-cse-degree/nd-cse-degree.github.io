@@ -2,6 +2,15 @@
 
 Last updated: 2026-12-20
 
+2026-12-20 — **Checking scanned tables against their printed rows.** The optional browser OCR
+now reads difficult cells again inside the table rules, separates parallel columns under a
+watermark and keeps wrapped titles. For shifted results, it checks boundaries, counts and the
+earned-credit total. A mixed PDF can offer OCR alongside the embedded text so the translated
+grade can be checked against the original. The reader keeps the printed mark when conversion
+needs a grading scale. The folder log holds the local comparisons. Previously verified readings
+were unchanged, as were the replay and pinned OCR scores. The rules sheet and degree checks
+are unchanged.
+
 2026-12-20 — **Scanned course tables.** The OCR reader checks the original pixels of a possible
 watermark before a title and re-reads a grade merged with its point. Both repairs run locally.
 The import preview now shows the corrected title and grade on the reported row. The university

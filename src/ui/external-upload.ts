@@ -507,7 +507,7 @@ function failSlot(slot: DegreeLevel, message: string, args: Pick<ExternalCardArg
  * scanner embedded its own text — its rows are previewed OCR-grade and OCR is
  * offered BESIDE that preview; choosing OCR replaces the preview, adding or
  * cancelling the preview withdraws the offer. */
-let pendingScan: { slot: DegreeLevel; buffer: ArrayBuffer; filename: string; reason?: 'scan' | 'no-lines' | 'scanner-layer' } | undefined;
+let pendingScan: { slot: DegreeLevel; buffer: ArrayBuffer; filename: string; reason?: 'scan' | 'no-lines' | 'scanner-layer'; layer?: string[] } | undefined;
 /** The OCR offer beside a scanner-layer preview belongs to that preview: once
  * it is added or cancelled the offer goes too — OCR would read the same
  * courses in again (Batch C answer (6)). */
@@ -1359,7 +1359,7 @@ function slotRow(slot: { level: DegreeLevel; label: string }, args: ExternalCard
         return;
       }
       // The scanner's reading is previewed, and OCR offered beside it.
-      if (scannedTextLayer) pendingScan = { slot: slot.level, buffer, filename: file.name, reason: 'scanner-layer' };
+      if (scannedTextLayer) pendingScan = { slot: slot.level, buffer, filename: file.name, reason: 'scanner-layer', layer: lines };
       // Every row left out (the rows themselves stay, behind the toggle — U3).
       if (kept.omitted > 0 && kept.omitted === kept.rows.length) {
         previewError =
@@ -1692,7 +1692,7 @@ function scanOptInBlock(args: ExternalCardArgs): HTMLElement {
                 const { lines, pagesRead, pagesTotal, reducedPages, turned, pageImages } = await ocrPdfToLines(buffer.slice(0), (progress) => {
                   ocrBusy = { ...progress, slot };
                   render();
-                });
+                }, scan.layer);
                 const { parseExternalTranscript } = await import('../transcript/external.ts').catch((e: unknown) => {
                   throw ocrDownloadError(e);
                 });
