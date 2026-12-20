@@ -131,16 +131,19 @@ describe('the GPA card in the first semester, before any grade', () => {
     // A new student has nothing for the Grad Admin (one request per errand
     // since 2026-12-19 — until then a request could always be built).
     assert.deepEqual(gradAdminAll(report, s, rules, { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'No prior graduate degree' }).requests, {});
-    // With transfer credit to submit, the request's record block says "none
-    // yet", not "not entered yet" (the GPA bullet of DGS 2026-10-28).
+    // With transfer credit to submit, there is no request to word yet: the
+    // credit transfer request opens only once the first semester is over (DGS
+    // 2026-12-20: "Do not enable the credit transfer request button until
+    // then"), when a GPA is asked for. Until that day the request carried the
+    // record block's "GPA: none yet" (the GPA bullet of DGS 2026-10-28).
     const UMASS = 'University of Massachusetts Amherst';
     const withTransfer = buildRules({ external: [{ university: UMASS, course_id: 'COMPSCI 589', course_title: 'Machine Learning', transferable_PhD: 'yes', transferable_MSCSE: 'adgs_approval', is_cse: 'yes' }] });
     const t = newStudent({ priorMs: 'completed', courses: [...inProgress, transferCourse('COMPSCI 589', 'Machine Learning', { term: { season: 'fall', year: 2024 }, institution: UMASS, degreeLevel: 'masters' })] });
     const tReport = audit(t, withTransfer, '2026-10-14');
     assert.equal(tReport.noGpaYet, true);
-    const request = gradAdminAll(tReport, t, withTransfer, { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'Completed prior M.S. or Ph.D.' }).requests.transfer;
-    assert.ok(request !== undefined, 'the transfer is ready to request');
-    assert.match(request.text, /\nABOUT THIS RECORD\n(?:- [^\n]*\n)*- GPA: none yet\n/);
-    assert.doesNotMatch(request.text, /cumulative GPA not entered yet|GPA: not entered yet/);
+    const held = gradAdminAll(tReport, t, withTransfer, { todayIso: '2026-10-14', entryTerm: 'Fall 2026', priorStudy: 'Completed prior M.S. or Ph.D.' });
+    assert.equal(held.requests.transfer, undefined, 'the first semester is not over: no credit transfer request');
+    assert.deepEqual(held.items.firstSemester, { term: { season: 'fall', year: 2026 }, opens: '2027-01-01' });
+    assert.deepEqual(held.items.transfers.map((t) => t.courseId), ['COMPSCI 589'], 'the course it will submit is listed');
   });
 });

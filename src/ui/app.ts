@@ -1248,7 +1248,9 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         student: audited,
         needsAnswer,
         review: { unlisted: pending.filter((p) => p.unlisted).length, caseByCase: pending.filter((p) => !p.unlisted).length, earlierOnly: pending.length > 0 && pending.every((p) => p.kind !== 'nd'), transfers: pending.filter((p) => p.decidesTransfer === true).length },
-        requests: { transfer: gaRequest.items.ready.transfer ? gaRequest.items.transfers.filter((t) => t.recorded !== true).length : 0, qualifier: gaRequest.items.ready.qualifier, masters: gaRequest.items.ready.masters },
+        // A credit transfer held for the first semester (DGS 2026-12-20) is
+        // still a step: it waits, and says when (`firstSemesterDone` below).
+        requests: { transfer: gaRequest.items.ready.transfer || gaRequest.items.firstSemester !== undefined ? gaRequest.items.transfers.filter((t) => t.recorded !== true).length : 0, qualifier: gaRequest.items.ready.qualifier, masters: gaRequest.items.ready.masters },
         ...(conferralWindow(audited, todayIso()).closed !== undefined ? { transferWindowClosed: conferralWindow(audited, todayIso()).closed } : {}),
         // §5.2's opening side, as the transfer row and the advisor summary read it (RT-036).
         firstSemesterDone: firstSemesterComplete(audited, normalizeEntryTerm(student.entryTerm).term, todayIso()).done,

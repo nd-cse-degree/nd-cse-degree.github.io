@@ -26,6 +26,12 @@
 // The Application for Admission to Doctoral Candidacy is no longer processed
 // here, and nothing is for the defense or the dissertation (DGS 2026-12-19:
 // "OCE and Defense/dissertation do not need to be processed in the app").
+// The credit transfer waits for the first semester (DGS 2026-12-20: "Credit
+// transfer can be requested after the student finish the first semester. Do
+// not enable the credit transfer request button until then."): its button is
+// inactive until `firstSemesterComplete` (allocate.ts) — §5.2's "A request for
+// credit transfer is considered only after a student has completed one
+// semester in a Notre Dame graduate degree program" — and says when it opens.
 // Each email opens in plain words — what is asked, why of this reader, what
 // happens next (email-html.ts RequestOpening) — and carries below the line
 // only the evidence for its own errand (DGS 2026-12-19, superseding the full
@@ -35,10 +41,10 @@
 // a self-check).
 import { formatCredits } from '../engine/credits.ts';
 import type { Rules } from '../data/types.ts';
-import { classify, decidedCaseByCase, type ClassifiedCourse } from '../engine/allocate.ts';
+import { classify, decidedCaseByCase, firstSemesterComplete, type ClassifiedCourse } from '../engine/allocate.ts';
 import { requestGradeCell } from './transfer-grade.ts';
-import { termLabel } from '../engine/term.ts';
-import type { AuditReport, CourseEntry, Milestones, RequirementResult, Student } from '../engine/types.ts';
+import { addDaysIso, endOfTerm, normalizeEntryTerm, termLabel } from '../engine/term.ts';
+import type { AuditReport, CourseEntry, Milestones, RequirementResult, Student, Term } from '../engine/types.ts';
 import { shortenAfterFirst } from './first-mention.ts';
 import { decisionWording } from '../engine/decider.ts';
 import { transferKey, transferRecordedFor } from '../engine/transfer-recorded.ts';
@@ -179,8 +185,18 @@ export interface ProcessingItems {
    * Candidacy (Academic Code §6.1.6). Each switches off when the student
    * records its outcome: the transfer tick, the recorded date, the
    * application's date. A milestone date or a met requirement never makes
-   * one, and is in no request any more. */
+   * one, and is in no request any more. The credit transfer also waits for
+   * the first semester (`firstSemester` below; DGS 2026-12-20). */
   ready: Record<GradAdminRequestKind, boolean>;
+  /** Set while the student's first semester in the program is not complete
+   * on the date given (allocate.ts `firstSemesterComplete`: the entry term
+   * has not ended and no finished earlier Notre Dame graduate program meets
+   * it — DGS 2026-10-06): that semester, and the day the credit transfer
+   * button becomes active, the day after the term's end. Meanwhile the
+   * credit transfer request is not ready, whatever its lines list (DGS
+   * 2026-12-20: "Do not enable the credit transfer request button until
+   * then"). Not set when no date is given. */
+  firstSemester?: { term: Term; opens: string };
   /** Each request's numbered "Action requested" list (DGS 2026-09-28). */
   actions: Record<GradAdminRequestKind, string[]>;
   /** The card's lines under each button — one per thing the request asks
@@ -415,7 +431,12 @@ export function transferAmount(t: ProcessingTransfer): string {
 /** `classified` — the engine's classification of the student's courses, when
  * the caller already has it for this record (app.ts classifies once per
  * render); otherwise it is computed here. */
-export function processingItems(report: AuditReport, student: Student, rules: Rules, classified?: readonly ClassifiedCourse[]): ProcessingItems {
+// `todayIso`: the date the card is drawn for — the credit transfer is held
+// until the first semester is complete on it (DGS 2026-12-20). The page always
+// passes it (gradAdminRequests); a caller that reads only what a request
+// lists (the transfer tick's courses, the advisor summary's list, the tests of
+// the lists) may leave it out, and nothing is held.
+export function processingItems(report: AuditReport, student: Student, rules: Rules, classified?: readonly ClassifiedCourse[], todayIso?: string): ProcessingItems {
   classified ??= classify(student, rules).classified;
   // The DGS's approval for this student is on the course (2026-09-27).
   const approvedForMe = (c: ClassifiedCourse): boolean => c.entry.dgsApproved === true && decidedCaseByCase(c, student.program);
@@ -570,10 +591,23 @@ export function processingItems(report: AuditReport, student: Student, rules: Ru
       ...(msCandidacyDue ? [`Application for Admission to Master’s Degree Candidacy (Academic Code §6.1.6) — the self-check shows a 3.0 GPA and 30 credits, counting this semester’s (DGS Handbook §3.21.1)${msLimitPassedClause(report)}`] : []),
     ],
   };
-  const ready: Record<GradAdminRequestKind, boolean> = { transfer: toProcess.length > 0, qualifier: qualifierFormDue, masters: mastersReady };
+  // §5.2: "A request for credit transfer is considered only after a student
+  // has completed one semester in a Notre Dame graduate degree program" — the
+  // test the transfer row, Next steps and the advisor summary already apply
+  // (DGS 2026-10-06). Until it is met the button stays inactive and says when
+  // it opens (DGS 2026-12-20: "Credit transfer can be requested after the
+  // student finish the first semester. Do not enable the credit transfer
+  // request button until then.").
+  const entry = normalizeEntryTerm(student.entryTerm).term;
+  const firstSemester =
+    todayIso !== undefined && !firstSemesterComplete(student, entry, todayIso).done
+      ? { term: entry, opens: addDaysIso(endOfTerm(entry).date, 1) ?? endOfTerm(entry).date }
+      : undefined;
+  const ready: Record<GradAdminRequestKind, boolean> = { transfer: toProcess.length > 0 && firstSemester === undefined, qualifier: qualifierFormDue, masters: mastersReady };
   return {
     transfers,
     transfersOverCap,
+    ...(firstSemester !== undefined ? { firstSemester } : {}),
     ...(report.transferCap !== undefined ? { transferCap: report.transferCap } : {}),
     msAlongTheWay,
     qualifierFormDue,
@@ -671,7 +705,7 @@ export function gradAdminRequests(
   opts: GradAdminRequestOptions,
   classified?: readonly ClassifiedCourse[],
 ): GradAdminRequests {
-  const items = processingItems(report, student, rules, classified);
+  const items = processingItems(report, student, rules, classified, opts.todayIso); // dated: the credit transfer waits for the first semester (DGS 2026-12-20)
   // No handbook sections anywhere in a request to the Grad Admin (DGS
   // 2026-10-28: "Grad Admin is familiar with the handbook. No need to refer
   // to handbook sections").

@@ -49,6 +49,12 @@ const student = phdStudent({
 });
 const TODAY = '2026-10-28';
 const report = audit(student, rules, TODAY);
+// The credit transfer request is built only once the first semester is over
+// (DGS 2026-12-20: "Do not enable the credit transfer request button until
+// then"): the emails below are the ones the button copies from the day after
+// Fall 2026 ends.
+const OPEN = '2027-01-01';
+const openReport = audit(student, rules, OPEN);
 const find = (id: string) => report.requirements.find((r) => r.id === id)!;
 
 describe('transfer credit past the non-CSE nine is not transferred (DGS 2026-10-27)', () => {
@@ -73,7 +79,7 @@ describe('transfer credit past the non-CSE nine is not transferred (DGS 2026-10-
   });
 
   it('the Grad Admin request submits 17 credits: INFO 6904 in part, TELE 5908 not at all', () => {
-    const items = gradAdminAll(report, student, rules, { todayIso: TODAY, entryTerm: 'Fall 2026', priorStudy: 'x' }).items;
+    const items = gradAdminAll(openReport, student, rules, { todayIso: OPEN, entryTerm: 'Fall 2026', priorStudy: 'x' }).items;
     const submitted = items.transfers.map((t) => [t.courseId, t.cappedCredits ?? t.credits]);
     assert.deepEqual(submitted, [
       ['INFO 5901', 4],
@@ -92,7 +98,7 @@ describe('transfer credit past the non-CSE nine is not transferred (DGS 2026-10-
     // Every action says its credits — the 17, not the full 24.
     assert.deepEqual(items.actions.transfer.map((a) => / — transfer (\d+)(?: of its \d+)? credits?(?: \([^)]*\))?; /.exec(a)?.[1]), ['4', '4', '1', '4', '4']);
     // The ND credits cell: the number, and for a part the same short reason.
-    const { text } = gradAdminAll(report, student, rules, { todayIso: TODAY, entryTerm: 'Fall 2026', priorStudy: 'x' });
+    const { text } = gradAdminAll(openReport, student, rules, { todayIso: OPEN, entryTerm: 'Fall 2026', priorStudy: 'x' });
     assert.match(text, /\tINFO 6904\tINFO 6904\t4\t1 \(the rest over the 9-credit non-CSE cap\)\tA\t/);
     assert.match(text, /\tINFO 5901\tINFO 5901\t4\t4\tA\t/);
     assert.ok(!items.actions.transfer.some((a) => a.includes('TELE 5908')));
@@ -100,7 +106,7 @@ describe('transfer credit past the non-CSE nine is not transferred (DGS 2026-10-
   });
 
   it('the request prints a "Not submitted" section for TELE 5908 under the cap that cut it', () => {
-    const { text } = gradAdminAll(report, student, rules, { todayIso: TODAY, entryTerm: 'Fall 2026', priorStudy: 'x' });
+    const { text } = gradAdminAll(openReport, student, rules, { todayIso: OPEN, entryTerm: 'Fall 2026', priorStudy: 'x' });
     // The cap named, without its section (DGS 2026-10-28).
     assert.match(text, /^NOT SUBMITTED — OVER THE 9-CREDIT NON-CSE CAP$/m);
     assert.match(text, /TELE 5908 \(Northeastern University, Spring 2026\) — which courses fill it is the self-check’s choice, not a ruling; the DGS may choose\./);

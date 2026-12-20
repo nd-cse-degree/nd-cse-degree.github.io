@@ -2,6 +2,14 @@
 
 Last updated: 2026-12-20
 
+2026-12-20, later (DGS: “Credit transfer can be requested after the student finish the first semester. Do not enable the credit transfer request button until then.”): **the “Request credit transfer” button waits for the first semester.** DECISIONS 2026-12-20 (the credit transfer button waits for the first semester).
+- **The rule:** the test the §5.2 row, Next steps and the advisor summary already applied (allocate.ts `firstSemesterComplete`, DGS 2026-10-06) — from the day after the entry term’s nominal end (fall December 31, spring May 31), or from the first day with a finished earlier Notre Dame graduate program. Only the button changed: until 2026-12-20 it was active from the first day.
+- **The page:** while the first semester is not complete the button is inactive, its reason (also its tooltip and toast) says why and the day it becomes active, the courses it will submit are still listed, the chip does not count it, and Next steps keeps its waiting step. No requirement row, verdict or email text moved.
+- **Code:** `processingItems(…, todayIso)` → `firstSemester` and `ready.transfer` (src/ui/grad-admin-request.ts); the reason in request-cards.ts; app.ts keeps counting the held courses for Next steps.
+- **Tests:** tests/transfer-first-semester-button.test.ts (new: fall and spring entrants, the last day and the day after, a summer early start, an earlier Notre Dame program, nothing to submit, a recorded transfer). Three tests built a transfer email in the first semester: the two non-CSE-cap tests now build it on the day it opens (2027-01-01), and the no-GPA-yet test checks the hold instead of the email’s “GPA: none yet”, which no transfer request can carry any more. The browser check `checkTransferWaitsForFirstSemester` (drive-app.mjs, Chrome only) serves the page 2026-12-20 and then 2027-01-01.
+- **Wording:** W-CL1034–W-CL1035 in docs/WORDING-REVIEW.md, listed in the reply that delivered this with the rule and a screenshot of the card; the DGS approved them as shown (“Ship it”, 2026-12-20).
+- **Checked before shipping:** `npx tsc --noEmit`, `npm test` (3,815 tests), `npm run build`, `npm run e2e` in Chrome (the new check included). Safari's engine and Firefox were not run: only text changed, no layout.
+
 2026-12-20 — **Checking scanned tables against their printed rows.** The optional browser OCR
 now reads difficult cells again inside the table rules, separates parallel columns under a
 watermark and keeps wrapped titles. For shifted results, it checks boundaries, counts and the

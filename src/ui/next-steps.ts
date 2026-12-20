@@ -71,7 +71,9 @@ export interface NextStepsInput {
 }
 
 export interface GradAdminReady {
-  /** Transfer courses to submit now (0: the credit transfer request is not ready). */
+  /** Transfer courses to submit (0: none). Before the first semester is
+   * complete the request is not ready yet — its button is inactive (DGS
+   * 2026-12-20) — and the step waits (`firstSemesterDone`). */
   transfer: number;
   /** The qualifier's course components are complete and not yet recorded. */
   qualifier: boolean;

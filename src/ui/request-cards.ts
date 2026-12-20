@@ -8,6 +8,7 @@
 import { normalizeUniversity, universityCreditFactor, universityCreditSystem } from '../data/external.ts';
 import type { Rules } from '../data/types.ts';
 import { deciderTitle } from '../engine/decider.ts';
+import { termLabel } from '../engine/term.ts';
 import { alongTheWayWanted } from '../engine/requirements/phd.ts';
 import { reviewRequestSummary, type PendingDgsReview } from '../engine/review.ts';
 import type { AuditReport, Student } from '../engine/types.ts';
@@ -16,6 +17,7 @@ import { copyDialog } from './copy-dialog.ts';
 import { el, inactiveButton, simulationSendNote } from './dom.ts';
 import { FILL_IN_STEP, NEXT_LABEL, OFFICIAL_TRANSCRIPT_STEP, attachAllTranscriptsStep, plural, unofficialTranscriptNote, unofficialTranscriptSlots } from './email-html.ts';
 import { DEGREE_SLOTS } from './external-upload.ts';
+import { formatYmdLong } from './handbook.ts';
 import { qualifierCourseComponents, type GradAdminRequestKind, type GradAdminRequests } from './grad-admin-request.ts';
 import { priorStudyLabel, programHistory } from './program-history.ts';
 import { buildCombinedReviewRequest, reviewCardLine, reviewRequestCourses } from './review-request.ts'; // the DGS review request's builder — its own small module since W3 (2026-10-22), no longer the transcript parser's tail
@@ -237,6 +239,13 @@ export function askGradAdminCard(args: RequestCardArgs, built: GradAdminRequests
   const toSubmit = items.transfers.filter((t) => t.recorded !== true);
   const unofficialSlots = toSubmit.length > 0 ? unofficialTranscriptSlots(student.courses.filter((c) => toSubmit.some((t) => t.unofficial === true && t.courseId === c.courseId && t.institution === c.institution))) : undefined;
   const m = student.milestones;
+  // The credit transfer waits for the first semester (DGS 2026-12-20: "Credit
+  // transfer can be requested after the student finish the first semester. Do
+  // not enable the credit transfer request button until then."): the semester,
+  // and the day its button becomes active (grad-admin-request.ts
+  // `firstSemester`).
+  const held = items.firstSemester;
+  const opensOn = held !== undefined ? (formatYmdLong(held.opens) ?? held.opens) : '';
 
   // What each request is, on the page: its heading, its button, the name the
   // dialog and the simulation note give it, what happens after it is sent (in
@@ -261,12 +270,15 @@ export function askGradAdminCard(args: RequestCardArgs, built: GradAdminRequests
           ? 'the Grad Admin tells you whether the request reached the Graduate School in time. If it did not, ask the DGS what can still be done.'
           : 'the Grad Admin submits the Transfer of Credits request to the Graduate School, which decides. Once the credit is on your Notre Dame record, tick “The Graduate School approved my transfer credit and the Grad Admin recorded it” under Approvals.',
       idle:
-        items.transfers.length > 0
-          ? 'Nothing to transfer now: every course recommended for transfer is ticked as recorded on your Notre Dame record.'
-          : items.transfersOverCap.length > 0
-            ? // Only courses a cap leaves out (shown above the button, never submitted).
-              `Nothing to transfer now: ${items.transfersOverCap.length === 1 ? 'the course listed here is not submitted, for the reason beside it' : 'the courses listed here are not submitted, for the reason beside each'}.`
-            : `No course is ready to transfer yet. This becomes active once the ${who} has recommended a course from your earlier graduate study for transfer — ask with the review request — and its final grade is on your transcript.`,
+        held !== undefined && toSubmit.length > 0
+          ? // Courses to submit, and the first semester not over (DGS 2026-12-20).
+            `Not yet — the Graduate School considers a credit transfer request only after you have completed your first semester in the program (${termLabel(held.term)}). This becomes active on ${opensOn}.`
+          : items.transfers.length > 0
+            ? 'Nothing to transfer now: every course recommended for transfer is ticked as recorded on your Notre Dame record.'
+            : items.transfersOverCap.length > 0
+              ? // Only courses a cap leaves out (shown above the button, never submitted).
+                `Nothing to transfer now: ${items.transfersOverCap.length === 1 ? 'the course listed here is not submitted, for the reason beside it' : 'the courses listed here are not submitted, for the reason beside each'}.`
+              : `No course is ready to transfer yet. This becomes active once the ${who} has recommended a course from your earlier graduate study for transfer — ask with the review request — and its final grade is on your transcript${held !== undefined ? `, and not before ${opensOn}, after your first semester (${termLabel(held.term)})` : ''}.`,
     },
     // The MSCSE has no qualifier.
     ...(phd

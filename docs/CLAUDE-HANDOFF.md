@@ -2667,6 +2667,16 @@ note in this file still describes it. DECISIONS 2026-12-19 has the six rows.
   `GRAD_ADMIN_REQUEST_KINDS`, `ready`, `actions`, `lines`, a builder in `gradAdminRequests`, a block
   in request-cards.ts `askGradAdminCard`, a step in next-steps.ts with its `CONTROL` entry in
   next-step.ts, and the advisor summary's lists — together.
+- **The credit transfer waits for the first semester** (DGS 2026-12-20: “Do not enable the credit
+  transfer request button until then”). `processingItems(..., todayIso)` sets `firstSemester`
+  (`{ term, opens }`) and keeps `ready.transfer` false while allocate.ts `firstSemesterComplete` is
+  not done — the same test as the §5.2 row, Next steps and the advisor summary. `gradAdminRequests`
+  always passes the date; a caller that only reads what a request lists may omit it (nothing is
+  held). The card's `.ga-idle` gives the reason and the day (`opens`), the lines still list the
+  courses, and app.ts still counts them for Next steps' waiting step (`requests.transfer` when
+  `ready.transfer || firstSemester`). The request's “GPA: none yet” bullet (2026-10-28) can no
+  longer be reached in a transfer request: the request opens only once a GPA is asked for.
+  tests/transfer-first-semester-button.test.ts; e2e `checkTransferWaitsForFirstSemester` (Chrome).
 - **`gradAdminRequests(...)` builds only what is ready** (`requests.transfer?` / `.qualifier?` /
   `.masters?`): a record with no errand has no Grad Admin email. Tests use
   `tests/helpers/grad-admin.ts` — `gradAdminAll` (the ready requests joined, in button order),

@@ -997,6 +997,83 @@ async function checkThreeGradAdminRequests(s, baseUrl) {
   await s.open(baseUrl);
 }
 
+/** The credit transfer request waits for the first semester (DGS 2026-12-20:
+ * "Credit transfer can be requested after the student finish the first
+ * semester. Do not enable the credit transfer request button until then.").
+ * An invented Ph.D. record that entered in Fall 2026 with the three
+ * Northeastern courses the scenario "phd-along-the-way-noncse-transfers"
+ * recommends for transfer, on that scenario's test rules: on 2026-12-20 the
+ * button is inactive and says why and when it opens, the courses are listed,
+ * the chip counts nothing and Next steps waits; from 2027-01-01 the button is
+ * active. The day and the rules are served through Chrome's Fetch domain, as
+ * in checkThreeGradAdminRequests. Chrome only. */
+async function checkTransferWaitsForFirstSemester(s, baseUrl) {
+  if (typeof s.serveSheetTabs !== 'function' || typeof s.pageDate !== 'function') return;
+  const scenario = JSON.parse(readFileSync(new URL('../../tests/scenarios/phd-along-the-way-noncse-transfers.json', import.meta.url), 'utf8'));
+  const urls = JSON.parse(readFileSync(new URL('../../data/sheet-urls.json', import.meta.url), 'utf8'));
+  const gidOf = (tab) => /gid=([0-9]+)/.exec(urls[tab] ?? '')?.[1];
+  const tabs = applyPatch(fixtureCsvTexts(), scenario.rules.patch);
+  const bodies = new Map(Object.entries(tabs).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), Buffer.from(csv, 'utf8').toString('base64')]));
+  if (bodies.size !== 5) throw new Error('the five tabs of the test rules must each have a published gid: ' + [...bodies.keys()].join(', '));
+  let date = new Date('2026-12-20T17:00:00Z').toUTCString();
+  const off = s.on('Fetch.requestPaused', (p) => {
+    const gid = /[?&]gid=([0-9]+)/.exec(p.request.url)?.[1];
+    const body = gid === undefined ? undefined : bodies.get(gid);
+    const answer = p.request.method === 'HEAD'
+      ? s.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Date', value: date }, { name: 'Cache-Control', value: 'no-store' }], body: '' })
+      : body !== undefined
+        ? s.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/csv; charset=utf-8' }, { name: 'Access-Control-Allow-Origin', value: '*' }, { name: 'Cache-Control', value: 'no-store' }], body })
+        : s.send('Fetch.continueRequest', { requestId: p.requestId });
+    answer.catch(() => {});
+  });
+  const record = {
+    schemaVersion: 1,
+    program: 'phd',
+    entryTerm: { season: 'fall', year: 2026 },
+    priorMs: 'completed',
+    bachelorsAwarded: { season: 'spring', year: 2023 },
+    background: { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: false, finished: true },
+    milestones: {},
+    attestations: {},
+    courses: scenario.student.courses.filter((c) => c.origin === 'transfer'),
+  };
+  if (record.courses.length !== 3) throw new Error('the scenario’s three Northeastern courses: ' + JSON.stringify(record.courses.map((c) => c.courseId)));
+  const readCard = `JSON.stringify((() => { const c = document.querySelector('.grad-admin-request'); const b = c.querySelector('.ga-request[data-request="transfer"]'); const btn = b.querySelector('.btn'); return { chip: c.querySelector('.chip-note')?.textContent ?? '', ready: b.classList.contains('is-ready'), inactive: btn?.getAttribute('aria-disabled'), title: btn?.getAttribute('title') ?? '', idle: b.querySelector('.ga-idle')?.textContent ?? '', next: b.querySelector('.ga-next')?.textContent ?? '', lines: [...b.querySelectorAll('.review-line')].map((l) => l.textContent), step: [...document.querySelectorAll('.next-steps li')].map((li) => li.textContent).find((t) => t.includes('credit transfer request')) ?? '' }; })())`;
+  await s.send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
+  try {
+    await s.evalJs(`localStorage.clear()`);
+    await s.open(baseUrl);
+    await loadExampleRecord(s, 'phd', record);
+    await s.waitFor(`document.querySelector('[data-key="gradadmin.transfer"]')`);
+    const held = JSON.parse(await s.evalJs(readCard));
+    console.log('  the first semester not over (2026-12-20):', JSON.stringify({ ...held, lines: held.lines.length + ' line(s)' }));
+    const WAIT = 'Not yet — the Graduate School considers a credit transfer request only after you have completed your first semester in the program (Fall 2026). This becomes active on January 1, 2027.';
+    if (held.ready || held.inactive !== 'true' || held.idle !== WAIT || held.title !== WAIT || held.next !== '') throw new Error('in the first semester the credit transfer button is inactive and says when it opens (DGS 2026-12-20): ' + JSON.stringify(held));
+    if (held.lines.length !== 3 || held.lines.some((l) => !/^INFO \d{4} \(Northeastern University\) — transfer 3 credits, recommended by the DGS in the course rules, to be submitted to the Graduate School \((?:CSE )?§5\.2\)$/.test(l))) throw new Error('the courses it will submit are listed under the inactive button: ' + JSON.stringify(held.lines));
+    if (held.chip !== 'nothing to request yet') throw new Error('the chip counts no request while the credit transfer waits: ' + JSON.stringify(held.chip));
+    if (!held.step.startsWith('Send the credit transfer request (3 courses) once your first semester is complete — the Graduate School considers a transfer request only then')) throw new Error('Next steps keeps the waiting step: ' + JSON.stringify(held.step));
+    // A click explains, and opens nothing.
+    await s.evalJs(`document.querySelector('[data-key="gradadmin.transfer"]').click()`);
+    await s.waitFor(`[...document.querySelectorAll('.toast-stack .toast')].some((t) => t.textContent.startsWith('Not yet — '))`);
+    if (await s.evalJs(`!!document.querySelector('dialog.copy-check[open]')`)) throw new Error('the inactive credit transfer button must open no email');
+    await s.evalJs(`for (const t of document.querySelectorAll('.toast-stack .toast')) t.remove()`);
+    await s.shotElement('grad-admin-card-first-semester', '.grad-admin-request');
+    // From the day after Fall 2026 ends, as the engine dates it (December 31).
+    date = new Date('2027-01-01T17:00:00Z').toUTCString();
+    await s.open(baseUrl);
+    await s.waitFor(`document.querySelector('[data-key="gradadmin.transfer"]') && document.querySelector('[data-key="gradadmin.transfer"]').getAttribute('aria-disabled') !== 'true'`);
+    const open = JSON.parse(await s.evalJs(readCard));
+    console.log('  the day after (2027-01-01):', JSON.stringify({ ...open, lines: open.lines.length + ' line(s)' }));
+    if (!open.ready || open.inactive !== null || open.idle !== '' || !open.next.startsWith('What happens next: the Grad Admin submits the Transfer of Credits request') || open.chip !== '1 request ready' || !open.step.startsWith('Send the credit transfer request (3 courses) — the Grad Admin submits it to the Graduate School')) throw new Error('from the day after the first semester the credit transfer button is active: ' + JSON.stringify(open));
+    console.log('  the credit transfer button waits for the first semester, says when it opens, and opens then');
+  } finally {
+    off();
+    await s.send('Fetch.disable');
+  }
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl);
+}
+
 /** Reset leaves nothing of the record on the device (red-team RT-212,
  * 2026-12-10): it removed the record's key only, so a simulation copy the
  * page outside the mode did not show — one it cannot read, or one another tab
@@ -1504,6 +1581,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await checkAllMetRequest(s, baseUrl);
   await checkAllMetPhd(s, baseUrl);
   await checkThreeGradAdminRequests(s, baseUrl);
+  await checkTransferWaitsForFirstSemester(s, baseUrl);
   await checkSummaryNamesReviewCourses(s, baseUrl);
   await checkMscseGradAdminReason(s, baseUrl);
   await checkNoteOnlyReviewRequest(s, baseUrl);
