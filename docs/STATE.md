@@ -2,6 +2,11 @@
 
 Last updated: 2026-12-20
 
+2026-12-20 — **Ten-point grade conversion.** The Universities tab now holds the DGS’s
+scale for Vietnam National University in Ho Chi Minh City. The import uses the ten-point
+mark when both scales are printed. A synthetic preview test in `tests/dual-scale-and-scan-codes.test.ts`
+checks the letter, original mark and credits when the university changes.
+
 2026-12-20, later (DGS: “Credit transfer can be requested after the student finish the first semester. Do not enable the credit transfer request button until then.”): **the “Request credit transfer” button waits for the first semester.** DECISIONS 2026-12-20 (the credit transfer button waits for the first semester).
 - **The rule:** the test the §5.2 row, Next steps and the advisor summary already applied (allocate.ts `firstSemesterComplete`, DGS 2026-10-06) — from the day after the entry term’s nominal end (fall December 31, spring May 31), or from the first day with a finished earlier Notre Dame graduate program. Only the button changed: until 2026-12-20 it was active from the first day.
 - **The page:** while the first semester is not complete the button is inactive, its reason (also its tooltip and toast) says why and the day it becomes active, the courses it will submit are still listed, the chip does not count it, and Next steps keeps its waiting step. No requirement row, verdict or email text moved.

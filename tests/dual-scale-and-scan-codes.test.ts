@@ -17,7 +17,10 @@
 //    "FA 2031", "SU 2032") are the term headers.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { universityGradeScale } from '../src/data/external.ts';
 import { parseExternalTranscript, subjectSlipSuggestions } from '../src/transcript/external.ts';
+import { applyGradeScale, previewRowOf } from '../src/ui/external-upload.ts';
+import { buildRules } from './helpers.ts';
 import { rowOf } from './helpers/row-of.ts';
 
 const HEADER = 'Nº   Course ID   Course title   Credits   10-Point grade   4-Point grade';
@@ -47,6 +50,20 @@ describe('a record printing a 10-point and a 4-point grade', () => {
       'QXC 10002 | Orchard Programming 2 | 4 | 10.00 |  ',
       'QRA 00006 | River Studies | 3 | 8.50 |  ',
     ]);
+  });
+  it('uses only the matched university’s table on the ten-point mark and keeps the printed credits', () => {
+    const parsed = parseExternalTranscript(lines);
+    const { universities } = buildRules({
+      universities: [{ university: 'Riverbend National University', grade_scale: 'A 8.5-10; B 7-8.49; C 5.5-6.99; F below 5.5' }],
+    });
+    const rows = parsed.courses.map((course) => previewRowOf(course, 'bachelors'));
+    applyGradeScale(rows, universityGradeScale(universities, parsed.university, 'undergraduate'));
+    assert.deepEqual(rows.map((r) => r.grade), ['B', 'C', 'S', 'A', 'B', 'A', 'A', 'A']);
+    const last = rows.at(-1)!;
+    assert.deepEqual([last.credits, last.rawGrade, last.grade], [3, '8.50', 'A']);
+    applyGradeScale(rows, universityGradeScale(universities, 'Example Hills University', 'undergraduate'));
+    assert.deepEqual([last.credits, last.rawGrade, last.grade], [3, '8.50', '']);
+    assert.equal(rows[2]!.grade, 'S');
   });
   it('reads a row of another shape as before when the record prints one scale', () => {
     const one = ['RIVERBEND NATIONAL UNIVERSITY', 'ACADEMIC TRANSCRIPT', 'Nº   Course ID   Course title   Credits   Grade', ...lines.slice(3).map((l) => l.replace(/\s{3}\S+$/, ''))];
