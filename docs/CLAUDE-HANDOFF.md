@@ -2916,7 +2916,8 @@ DECISIONS 2026-12-22 (three rows) says what was decided; this is how it is built
 - **The floating boxes** are as wide as the report column: app.ts writes its width to `--report-w` from the
   ResizeObserver that measures the boxes. `html.score-visible` (the phone's score is on screen, so its bar is
   away) lets them stand at the window's edge — both rules, `.attention.floating` and `.warnings.floating`, or
-  Next steps covers the warnings (`checkBoxesApartOnPhone`).
+  Next steps covers the warnings (`checkBoxesApartOnPhone`). On a phone the warnings box is at most 26vh
+  tall, and `two-floats` still caps the open pair (25vh + 20vh).
 - **Phone rows of the course list** are the same table: each `tr` is a wrapping flex row, `data-short` is the
   short name printed before a value (`data-label` stays the column's own), `.is-regular` hides the usual type.
   On paper they are tables again.

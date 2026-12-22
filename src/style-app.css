@@ -904,6 +904,9 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
   .external-slot .slot-label { min-width: 0; }
   .masthead-tools { margin: -28px 12px 0; padding: 0; gap: 0; }
   .moved-note { margin: 12px 12px 0; }
+  /* "Details" is 21 px tall: a thumb's worth around it opens the fold too. */
+  .notice-details > summary { position: relative; }
+  .notice-details > summary::after { content: ''; position: absolute; top: -10px; right: -8px; bottom: -10px; left: -8px; }
   .program-name-wrap { width: 100%; }
   .program-name { flex: 1 1 auto; font-size: 18px; padding: 8px 14px; border-radius: 6px 6px 0 0; }
   .program-name-wrap .chip-simulation { margin: 8px 8px 0 0; align-self: center; }
@@ -1152,7 +1155,10 @@ table.courses tr[hidden] { display: none !important; }
   html.score-visible .attention.floating { bottom: calc(10px + var(--float-warnings, 0px)); } /* the score bar is away: the boxes sit at the window's edge */
   html.score-visible .warnings.floating { bottom: 10px; }
 }
-@media (max-width: 600px) { .warnings.floating, .attention.floating { left: 12px; right: 12px; } } /* the page's own margins at each width */
+@media (max-width: 600px) {
+  .warnings.floating, .attention.floating { left: 12px; right: 12px; } /* the page's own margins at each width */
+  html:not(.two-floats) .warnings.floating:not(.folded) { max-height: 26vh; } /* three warnings and the two bars covered half of a phone's window; the box scrolls */
+}
 /* Room for the floating boxes at the end of the page, as well as for the
    score bar (cross-browser review, 2026-10-10): the folded Next steps bar sat
    over the footer's last lines and links on every phone and tablet, with
