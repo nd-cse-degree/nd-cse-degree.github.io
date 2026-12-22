@@ -186,6 +186,7 @@ html:not(.embed):not(.opening-dialog):has(> body > dialog.consent[open]) { scrol
 /* The group dropdown sits under the requirement list now, so it needs its own
    room: axe's target-size check failed in WebKit when they touched (2026-09-08). */
 table.courses .counts select { max-width: 100%; margin-top: 8px; min-height: 28px; }
+table.courses .counts select[data-key$='.countedToward'] { width: 100%; max-width: 270px; } /* a width in %, so its longest choice does not hold the table wider than its card and push the Remove button out of sight */
 /* Every requirement a course feeds, under the credit sentence (2026-09-08).
    Quiet enough not to compete with it, and each name links to its card. */
 .counts-toward { margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--muted); }
@@ -973,8 +974,10 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
   .req.req-duesoon > .req-head > .pill { margin: 4px 0; }
   .req.req-duesoon > .req-more { order: 5; }
   .req-date > .req-chips { order: 1; flex: 1 1 100%; }
-  .req-head .req-title, .req-area-head .req-area-title { min-width: 0; }
-  .req-head .pill, .req-area-head .pill { flex: 0 1 auto; margin-left: auto; white-space: normal; max-width: 100%; } /* wraps inside the card under enlarged text (red-team RT-235) */
+  .req-head .req-title { min-width: 0; }
+  .req-area-head .req-area-title { min-width: min(100%, 130px); } /* a long status word goes under a core area's name, or the name had 7 px of a 320 px phone */
+  .req-head .pill, .req-area-head .pill { flex: 0 1 auto; white-space: normal; max-width: 100%; } /* wraps inside the card under enlarged text (red-team RT-235) */
+  .req-head .pill { margin-left: auto; }
   .scorehead { gap: 10px; }
   .dial { width: 64px; height: 64px; }
   .scorehead > div { min-height: 64px; }

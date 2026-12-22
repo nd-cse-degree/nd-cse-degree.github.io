@@ -2888,7 +2888,9 @@ DECISIONS 2026-12-22 (three rows) says what was decided; this is how it is built
   gives them hashed names. They must stay above 4 KB (Vite would inline them as `data:`, which the
   page's policy refuses) and must never come from another host (`tests/typefaces.test.ts`). Lora is for
   headings and the score line (`var(--serif)`), Libre Franklin for the rest (`var(--font)`). The Print
-  file carries no font (`fileCss` drops `@font-face`) and shows the fallbacks.
+  file carries no font (`fileCss` drops `@font-face`) and shows the fallbacks. Until the files arrive, the
+  device's Arial and Georgia stand in, scaled to the same width (`… Wait`, `size-adjust`), so on a slow
+  connection the lines keep their breaks; a new typeface needs its own three percentages.
 - **The ring** has a band for each count of the headline beside it, in that count's colour: met, conditionally
   met, and — only when there is any — overdue (`dial()` in report.ts).
 - **On the panel `--navy` is white.** Anything placed in the score panel with a ground of its own (the

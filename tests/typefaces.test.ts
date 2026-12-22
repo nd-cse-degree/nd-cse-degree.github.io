@@ -8,7 +8,9 @@ import { readFileSync, statSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 const css = readFileSync(new URL('../src/style-base.css', import.meta.url), 'utf8');
-const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]!);
+const all = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]!);
+/** The two that are files; the rest stand in from the device until those arrive. */
+const faces = all.filter((f) => f.includes('url('));
 
 describe('the page’s typefaces', () => {
   it('are two, each a file in src/fonts/ large enough to stay a file, and swap in over the device’s own', () => {
@@ -31,7 +33,17 @@ describe('the page’s typefaces', () => {
   });
 
   it('fall back to faces every device has, Georgia for the headings (the University’s own alternative)', () => {
-    assert.match(css, /--font: 'Libre Franklin', -apple-system, [^;]*sans-serif;/);
-    assert.match(css, /--serif: Lora, Georgia, [^;]*serif;/);
+    assert.match(css, /--font: 'Libre Franklin', 'Libre Franklin Wait', -apple-system, [^;]*sans-serif;/);
+    assert.match(css, /--serif: Lora, 'Lora Wait', Georgia, [^;]*serif;/);
+  });
+
+  it('are stood in for by the device’s own faces only, drawn as wide, so the lines keep their breaks', () => {
+    const waiting = all.filter((f) => !f.includes('url('));
+    assert.equal(waiting.length, 3);
+    for (const f of waiting) {
+      assert.match(f, /font-family:\s*'(Libre Franklin|Lora) Wait'/);
+      assert.match(f, /src:\s*local\('[^']+'\)/);
+      assert.match(f, /size-adjust:\s*\d+%/);
+    }
   });
 });

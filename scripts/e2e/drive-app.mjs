@@ -764,6 +764,30 @@ async function checkImpossibleProbationDate(s, baseUrl) {
   await s.open(baseUrl);
 }
 
+/** The course table never runs wider than its card, or its last column — the
+ * Remove buttons — is out of sight behind a sideways scroll nothing announces
+ * (design review 2026-12-22): on a tablet between two columns and one, with the
+ * example and with a 4+1 student, whose rows hold the longest drop-downs.
+ * Invented records. */
+async function checkCourseTableFits(s, baseUrl) {
+  const fourPlusOne = JSON.parse(readFileSync(new URL('../../tests/scenarios/phd-four-plus-one.json', import.meta.url), 'utf8')).student;
+  const widths = [901, 920, 1024, 1140, 1400];
+  await s.open(baseUrl);
+  for (const [who, record] of [['the example', exampleRecord('phd')], ['a 4+1 student', fourPlusOne]]) {
+    await s.setViewport({ width: 1400, height: 1900 });
+    await loadExampleRecord(s, 'phd', record);
+    for (const width of widths) {
+      await s.setViewport({ width, height: 900, settleMs: 200 });
+      const over = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('#coursework .table-scroll')].map((t) => t.scrollWidth - t.clientWidth))`));
+      if (over.length === 0 || over.some((px) => px > 0)) throw new Error(`the course table of ${who} runs past its card at ${width} px: ` + JSON.stringify(over));
+    }
+  }
+  await s.setViewport({ width: 1400, height: 1900 });
+  console.log(`  the course table fits its card at ${widths.join(', ')} px, a 4+1 student's drop-downs included`);
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl);
+}
+
 /** A year typed into a saved file cannot walk the Full-time terms list into
  * a freeze (red-team RT-168, 2026-12-10): an entry term of Fall -10000 listed
  * 14,055 semesters and took seconds (-100000 took minutes, then was saved).
@@ -1589,6 +1613,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await checkTwoAdvisorsStep(s, baseUrl);
   await checkMscseExamples(s, baseUrl);
   await checkFarEarlyEntryYear(s, baseUrl);
+  await checkCourseTableFits(s, baseUrl);
   await checkUnreadableSetAside(s, baseUrl);
   await checkRefusalsAcrossSimulation(s, baseUrl);
   await checkWrongTypedFiles(s, baseUrl);
@@ -4553,8 +4578,8 @@ async function checkBand(s, page) {
   if (m.name !== 'University of Notre Dame · Computer Science and Engineering' || m.here !== want.here || m.other !== want.other || !want.href.test(m.href ?? '')) throw new Error('the band must name the department and lead to the other page: ' + JSON.stringify(m));
   if (Math.abs(m.left) > 0.5 || Math.abs(m.gap) > 0.5) throw new Error('the band must run from edge to edge: ' + JSON.stringify(m));
   if (m.ground !== 'rgb(12, 35, 64)' || m.title !== 'rgb(255, 255, 255)' || m.titleFont !== 'Lora') throw new Error('the band must be Notre Dame navy with a white serif title: ' + JSON.stringify(m));
-  if (m.loaded.join() !== 'Libre Franklin,Lora') throw new Error('the page must load its own two typefaces: ' + JSON.stringify(m.loaded));
-  console.log(`  the band (${page}): edge to edge, "${m.here}" marked, "${m.other}" → ${m.href}; typefaces ${m.loaded.join(' and ')} loaded`);
+  if (!m.loaded.includes('Libre Franklin') || !m.loaded.includes('Lora')) throw new Error('the page must load its own two typefaces: ' + JSON.stringify(m.loaded));
+  console.log(`  the band (${page}): edge to edge, "${m.here}" marked, "${m.other}" → ${m.href}; typefaces loaded: ${m.loaded.join(', ')}`);
 }
 
 /** The floating boxes dock on the report column, edge to edge with it (DGS

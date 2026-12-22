@@ -108,6 +108,15 @@ export async function driveA11y(s, baseUrl) {
   await checkForcedColours(s);
   await checkEnlargedText(s);
   await checkWordsKeptWhole(s, 'self-check page (example student)', 'app');
+  // …and with core areas due next semester, whose long status word stood beside
+  // the area's name and left it 7 px of a 320 px phone (design review 2026-12-22).
+  {
+    const due = exampleRecord('phd');
+    due.courses = due.courses.filter((c) => !['CSE 60641', 'CSE 60321'].includes(c.courseId));
+    await loadExampleRecord(s, 'phd', due);
+    await checkWordsKeptWhole(s, 'self-check page (core areas due next semester)', 'app-due', [1000, 390, 320]);
+    await loadExampleRecord(s, 'phd');
+  }
   await checkLongWords(s, baseUrl);
   await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
   await checkNamesHoldLabels(s, 'course-rules page');
@@ -1805,7 +1814,7 @@ async function checkNamesHoldLabels(s, label) {
  * none may be split at a desk width or on a phone. Every fold is opened for the
  * measure and closed again: a closed one may share its line with other text
  * (2026-12-22), and Chrome lays its unseen contents out in that narrow place. */
-async function checkWordsKeptWhole(s, label, page) {
+async function checkWordsKeptWhole(s, label, page, widths = [1000, 390]) {
   const split = `JSON.stringify((() => {
     const out = [];
     const closed = [...document.querySelectorAll('details:not([open])')];
@@ -1826,7 +1835,7 @@ async function checkWordsKeptWhole(s, label, page) {
     return out;
   })())`;
   const seen = [];
-  for (const width of [1000, 390]) {
+  for (const width of widths) {
     await s.setViewport(width < 600 ? { width, height: 844, mobile: true, settleMs: 250 } : { width, height: 1400, settleMs: 250 });
     const words = JSON.parse(await s.evalJs(split));
     if (words.length > 0) {

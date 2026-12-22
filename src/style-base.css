@@ -14,6 +14,14 @@
    (src/fonts/, licences beside them); nothing is fetched from another host. */
 @font-face { font-family: 'Libre Franklin'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('./fonts/libre-franklin-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: 'Lora'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('./fonts/lora-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+/* Until they arrive the text stands in a face the device has, drawn as wide as they
+   are, so on a slow connection the lines keep their breaks and the page does not
+   jump (measured on these pages: Arial is 3 % narrower than Libre Franklin, its bold
+   1 % wider, Georgia's bold 8 % wider than Lora's). A browser without
+   `size-adjust`, or a device without the face, shows its own as before. */
+@font-face { font-family: 'Libre Franklin Wait'; font-weight: 100 500; src: local('Arial'); size-adjust: 103%; }
+@font-face { font-family: 'Libre Franklin Wait'; font-weight: 600 900; src: local('Arial Bold'), local('Arial-BoldMT'); size-adjust: 99%; }
+@font-face { font-family: 'Lora Wait'; font-weight: 400 700; src: local('Georgia Bold'), local('Georgia-Bold'); size-adjust: 92%; }
 /* Breakpoints used in this file (max-width unless said otherwise):
      389 px  the narrower phones — the band's first line and the score line keep one line
      600 px  phones — the phone block near the end (stacked course rows, touch targets)
@@ -23,8 +31,8 @@
     1100 px  (min-width) the course-rules table header pins to the page
     1120 px  tablets in landscape keep two columns, the report column narrower */
 :root {
-  --font: 'Libre Franklin', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --serif: Lora, Georgia, 'Times New Roman', Times, serif;
+  --font: 'Libre Franklin', 'Libre Franklin Wait', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --serif: Lora, 'Lora Wait', Georgia, 'Times New Roman', Times, serif;
   /* The band at the top of both pages and the panel the score stands on: navy,
      with inks of its own. Contrast on --band: soft 9.8:1, gold 9.1:1, the gold
      rule 5.2:1. */
@@ -267,7 +275,7 @@ body {
   color: var(--ink);
   background: var(--bg);
 }
-#app { margin: 0 auto; padding: 0 20px 60px; } /* fluid: the page fills the window at any width (DGS 2026-09-09), and so does every paragraph (DGS 2026-09-19) */
+#app { display: flow-root; margin: 0 auto; padding: 0 20px 60px; } /* fluid: the page fills the window at any width (DGS 2026-09-09), and so does every paragraph (DGS 2026-09-19) */
 
 /* masthead: cse.nd.edu's band — navy under 5 px of gold, edge to edge — with the
    department's name, the two pages as tabs, the title and the contacts in it, and
