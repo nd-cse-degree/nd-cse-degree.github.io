@@ -659,13 +659,23 @@ a second engine or a bigger model must clear with you first.
 
 ## Repo peculiarities you should know
 
-- **The saved record lives at the hosting account's Pages origin** (`https://tjungnd.github.io`
-  today). Every GitHub Pages site of that account shares the origin, so no other repository of the
-  account may turn on Pages, and the account must have no `<account>.github.io` user site: such a
-  page could read and change every student's saved record (red-team RT-222). The DGS chose on
-  2026-12-11 to stay at this address under that rule, rather than move to a department organization
-  or a custom domain (DECISIONS 2026-12-11; CLAUDE.md carries the rule for agents). A transfer to another account
-  leaves every record behind at the old address (README § Handoff checklist, step 2).
+- **The saved record lives at the hosting account's Pages origin** — `https://nd-cse-degree-check.github.io`
+  since the app moved to its own GitHub organization (DGS 2026-12-21). Every GitHub Pages site of the
+  organization would share the origin, so no other repository of it may turn on Pages: such a page
+  could read and change every student's saved record (red-team RT-222; CLAUDE.md carries the rule for
+  agents). The repository is named after the address (`nd-cse-degree-check.github.io`), which is what
+  makes GitHub serve it without a path; renaming the repository or the organization, or transferring
+  the repository, changes the address and leaves every record behind (README § Handoff checklist, step 2).
+- **The old address keeps a page** (`old-address/`, DGS 2026-12-21):
+  https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/ is served by the old
+  repository, `tjungND/ND-CSE-Degree-Requirement-Progress-Simulation`, which holds a copy of that folder
+  and `LICENSE.md`, and is archived (read-only; an archived repository keeps serving its page). A record
+  saved there before the move can be read by that address alone: the page saves it to a file, which
+  "Load a file" on the new page reads. To change it: edit `old-address/` here, run the tests and the
+  "old address" browser driver, unarchive the old repository, copy the folder's contents to it, push,
+  wait for its deploy, archive it again. The account `tjungND` publishes no other site. On the new page
+  a line under the tools row points students there while they have nothing entered; it ends by itself
+  after December 31, 2027 (`src/ui/moved-note.ts` — delete the file and its use then).
 
 - **`public/ocr/` holds the self-hosted OCR engine** (tesseract.js v7 worker, SIMD+LSTM WASM
   core, English best_int model — ~7 MB committed on purpose): the app promises no external

@@ -20,20 +20,21 @@
   own "jump to CSE 60641" links work, by scrolling THIS window instead — a frame
   sized to its own content has nothing to scroll.
 
-  IF YOU EVER MOVE THE REPOSITORY to another GitHub account, the page's address
-  changes and APP_ORIGIN below must change with it, or the height messages stop
-  being accepted and the frame freezes at its starting height.
+  IF THE PAGE'S ADDRESS EVER CHANGES (it did once, when the app moved to its own
+  GitHub organization in December 2026), APP_ORIGIN and MATCH below must change
+  with it, and so must the address in the page's shortcode. Otherwise the height
+  messages stop being accepted and the frame freezes at its starting height.
 
   The page-side half of this is src/ui/embed.ts in the repository:
-  https://github.com/tjungND/ND-CSE-Degree-Requirement-Progress-Simulation
+  https://github.com/nd-cse-degree-check/nd-cse-degree-check.github.io
 -->
 <script>
 (function () {
   // Only messages from the page itself are listened to. Both this and the
   // contentWindow check below are required: without them any page on the
   // internet could resize or scroll this one.
-  var APP_ORIGIN = 'https://tjungnd.github.io';
-  var MATCH = 'ND-CSE-Degree-Requirement-Progress-Simulation';
+  var APP_ORIGIN = 'https://nd-cse-degree-check.github.io';
+  var MATCH = 'nd-cse-degree-check.github.io'; // in the frame's own address
 
   function framesFrom(source) {
     var out = [];

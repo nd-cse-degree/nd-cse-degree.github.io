@@ -64,7 +64,7 @@ decision said 560 — an 1100 px window (preview 582 px) showed two-line rows in
   once per Mac) — the harness does not use it.
 
 The start-up choreography all three share — `waitFor`, the loading card, the opening notice — lives
-in `scripts/e2e/session-common.mjs`; change the page's start-up flow there, once. Four drivers,
+in `scripts/e2e/session-common.mjs`; change the page's start-up flow there, once. Five drivers,
 each in a fresh tab, in this order:
 
 - `drive-app.mjs` — initial Ph.D. report, a mid-degree record loaded as a saved file (`example-record.mjs`; "Load example" was removed on 2026-10-17), the § chip's handbook quote, the M.S.
@@ -112,6 +112,11 @@ each in a fresh tab, in this order:
   Since 2026-12-08 `checkWheelBesideDialog` also turns a real mouse wheel beside the opening
   notice's and the Change dialog's cards (the dialog must scroll and the page must not), and the
   Notre Dame-only answers are checked to offer no Skip (`nd-only-transcript.png`).
+- `drive-old-address.mjs` — the page the app's old address serves since the move of 2026-12-21
+  (`old-address/`), on a second port, so the browser keeps its storage apart from the app's: straight on
+  with nothing saved; a record saved there to a file and loaded here as the same record; a simulation, an
+  unreadable record, a frame, a phone width and the deletion (`old-address-record.png`,
+  `old-address-phone.png`, and the note on the new page, `moved-note.png`).
 
 ## One-off driving / custom screenshots
 

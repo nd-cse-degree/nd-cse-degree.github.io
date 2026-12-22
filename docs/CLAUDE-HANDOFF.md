@@ -965,7 +965,7 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   (advisor-summary.test.ts, level-prefill.test.ts).
 - **Safari's engine in the e2e run** (2026-09-06 evening, DGS request; the subgrid incident that
   afternoon showed Chromium alone is not enough): `E2E_BROWSER=webkit npm run e2e` (also `npm run
-  e2e:webkit`) drives the SAME four drivers through Playwright's WebKit build; screenshots in
+  e2e:webkit`) drives the SAME drivers through Playwright's WebKit build; screenshots in
   `.e2e-out/webkit/` (the Chrome run keeps `.e2e-out/*.png`; each run clears only its own).
   Mechanics: `scripts/e2e/webkit.mjs` wraps a Playwright page in the session shape the drivers
   already use (`send` / `evalJs` / `waitFor` / `shot` / `shotElement` / `setFileInput` / `open` /
@@ -2829,6 +2829,32 @@ are dates only”).
   a checked row into a date line:** run `npm run verdicts` first and show the DGS every move on a row
   that stays checked — the 2026-12-19 change moved 82 of them through rows that depended on the
   removed checks.
+
+## The move to the organization (DGS 2026-12-21) — one address, and a page at the old one
+
+- **Where things are.** Repository `nd-cse-degree-check/nd-cse-degree-check.github.io`; a repository with
+  that name is served at the address itself, without a path. `REPO_URL` (contacts.ts) is the one place the
+  app names it; tests derive the site's address from it (`pagesMetaUrl`, which knows the no-path case), so
+  the WordPress snippet's `APP_ORIGIN`/`MATCH` and `old-address/` cannot drift from it unnoticed.
+- **Copied, not transferred.** A record is in the browser storage of the origin it was saved at, and
+  GitHub does not forward a Pages address. The old repository therefore still serves the old address —
+  only `old-address/` (and `LICENSE.md`).
+- **`old-address/moved.js`** is plain JavaScript served as it is: `savedHere(read)` finds the record, a
+  simulation left on and any record the app could not read; `recordFile` / `simulationFile` /
+  `unreadableFile` build the files (the shapes of `exportFile` and `simulationFilePayload`, without the
+  stamp: that page checks nothing). A stored record with no entry counts as nothing (`holdsEntries` =
+  state.ts `recordHoldsEntries`), because the app stores one at the first visit. Nothing saved →
+  `location.replace` to the same page at the new address, query and fragment kept. `?my-record=1` (the link
+  in the note on the new page) makes it stay and answer even when nothing is there. Deleting asks twice
+  and removes the three keys only. **Rename a storage key or change the file's shape in the app and this
+  page must keep the OLD one**: it reads what the app stored before the move, so its test then needs the
+  old values written out, not a change to moved.js.
+- **The note on the new page** (`src/ui/moved-note.ts`, drawn by page-frame.ts under the tools row): only
+  while `recordHoldsEntries` is false, outside simulation mode and the frame, through `MOVED_NOTE_UNTIL`.
+- **Tests:** tests/old-address.test.ts (every scenario's record through the file and the app's loader; the
+  policy and the network-free source); e2e `drive-old-address.mjs` serves the folder on a second port, so
+  the browser keeps the two storages apart, and walks a record, a simulation, an unreadable record, the
+  frame, a phone and the deletion, in every engine.
 
 ## Invariants — keep these true
 

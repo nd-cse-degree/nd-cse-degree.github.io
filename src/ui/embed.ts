@@ -49,7 +49,7 @@ export const SCROLL_MESSAGE = 'nd-cse-audit:scrollto';
  * embedded today; cse.nd.edu and www.nd.edu are the other two ND hosts this
  * app was always meant to be embeddable on (CLAUDE.md, "Static deployment").
  *
- * The matching check on the WordPress side — `e.origin !== 'https://tjungnd.github.io'`
+ * The matching check on the WordPress side — `e.origin !== 'https://nd-cse-degree-check.github.io'`
  * — is in README.md § "Embedding these pages in a WordPress page". */
 export const EMBED_PARENT_ORIGINS: readonly string[] = ['https://sites.nd.edu', 'https://cse.nd.edu', 'https://www.nd.edu'];
 

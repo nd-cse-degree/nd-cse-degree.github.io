@@ -6,6 +6,7 @@
    rule). Order and media blocks are as in the one style.css this came from. */
 .masthead-tools { grid-column: 1 / -1; }
 .masthead-tools { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.moved-note { grid-column: 1 / -1; margin: 0; } /* a record at the old address (2026-12-21; src/ui/moved-note.ts) */
 .banner.beta { background: var(--alert-bg); border-color: var(--alert-line); color: var(--alert-ink); }
 .banner.storage-failed { background: var(--alert-bg); border-color: var(--alert-line); color: var(--alert-ink); } /* the browser stores nothing (RT-164) */
 .banner.tabs-not-loaded { background: var(--alert-bg); border-color: var(--alert-line); color: var(--alert-ink); } /* part of the rules did not load (RT-074) */

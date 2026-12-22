@@ -4,10 +4,11 @@ A web page where Notre Dame CSE graduate students self-check, requirement by req
 they stand against the Graduate Studies Handbook (§3 MSCSE, §4 Ph.D.), with the handbook section
 cited on every line. It is a self-check, not an official audit.
 
-- **Live app (simulation tool):** https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/
-  (the address is shown under the repository's *Settings → Pages*; it changes if the repository is
-  ever transferred to another account — see the handoff checklist)
-- **Public course-rules list:** https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/courses.html
+- **Live app (simulation tool):** https://nd-cse-degree-check.github.io/
+  (its address since December 2026, when the app moved from a DGS's personal GitHub account to its own
+  organization; https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/ is the old one
+  and hands over a student's record — see the handoff checklist, step 2)
+- **Public course-rules list:** https://nd-cse-degree-check.github.io/courses.html
   — which courses count toward each degree, their core area and specialization category, when
   they are typically offered, and whether the DGS has confirmed the row. Generated live from the
   same sheet; safe to link from cse.nd.edu and to send to students, and embeddable in an ND
@@ -16,7 +17,7 @@ cited on every line. It is a self-check, not an official audit.
   https://docs.google.com/spreadsheets/d/1C8zYQvLN3gsOpjQHR1RMKdekB1VC_nv9rwSJ_RQCxVA/edit
   — in the **CSE Department Adminstration: Graduate Programs** shared drive (moved there on
   2026-09-21; the drive owns it, so it stays behind when a DGS hands over)
-- **Code:** this repository, https://github.com/tjungND/ND-CSE-Degree-Requirement-Progress-Simulation
+- **Code:** this repository, https://github.com/nd-cse-degree-check/nd-cse-degree-check.github.io
 
 The app was built so that a Director of Graduate Studies (DGS) can run it **without being a
 programmer**. Everything that changes from year to year — which courses count, their
@@ -408,10 +409,10 @@ the same instructions.
 
 ### B0. What you need
 
-1. **A GitHub account with access to this repository.** Ask the previous DGS to add you under
-   *Settings → Collaborators* with the **Admin** role, or to transfer the repository to you
-   (*Settings → General → Transfer ownership*; this changes the live URL and leaves every
-   student's saved record behind at the old one — read the handoff checklist first).
+1. **A GitHub account that owns the organization.** Ask the previous DGS to make you an **owner** of
+   the GitHub organization **nd-cse-degree-check** (https://github.com/orgs/nd-cse-degree-check/people →
+   *Invite member* → *Owner*; handoff checklist, step 2). Never have the repository transferred to
+   your own account: the live address would change, and every student's saved record would stay behind.
 2. **A computer with Git and Node.js 24 or newer.** Install Node.js from https://nodejs.org (the
    LTS installer includes `npm`); `git` comes with Xcode command-line tools on macOS or from
    https://git-scm.com. Check with `node --version` and `git --version` in a terminal.
@@ -430,8 +431,8 @@ Open a terminal and run, one line at a time:
 ```bash
 cd ~/Documents            # any folder that is NOT inside Google Drive / OneDrive / Dropbox sync
                           # and has no ":" (colon) anywhere in its path — both break the tooling
-git clone https://github.com/tjungND/ND-CSE-Degree-Requirement-Progress-Simulation.git
-cd ND-CSE-Degree-Requirement-Progress-Simulation
+git clone https://github.com/nd-cse-degree-check/nd-cse-degree-check.github.io.git degree-check
+cd degree-check
 npm install               # installs the packages the app needs (about a minute)
 npm test                  # expect: every test passes — the summary ends with "fail 0"
 npm run dev               # local copy of the app at http://localhost:5173 — Ctrl+C to stop
@@ -446,7 +447,7 @@ Google fetch; that is fine for development.
 **Claude Code**
 
 ```bash
-cd ND-CSE-Degree-Requirement-Progress-Simulation
+cd degree-check
 claude                    # first run: log in with your Claude account in the browser window it opens
 ```
 
@@ -456,7 +457,7 @@ makes it propose a plan before touching files — use it for every non-trivial c
 **Codex**
 
 ```bash
-cd ND-CSE-Degree-Requirement-Progress-Simulation
+cd degree-check
 codex                     # first run: choose "Sign in with ChatGPT"
 ```
 
@@ -614,7 +615,7 @@ script goes in a plugin field rather than on the page. Do not ask ND to grant `u
 Add a **Shortcode block** containing exactly this — the `?embed=1` is what matters:
 
 ```
-[iframe src="https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/courses.html?embed=1" width="100%" height="1200" scrolling="yes" allow="clipboard-write"]
+[iframe src="https://nd-cse-degree-check.github.io/courses.html?embed=1" width="100%" height="1200" scrolling="yes" allow="clipboard-write"]
 ```
 
 This needs the **`iframe` plugin by webvitaly**, which is already active on `sites.nd.edu`.
@@ -644,10 +645,10 @@ match. No inner scrollbar, no trailing white space. It also makes the page's own
 CSE 60641" links work, by scrolling *your* page instead.
 
 The snippet ignores any message that does not come from
-`https://tjungnd.github.io` and from the frame that sent it, so no other site can resize or
-scroll your page. **If the repository is ever transferred to another GitHub account** (handoff
-checklist, step 2) the page's address changes, and `APP_ORIGIN` at the top of the snippet must
-change with it — otherwise the frame silently stops resizing.
+`https://nd-cse-degree-check.github.io` and from the frame that sent it, so no other site can resize
+or scroll your page. **If the page's address ever changes**, `APP_ORIGIN` and `MATCH` at the top of the
+snippet must change with it, and so must the shortcode — otherwise the frame silently stops resizing.
+(It changed once, in December 2026. A snippet pasted before then must be replaced by today's.)
 
 ### E4. On phones
 
@@ -673,7 +674,7 @@ with the CSS class `course-rules-link` holding an ordinary link to the page.
 The same `?embed=1` works on the self-check tool, with this shortcode:
 
 ```
-[iframe src="https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/?embed=1" width="100%" height="1400" scrolling="yes" allow="clipboard-write"]
+[iframe src="https://nd-cse-degree-check.github.io/?embed=1" width="100%" height="1400" scrolling="yes" allow="clipboard-write"]
 ```
 
 Since 2026-09-16 it resizes its frame just like the course-rules page. The E3 snippet in the
@@ -819,23 +820,28 @@ tooling (details in `MAINTENANCE.md`).
    Publish to web* is still on for the five tabs (Courses, Parameters, Categories, ExternalCourses,
    Universities) — a move does not change any of the addresses in
    `data/sheet-urls.json`, but a drive whose sharing settings forbid publishing would break them.
-2. **Repository:** add the next DGS as **Admin** (*Settings → Collaborators*) — the better way.
-   A transfer (*Settings → General → Transfer ownership*) moves the page to
-   `https://<new-owner>.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/`, and **every
-   student's saved record (and simulation) stays behind**, in their browser under the old address,
-   which then answers 404 — GitHub does not redirect it — so no page can show it or save it to a
-   file. Before a transfer, the page must carry for at least one registration cycle a notice such
-   as “This page moves to <new address> on <date>. Your saved record does not move with it: use
-   Save to a file now and Load a file there” (red-team RT-213). After it, re-enable
-   *Settings → Pages → Source: GitHub Actions*, update the link or iframe on cse.nd.edu, and
-   update the URL at the top of this file. If a WordPress page embeds the course rules, update
-   the shortcode's address **and** `APP_ORIGIN` in the footer snippet (see
-   [Embedding these pages in a WordPress page](#embedding-these-pages-in-a-wordpress-page)) —
-   a stale origin makes the frame stop resizing without any visible error.
-   **The hosting account's address is the record's:** every GitHub Pages site of that account
-   shares the origin the saved record lives under, so no other repository of the account may turn
-   on GitHub Pages and the account must have no `<account>.github.io` user site — such a page
-   could read and change every student's saved record (red-team RT-222).
+2. **Repository:** make the next DGS an **owner** of the GitHub organization
+   **nd-cse-degree-check** (https://github.com/orgs/nd-cse-degree-check/people → *Invite member* →
+   *Owner*), and leave it only once they have accepted. Nothing else changes: the address, the
+   students' saved records, the deploys and the sheet sync all stay as they are. Keep **two owners**
+   at all times, so that nobody is locked out when one leaves. (Until December 2026 the repository
+   belonged to a DGS's personal account. GitHub gives such a repository one owner and no other admin,
+   which is why it moved: DECISIONS 2026-12-21.)
+   - **Do not transfer the repository, and do not rename it or the organization.** Its name is the
+     page's address, and **a student's saved record (and simulation) lives in their browser under
+     that address**: a page at another address cannot read it. If the address ever must change, do it
+     as in December 2026 — copy the repository, and leave at the old address the page of the folder
+     `old-address/`, which saves the record to a file and points to the new page (red-team RT-213).
+     Then update the shortcode of any WordPress page **and** the footer snippet (see
+     [Embedding these pages in a WordPress page](#embedding-these-pages-in-a-wordpress-page)), the
+     links on cse.nd.edu, and the addresses at the top of this file.
+   - **Publish no other website from the organization.** Every GitHub Pages site of an account shares
+     the origin the saved records live under, so such a page could read and change them (red-team
+     RT-222).
+   - **The old address** (https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/)
+     belongs to the account of the DGS of 2026. Its repository serves the `old-address/` page and
+     nothing else, and that account publishes no other site, for the same reason. Leave it up: once
+     it is gone, a record still in a student's browser there can no longer be saved to a file.
 3. **Update the people on the page:** names and e-mail addresses of the DGS, Assistant DGS and
    Graduate Program Administrator are the six `contact_*` rows of the sheet's Parameters tab
    (`contact_dgs_name` … `contact_grad_admin_email`; the footer, the feedback notes and the

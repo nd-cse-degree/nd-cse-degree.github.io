@@ -34,11 +34,13 @@ export interface MastheadArgs {
   simulationChip: HTMLElement | null;
   /** Save to a file, Load a file, Print, the advisor summary, Simulate / Exit, Reset — in that order (app.ts mastheadTools). */
   tools: HTMLElement[];
+  /** The line for a student whose record is at the old address (moved-note.ts), or null. */
+  movedNote: HTMLElement | null;
 }
 
 // ---------- masthead ----------
 
-export function masthead({ program, rules, realTodayIso, contactHost, simulationChip, tools }: MastheadArgs): HTMLElement {
+export function masthead({ program, rules, realTodayIso, contactHost, simulationChip, tools, movedNote }: MastheadArgs): HTMLElement {
   // The two program buttons expose their pressed state (item 5): a screen
   // reader says "M.S. in CSE §3, toggle button, pressed".
   // The program tabs are gone (DGS 2026-09-22): the degree is chosen in the
@@ -123,6 +125,7 @@ export function masthead({ program, rules, realTodayIso, contactHost, simulation
       // where the record and the simulation state live.
       el('div', {}, ...tools),
     ),
+    movedNote,
   );
 }
 

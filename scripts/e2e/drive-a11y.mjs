@@ -1894,7 +1894,7 @@ async function checkLongWords(s, baseUrl) {
   }
 }
 
-async function checkAxe(s, label) {
+export async function checkAxe(s, label) {
   await s.evalJs(AXE_SOURCE + '; true');
   const result = JSON.parse(
     await s.evalJs(`axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } }).then(r => JSON.stringify(r.violations.map(v => ({ id: v.id, impact: v.impact, count: v.nodes.length, first: v.nodes[0]?.target.join(' '), why: (v.nodes[0]?.failureSummary ?? '').replace(/\\s+/g, ' ').slice(0, 300) }))))`),

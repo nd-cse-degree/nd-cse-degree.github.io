@@ -4784,16 +4784,16 @@ async function driveCoursesEmbed(s, baseUrl) {
 // `source`, which is exactly what the two security checks read.
 async function driveWordPressSnippet(s, baseUrl) {
   const origin = new URL(baseUrl).origin;
-  const script = wordPressSnippetScript().replace('https://tjungnd.github.io', origin);
+  const script = wordPressSnippetScript().replace('https://nd-cse-degree-check.github.io', origin);
   await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
   const r = JSON.parse(
     await s.evalJs(`(async () => {
       ${script}
       const frame = document.createElement('iframe');
-      // The snippet finds its frames by the repository name in the src, which
-      // the preview server's flat path has not got; the parameter puts it there
+      // The snippet finds its frames by the app's host name in the src, which
+      // the preview server's address has not got; the parameter puts it there
       // (the page ignores parameters it does not know).
-      frame.src = 'courses.html?embed=1&e2e=ND-CSE-Degree-Requirement-Progress-Simulation';
+      frame.src = 'courses.html?embed=1&e2e=nd-cse-degree-check.github.io';
       frame.style.cssText = 'width:700px;height:900px;border:0';
       document.body.append(frame);
       await new Promise((r) => frame.addEventListener('load', r, { once: true }));

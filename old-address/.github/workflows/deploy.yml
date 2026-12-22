@@ -1,0 +1,36 @@
+name: deploy
+
+# Publishes the "this page has moved" page at the old address, from the OLD repository
+# (tjungND/ND-CSE-Degree-Requirement-Progress-Simulation), which holds a copy of this folder.
+# In the app's own repository this file does nothing: GitHub runs only the workflows of the
+# repository's top folder.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The page's own files, and nothing else of the repository
+        run: mkdir site && cp index.html courses.html 404.html moved.js moved.css site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -61,11 +61,14 @@ touching code and without the original author.
   ("GEORGIA INSTITUTE OF TECHNOLOGY OFFICIAL DOCUMENT INFORMATION" is Georgia Tech's) — and a
   change to the transcript reader's name extraction must keep reading the names already listed.
 
-- **The hosting account publishes no other GitHub Pages site** (DGS 2026-12-11, red-team RT-222).
-  Students' saved records live in the browser storage of `https://tjungnd.github.io`, an origin every
-  Pages site of that account shares, so a second Pages site or a `tjungnd.github.io` homepage could
-  read and change them. Never turn on Pages for another repository of the account, nor create its
-  user site; a demo or another project goes elsewhere (MAINTENANCE.md, Repo peculiarities).
+- **The app's GitHub organization publishes no other Pages site** (DGS 2026-12-11, red-team RT-222; the
+  organization `nd-cse-degree-check` since the move of 2026-12-21). Students' saved records live in the
+  browser storage of `https://nd-cse-degree-check.github.io`, an origin every Pages site of the
+  organization shares, so a second one could read and change them. Never turn on Pages for another
+  repository of it; a demo or another project goes elsewhere (MAINTENANCE.md, Repo peculiarities). The
+  old account, `tjungND`, publishes only the page of `old-address/`, for the same reason. Never transfer
+  or rename the repository or the organization: the address is their name, and a record saved at one
+  address cannot be read at another.
 
 ## Sources of truth (read these before touching rule logic)
 1. `policy-sources/CSE-Graduate-Handbook-live.pdf` — the current edition (“Updated September
@@ -145,6 +148,11 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
   Opera and `E2E_BROWSER=safari npm run e2e` real Safari (its window opens; the Mac must be
   unlocked) through the same drivers (see
   `.claude/skills/run-app/`).
+- `old-address/` — the page the app's OLD address serves since the move of 2026-12-21 (plain files, no
+  build; the old repository holds a copy). It gives a student the record saved in their browser there as
+  a file that "Load a file" here reads, so its storage keys and file shapes must stay the app's
+  (`tests/old-address.test.ts`, `scripts/e2e/drive-old-address.mjs`; the note that points students to it
+  is `src/ui/moved-note.ts`).
 - `scripts/sync-sheet.ts` + `.github/workflows/` — six-hourly sheet snapshot (rewritten, committed
   and redeployed only when the sheet content changed), CI tests, Pages deploy.
 
@@ -197,6 +205,9 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
   global git config on his Macs) with the change explained in the message. Before each commit that
   ships, run `git fetch origin && git merge origin/main` (the sheet-sync Action commits
   to `main` every six hours) and re-run the checks if anything came in.
+- `origin` is `https://github.com/nd-cse-degree-check/nd-cse-degree-check.github.io.git` since the move
+  of 2026-12-21. A clone whose `origin` is still the old repository (`tjungND/ND-CSE-…`, read-only now)
+  is pointed at it first: `git remote set-url origin <that address>`.
 - Claude pushes each verified batch itself (DGS 2026-10-27; until then the DGS pasted
   `cd ~/degree-audit-app && git pull --ff-only && git merge --no-edit <branch> && git push`).
   After the commit and the merge above, `git push origin HEAD:main` fast-forwards `main` to the

@@ -10,7 +10,8 @@
 // saved copy until someone pushed. Run by scripts/sync-commit.sh on every sync.
 //
 // Usage: node scripts/deployed-meta-check.ts [meta-url]. Without a URL: the GitHub Pages address
-// of $GITHUB_REPOSITORY (https://<owner>.github.io/<repo>/data/snapshot-meta.json).
+// of $GITHUB_REPOSITORY (https://<owner>.github.io/<repo>/data/snapshot-meta.json, or without
+// <repo> for a repository named <owner>.github.io, which GitHub serves at the address itself).
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +44,8 @@ export async function compareDeployed(committedSyncedAt: string, metaUrl: string
 export function pagesMetaUrl(repository: string): string | undefined {
   const [owner, repo] = repository.split('/');
   if (!owner || !repo) return undefined;
-  return `https://${owner.toLowerCase()}.github.io/${repo}/data/snapshot-meta.json`;
+  const host = `${owner.toLowerCase()}.github.io`;
+  return `https://${host}/${repo.toLowerCase() === host ? '' : `${repo}/`}data/snapshot-meta.json`;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

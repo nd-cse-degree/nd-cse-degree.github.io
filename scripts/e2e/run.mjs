@@ -1,5 +1,5 @@
 // End-to-end harness: builds if needed, serves dist/ with vite preview, drives
-// a headless browser through the four drivers, and screenshots into .e2e-out/.
+// a headless browser through the five drivers, and screenshots into .e2e-out/.
 //
 //   npm run e2e                      headless Chrome over the DevTools Protocol
 //                                    (needs Chrome/Chromium; CHROME_BIN overrides the binary)
@@ -44,6 +44,7 @@ import { fileURLToPath } from 'node:url';
 import { openSession } from './cdp.mjs';
 import { driveA11y } from './drive-a11y.mjs';
 import { driveApp, driveCourses } from './drive-app.mjs';
+import { driveOldAddress } from './drive-old-address.mjs';
 import { driveTranscript } from './drive-transcript.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -319,6 +320,7 @@ try {
     ['transcript upload', (s) => driveTranscript(s, baseUrl, pdfs)],
     ['course rules list', (s) => driveCourses(s, baseUrl)],
     ['accessibility and phone layout', (s) => driveA11y(s, baseUrl)],
+    ['old address', (s) => driveOldAddress(s, baseUrl)], // the page that hands over a record (2026-12-21)
   ].filter(([name]) => !only || name.includes(only))) {
     console.log(`\n▶ ${name}`);
     const started = Date.now();

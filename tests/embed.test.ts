@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { REPO_URL } from '../src/ui/contacts.ts';
 import { EMBED_PARENT_ORIGINS, MAX_EMBED_HEIGHT, clampEmbedHeight, fullPageHref, isEmbedRequested, withEmbedParam } from '../src/ui/embed.ts';
 
 describe('isEmbedRequested', () => {
@@ -48,6 +49,13 @@ describe('clampEmbedHeight', () => {
     assert.ok(height && offset, 'the snippet\'s two limits were not found');
     assert.equal(Number(height[1]), MAX_EMBED_HEIGHT);
     assert.equal(Number(offset[1]), MAX_EMBED_HEIGHT);
+  });
+  it('listens to the app’s own address, and finds its frames by it (the move of 2026-12-21)', () => {
+    // A stale address is invisible: the frame just never resizes.
+    const snippet = readFileSync(new URL('../docs/wordpress-footer-snippet.html', import.meta.url), 'utf8');
+    const host = REPO_URL.split('/').at(-1);
+    assert.equal(snippet.match(/var APP_ORIGIN = '([^']+)';/)?.[1], `https://${host}`);
+    assert.equal(snippet.match(/var MATCH = '([^']+)';/)?.[1], host);
   });
   it('is the number the handoff gives (red-team RT-211)', () => {
     // A maintainer reading 100 000 there would lower the cap below what the page measures.

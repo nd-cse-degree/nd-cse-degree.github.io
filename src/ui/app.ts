@@ -90,6 +90,7 @@ import { buildCombinedReviewRequest, reviewRequestCourses } from './review-reque
 import { priorStudyLabel, programHistory } from './program-history.ts';
 import { ndUndergraduateClause, notFinishedSentence, totalCreditsWord, transferRuleText } from './coursework-text.ts';
 import { alongTheWayBox, applyCourseTick, examsTickOffered, mscseInterruptionTickOffered } from './page-decisions.ts';
+import { movedNote, movedNoteShown } from './moved-note.ts';
 import { clockBanner, diagnosticsCard, footer, masthead, noticeStrip, snapshotBanner, tabsNotLoadedBanner } from './page-frame.ts';
 import { type RequestCardArgs, askDgsCard, askGradAdminCard } from './request-cards.ts';
 import { renderReport, renderSummary, reqAnchorId, scoreLine } from './report.ts';
@@ -1265,7 +1266,16 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       // → main (notices, inputs, report, footer); the skip link jumps a
       // keyboard user straight to the report.
       el('a', { class: 'skip-link', href: '#report' }, 'Skip to the report'),
-      masthead({ program: student.program, rules, realTodayIso, contactHost, simulationChip: simulationChip(), tools: mastheadTools(report) }),
+      masthead({
+        program: student.program,
+        rules,
+        realTodayIso,
+        contactHost,
+        simulationChip: simulationChip(),
+        tools: mastheadTools(report),
+        // A record saved at the app's old address cannot be seen from here (2026-12-21; moved-note.ts).
+        movedNote: movedNoteShown({ todayIso: realTodayIso, holdsEntries: recordHoldsEntries(student), simulating: simulation !== undefined, embedded: isEmbedded() }) ? movedNote() : null,
+      }),
       el(
         'main',
         { id: 'main' },

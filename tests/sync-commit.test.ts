@@ -144,7 +144,9 @@ describe('scripts/deployed-meta-check.ts (RT-081)', () => {
     }
   });
   it('the Pages address of a repository', () => {
-    assert.equal(pagesMetaUrl('tjungND/ND-CSE-Degree-Requirement-Progress-Simulation'), 'https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/data/snapshot-meta.json');
+    // The app's repository since 2026-12-21: named after its address, which has no path.
+    assert.equal(pagesMetaUrl('nd-cse-degree-check/nd-cse-degree-check.github.io'), 'https://nd-cse-degree-check.github.io/data/snapshot-meta.json');
+    assert.equal(pagesMetaUrl('Some-Owner/Another-Name'), 'https://some-owner.github.io/Another-Name/data/snapshot-meta.json');
     assert.equal(pagesMetaUrl(''), undefined);
   });
 });
