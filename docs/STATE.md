@@ -9,7 +9,7 @@ Last updated: 2026-12-21
 - **Short links:** https://nd-cse.github.io/degree-check and https://nd-cse.github.io/courses send the browser on to the app and its course rules. They live with the department's main page in the organization `nd-cse` (repository `nd-cse/nd-cse.github.io`), where colleagues may add pages; the app keeps an organization of its own because pages under one host name share the storage students' records are in (DECISIONS 2026-12-21, first row).
 - **Unchanged:** the engine, the rules sheet, the saved file's format and the three workflows. `scripts/deployed-meta-check.ts` knows an address without a path; the WordPress snippet names the new address.
 - **Tests:** tests/old-address.test.ts (new) and the browser driver `scripts/e2e/drive-old-address.mjs` (new: two servers, so the browser keeps the two addresses' storage apart), in Chrome, Safari's engine and Firefox.
-- **Wording:** W-CL1036–W-CL1046 in docs/WORDING-REVIEW.md.
+- **Wording:** W-CL1036–W-CL1046 (the old address and the note) and W-CL1047–W-CL1051 (the department's main page and short links) in docs/WORDING-REVIEW.md.
 - **Left for the DGS:** (1) the address in the shortcode of the WordPress page 2960 (README § E2; a snippet already pasted into the site's footer is replaced by today's), and wherever the old link was posted; (2) any other clone of the repository: `git remote set-url origin https://github.com/nd-cse-degree/nd-cse-degree.github.io.git`; (3) a second owner of the organization; (4) about a week after the move, deleting the old repository, which Claude then creates again with only the page of `old-address/`.
 
 2026-12-20 — **Checking converted grades.** The preview and saved record retain a raised
