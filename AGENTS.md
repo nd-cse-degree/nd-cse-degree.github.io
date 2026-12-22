@@ -37,14 +37,15 @@ The non-negotiables, spelled out in `CLAUDE.md`:
 - Never alter a university name in the ExternalCourses tab: each is what the import read from an
   official transcript, and future transcripts must read the same name (DGS 2026-10-07). The
   transcript reader must keep reading the names the sheet already lists.
-- The app's repository is https://github.com/nd-cse-degree-check/nd-cse-degree-check.github.io since
+- The app's repository is https://github.com/nd-cse-degree/nd-cse-degree.github.io since
   the move of 2026-12-21. A clone whose `origin` is still the old one (`tjungND/ND-CSE-…`, read-only now)
   is pointed at it before anything else: `git remote set-url origin
-  https://github.com/nd-cse-degree-check/nd-cse-degree-check.github.io.git`.
-- Never turn on GitHub Pages for another repository of the organization `nd-cse-degree-check`, nor of
+  https://github.com/nd-cse-degree/nd-cse-degree.github.io.git`.
+- Never turn on GitHub Pages for another repository of the organization `nd-cse-degree`, nor of
   the old account `tjungND` (which serves only the page of `old-address/`): the sites of an account
   share the origin whose browser storage holds students' saved records (DGS 2026-12-11, 2026-12-21).
-  Never transfer or rename the repository or the organization: the address is their name.
+  Never transfer or rename the repository or the organization: the address is their name. Other
+  department pages belong to the organization `nd-cse`, which only links to the app; never serve the app from it.
 - `npm test` and `npm run build` must pass before you call anything done; run `npm run e2e` for
   UI-visible changes (and `E2E_BROWSER=webkit npm run e2e` — Safari's engine — and
   `E2E_BROWSER=firefox npm run e2e` when layout changed; `E2E_BROWSER=safari npm run e2e` runs

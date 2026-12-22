@@ -153,5 +153,5 @@ export function contactCard(): HTMLElement {
 // The public source repository, linked from the footer's license line. Since
 // the move to the app's own organization (DGS 2026-12-21) it is named after the
 // address it serves, as GitHub asks for a site at an address without a path.
-export const REPO_URL = 'https://github.com/nd-cse-degree-check/nd-cse-degree-check.github.io';
+export const REPO_URL = 'https://github.com/nd-cse-degree/nd-cse-degree.github.io';
 export const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE.md`;

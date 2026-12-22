@@ -3,13 +3,14 @@
 Last updated: 2026-12-21
 
 2026-12-21 (DGS: “Can I move this repository to an organization?”, “Plan the move”, and two picks) — **the app moves to its own GitHub organization.** DECISIONS 2026-12-21 (two rows); how it works: docs/CLAUDE-HANDOFF.md, “The move to the organization”.
-- **New address:** https://nd-cse-degree-check.github.io/ (course rules: `/courses.html`), from the repository `nd-cse-degree-check/nd-cse-degree-check.github.io`. The next DGS becomes an owner of the organization; the address stays the same at every handoff.
+- **New address:** https://nd-cse-degree.github.io/ (course rules: `/courses.html`), from the repository `nd-cse-degree/nd-cse-degree.github.io`. The next DGS becomes an owner of the organization; the address stays the same at every handoff.
 - **Old address:** https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/ serves the page of `old-address/`: a browser that holds a record gets it as a file, which “Load a file” on the new page reads; one that holds nothing goes straight on, and so does every link to the course rules. The old repository holds that page and `LICENSE.md` only, and is archived.
 - **On the new page:** one line under the tools row says where an earlier record is, while the page holds none, until December 31, 2027 (`src/ui/moved-note.ts`).
+- **Short links:** https://nd-cse.github.io/degree-check and https://nd-cse.github.io/courses send the browser on to the app and its course rules. They live with the department's main page in the organization `nd-cse` (repository `nd-cse/nd-cse.github.io`), where colleagues may add pages; the app keeps an organization of its own because pages under one host name share the storage students' records are in (DECISIONS 2026-12-21, first row).
 - **Unchanged:** the engine, the rules sheet, the saved file's format and the three workflows. `scripts/deployed-meta-check.ts` knows an address without a path; the WordPress snippet names the new address.
 - **Tests:** tests/old-address.test.ts (new) and the browser driver `scripts/e2e/drive-old-address.mjs` (new: two servers, so the browser keeps the two addresses' storage apart), in Chrome, Safari's engine and Firefox.
 - **Wording:** W-CL1036–W-CL1046 in docs/WORDING-REVIEW.md.
-- **Left for the DGS:** (1) the address in the shortcode of the WordPress page 2960 (README § E2; a snippet already pasted into the site's footer is replaced by today's), and wherever the old link was posted; (2) any other clone of the repository: `git remote set-url origin https://github.com/nd-cse-degree-check/nd-cse-degree-check.github.io.git`; (3) a second owner of the organization; (4) about a week after the move, deleting the old repository, which Claude then creates again with only the page of `old-address/`.
+- **Left for the DGS:** (1) the address in the shortcode of the WordPress page 2960 (README § E2; a snippet already pasted into the site's footer is replaced by today's), and wherever the old link was posted; (2) any other clone of the repository: `git remote set-url origin https://github.com/nd-cse-degree/nd-cse-degree.github.io.git`; (3) a second owner of the organization; (4) about a week after the move, deleting the old repository, which Claude then creates again with only the page of `old-address/`.
 
 2026-12-20 — **Checking converted grades.** The preview and saved record retain a raised
 resit sign while the university table reads the number. Scanned titles lose a stray space
@@ -1264,7 +1265,7 @@ committed `data/snapshot.json` lags the sheet by up to six hours; the deployed p
   times out — even at the 60 s wait now in session-common.mjs — and the same driver passes on a
   re-run (`E2E_ONLY=<name>`). Nothing in the page; look at cdp.mjs's session start (a fresh target
   per session, no wait for the load event after `Page.navigate`) before trusting a red run.
-- Link both pages from cse.nd.edu — at the new address, https://nd-cse-degree-check.github.io/ (2026-12-21); remove the alpha banner when ready (the opening notice is separate).
+- Link both pages from cse.nd.edu — at the new address, https://nd-cse-degree.github.io/ (2026-12-21); remove the alpha banner when ready (the opening notice is separate).
   Embedding is now supported as well (`?embed=1`) — README § "Embedding these pages in a WordPress page".
 - **Waiting on the DGS:** paste `docs/wordpress-footer-snippet.html` into sites.nd.edu → Settings → Header and
   Footer (the plugin needs activating first), switch page 2960's shortcode to the new address (2026-12-21) with `?embed=1` and `scrolling="no"`,

@@ -62,13 +62,14 @@ touching code and without the original author.
   change to the transcript reader's name extraction must keep reading the names already listed.
 
 - **The app's GitHub organization publishes no other Pages site** (DGS 2026-12-11, red-team RT-222; the
-  organization `nd-cse-degree-check` since the move of 2026-12-21). Students' saved records live in the
-  browser storage of `https://nd-cse-degree-check.github.io`, an origin every Pages site of the
+  organization `nd-cse-degree` since the move of 2026-12-21). Students' saved records live in the
+  browser storage of `https://nd-cse-degree.github.io`, an origin every Pages site of the
   organization shares, so a second one could read and change them. Never turn on Pages for another
-  repository of it; a demo or another project goes elsewhere (MAINTENANCE.md, Repo peculiarities). The
-  old account, `tjungND`, publishes only the page of `old-address/`, for the same reason. Never transfer
-  or rename the repository or the organization: the address is their name, and a record saved at one
-  address cannot be read at another.
+  repository of it. Other department pages belong to the organization `nd-cse`, which only links here
+  (`nd-cse.github.io/degree-check` and `/courses`; MAINTENANCE.md, Repo peculiarities); the app is never
+  served from there. The old account, `tjungND`, publishes only the page of `old-address/`, for the same
+  reason. Never transfer or rename the repository or the organization: the address is their name, and a
+  record saved at one address cannot be read at another.
 
 ## Sources of truth (read these before touching rule logic)
 1. `policy-sources/CSE-Graduate-Handbook-live.pdf` — the current edition (“Updated September
@@ -205,7 +206,7 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
   global git config on his Macs) with the change explained in the message. Before each commit that
   ships, run `git fetch origin && git merge origin/main` (the sheet-sync Action commits
   to `main` every six hours) and re-run the checks if anything came in.
-- `origin` is `https://github.com/nd-cse-degree-check/nd-cse-degree-check.github.io.git` since the move
+- `origin` is `https://github.com/nd-cse-degree/nd-cse-degree.github.io.git` since the move
   of 2026-12-21. A clone whose `origin` is still the old repository (`tjungND/ND-CSE-…`, read-only now)
   is pointed at it first: `git remote set-url origin <that address>`.
 - Claude pushes each verified batch itself (DGS 2026-10-27; until then the DGS pasted

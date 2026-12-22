@@ -659,13 +659,19 @@ a second engine or a bigger model must clear with you first.
 
 ## Repo peculiarities you should know
 
-- **The saved record lives at the hosting account's Pages origin** — `https://nd-cse-degree-check.github.io`
+- **The saved record lives at the hosting account's Pages origin** — `https://nd-cse-degree.github.io`
   since the app moved to its own GitHub organization (DGS 2026-12-21). Every GitHub Pages site of the
   organization would share the origin, so no other repository of it may turn on Pages: such a page
   could read and change every student's saved record (red-team RT-222; CLAUDE.md carries the rule for
-  agents). The repository is named after the address (`nd-cse-degree-check.github.io`), which is what
+  agents). The repository is named after the address (`nd-cse-degree.github.io`), which is what
   makes GitHub serve it without a path; renaming the repository or the organization, or transferring
   the repository, changes the address and leaves every record behind (README § Handoff checklist, step 2).
+- **The department's organization is another one, `nd-cse`** (DGS 2026-12-21): its site
+  https://nd-cse.github.io/ has a main page and two short links to this app — `/degree-check` and
+  `/courses`, each a small page that sends the browser on and keeps the rest of the link
+  (`?embed=1`, `#CSE-60641`). Colleagues add pages there. The app itself never moves there: all pages
+  under one host name share the browser storage the students' records are in. The short links are in
+  `nd-cse/nd-cse.github.io`, not in this repository; if this app's address changes, change them too.
 - **The old address keeps a page** (`old-address/`, DGS 2026-12-21):
   https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/ is served by the old
   repository, `tjungND/ND-CSE-Degree-Requirement-Progress-Simulation`, which holds a copy of that folder

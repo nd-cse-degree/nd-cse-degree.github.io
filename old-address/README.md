@@ -2,9 +2,9 @@
 
 **ND CSE Degree Requirement Progress Simulation** is now at:
 
-- **The tool:** https://nd-cse-degree-check.github.io/
-- **The course rules:** https://nd-cse-degree-check.github.io/courses.html
-- **The code:** https://github.com/nd-cse-degree-check/nd-cse-degree-check.github.io
+- **The tool:** https://nd-cse-degree.github.io/
+- **The course rules:** https://nd-cse-degree.github.io/courses.html
+- **The code:** https://github.com/nd-cse-degree/nd-cse-degree.github.io
 
 This repository only serves the page at the old address,
 https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/. A student who used the tool

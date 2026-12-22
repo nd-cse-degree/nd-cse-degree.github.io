@@ -2832,7 +2832,7 @@ are dates only”).
 
 ## The move to the organization (DGS 2026-12-21) — one address, and a page at the old one
 
-- **Where things are.** Repository `nd-cse-degree-check/nd-cse-degree-check.github.io`; a repository with
+- **Where things are.** Repository `nd-cse-degree/nd-cse-degree.github.io`; a repository with
   that name is served at the address itself, without a path. `REPO_URL` (contacts.ts) is the one place the
   app names it; tests derive the site's address from it (`pagesMetaUrl`, which knows the no-path case), so
   the WordPress snippet's `APP_ORIGIN`/`MATCH` and `old-address/` cannot drift from it unnoticed.

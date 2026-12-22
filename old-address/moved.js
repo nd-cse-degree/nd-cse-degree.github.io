@@ -18,7 +18,7 @@
 // src/ui/simulation.ts, and reads the files back with the app's own loader.
 
 /** Where the app is now. */
-export const NEW_ADDRESS = 'https://nd-cse-degree-check.github.io/';
+export const NEW_ADDRESS = 'https://nd-cse-degree.github.io/';
 
 /** Where the app kept things in this browser: state.ts LS_KEY, simulation.ts
  * SIM_KEY and state.ts SET_ASIDE_KEY (a record the page could not read). */

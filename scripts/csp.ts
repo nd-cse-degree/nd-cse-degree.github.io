@@ -33,7 +33,7 @@ export const CSP_PLACEHOLDER = '__CSP_POLICY__';
 export const CSP_META_PATTERN = /<meta http-equiv="Content-Security-Policy" content="([^"]*)" \/>/;
 
 /** The policy, one directive per line. `'self'` is the site itself
- * (nd-cse-degree-check.github.io, or wherever dist/ is copied). `INLINE` is replaced by
+ * (nd-cse-degree.github.io, or wherever dist/ is copied). `INLINE` is replaced by
  * the hashes of the page's own inline scripts. */
 const DIRECTIVES: readonly string[] = [
   "default-src 'none'",

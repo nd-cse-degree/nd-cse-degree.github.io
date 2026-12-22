@@ -26,15 +26,15 @@
   messages stop being accepted and the frame freezes at its starting height.
 
   The page-side half of this is src/ui/embed.ts in the repository:
-  https://github.com/nd-cse-degree-check/nd-cse-degree-check.github.io
+  https://github.com/nd-cse-degree/nd-cse-degree.github.io
 -->
 <script>
 (function () {
   // Only messages from the page itself are listened to. Both this and the
   // contentWindow check below are required: without them any page on the
   // internet could resize or scroll this one.
-  var APP_ORIGIN = 'https://nd-cse-degree-check.github.io';
-  var MATCH = 'nd-cse-degree-check.github.io'; // in the frame's own address
+  var APP_ORIGIN = 'https://nd-cse-degree.github.io';
+  var MATCH = 'nd-cse-degree.github.io'; // in the frame's own address
 
   function framesFrom(source) {
     var out = [];

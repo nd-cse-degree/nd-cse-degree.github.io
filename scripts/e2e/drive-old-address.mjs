@@ -13,7 +13,7 @@ import { createServer } from 'node:http';
 import { checkAxe } from './drive-a11y.mjs';
 import { exampleRecord, runFile } from './example-record.mjs';
 
-const NEW_ADDRESS = 'https://nd-cse-degree-check.github.io/';
+const NEW_ADDRESS = 'https://nd-cse-degree.github.io/';
 const RECORD = 'cse-degree-audit/v1/student';
 const SIMULATION = 'cse-degree-audit/v1/simulation';
 const UNREADABLE = 'cse-degree-audit/v1/unreadable';
