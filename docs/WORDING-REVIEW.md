@@ -1150,3 +1150,4 @@ The FERPA sentence stays.
 | W-CL1049 | The same page, its last line. | The department’s website is cse.nd.edu. |
 | W-CL1050 | The short links nd-cse.github.io/degree-check and /courses, seen only without JavaScript. | Degree requirement simulation tool · This page is at nd-cse-degree.github.io. · Course rules · This page is at nd-cse-degree.github.io/courses.html. |
 | W-CL1051 | An address under nd-cse.github.io that does not exist. | Page not found · See the pages at nd-cse.github.io. |
+| W-CL1052 | The old address opened from W-CL1043’s link, below W-CL1046 (2026-12-22): a record saved inside the department’s page can be read there only. | If you used it inside the department’s website, open that page instead: it shows your record if it is there. |

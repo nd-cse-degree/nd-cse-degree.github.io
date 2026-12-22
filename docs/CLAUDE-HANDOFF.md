@@ -2849,6 +2849,14 @@ are dates only”).
   and removes the three keys only. **Rename a storage key or change the file's shape in the app and this
   page must keep the OLD one**: it reads what the app stored before the move, so its test then needs the
   old values written out, not a change to moved.js.
+- **In a frame, moved.js never moves on by itself** (DGS 2026-12-22). A browser keeps a frame's storage
+  apart from the same address opened on its own, so a record saved in the department page's frame can be
+  read there only (checked in Chrome on the live pages). The two pages of sites.nd.edu/csedept therefore keep
+  their frames: moved.js draws where the page went, links with `target="_top"`, tells its height to
+  `HOST` with embed.ts's message (that site's footer snippet still names the old origin, and must), and
+  answers `{ type: 'nd-cse-moved', stay }` for docs/wordpress-head-redirect.html — written and tested, but
+  the site's firewall refused to save it, so the University's web team has to add it. Never work around
+  that firewall.
 - **The note on the new page** (`src/ui/moved-note.ts`, drawn by page-frame.ts under the tools row): only
   while `recordHoldsEntries` is false, outside simulation mode and the frame, through `MOVED_NOTE_UNTIL`.
 - **Tests:** tests/old-address.test.ts (every scenario's record through the file and the app's loader; the

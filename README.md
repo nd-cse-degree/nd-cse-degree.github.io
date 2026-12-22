@@ -652,7 +652,8 @@ The snippet ignores any message that does not come from
 `https://nd-cse-degree.github.io` and from the frame that sent it, so no other site can resize
 or scroll your page. **If the page's address ever changes**, `APP_ORIGIN` and `MATCH` at the top of the
 snippet must change with it, and so must the shortcode — otherwise the frame silently stops resizing.
-(It changed once, in December 2026. A snippet pasted before then must be replaced by today's.)
+(It changed once, in December 2026. A snippet pasted before then must be replaced by today's — but not on
+sites.nd.edu/csedept, see E7.)
 
 ### E4. On phones
 
@@ -720,6 +721,21 @@ Only `https` URLs on an nd.edu host are accepted; anything else in the query str
 anchor into its frame, so a cross-link lands at the top of the ND page — the report's "See the
 courses for this area" link, which filters the course list on the full page, cannot filter it
 there.
+
+### E7. The department's two pages (sites.nd.edu/csedept, DGS 2026-12-22)
+
+The menu there (*Student Information → CSE Graduate*) links to the app and the course rules at their own
+address. The two old pages, `/csedept/courses-and-rules/` and `/csedept/degree-requirement-self-checking/`,
+**still hold the app's old address in a frame, on purpose**: it shows where the page went, with a button
+that opens it in the whole window, and it gives a student a record they saved inside that frame — the
+browser keeps such a record for that frame alone, so nothing else can reach it. So on that site:
+
+- **Do not change the two shortcodes, or delete the pages.**
+- **Leave the footer snippet as it is.** It names the old address, and sizes these frames.
+- **To have the pages go on by themselves**, [`docs/wordpress-head-redirect.html`](docs/wordpress-head-redirect.html)
+  goes into *Settings → Head and Footer → "On every page"*. The site's firewall refuses it from a site
+  administrator (2026-12-22), so the University's web team has to add it. Do not reword it to get it past
+  the firewall. It asks the frame first, so a saved record is still offered.
 
 ## Print — the results as a web page (DGS 2026-11-22)
 

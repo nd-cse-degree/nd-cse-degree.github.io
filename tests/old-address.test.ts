@@ -6,11 +6,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { LOOKING, NEW_ADDRESS, RECORD_KEY, SIMULATION_KEY, UNREADABLE_KEY, holdsEntries, holdsNothing, newAddress, recordFile, savedHere, simulationFile, unreadableFile } from '../old-address/moved.js';
+import { HOST, HOST_PAGE, LOOKING, NEW_ADDRESS, RECORD_KEY, SIMULATION_KEY, UNREADABLE_KEY, holdsEntries, holdsNothing, newAddress, recordFile, savedHere, simulationFile, unreadableFile } from '../old-address/moved.js';
 import { pagesMetaUrl } from '../scripts/deployed-meta-check.ts';
 import type { Student, Term } from '../src/engine/types.ts';
 import { REPO_URL } from '../src/ui/contacts.ts';
 import { LOOK_AT_OLD_ADDRESS, MOVED_NOTE_UNTIL, MOVED_ON, OLD_ADDRESS, movedNoteShown } from '../src/ui/moved-note.ts';
+import { DEFAULT_HOST_PAGES } from '../src/ui/sibling-links.ts';
 import { SIM_KEY, routeLoadedFile, simulationFileName, simulationFilePayload } from '../src/ui/simulation.ts';
 import { LS_KEY, SET_ASIDE_KEY, emptyStudent, parseSavedFile, recordHoldsEntries, selfCheckFileName, validateStudent } from '../src/ui/state.ts';
 import { allScenarios } from './helpers.ts';
@@ -140,9 +141,30 @@ describe('the note on the new page', () => {
   });
 });
 
+describe('the script on the department’s WordPress site (docs/wordpress-head-redirect.html)', () => {
+  const script = readFileSync(new URL('../docs/wordpress-head-redirect.html', import.meta.url), 'utf8');
+  const constant = (name: string): string | undefined => new RegExp(`var ${name} = '([^']+)';`).exec(script)?.[1];
+  it('sends the two pages the app links to on to the app’s address, and asks the old address first', () => {
+    assert.equal(constant('APP'), APP_ADDRESS);
+    assert.equal(constant('OLD_ORIGIN'), new URL(OLD_ADDRESS).origin);
+    const paths = [...script.matchAll(/page [!=]== '([^']+)'/g)].map((m) => `${HOST}${m[1]}/`);
+    assert.deepEqual(paths, [DEFAULT_HOST_PAGES['course-rules'], DEFAULT_HOST_PAGES['self-check']]);
+    assert.equal(HOST_PAGE, DEFAULT_HOST_PAGES['self-check']);
+  });
+  it('is one script and nothing that WordPress or the plugin would run as something else', () => {
+    assert.equal(script.match(/<script>/g)?.length, 1);
+    assert.doesNotMatch(script, /<\?|\[[a-z]/); // no PHP and no shortcode: the field may run either
+  });
+});
+
 describe('the page at the old address: it sends nothing anywhere', () => {
   it('asks the network for nothing, and its policy refuses it too', () => {
-    assert.doesNotMatch(text('moved.js'), /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|\bimport\(|innerHTML|postMessage|\.submit\(/);
+    const js = text('moved.js');
+    assert.doesNotMatch(js, /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|\bimport\(|innerHTML|\.submit\(/);
+    // A frame's two messages go to the department's site alone, and carry a yes/no and a height.
+    const messages = [...js.matchAll(/postMessage\(([^\n]*)\)/g)].map((m) => m[1]);
+    assert.deepEqual(messages, ["{ type: 'nd-cse-moved', stay }, HOST", "{ type: 'nd-cse-audit:height', height: Math.ceil(document.body.offsetHeight) }, HOST"]);
+    assert.equal(HOST, 'https://sites.nd.edu');
     for (const page of ['index.html', 'courses.html', '404.html']) {
       const html = text(page);
       const policy = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html)?.[1] ?? '';

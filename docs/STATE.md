@@ -1,6 +1,13 @@
 # Where things stand (kept current by every session — read after CLAUDE.md and docs/CLAUDE-HANDOFF.md)
 
-Last updated: 2026-12-21
+Last updated: 2026-12-22
+
+2026-12-22 (DGS: redirect the two old pages of sites.nd.edu/csedept, and point its menu to the new pages) — **the menu links to the new pages; the redirect waits for the University's web team.** DECISIONS 2026-12-22; README § E7.
+- **Menu:** *Student Information → CSE Graduate*: “Courses and Rules” and “Degree Requirement Self-checking & Simulation” are now links to https://nd-cse-degree.github.io/courses.html and https://nd-cse-degree.github.io/. Their names, places and the other 26 items are as before.
+- **Redirect:** `docs/wordpress-head-redirect.html`, tested in the three engines. The site's firewall (Wordfence) refused to save it in *Settings → Head and Footer* (HTTP 403); all 104 settings of that page are unchanged. Not worked around: the web team has to add it.
+- **Meanwhile:** both pages still frame the old address, which since `bd62e87` in the old repository says where the page went, with a button that opens it in the whole window. Since the move the frames had shown the app cut off at 1,200 px, because the site's footer snippet listens to the old address only; that snippet now sizes the notice and stays as it is.
+- **A record saved inside the department's frame** is kept by the browser for that frame alone (checked in Chrome on the live page). The frame offers it as a file; the old address on its own now points there (W-CL1052).
+- **Seen on the way:** two pages of the DGS's own site, https://sites.nd.edu/taeho-jung/course/ (page 2960) and `/taeho-jung/app/`, frame an even older address (`…/ND-CSE-Degree-Requirement-Progress-Checking/`) that answers 404. Not touched.
 
 2026-12-21 (DGS: “Can I move this repository to an organization?”, “Plan the move”, and two picks) — **the app moves to its own GitHub organization.** DECISIONS 2026-12-21 (two rows); how it works: docs/CLAUDE-HANDOFF.md, “The move to the organization”.
 - **New address:** https://nd-cse-degree.github.io/ (course rules: `/courses.html`), from the repository `nd-cse-degree/nd-cse-degree.github.io`. The next DGS becomes an owner of the organization; the address stays the same at every handoff.
@@ -11,7 +18,7 @@ Last updated: 2026-12-21
 - **Tests:** tests/old-address.test.ts (new) and the browser driver `scripts/e2e/drive-old-address.mjs` (new: two servers, so the browser keeps the two addresses' storage apart), in Chrome, Safari's engine and Firefox.
 - **Wording:** W-CL1036–W-CL1046 (the old address and the note) and W-CL1047–W-CL1051 (the department's main page and short links) in docs/WORDING-REVIEW.md.
 - **Switched on 2026-12-21, 23:32–23:41 Eastern.** The new repository got `main` at `6c59e3e`, and every file of the live site was the same as a local build of it; a sheet sync started by hand ran green. The old repository's `f039e17` put the page of `old-address/` in the app's place, without a gap, and the repository was archived. Checked on the live addresses: a record (invented) saved by the old app came back unchanged on the new page through the file (Chrome); the main page, both short links and the old links arrive in Chrome, Safari's engine and Firefox. A browser that opened the old page in the ten minutes before the switch shows it until its copy expires, as after any deploy.
-- **Left for the DGS:** (1) the address in the shortcode of the WordPress page 2960 (README § E2; a snippet already pasted into the site's footer is replaced by today's), and wherever the old link was posted; (2) any other clone of the repository: `git remote set-url origin https://github.com/nd-cse-degree/nd-cse-degree.github.io.git`; (3) a second owner of the organization; (4) from 2026-12-28 on, deleting the old repository, which Claude then creates again with only the page of `old-address/`; (5) who may change `nd-cse/nd-cse.github.io`, which decides where the short links lead.
+- **Left for the DGS:** (1) wherever the old link was posted (the department's WordPress pages: 2026-12-22, above); (2) any other clone of the repository: `git remote set-url origin https://github.com/nd-cse-degree/nd-cse-degree.github.io.git`; (3) a second owner of the organization; (4) from 2026-12-28 on, deleting the old repository, which Claude then creates again with only the page of `old-address/`; (5) who may change `nd-cse/nd-cse.github.io`, which decides where the short links lead.
 
 2026-12-20 — **Checking converted grades.** The preview and saved record retain a raised
 resit sign while the university table reads the number. Scanned titles lose a stray space
@@ -1268,9 +1275,10 @@ committed `data/snapshot.json` lags the sheet by up to six hours; the deployed p
   per session, no wait for the load event after `Page.navigate`) before trusting a red run.
 - Link both pages from cse.nd.edu — at the new address, https://nd-cse-degree.github.io/ (2026-12-21); remove the alpha banner when ready (the opening notice is separate).
   Embedding is now supported as well (`?embed=1`) — README § "Embedding these pages in a WordPress page".
-- **Waiting on the DGS:** paste `docs/wordpress-footer-snippet.html` into sites.nd.edu → Settings → Header and
-  Footer (the plugin needs activating first), switch page 2960's shortcode to the new address (2026-12-21) with `?embed=1` and `scrolling="no"`,
-  and confirm it looks right on the real theme. Until then the fixed-height shortcode still works: the old address sends the frame on to the new one.
+- **Waiting on the University's web team** (the DGS asks them): adding `docs/wordpress-head-redirect.html` to
+  sites.nd.edu/csedept, whose firewall refuses it from a site administrator (2026-12-22; README § E7).
+- **Waiting on the DGS:** what to do with `/taeho-jung/course/` and `/taeho-jung/app/`, which frame an address
+  that no longer exists (2026-12-22).
 - Housekeeping: `.git/stale-locks/` and `.git/objects/*/tmp_obj_*` litter in the Mac clone came from the
   Cowork VM (it could not delete files) — safe to remove. (The starter kit — `START-HERE.md`,
   `KICKOFF-PROMPT.md`, `reference/`, the seed xlsx, `cse_courses.csv` — was removed 2026-09-14.)

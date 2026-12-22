@@ -16,6 +16,8 @@ export const RECORD_KEY: string;
 export const SIMULATION_KEY: string;
 export const UNREADABLE_KEY: string;
 export const LOOKING: string;
+export const HOST: string;
+export const HOST_PAGE: string;
 export function newAddress(page: 'tool' | 'courses', search?: string, hash?: string): string;
 export function holdsEntries(student: Student): boolean;
 export function savedHere(read: (key: string) => string | null): Saved;
