@@ -4,6 +4,7 @@
 // ~30-second budget and an elapsed counter. When the load fails the same card
 // explains why and suggests RELOADING first; the copy saved in the app is
 // offered as a second choice and is never shown automatically.
+import { cardBrand } from './brand.ts';
 import { deviceNow, notreDameNow, type NotreDameNow } from '../data/clock.ts';
 import {
   EXTERNAL_TAB_CONFIGURED, UNIVERSITIES_TAB_CONFIGURED,
@@ -34,7 +35,7 @@ export interface LoadedStart {
  * and with today's date at Notre Dame: the live rules, or the saved copy if the
  * student chooses it after a failure.
  * The caller clears `root` and renders the page when this resolves. */
-export function loadRulesWithCard(root: HTMLElement, nowIso: string): Promise<LoadedStart> {
+export function loadRulesWithCard(root: HTMLElement, nowIso: string, tool: string): Promise<LoadedStart> {
   return new Promise((resolve) => {
     const spinner = () => el('span', { class: 'spin', 'aria-hidden': 'true' });
     const title = el('strong', {}, 'Loading the current course rules');
@@ -86,6 +87,9 @@ export function loadRulesWithCard(root: HTMLElement, nowIso: string): Promise<Lo
     const card = el(
       'div',
       { class: 'load-card', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'false' },
+      // The department and the page's own name, as the opening dialog that follows
+      // has them (DGS 2026-12-22): the loading and the first question are one screen.
+      cardBrand(tool),
       el('div', { class: 'load-head' }, headSpin, el('div', {}, title, subtitle)),
       el('ol', { class: 'steps' }, ...Object.values(steps).map((s) => s.li)),
       bar,

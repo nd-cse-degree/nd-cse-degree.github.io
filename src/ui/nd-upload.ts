@@ -489,9 +489,18 @@ export function ndTranscriptUpload(args: NdUploadArgs): HTMLElement {
   // (D6) — a transcript is real data; the mode holds a plan.
   const importButtonOf = (attrs: Record<string, string | boolean | ((ev: Event) => void)>, label: string): HTMLButtonElement =>
     args.simulation ? inactiveButton(attrs, SIMULATION_IMPORT_NOTE, args.toast, label) : button(attrs, label);
+  const firstImport =
+    !args.blocked &&
+    !args.simulation &&
+    args.student.skippedSteps?.includes('import.nd') !== true &&
+    !args.student.courses.some((c) => c.fromNdTranscript === true || (c.origin === 'transfer' && c.degreeLevel !== undefined));
   const importButton = importButtonOf(
     {
-      class: 'btn',
+      // The card's one filled button until a transcript is on the record (DGS
+      // 2026-12-22), as its "Start here" badge is shown until then (app.ts
+      // transcriptsCard) — not on a row the student skipped, nor where the
+      // import is inactive.
+      class: firstImport ? 'btn primary' : 'btn',
       'data-key': 'import.nd',
       // B7 (2026-09-18): four buttons on this card read "Import from PDF".
       // The visible label stays short; the accessible name says which row.
@@ -517,44 +526,44 @@ export function ndTranscriptUpload(args: NdUploadArgs): HTMLElement {
   ];
   if (imported.length > 0) {
     const n = imported.length;
-    parts.push(
-      el('span', {}, `${plural(n, 'course')} from your transcript `),
-      button(
-        {
-          class: 'btn tiny',
-          'aria-label': `Remove the ${plural(n, 'course')} imported from your ND transcript`,
-          'data-key': 'import.nd.remove',
-          onclick: () => {
-            // Index-preserving (2026-09-06 evening): Undo puts every row
-            // back where it was, so the table order and the course.N.remove
-            // keys are exactly as before the Remove.
-            let snap: NdImportSnapshot | undefined;
-            args.setFocusAfterRender('import.nd');
-            // A removal, and its Undo, finish no step (next-step.ts).
-            args.update((s) => {
-              snap = takeNdImport(s);
-            }, { quiet: true });
-            // A later import retires this Undo (applyNdPreview), and it puts
-            // nothing back beside rows a later import added (red-team
-            // RT-103: every course was on the record twice).
-            retireRemovalUndo = args.toastWithAction(
-              `${plural(snap!.removed.length, 'course')} from your ND transcript removed${snap!.before.gpaSource !== undefined ? ', and the GPA it filled in' : ''}.`,
-              'Undo',
-              () =>
-                args.update((s) => {
-                  if (s.courses.some((c) => c.fromNdTranscript === true)) return;
-                  putBackNdImport(s, snap!);
-                }, { quiet: true }),
-              { ttlMs: 20000, focusKey: 'import.nd.remove' },
-            );
-          },
+    const removeButton = button(
+      {
+        class: 'btn tiny',
+        'aria-label': `Remove the ${plural(n, 'course')} imported from your ND transcript`,
+        'data-key': 'import.nd.remove',
+        onclick: () => {
+          // Index-preserving (2026-09-06 evening): Undo puts every row
+          // back where it was, so the table order and the course.N.remove
+          // keys are exactly as before the Remove.
+          let snap: NdImportSnapshot | undefined;
+          args.setFocusAfterRender('import.nd');
+          // A removal, and its Undo, finish no step (next-step.ts).
+          args.update((s) => {
+            snap = takeNdImport(s);
+          }, { quiet: true });
+          // A later import retires this Undo (applyNdPreview), and it puts
+          // nothing back beside rows a later import added (red-team
+          // RT-103: every course was on the record twice).
+          retireRemovalUndo = args.toastWithAction(
+            `${plural(snap!.removed.length, 'course')} from your ND transcript removed${snap!.before.gpaSource !== undefined ? ', and the GPA it filled in' : ''}.`,
+            'Undo',
+            () =>
+              args.update((s) => {
+                if (s.courses.some((c) => c.fromNdTranscript === true)) return;
+                putBackNdImport(s, snap!);
+              }, { quiet: true }),
+            { ttlMs: 20000, focusKey: 'import.nd.remove' },
+          );
         },
-        'Remove',
-      ),
-      ' · ',
-      importButton,
+      },
+      'Remove',
+    );
+    parts.push(
+      // One group, so a narrow row wraps it whole and "Import again" is not left
+      // alone under the title (design review 2026-12-22).
+      el('span', { class: 'slot-actions' }, el('span', {}, `${plural(n, 'course')} from your transcript`), removeButton, importButton),
       // "Import again" replaces these (UI review item 13; DGS 2026-10-09).
-      el('span', { class: 'hint-inline' }, ' — after new grades post, import the updated PDF: it replaces these; courses you typed in by hand are kept.'),
+      el('span', { class: 'hint-inline' }, 'After new grades post, import the updated PDF: it replaces these; courses you typed in by hand are kept.'),
     );
   } else {
     // With no Previous row on the page (a Notre Dame bachelor's and no
@@ -566,7 +575,7 @@ export function ndTranscriptUpload(args: NdUploadArgs): HTMLElement {
       importButton,
       // The card hint above already says every field is checked before it
       // is added, and the preview is that check (trim review 2026-09-18, P-29).
-      el('span', { class: 'hint-inline' }, ` — the system-generated PDF from insideND. It fills in your courses, GPA and entry term, and any earlier Notre Dame degree on it${skippable ? '; transcripts from other universities go in the Previous rows' : ''}.`),
+      el('span', { class: 'hint-inline' }, `The system-generated PDF from insideND. It fills in your courses, GPA and entry term, and any earlier Notre Dame degree on it${skippable ? '; transcripts from other universities go in the Previous rows' : ''}.`),
     );
     // Skip (DGS 2026-12-08: "Allow students to skip the ND Unofficial PhD
     // transcript. They may want to just check the BS or MS transcripts."), as

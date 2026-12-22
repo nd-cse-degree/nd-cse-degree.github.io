@@ -809,7 +809,8 @@ and no note changes a requirement.
 
 `src/engine/` — rule engine, one pure function per requirement with the handbook sentence quoted
 above it · `src/data/` — sheet fetch, parse, validate · `src/ui/` — the pages (`app.ts` the
-self-check tool, `courses-page.ts` the public course-rules list served as `courses.html`) · `src/transcript/` —
+self-check tool, `courses-page.ts` the public course-rules list served as `courses.html`) ·
+`src/style-*.css` and `src/fonts/` — the look (cse.nd.edu's, December 2026) and its two typefaces · `src/transcript/` —
 in-browser PDF parsing · `tests/scenarios/*.json` — one student case per file, the safety net ·
 `data/sheet-urls.json` — the published-CSV links plus the sheet's own link shown on the pages (edit only if the sheet is re-published or replaced) ·
 `data/README.md` — the sheet schema, column by column · `docs/DECISIONS.md` — every policy

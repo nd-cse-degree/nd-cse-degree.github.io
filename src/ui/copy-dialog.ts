@@ -319,11 +319,16 @@ function showCopyDialog(opts: CopyDialogOptions, copied: boolean, closed: () => 
   document.body.append(dialog);
   placeInFrame(dialog, document.querySelector(`[data-key="${CSS.escape(opts.returnFocusKey)}"]`)); // embed mode: beside the button (2026-09-16)
   openModal(dialog);
-  if (copied) openMail.focus();
+  if (copied) openMail.focus({ preventScroll: true }); // the window stays at its title: the button is at its end
   else {
     preview.focus();
     (preview as HTMLTextAreaElement).select();
   }
+  // The message opens at its first line: "Read it through before you send".
+  // Selecting it scrolled the box to its last lines (Chrome and Safari).
+  const top = (): void => void (preview.scrollTop = 0);
+  top();
+  requestAnimationFrame(top);
 }
 
 /** A yes/no check before something the student probably did not mean — today

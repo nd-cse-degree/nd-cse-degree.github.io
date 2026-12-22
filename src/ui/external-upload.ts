@@ -760,8 +760,7 @@ export function priorTranscriptSection(args: ExternalCardArgs): (HTMLElement | n
         'p',
         { class: 'hint background-line', id: 'earlier-degrees', 'data-key': 'transcripts.background' },
         describeBackground(background) + readNote + ' — ',
-        el('button', { class: 'btn tiny link', 'data-key': changeKey, onclick: () => openBackgroundDialog(args.student, args.update, changeKey) }, 'Change'),
-        '.',
+        el('span', { class: 'keep-together' }, el('button', { class: 'btn tiny link', 'data-key': changeKey, onclick: () => openBackgroundDialog(args.student, args.update, changeKey) }, 'Change'), '.'),
       )
     : el(
         'p',
@@ -1513,7 +1512,7 @@ function slotRow(slot: { level: DegreeLevel; label: string }, args: ExternalCard
         ),
       ];
       if (several) parts.push(el('div', { class: 'slot-line' }, ...line));
-      else parts.push(el('span', { class: 'slot-sep', 'aria-hidden': 'true' }, ' — '), ...line);
+      else parts.push(el('span', { class: 'slot-sep', 'aria-hidden': 'true' }, ' — '), el('span', { class: 'slot-actions' }, ...line)); // one group: "Remove" stays with what it removes
       // Not for official processing while the rows come from an unofficial copy (DGS 2026-10-16).
       if (t.courses.some((c) => c.fromUnofficialTranscript === true)) {
         parts.push(el('p', { class: 'hint warn unofficial-note', 'data-key': i === 0 ? `ext.unofficial.${slot.level}` : `ext.another.unofficial.${slot.level}.${i + 1}` }, unofficialSlotNote(student.program)));

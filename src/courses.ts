@@ -20,7 +20,7 @@ if (app) {
   startHeightBroadcast();
   // The loading card (src/ui/loading.ts) shows progress and, on failure, suggests
   // reloading; it resolves with the live rules or the saved copy the student chose.
-  loadRulesWithCard(app, new Date().toISOString()).then(({ rules, today }) => {
+  loadRulesWithCard(app, new Date().toISOString(), 'Graduate Course Rules').then(({ rules, today }) => {
     app.textContent = '';
     renderCoursesPage(app, rules, today);
     notifyEmbedHeight(); // the page just went from one card to its full height

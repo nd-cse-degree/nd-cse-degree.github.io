@@ -1547,7 +1547,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
       attentionInside: !!fold?.querySelector('.attention'),
       // By class, not nth-of-type: since 2026-09-18 the ring carries a SECOND
       // arc for conditionally-met rows, drawn before this one.
-      dialStroke: document.querySelector('.dial .dial-arc:not(.dial-arc-conditional)')?.getAttribute('stroke') ?? '',
+      dialStroke: document.querySelector('.dial .dial-arc-overdue')?.getAttribute('stroke') ?? '',
     };
   })())`));
   console.log('  first visit:', JSON.stringify(firstVisit));
@@ -1605,6 +1605,8 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   const firstLoad = JSON.parse(await s.evalJs(`JSON.stringify({ toasts: [...document.querySelectorAll('.toast')].map((t) => t.textContent), undo: !!document.querySelector('.toast .toast-action') })`));
   console.log('  first load:', JSON.stringify(firstLoad));
   if (firstLoad.undo || !firstLoad.toasts.some((t) => /^File loaded — saved [A-Z][a-z]+ \d{1,2}, \d{4} \(8 courses\)\.$/.test(t))) throw new Error('loading over an empty record must say when the file was saved, with no Undo: ' + JSON.stringify(firstLoad));
+  await checkBand(s, 'app');
+  await checkDockedBoxes(s);
   // Toasts keep clear of the floating boxes (blue-team review 2026-10-17,
   // U16): at desk width the stack sits LEFT of the boxes — the load toast's
   // right edge short of their left edge — while <html> carries `has-floats`.
@@ -1642,7 +1644,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   const undone = JSON.parse(await s.evalJs(`JSON.stringify({ key: localStorage.getItem('cse-degree-audit/v1/student'), ids: [...document.querySelectorAll('table.courses .cid')].map((e) => e.textContent), focus: document.activeElement?.dataset?.key ?? '', rings: document.querySelectorAll('.next-step-ring').length })`));
   if (undone.key !== phdKey || JSON.stringify(undone.ids) !== phdIds || undone.focus !== 'tools.load' || undone.rings > 0) throw new Error('Undo must put the replaced record back exactly, focus "Load a file" and highlight nothing: ' + JSON.stringify({ ...undone, key: undone.key === phdKey ? 'same' : 'DIFFERENT' }));
   console.log('  Undo put the Ph.D. record back (same key, same rows), focus on Load a file');
-  if ((await s.evalJs(`document.querySelector('.dial .dial-arc:not(.dial-arc-conditional)')?.getAttribute('stroke')`)) === 'var(--bad)') {
+  if (await s.evalJs(`!!document.querySelector('.dial .dial-arc-overdue')`)) {
     throw new Error('a student who is simply not finished must not see a red dial');
   }
   // No "Does not apply" card, and no group heading left without a card (DGS
@@ -2142,6 +2144,8 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   if (warnShown.folded || !warnShown.bodyShown || warnShown.button !== 'Hide') throw new Error('Show must open the warning box again: ' + JSON.stringify(warnShown));
   if (!(await pairState()).two) throw new Error('both boxes open again must be capped as a pair again');
   console.log(`  both boxes open are capped together: Next steps ${pair.steps}/${pair.stepsCap} px, warnings ${pair.warnings}/${pair.warningsCap} px; folding one lifts the cap`);
+  await checkBoxesApartOnPhone(s);
+  await checkPoliciesStayPut(s);
   console.log('  the warning floats in view when the page is scrolled down; its Hide button folds it (Show opens it), and folded stays folded');
   // Next steps floats like the warnings (DGS 2026-10-08): fixed in the corner
   // above the warnings box at any scroll position, foldable to its heading
@@ -3239,6 +3243,15 @@ async function driveSimulation(s, baseUrl) {
   await s.shotElement('simulation-stale-grades', '.warnings');
   console.log('  simulation, ended semester: ' + simStale.lines[0]);
   await checkCardStripes(s, ['bad']); // two years on, the example has overdue cards
+  // …and the ring a band for each count of the headline: met in green, what is
+  // overdue in red after it — never the met band itself (2026-12-22).
+  const ring = JSON.parse(await s.evalJs(`JSON.stringify((() => {
+    const d = document.querySelector('.audit .dial');
+    const len = (q) => parseFloat(d.querySelector(q)?.getAttribute('stroke-dasharray') ?? '0');
+    return { overdue: len('.dial-arc-overdue'), met: len('.dial-arc:not(.dial-arc-conditional):not(.dial-arc-overdue)'), metStroke: d.querySelector('.dial-arc:not(.dial-arc-conditional):not(.dial-arc-overdue)').getAttribute('stroke'), says: document.querySelector('.audit .headline').textContent };
+  })())`));
+  if (!(ring.overdue > 0) || ring.metStroke !== 'var(--ok)' || !/overdue/.test(ring.says)) throw new Error('the ring must show what is overdue as a band of its own: ' + JSON.stringify(ring));
+  console.log(`  the ring: met ${ring.met.toFixed(0)}, overdue ${ring.overdue.toFixed(0)} of 201 ("${ring.says}")`);
 
   // Plan two courses in the simulated semester: one the sheet knows, with the
   // grade expected (A) — it must COUNT; and one the sheet does not know — it
@@ -3394,10 +3407,12 @@ async function driveSimulation(s, baseUrl) {
   const phone = JSON.parse(await s.evalJs(`JSON.stringify((() => {
     const chip = document.querySelector('.summary-mobile .headline .chip-simulation');
     const r = chip?.getBoundingClientRect();
+    const ground = (e) => { for (; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (!/rgba\(.*, 0\)|transparent/.test(c)) return c; } return ''; };
     const bar = document.querySelector('.sticky-score');
-    return { chipText: chip?.textContent ?? '', inView: !!r && r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight, barHidden: !!bar && getComputedStyle(bar).display === 'none', wide: document.documentElement.scrollWidth > innerWidth };
+    return { chipText: chip?.textContent ?? '', ink: chip ? getComputedStyle(chip).color : '', ground: ground(chip), inView: !!r && r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight, barHidden: !!bar && getComputedStyle(bar).display === 'none', wide: document.documentElement.scrollWidth > innerWidth };
   })())`));
   if (phone.chipText !== 'Simulation' || !phone.inView) throw new Error('on a phone the headline on screen must carry the Simulation chip in view: ' + JSON.stringify(phone));
+  if (phone.ink === phone.ground) throw new Error('the Simulation chip must be readable on the score panel (it was white on white): ' + JSON.stringify(phone));
   if (!phone.barHidden) throw new Error('the sticky score bar hides while a headline is on screen (P-66) — the chip is then the marker: ' + JSON.stringify(phone));
   if (phone.wide) throw new Error('the mode must not make a phone scroll sideways');
   await s.shot('simulation-phone-headline');
@@ -3405,6 +3420,20 @@ async function driveSimulation(s, baseUrl) {
   await s.settle();
   const bar = await s.evalJs(`(() => { const b = document.querySelector('.sticky-score'); return b && getComputedStyle(b).display !== 'none' ? b.textContent : ''; })()`);
   if (!bar.startsWith('Simulation · ' + later)) throw new Error('the phone’s sticky score bar must carry the mode and the semester once the headline is off screen: ' + JSON.stringify(bar));
+  // Its words lead to the mode's card, where Exit is; the summary leads to the contacts (design review 2026-12-22).
+  const jumps = JSON.parse(await s.evalJs(`(async () => {
+    const wait = () => new Promise((r) => setTimeout(r, 400));
+    const seen = (e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; };
+    document.querySelector('.sticky-score .sticky-sim').click();
+    await wait();
+    const exit = [...document.querySelectorAll('.simulation-banner button')].some((b) => /^Exit/.test(b.textContent) && seen(b));
+    document.querySelector('.summary-mobile a[href="#who-to-contact"]').click();
+    await wait();
+    return JSON.stringify({ exit, contacts: seen(document.querySelector('.contact-card a')) });
+  })()`));
+  if (!jumps.exit || !jumps.contacts) throw new Error('on a phone the bar’s mode must lead to Exit and the summary to the contacts: ' + JSON.stringify(jumps));
+  await s.evalJs(`document.getElementById('inputs').scrollIntoView()`);
+  await s.settle();
   await s.shot('simulation-phone-bar');
   console.log('  on a phone: the headline chip while the bar hides, the bar (' + JSON.stringify(bar) + ') once it shows');
   await s.setViewport({ width: 1400, height: 1900 });
@@ -3705,6 +3734,7 @@ export async function driveCourses(s, baseUrl) {
   await s.waitFor(`document.querySelectorAll('.all-courses table.course-rules tbody tr').length > 10`);
   await checkHeadStart(s, 'course-rules page');
   await s.shot('courses-list');
+  await checkBand(s, 'courses');
   await checkSheetLink(s, 'courses');
   const count = await s.evalJs(`document.querySelector('.count')?.textContent`);
   console.log('  course list:', count);
@@ -3825,20 +3855,81 @@ export async function driveCourses(s, baseUrl) {
     await s.waitFor(`document.querySelectorAll('.all-courses table.course-rules tbody tr:not(.note-row)').length > 10`);
   }
 
-  // "Find a course ↓" (U25): on the masthead's top line, standalone only; the
-  // click lands ON the search box (fragment navigation alone focuses nothing).
+  // The bar's search box (DGS 2026-12-22; the link "Find a course ↓" of U25
+  // until then): in the first window, standalone only. A search from it clears
+  // the rows' filters, keeps the view, filters the whole list, and brings the
+  // answer on screen with the focus on the list — not in a text box, which on a
+  // phone would open the keyboard over the rows. The three links beside it lead
+  // to parts of the page that exist.
   {
-    const find = JSON.parse(await s.evalJs(`JSON.stringify((() => {
-      const a = document.querySelector('[data-key="masthead.find-course"]');
-      if (!a) return { present: false };
-      const top = a.getBoundingClientRect().top + window.scrollY;
-      a.click();
-      return { present: true, href: a.getAttribute('href'), text: a.textContent, top, focused: document.activeElement?.id ?? '', hash: location.hash };
-    })())`));
-    if (!find.present || find.href !== '#filter-search' || find.text !== 'Find a course ↓') throw new Error('the masthead must carry the "Find a course ↓" link: ' + JSON.stringify(find));
-    if (find.top > 200) throw new Error('"Find a course ↓" must be on the masthead’s top line, not ' + find.top + ' px down');
-    if (find.focused !== 'filter-search') throw new Error('"Find a course ↓" must leave the search box focused: ' + JSON.stringify(find));
-    console.log(`  Find a course ↓ at ${Math.round(find.top)} px → the search box is focused (${find.hash})`);
+    const find = JSON.parse(await s.evalJs(`(async () => {
+      const box = document.querySelector('[data-key="bar.search"]');
+      if (!box) return JSON.stringify({ present: false });
+      const top = box.getBoundingClientRect().top + window.scrollY;
+      const links = [...document.querySelectorAll('.page-nav a')].map((a) => [a.textContent, !!document.querySelector(a.getAttribute('href'))]);
+      const pick = (key, v) => { const e = document.querySelector('[data-key="' + key + '"]'); e.value = v; e.dispatchEvent(new Event('change')); };
+      pick('filter.view', 'phd');
+      pick('filter.type', 'seminar');
+      box.value = 'neural';
+      document.querySelector('[data-key="bar.find"]').click();
+      await new Promise((r) => setTimeout(r, 400));
+      const rows = [...document.querySelectorAll('.all-courses table.course-rules tbody tr')].map((r) => r.id);
+      const first = document.querySelector('.all-courses table.course-rules tbody tr').getBoundingClientRect();
+      const out = { present: true, top, links, rows, own: document.querySelector('[data-key="filter.search"]').value, view: document.querySelector('[data-key="filter.view"]').value, type: document.querySelector('[data-key="filter.type"]').value, onScreen: first.top >= 0 && first.top < window.innerHeight, focused: document.activeElement?.id ?? '', query: location.search };
+      document.querySelector('[data-key="filter.clear"]').click();
+      await new Promise((r) => setTimeout(r, 200));
+      return JSON.stringify({ ...out, cleared: document.querySelector('[data-key="bar.search"]').value });
+    })()`));
+    if (!find.present || find.top > 700) throw new Error('the course list must have a search box in its first window: ' + JSON.stringify(find));
+    if (find.links.map(([t]) => t).join(',') !== 'Qualifier,Schedule,All courses' || find.links.some(([, there]) => !there)) throw new Error('the bar’s links must lead to the page’s three parts: ' + JSON.stringify(find.links));
+    if (!find.rows.includes('CSE-60868') || find.rows.length > 10 || find.own !== 'neural' || !/[?&]q=neural/.test(find.query)) throw new Error('a search from the bar must filter the list: ' + JSON.stringify(find));
+    if (find.type !== '' || find.view !== 'phd') throw new Error('a search from the bar clears the rows’ filters and keeps the view: ' + JSON.stringify(find));
+    if (!find.onScreen || find.focused !== 'all-courses') throw new Error('a search from the bar must bring its answer on screen and the focus to the list: ' + JSON.stringify(find));
+    if (find.cleared !== '') throw new Error('Clear filters must empty the bar’s box too: ' + JSON.stringify(find));
+    // Back returns to the top of this page, and the address opens at the list;
+    // the box emptied takes its search with it; on a phone, where the bar's own
+    // Clear is folded away, a wrong number shows the way back under the count
+    // (design review 2026-12-22).
+    await s.evalJs(`window.scrollTo(0, 0)`);
+    await s.evalJs(`history.replaceState(null, '', location.pathname)`);
+    const steps = JSON.parse(await s.evalJs(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const count = () => document.querySelector('.count').textContent;
+      const box = () => document.querySelector('[data-key="bar.search"]');
+      const here = location.pathname;
+      box().value = 'neural';
+      document.querySelector('[data-key="bar.find"]').click();
+      await wait(450);
+      const found = { hash: location.hash, y: scrollY };
+      history.back();
+      await wait(450);
+      const back = { path: location.pathname === here, hash: location.hash, y: scrollY };
+      box().focus();
+      box().value = '';
+      box().dispatchEvent(new Event('input', { bubbles: true }));
+      await wait(200);
+      return JSON.stringify({ found, back, emptied: count() });
+    })()`));
+    if (steps.found.hash !== '#all-courses' || !steps.back.path || steps.back.hash !== '' || steps.back.y > 200 || steps.found.y < 1000) throw new Error('Back after a search must return to the top of the course list: ' + JSON.stringify(steps));
+    if (!/^(\d+) of \1 courses shown\.$/.test(steps.emptied)) throw new Error('emptying the bar’s box must bring the whole list back: ' + JSON.stringify(steps));
+    await s.setViewport({ width: 390, height: 844, mobile: true });
+    const wrong = JSON.parse(await s.evalJs(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.querySelector('[data-key="bar.search"]').value = '60867';
+      document.querySelector('[data-key="bar.find"]').click();
+      await wait(450);
+      const b = document.querySelector('[data-key="filter.clear.here"]');
+      const r = b.getBoundingClientRect();
+      const before = document.querySelector('.count').textContent;
+      const inView = r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
+      b.click();
+      await wait(200);
+      return JSON.stringify({ before, inView, after: document.querySelector('.count').textContent, gone: getComputedStyle(document.querySelector('[data-key="filter.clear.here"]')).display === 'none' });
+    })()`));
+    await s.setViewport({ width: 1400, height: 1900 });
+    if (!/^0 of /.test(wrong.before) || !wrong.inView || !/^(\d+) of \1 courses shown\.$/.test(wrong.after) || !wrong.gone) throw new Error('on a phone a search with no answer must show the way back to the whole list: ' + JSON.stringify(wrong));
+    console.log('  after a search: Back returns to the top, an emptied box brings the list back, and a phone shows "Clear filters" under the count');
+    console.log(`  the bar's search box at ${Math.round(find.top)} px: "neural" → ${find.rows.join(', ')}, on screen, focus on the list; ${find.links.length} links to the page's parts`);
   }
 
   // The key's "Not yet decided — ask first" entry (U31) only while some row —
@@ -4435,33 +4526,139 @@ async function checkFormControls(s) {
   console.log(`  add-a-course form: ${m.selects.length} drop-downs as tall as the boxes (${m.box} px); "2026" fits the year box (${m.fit.scroll}/${m.fit.client} px)`);
 }
 
-// The cards' left stripe follows the pill (cross-browser review, 2026-10-10):
-// a card overdue is red, one due soon the deadline colour, a stage not started
-// grey (no checked row is such a stage since 2026-12-19; the rule stays for
-// one that may come). These were :has() rules, which Firefox before 121 drops; they are now
-// classes the card carries. Keyed on the pill, so a card whose classes drift
-// from its pill fails here.
+// Each row's status mark follows its pill (cross-browser review, 2026-10-10,
+// when it was a stripe down the card's left edge; a disc before the title since
+// the redesign of 2026-12-22): green met, amber in progress, blue waiting, red
+// overdue, the deadline's orange due soon, grey not started (no checked row is
+// such a stage since 2026-12-19; the rule stays for one that may come). These
+// were :has() rules, which Firefox before 121 drops; they are classes the card
+// carries. Keyed on the pill, so a card whose classes drift from its pill fails
+// here.
+/** The band both pages open with (DGS 2026-12-22): the department's name, the
+ * two pages as tabs — this one marked, the other a link that leads there — the
+ * switch, a white title on the navy, edge to edge; and the page's own two
+ * typefaces loaded, which the policy would refuse from anywhere else. */
+async function checkBand(s, page) {
+  const m = JSON.parse(await s.evalJs(`(async () => {
+    await document.fonts.ready;
+    const band = document.querySelector('.masthead-band');
+    const r = band.getBoundingClientRect();
+    const h1 = document.querySelector('.masthead h1');
+    const here = document.querySelector('.site-nav [aria-current="page"]');
+    const other = document.querySelector('.site-nav a');
+    const loaded = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, '')).sort();
+    return JSON.stringify({ name: document.querySelector('.masthead .eyebrow').textContent, left: r.left, gap: document.documentElement.clientWidth - r.right, top: Math.round(r.top + window.scrollY), ground: getComputedStyle(band).backgroundColor, title: getComputedStyle(h1).color, titleFont: getComputedStyle(h1).fontFamily.split(',')[0].replace(/["']/g, ''), here: here?.textContent, other: other?.textContent, href: other?.getAttribute('href'), loaded: [...new Set(loaded)] });
+  })()`));
+  const want = page === 'app' ? { here: 'Degree self-check', other: 'Course rules', href: /^\.\/courses\.html\?view=(phd|mscse)$/ } : { here: 'Course rules', other: 'Degree self-check', href: /^\.\/index\.html$/ };
+  if (m.name !== 'University of Notre Dame · Computer Science and Engineering' || m.here !== want.here || m.other !== want.other || !want.href.test(m.href ?? '')) throw new Error('the band must name the department and lead to the other page: ' + JSON.stringify(m));
+  if (Math.abs(m.left) > 0.5 || Math.abs(m.gap) > 0.5) throw new Error('the band must run from edge to edge: ' + JSON.stringify(m));
+  if (m.ground !== 'rgb(12, 35, 64)' || m.title !== 'rgb(255, 255, 255)' || m.titleFont !== 'Lora') throw new Error('the band must be Notre Dame navy with a white serif title: ' + JSON.stringify(m));
+  if (m.loaded.join() !== 'Libre Franklin,Lora') throw new Error('the page must load its own two typefaces: ' + JSON.stringify(m.loaded));
+  console.log(`  the band (${page}): edge to edge, "${m.here}" marked, "${m.other}" → ${m.href}; typefaces ${m.loaded.join(' and ')} loaded`);
+}
+
+/** The floating boxes dock on the report column, edge to edge with it (DGS
+ * 2026-12-22, D9): a 440 px box over a wider column left slivers of the rows
+ * beneath showing at its side. */
+async function checkDockedBoxes(s) {
+  const m = JSON.parse(await s.evalJs(`JSON.stringify((() => {
+    const c = document.querySelector('.audit-col').getBoundingClientRect();
+    return { width: window.innerWidth, column: [c.left, c.right], boxes: [...document.querySelectorAll('.attention.floating, .warnings.floating')].map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.right]; }) };
+  })())`));
+  if (m.boxes.length === 0 || m.boxes.some(([l, r]) => Math.abs(l - m.column[0]) > 1.5 || Math.abs(r - m.column[1]) > 1.5)) throw new Error('the floating boxes must dock on the report column: ' + JSON.stringify(m));
+  console.log(`  ${m.boxes.length} floating box(es) as wide as the report column (${Math.round(m.column[1] - m.column[0])} px)`);
+}
+
+/** On a phone and a tablet the two floating boxes never cover one another: with
+ * the score on screen its bar is away and Next steps moves down to the window's
+ * edge — the warnings must move with it, or its heading and Hide button lie
+ * under Next steps (design review 2026-12-22). Open and folded, at the top of
+ * the page and further down; each Hide button is what a tap on it reaches. */
+async function checkBoxesApartOnPhone(s) {
+  const seen = [];
+  for (const [width, height] of [[390, 844], [820, 1180]]) {
+    await s.setViewport({ width, height, mobile: width < 600, settleMs: 300 });
+    for (const place of ['top', 'inputs']) {
+      await s.evalJs(place === 'top' ? `window.scrollTo(0, 0)` : `document.getElementById('coursework').scrollIntoView()`);
+      await s.settle(350);
+      for (const state of ['open', 'folded']) {
+        const m = JSON.parse(await s.evalJs(`(async () => {
+          const boxes = ['.attention.floating', '.warnings.floating'].map((q) => document.querySelector(q));
+          for (const b of boxes) if (b.classList.contains('folded') !== ${state === 'folded'}) b.querySelector('.attention-toggle, .warnings-toggle').click();
+          await new Promise((r) => setTimeout(r, 200));
+          const now = ['.attention.floating', '.warnings.floating'].map((q) => document.querySelector(q));
+          const reach = now.map((b) => { const t = b.querySelector('.attention-toggle, .warnings-toggle'); const r = t.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === t; });
+          const [a, w] = now.map((b) => b.getBoundingClientRect());
+          return JSON.stringify({ score: document.documentElement.classList.contains('score-visible'), steps: [Math.round(a.top), Math.round(a.bottom)], warnings: [Math.round(w.top), Math.round(w.bottom)], reach });
+        })()`));
+        if (m.steps[1] > m.warnings[0] + 1 || m.reach.includes(false)) throw new Error(`at ${width} px, ${place} of the page, ${state}: Next steps and the warnings must not cover one another: ` + JSON.stringify(m));
+        seen.push(`${width} ${place} ${state}${m.score ? ' (score on screen)' : ''}`);
+      }
+    }
+  }
+  if (!seen.some((t) => t.includes('score on screen'))) throw new Error('expected the score on screen at the top of a phone: ' + seen.join('; '));
+  await s.evalJs(`document.querySelectorAll('.attention.floating.folded .attention-toggle, .warnings.floating.folded .warnings-toggle').forEach((t) => t.click())`);
+  await s.setViewport({ width: 1400, height: 1900 });
+  await s.evalJs(`window.scrollTo(0, 0)`);
+  await s.settle(300);
+  console.log(`  the two floating boxes stay apart and their buttons in reach: ${seen.length} states at 390 and 820 px`);
+}
+
+/** "Relevant Policies" opens where it was pressed (design review 2026-12-22): on
+ * every card, on a desk, a tablet and a phone, the point that opened it still
+ * lies on it, at the card's right edge, so a second press there closes it. */
+async function checkPoliciesStayPut(s) {
+  let folds = 0;
+  for (const width of [1400, 1000, 390]) {
+    await s.setViewport(width < 600 ? { width, height: 844, mobile: true, settleMs: 250 } : { width, height: 1900, settleMs: 250 });
+    const m = JSON.parse(await s.evalJs(`JSON.stringify((() => {
+      const moved = [];
+      const fold = document.querySelector('#report details.allowance-fold'); // its rows are measured open: Firefox does not lay a closed fold out
+      if (fold) fold.open = true;
+      const all = [...document.querySelectorAll('#report .req > .req-more')];
+      for (const more of all) {
+        const line = more.querySelector('summary');
+        more.open = false;
+        const a = line.getBoundingClientRect();
+        more.open = true;
+        const b = line.getBoundingClientRect();
+        more.open = false;
+        const [x, y] = [a.left + a.width / 2, a.top + a.height / 2];
+        if (x < b.left || x > b.right || y < b.top || y > b.bottom || Math.abs(a.right - b.right) > 1) moved.push(more.closest('.req').id);
+      }
+      if (fold) fold.open = false;
+      return { folds: all.length, moved };
+    })())`));
+    if (m.folds < 10 || m.moved.length > 0) throw new Error(`at ${width} px "Relevant Policies" must open where it was pressed: ` + JSON.stringify(m));
+    folds = m.folds;
+  }
+  await s.setViewport({ width: 1400, height: 1900 });
+  console.log(`  "Relevant Policies" stays under the pointer when it opens: ${folds} cards at 1400, 1000 and 390 px`);
+}
+
 async function checkCardStripes(s, need) {
   const m = JSON.parse(await s.evalJs(`JSON.stringify((() => {
     const probe = document.createElement('div');
     document.body.append(probe);
     const token = (t) => { probe.style.color = 'var(' + t + ')'; return getComputedStyle(probe).color; };
-    const want = { bad: token('--bad'), due: token('--due-line'), line: token('--line') };
+    const want = { bad: token('--bad'), due: token('--due-mark'), line: token('--control-line'), met: token('--ok'), progress: token('--warn-mark'), waiting: token('--info') };
     probe.remove();
     const cards = [...document.querySelectorAll('#report .req')].flatMap((req) => {
       const pill = req.querySelector('.req-head .pill');
       if (!pill) return [];
+      const has = (c) => pill.classList.contains(c);
       const unmet = req.classList.contains('s-unmet');
-      const kind = unmet && pill.classList.contains('s-notstarted') ? 'line' : unmet && pill.classList.contains('s-overdue') ? 'bad' : pill.classList.contains('s-duesoon') ? 'due' : null;
-      return kind ? [{ id: req.id, kind, ok: getComputedStyle(req).borderLeftColor === want[kind] }] : [];
+      const kind = unmet && has('s-notstarted') ? 'line' : unmet && has('s-overdue') ? 'bad' : has('s-duesoon') ? 'due' : has('s-met') ? 'met' : has('s-needs_dgs_review') ? 'waiting' : has('s-in_progress') || has('s-unmet') ? 'progress' : null;
+      const mark = getComputedStyle(req, '::before');
+      return kind ? [{ id: req.id, kind, ok: mark.content !== 'none' && mark.borderTopColor === want[kind] }] : [];
     });
     return { cards, wrong: cards.filter((c) => !c.ok) };
   })())`));
   const missing = need.filter((k) => !m.cards.some((c) => c.kind === k));
   if (missing.length > 0) throw new Error(`expected ${missing.join(' and ')} cards here: ` + JSON.stringify(m.cards));
-  if (m.wrong.length > 0) throw new Error('a card\'s stripe does not follow its pill: ' + JSON.stringify(m.wrong));
+  if (m.wrong.length > 0) throw new Error('a row\'s status mark does not follow its pill: ' + JSON.stringify(m.wrong));
   const n = (k) => m.cards.filter((c) => c.kind === k).length;
-  console.log(`  card stripes follow the pill: ${n('due')} due soon, ${n('line')} not started, ${n('bad')} overdue`);
+  console.log(`  status marks follow the pill: ${n('met')} met, ${n('progress')} in progress, ${n('waiting')} waiting, ${n('due')} due soon, ${n('line')} not started, ${n('bad')} overdue`);
 }
 
 // E2E: printing from a desk-width window (cross-browser review, 2026-10-10).
@@ -4532,6 +4729,23 @@ async function checkContactWhilePrinting(s, page) {
   await s.evalJs(`window.dispatchEvent(new Event('beforeprint'))`);
   await s.setViewport({ width: 740, height: 1900, settleMs: 250 });
   const during = await where();
+  // The band prints as dark text on the sheet (2026-12-22): a browser drops the
+  // navy ground and prints white letters white. 4.5:1 on white, every word of it.
+  await s.send('Emulation.setEmulatedMedia', { media: 'print' });
+  const pale = JSON.parse(await s.evalJs(`JSON.stringify((() => {
+    const lum = (rgb) => { const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const out = new Set();
+    const walker = document.createTreeWalker(document.querySelector('.masthead-band'), NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const e = n.parentElement;
+      if (!n.nodeValue.trim() || e.getClientRects().length === 0) continue;
+      const rgb = getComputedStyle(e).color.match(/[\\d.]+/g).slice(0, 3).map(Number);
+      if (1.05 / (lum(rgb) + 0.05) < 4.5) out.add(n.nodeValue.trim().slice(0, 30) + ' rgb(' + rgb.join(',') + ')');
+    }
+    return [...out];
+  })())`));
+  await s.send('Emulation.setEmulatedMedia', { media: '' });
+  if (pale.length > 0) throw new Error(`${page}: the band prints too pale to read on white paper: ${pale.join('; ')}`);
   await s.evalJs(`window.dispatchEvent(new Event('afterprint'))`);
   await s.settle(150);
   const afterNarrow = await where();
@@ -4552,7 +4766,7 @@ async function checkContactWhilePrinting(s, page) {
     return kept ? 'kept' : 'lost to ' + (document.activeElement?.tagName ?? 'nothing');
   })()`);
   if (focus !== 'kept') throw new Error(`${page}: printing must leave keyboard focus on the contact card's link (${focus})`);
-  console.log(`  ${page}: the contact card stays in the masthead while printing at paper width, goes to the end at 740 px after, back at 1400; focus kept`);
+  console.log(`  ${page}: the contact card stays in the masthead while printing at paper width, goes to the end at 740 px after, back at 1400; focus kept; the band's words are dark on paper`);
 }
 
 // E2E: ?embed=1 — the course-rules page inside someone else's page
@@ -4646,12 +4860,12 @@ async function driveCoursesEmbed(s, baseUrl) {
     navigator.clipboard.writeText = (t) => { window.__copied.push(t); return Promise.resolve(); };
     document.querySelector('[data-key="filter.copy-link"]').click();
     await new Promise((r) => setTimeout(r, 150));
-    return JSON.stringify({ copied: window.__copied, find: !!document.querySelector('[data-key="masthead.find-course"]') });
+    return JSON.stringify({ copied: window.__copied, find: !!document.querySelector('[data-key="bar.search"], .site-nav') });
   })()`));
   const framedWant = new URL('courses.html?q=cse60641', baseUrl).href;
   if (framed.copied.length !== 1 || framed.copied[0] !== framedWant) throw new Error('embedded, Copy link must copy the full page’s address without embed=1: ' + JSON.stringify({ ...framed, framedWant }));
-  if (framed.find) throw new Error('embed mode must not add "Find a course ↓" to its text-free top (DGS 2026-09-16)');
-  console.log(`  embedded Copy link → ${framed.copied[0]} (no embed=1); no Find-a-course link at the top`);
+  if (framed.find) throw new Error('embed mode must not add the search bar or the pages’ tabs to its text-free top (DGS 2026-09-16)');
+  console.log(`  embedded Copy link → ${framed.copied[0]} (no embed=1); no bar and no tabs at the top`);
 
   // The allowlist is the whole access control: a page framed by an origin that
   // is not one of the three ND hosts is told nothing at all. The preview server

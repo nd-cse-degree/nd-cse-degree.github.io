@@ -2,7 +2,7 @@
 // evening). render() rebuilds the page on every change, and an Undo that
 // lived inside it died with the first keystroke, checkbox or "Reading…"
 // toast after a Remove — the DGS's "the review card never comes back". Now
-// a plain toast has one slot (4 s), and each Undo is its own element (12 s
+// a plain toast has one slot (4 s, longer when there is more to read), and each Undo is its own element (12 s
 // for a row, 20 s for a transcript-wide removal) that no plain toast
 // replaces; Clear and Load a file cancel every Undo, since a
 // stale one would splice old rows into a replaced record. An Undo's time
@@ -17,7 +17,8 @@ import { el } from './dom.ts';
 import { isEmbedded, lastInteractionTop } from './embed.ts';
 
 export interface Toasts {
-  /** A plain message: one slot, 4 s. */
+  /** A plain message: one slot, 4 s — or a third of a second a word, up to 12 s:
+   * what an import read from a transcript is 35 words (design review 2026-12-22). */
   toast: (msg: string) => void;
   /** Take the plain message down now (blue-team review 2026-10-17, U8): the
    * import's "Reading the transcript…" went up before the read and stayed its
@@ -61,7 +62,7 @@ export function createToasts(setFocusAfterRender: (key: string) => void): Toasts
     plainToastTimer = window.setTimeout(() => {
       t.remove();
       if (plainToast === t) plainToast = undefined;
-    }, 4000);
+    }, Math.min(12000, Math.max(4000, 350 * msg.split(/\s+/).length)));
   };
   const dismiss = (): void => {
     window.clearTimeout(plainToastTimer);

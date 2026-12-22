@@ -228,7 +228,7 @@ async function checkMobilePieces(s, page) {
     await s.evalJs(`document.querySelector('.filters details.more-filters').open = true`);
     if (!(await shown('[data-key="filter.sort"]'))) throw new Error('the Sort control must show on phones once More filters is open');
     const card = await s.evalJs(`getComputedStyle(document.querySelector('.all-courses table.course-rules tbody tr')).display`);
-    if (card !== 'block') throw new Error('course rows must render as cards on phones (got display: ' + card + ')');
+    if (card !== 'flex') throw new Error('course rows must render as short rows, not a table, on phones (got display: ' + card + ')');
     await s.evalJs(`(() => { const sel = document.querySelector('[data-key="filter.sort"]'); sel.value = 'title'; sel.dispatchEvent(new Event('change')); })()`);
     const first = await s.evalJs(`document.querySelector('.all-courses table.course-rules tbody tr th.course-id')?.textContent`);
     const firstTitle = await s.evalJs(`document.querySelector('.all-courses table.course-rules tbody tr td.cell-title')?.textContent`);
@@ -1280,7 +1280,7 @@ async function checkPhone(s, page, readyExpr, width = 390) {
   if (width < 600 && page === 'app') {
     // Usability pass 2026-09-08: one field per line in the add-a-course form,
     // a real touch target on every control that changes the record, and the
-    // status pill in ONE column down the report instead of five.
+    // status word on ONE edge down the report instead of five.
     const phone = JSON.parse(await s.evalJs(`JSON.stringify((() => {
       const round = (n) => Math.round(n);
       const small = [...document.querySelectorAll('[data-key^="import."], [data-key^="ext.import."], .radios .radio, .attest')]
@@ -1291,14 +1291,15 @@ async function checkPhone(s, page, readyExpr, width = 390) {
         row1Tracks: row1 ? getComputedStyle(row1).gridTemplateColumns.split(' ').length : 0,
         cardPad: getComputedStyle(document.querySelector('.card')).paddingLeft,
         small,
-        pillRights: [...new Set([...document.querySelectorAll('.req-head .pill')].map((p) => round(p.getBoundingClientRect().right)))],
+        // The status word sits under its title, on the title's own left edge (DGS 2026-12-22, D4).
+        pills: [...document.querySelectorAll('.req-head .pill')].map((p) => { const t = p.closest('.req-head').querySelector('.req-title').getBoundingClientRect(); const b = p.getBoundingClientRect(); return { x: round(b.left - t.left), under: b.top >= t.bottom - 1 }; }),
       };
     })())`));
-    console.log('  phone ergonomics:', JSON.stringify({ ...phone, pillRights: phone.pillRights.length }));
+    console.log('  phone ergonomics:', JSON.stringify({ ...phone, pills: phone.pills.length }));
     if (phone.row1Tracks !== 1) throw new Error(`the add-a-course form must be one field per line on a phone (${phone.row1Tracks} tracks)`);
     if (phone.cardPad !== '12px') throw new Error('the phone card padding rule is dead again: ' + phone.cardPad);
     if (phone.small.length > 0) throw new Error('touch targets under 40 px: ' + JSON.stringify(phone.small));
-    if (phone.pillRights.length > 1) throw new Error('the status pill must park in one column: ' + JSON.stringify(phone.pillRights));
+    if (phone.pills.length < 3 || phone.pills.some((p) => p.x !== 0 || !p.under)) throw new Error('the status word must sit under its title, on the same left edge: ' + JSON.stringify(phone.pills));
     // The folds' one-line summaries are 40 px tall on a phone, like every
     // other control (blue-team review 2026-10-17, U13), and the Milestones
     // card — where most of them are — is seen at phone width each run.
@@ -1801,10 +1802,14 @@ async function checkNamesHoldLabels(s, label) {
 /** Words stay whole (red-team RT-229): the page wraps a word only when it cannot
  * fit its line. A body-wide overflow-wrap: anywhere would fix a long file name
  * but split ordinary words in narrow table cells ("GRAD|E", "In progre|ss") —
- * none may be split at a desk width or on a phone. */
+ * none may be split at a desk width or on a phone. Every fold is opened for the
+ * measure and closed again: a closed one may share its line with other text
+ * (2026-12-22), and Chrome lays its unseen contents out in that narrow place. */
 async function checkWordsKeptWhole(s, label, page) {
   const split = `JSON.stringify((() => {
     const out = [];
+    const closed = [...document.querySelectorAll('details:not([open])')];
+    for (const d of closed) d.open = true;
     const range = document.createRange();
     const walker = document.createTreeWalker(document.querySelector('#app') ?? document.body, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -1817,6 +1822,7 @@ async function checkWordsKeptWhole(s, label, page) {
         if (tops.size > 1) out.push(m[0]);
       }
     }
+    for (const d of closed) d.open = false;
     return out;
   })())`;
   const seen = [];

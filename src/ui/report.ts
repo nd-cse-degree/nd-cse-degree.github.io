@@ -203,6 +203,11 @@ function dial(report: AuditReport, untouched = false): HTMLElement {
   // from where the met band ends: a student can see at a glance how much of the
   // ring is theirs outright and how much waits on a signature.
   const condPct = scored === 0 ? 0 : conditional / scored;
+  // …and so is what is overdue, in red, after both (2026-12-22). Until then the
+  // MET band itself turned red with anything overdue, beside a headline that
+  // gives "met" a green dot and "overdue" a red one. Red still means something
+  // is wrong, never "not finished yet" (2026-09-08).
+  const overduePct = scored === 0 ? 0 : scoredRows(report).filter(isOverdue).length / scored;
   const C = 2 * Math.PI * 32;
   const svgNs = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(svgNs, 'svg');
@@ -211,11 +216,13 @@ function dial(report: AuditReport, untouched = false): HTMLElement {
   svg.setAttribute('aria-hidden', 'true'); // decorative — the headline text carries the numbers (item 17)
   const track = document.createElementNS(svgNs, 'circle');
   const condArc = document.createElementNS(svgNs, 'circle');
+  const overdueArc = document.createElementNS(svgNs, 'circle');
   const arc = document.createElementNS(svgNs, 'circle');
   for (const [c, cls] of [
     [track, 'dial-track'],
     [condArc, 'dial-arc dial-arc-conditional'],
     [arc, 'dial-arc'],
+    [overdueArc, 'dial-arc dial-arc-overdue'],
   ] as const) {
     c.setAttribute('cx', '40');
     c.setAttribute('cy', '40');
@@ -223,24 +230,20 @@ function dial(report: AuditReport, untouched = false): HTMLElement {
     c.setAttribute('class', cls);
   }
   arc.setAttribute('stroke-dasharray', `${C * pct} ${C}`);
-  // Red means something is WRONG, not "not finished yet" (2026-09-08). A Ph.D.
-  // does not cross half the checks until about year four, so the old
-  // pct > 0.5 test painted an on-track second-year student the same red as an
-  // overdue deadline — the mistake already corrected in the headline below.
-  arc.setAttribute(
-    'stroke',
-    pct === 1 ? 'var(--ok)' : report.requirements.some((r) => r.deadline?.state === 'overdue') ? 'var(--bad)' : 'var(--navy)',
-  );
+  arc.setAttribute('stroke', 'var(--ok)');
   condArc.setAttribute('stroke-dasharray', `${C * condPct} ${C}`);
   condArc.setAttribute('stroke-dashoffset', `${-C * pct}`);
   condArc.setAttribute('stroke', 'var(--info)');
+  overdueArc.setAttribute('stroke-dasharray', `${C * overduePct} ${C}`);
+  overdueArc.setAttribute('stroke-dashoffset', `${-C * (pct + condPct)}`);
+  overdueArc.setAttribute('stroke', 'var(--bad)');
   const text = document.createElementNS(svgNs, 'text');
   text.setAttribute('x', '40');
   text.setAttribute('y', '45');
   text.setAttribute('text-anchor', 'middle');
   text.setAttribute('class', 'dial-text');
   text.textContent = `${met}/${scored}`;
-  svg.append(track, condArc, arc, text);
+  svg.append(track, condArc, ...(overduePct > 0 ? [overdueArc] : []), arc, text);
 
   // The headline counts what is met, in progress and still open instead of
   // "N to go", which read as bad news to a student on track (usability
@@ -518,14 +521,16 @@ function requirementCard(r: RequirementResult): HTMLElement {
   return el(
     'div',
     // The pill's display state on the card too (req-overdue, req-duesoon,
-    // req-notstarted), so the stripe's colour needs no :has() — which
+    // req-notstarted), so the mark's colour needs no :has() — which
     // Firefox before 121 (ESR 115) lacks (cross-browser review, 2026-10-10).
-    { class: `req s-${r.status}${r.allowance ? '' : pillState(r).replace(/ s-/g, ' req-')}`, id: reqAnchorId(r.id) },
+    { class: `req s-${r.status}${r.allowance ? ' req-allowance' : pillState(r).replace(/ s-/g, ' req-')}`, id: reqAnchorId(r.id) },
     head,
     chips.childElementCount > 0 ? chips : null,
     detailNode,
-    contribNode,
+    // In the order they are drawn (style-app.css): the keyboard goes to
+    // "Relevant Policies" beside the facts, then to "Courses counted" under them.
     more,
+    contribNode,
   );
 }
 
@@ -545,12 +550,14 @@ function dateLineCard(r: RequirementResult): HTMLElement {
     r.citation.quote !== '' ? el('p', { class: 'rule-quote' }, el('span', { class: 'rule-source' }, sourceName(r.citation.section)), `: “${r.citation.quote}”`) : null,
     problemLine(r, r.dueLine?.label ?? 'No date shown'),
   );
+  const facts = factsNode(r);
   return el(
     'div',
     { class: 'req req-date', id: reqAnchorId(r.id) },
     el('div', { class: 'req-head' }, el('h4', { class: 'req-title' }, r.title)),
-    r.dueLine ? el('div', { class: 'req-chips' }, el('span', { class: 'chip deadline d-dateline' }, r.dueLine.label)) : null,
-    factsNode(r),
+    // With no facts under it, the date shares its line with "Relevant Policies" (style-app.css).
+    r.dueLine ? el('div', { class: facts ? 'req-chips' : 'req-chips last-line' }, el('span', { class: 'chip deadline d-dateline' }, r.dueLine.label)) : null,
+    facts,
     more,
   );
 }
@@ -640,7 +647,7 @@ function coreCourseLinks(rows: readonly RequirementResult[]): HTMLElement {
   if (isEmbedded()) return el('a', { class: 'course-link', ...siblingAnchorAttrs('course-rules', window.location.search, true) }, 'See the courses for each area →');
   const links = rows.flatMap((r, i) => {
     const code = r.id.replace(/^phd\.qualifier\.core\./, '');
-    const link = el('a', { class: 'course-link', href: `./courses.html?core=${encodeURIComponent(code)}&view=qualifier` }, coreArea(r));
+    const link = el('a', { class: 'course-link', href: `./courses.html?core=${encodeURIComponent(code)}&view=qualifier#all-courses` }, coreArea(r));
     return i === 0 ? [link] : [' · ', link];
   });
   return el('p', { class: 'course-links' }, 'See the courses for each area: ', ...links);
@@ -689,15 +696,15 @@ function courseListLink(r: RequirementResult): HTMLElement | undefined {
   let label = 'See the courses that count →';
   const core = /^phd\.qualifier\.core\.(.+)$/.exec(r.id);
   if (core) {
-    href = `./courses.html?core=${encodeURIComponent(core[1]!)}&view=qualifier`;
+    href = `./courses.html?core=${encodeURIComponent(core[1]!)}&view=qualifier#all-courses`;
     label = 'See the courses for this area →';
   } else if (r.id === 'phd.qualifier.categories') {
     href = './courses.html?view=qualifier';
     label = 'See the specialization categories →';
   } else if (r.id === 'ms.credits.regular') {
-    href = './courses.html?program=mscse&type=regular&view=mscse';
+    href = './courses.html?program=mscse&type=regular&view=mscse#all-courses';
   } else if (r.id === 'phd.credits.regular') {
-    href = './courses.html?program=phd&type=regular&view=phd';
+    href = './courses.html?program=phd&type=regular&view=phd#all-courses';
   }
   if (!href) return undefined;
   // Embedded, the link goes to the ND page that frames the course rules, in
@@ -723,6 +730,9 @@ export function renderSummary(report: AuditReport, next?: NextInfo): HTMLElement
     meters(report),
     first ? el('p', { class: 'next-first' }, el('strong', {}, 'Next: '), first.href ? el('a', { href: first.href }, first.text) : first.text) : null,
     el('a', { class: 'jump-link', href: '#report' }, 'See the full report ↓'),
+    // The contacts are the page's last block on a phone, 13 windows down
+    // (2026-09-18, P-21): nothing said they were there (design review 2026-12-22).
+    el('a', { class: 'jump-link', href: '#who-to-contact' }, 'Who to contact ↓'),
   );
 }
 
@@ -742,7 +752,7 @@ export function renderReport(report: AuditReport, untouched = false, next?: Next
   // second-person voice — not "Audit report", the one place a screen reader
   // was told this is the audit the page says three times it is not (trim
   // review 2026-09-18, P-61).
-  const panel = el('section', { class: 'audit', 'aria-label': 'Your report' });
+  const panel = el('section', { class: `audit${untouched ? ' untouched' : ''}`, 'aria-label': 'Your report' });
   // On a first visit every row is "Not yet" simply because nothing has been
   // entered — thirteen red rows about a student who has typed nothing read as
   // failure (2026-09-08). The list is still there, folded, and named for what
@@ -987,11 +997,12 @@ function attentionList(report: AuditReport, untouched = false): HTMLElement | nu
   // Floating like the warnings box (DGS 2026-10-08: "Let the Next Steps
   // float around the screen just like warnings"): fixed in the window's
   // corner, above the warnings, open, foldable to its heading by its button —
-  // folded stays folded for the session; phones start folded. Its place in the
+  // folded stays folded for the session; phones start folded, and so does a
+  // window too low for the box and the score together (800 px, DGS 2026-12-22, D9). Its place in the
   // document, and so the reading order, is unchanged. Embedded, it stays in
   // the page, like the warnings.
   const floating = !isEmbedded();
-  const folded = floating && (nextStepsFolded ?? (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 900px)').matches));
+  const folded = floating && (nextStepsFolded ?? (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 900px), (max-height: 800px)').matches));
   const box = el(
     'section',
     { class: `attention${floating ? ' floating' : ''}${folded ? ' folded' : ''}`, 'aria-labelledby': 'attention-title', 'data-key': 'report.nextsteps' },

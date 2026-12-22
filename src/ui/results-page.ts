@@ -67,9 +67,16 @@ export function deviceDarkRules(rules: ArrayLike<CssRuleLike>): string[] {
 }
 
 /** The stylesheet text the file carries: the page's rules as they are, then
- * the night colours again for a dark device. */
+ * the night colours again for a dark device. Without the typefaces' @font-face
+ * rules (2026-12-22): each names a file beside the page, which a file opened
+ * from a disk has not got, and the file fetches nothing — it shows the
+ * fallbacks the same declarations name (Georgia, the device's own sans). */
 export function fileCss(sheets: readonly ArrayLike<CssRuleLike>[]): string {
-  const all = sheets.flatMap((rules) => Array.from(rules).map((r) => r.cssText));
+  const all = sheets.flatMap((rules) =>
+    Array.from(rules)
+      .map((r) => r.cssText)
+      .filter((css) => !/^@font-face\b/i.test(css)),
+  );
   const dark = sheets.flatMap((rules) => deviceDarkRules(rules));
   return [...all, ...(dark.length > 0 ? [`@media (prefers-color-scheme: dark) {\n${dark.join('\n')}\n}`] : [])].join('\n');
 }
@@ -77,7 +84,7 @@ export function fileCss(sheets: readonly ArrayLike<CssRuleLike>[]): string {
 /** The file's own few rules: one centred column, the report column's
  * sticky placement undone, and the header and footer. */
 export const RESULTS_PAGE_CSS = `
-#app.results-file { max-width: 900px; }
+#app.results-file { max-width: 900px; padding-top: 22px; }
 .results-head { margin: 0 0 16px; }
 .results-head h1 { font-size: 22px; margin: 0 0 8px; color: var(--navy); }
 .results-head p { margin: 4px 0; }

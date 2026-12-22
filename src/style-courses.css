@@ -1,18 +1,17 @@
 /* ---------- courses.html: the public course-rules list ---------- */
 /* The COURSE-RULES page's own rules (W4 of the blue-team review, 2026-10-22), loaded
    after style-base.css by courses.html only: the filters, the overview cards, the
-   schedule and All-courses tables, the hover card, the legend, the find-course
-   link. A rule the self-check page uses too belongs in style-base.css (its header
+   schedule and All-courses tables, the hover card, the legend, the bar with the
+   page's links and its search box. A rule the self-check page uses too belongs in style-base.css (its header
    has the rule). Order and media blocks are as in the one style.css this came from. */
 .banner.official { background: var(--official-bg); border-color: var(--official-line); color: var(--official-ink); }
 .banner.official a { color: inherit; }
 .courses-page .cite.sec-ref { cursor: help; }
 .filters .view-filter { grid-column: 1 / -1; }
-.filters .view-filter select { max-width: 100%; }
 .col-hidden { display: none !important; }
 /* The § chip is a real disclosure, and looked exactly like the decorative gold
    labels beside it (2026-09-08): a dashed underline and a caret say so. */
-.cite { color: var(--gold-text); font-weight: 700; font-size: 12px; cursor: pointer; border: 0; border-bottom: 1px dashed currentColor; background: none; padding: 2px 4px; margin-left: -4px; min-height: 24px; min-width: 24px; display: inline-flex; align-items: center; border-radius: 4px; font-family: inherit; } /* ≥24 px target (WCAG 2.5.8) */
+.cite { color: var(--gold-text); font-weight: 700; font-size: 13px; cursor: pointer; border: 0; border-bottom: 1px dashed currentColor; background: none; padding: 2px 4px; margin-left: -4px; min-height: 24px; min-width: 24px; display: inline-flex; align-items: center; border-radius: 4px; font-family: inherit; } /* ≥24 px target (WCAG 2.5.8) */
 .cite::after { content: ' \2304'; }
 .cite[aria-expanded="true"]::after { content: ' \2303'; }
 .cite[aria-expanded="true"] { background: var(--note-bg); }
@@ -22,10 +21,35 @@
    (review B-17, 2026-09-18). */
 .courses-page .cite { cursor: default; border-bottom: 0; }
 .courses-page .cite::after { content: none; }
-.courses-page h3 { margin: 0 0 6px; font-size: 15px; color: var(--navy); }
-.courses-page h3.ov-sub { font-size: 16.5px; margin: 20px 0 8px; }
+.courses-page h3 { margin: 0 0 8px; font-size: 16px; line-height: 1.35; color: var(--navy); }
+/* The white bar on the band's lower edge (DGS 2026-12-22): the page's three parts
+   and a search box, in the first window at every width (courses-page.ts pageBar).
+   The self-check page's tools bar has the same place and shape. */
+.page-bar { position: relative; margin: -28px 20px 0; background: var(--card); border-radius: 6px; box-shadow: var(--shadow-bar); padding: 9px 10px 9px 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; }
+.page-nav { display: flex; flex-wrap: wrap; gap: 0 4px; }
+.page-link { color: var(--navy); font-weight: 600; text-decoration: none; padding: 8px 12px; border-radius: 6px; }
+.page-link:hover { background: var(--btn); }
+.bar-find { display: flex; gap: 6px; flex: 0 1 430px; min-width: 0; }
+.bar-find input { flex: 1 1 0; width: 0; min-width: 0; } /* width: 0 — Firefox and Safari hold a box at its default 20 letters, wider than a 320 px phone leaves it */
+.bar-find .btn { margin: 0; }
+@media (max-width: 600px) {
+  .page-bar { margin: -28px 12px 0; padding: 6px 8px 8px; }
+  .page-nav { width: 100%; justify-content: space-between; }
+  .page-link { padding: 10px 8px; font-size: 15px; }
+  .bar-find { flex: 1 1 100%; }
+}
+@media print { .page-bar { display: none; } }
+/* The search ends on the list, which takes the focus without a ring round 120 rows. */
+.all-courses:focus-visible { outline: none; }
+/* On a desk a search with one answer still brings the list to the window's top:
+   the page needs a window's height below the heading to scroll that far. */
+@media screen { @media not all and (max-width: 860px) { html:not(.embed) .all-courses { min-height: 100vh; } } }
+.courses-page section[id] { scroll-margin-top: 14px; }
+.courses-page .overview > p { margin: 4px 0 12px; }
+.courses-page .overview > p.muted:not(.small) { color: var(--ink); }
+.courses-page h3.ov-sub { font: 600 20px/1.3 var(--serif); margin: 24px 0 4px; }
 .courses-page .muted { color: var(--muted); }
-.courses-page .small { font-size: 12.5px; }
+.courses-page .small { font-size: 13px; }
 .courses-page .sub a { color: inherit; text-decoration: underline; }
 /* No reading measure on this page's paragraphs either (DGS 2026-09-30, after
    the same ruling for the self-check page on 2026-09-19): the 70ch cap of the
@@ -33,17 +57,23 @@
    across while the card grids beneath ran to the edge, which read as stray
    line breaks — in the ND page's frame as much as on the full page. A
    paragraph fills its column, at any width, in both modes. */
-.ov-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
-.ov-grid > .ov-card { flex: 0 1 auto; min-width: min(100%, 260px); max-width: 100%; } /* content width: a card left alone on a row must not stretch across it */
+/* Equal columns, the same track for both grids (DGS 2026-12-22, as in the ND page's
+   frame since 2026-11-08): the cards were as wide as their longest course, six
+   widths for eight cards. A track is wide enough for today's longest, so one
+   course is still one line (DGS 2026-09-09); a longer title that the sheet
+   brings takes a second line instead of running out of its card. On a small
+   laptop three columns matter more: the three or four longest titles wrap. */
+.ov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 428px), 1fr)); gap: 12px; align-items: stretch; }
+@media (max-width: 1347px) { .ov-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 390px), 1fr)); } }
 /* The schedule cards hold a seven-column table, so they take the whole row
    until the window can fit two of them side by side (2026-09-09). */
-.ov-grid.two > .ov-card { flex: 1 1 min(100%, 1100px); }
+.ov-grid.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 1100px), 1fr)); }
+.ov-grid > .ov-card { min-width: 0; max-width: 100%; }
 /* In the ND page's frame (?embed=1) the qualifier cards show each course's
    number and semester tags only, on equal columns (DGS 2026-11-08: "In the
    iframe embed, the area/category boxes are not aligned nicely. Can you
    somehow make those boxes show nicely? E.g., by showing only the course
-   codes?"). Content-width cards suit the full page; in the narrower frame they
-   wrapped into a ragged patchwork. Both grids share one column track, so the
+   codes?"). Both grids share one column track, so the
    Core knowledge cards line up with the Specialization cards beneath them.
    The title stays in the link — read by screen readers, and in the course's
    hover card on hover or focus — and the full page is unchanged. */
@@ -60,7 +90,8 @@ html.embed .ov-grid:not(.two) .ov-item .cid { margin-right: auto; } /* the tags 
    2026-09-09), so a 1,200 px table sat in a 1,030 px card and scrolled
    sideways — in the ND page's column, and whenever two semester cards share
    a row. */
-table.course-rules.schedule-table { font-size: 13px; min-width: 0; } /* the class alone loses to `table.course-rules` on specificity */
+table.course-rules.schedule-table tbody tr { scroll-margin-top: 96px; } /* a link's row lands with the rows, or the headings, above it in view */
+table.course-rules.schedule-table { min-width: 0; } /* the class alone loses to `table.course-rules` on specificity */
 /* Just above the card breakpoint (861–1000 px) the seven columns share under
    800 px: tighter cell padding is what keeps a "Case by case" pill from being
    the one thing that cannot shrink. */
@@ -74,25 +105,26 @@ table.course-rules.schedule-table { font-size: 13px; min-width: 0; } /* the clas
    the desktop page and the print-out are unchanged. */
 .sched-details > summary { display: none; }
 @media (max-width: 860px) {
-  .sched-details > summary { display: list-item; cursor: pointer; font-weight: 600; color: var(--navy); padding: 4px 0; font-size: 14px; }
+  .sched-details > summary { display: list-item; cursor: pointer; font-weight: 600; color: var(--navy); padding: 4px 0 4px 18px; font-size: 14.5px; }
 }
 @media print { .sched-details > summary { display: none; } }
 .schedule-table th[scope='col'], .schedule-table td.cell-title { white-space: normal; }
-/* One course, one line in the OVERVIEW lists: the card grows to its longest
-   course instead of wrapping every title (DGS 2026-09-09; the schedule
-   tables left this rule on 2026-09-29, see above). Once the cards are full
-   width the text has to wrap again — see the 860 px block. */
-.ov-item { white-space: nowrap; }
-.ov-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
-.ov-list { display: flex; flex-direction: column; gap: 3px; }
-.ov-item { display: flex; gap: 8px; align-items: baseline; text-decoration: none; color: var(--ink); font-size: 13px; line-height: 1.35; padding: 2px 6px; border-radius: 6px; }
-.ov-item .cid { font-weight: 700; color: var(--navy); white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+/* One course, one line in the OVERVIEW lists: the columns are as wide as the
+   longest course needs (DGS 2026-09-09; the schedule tables left this rule on
+   2026-09-29, see above). */
+.ov-card { background: var(--card); border: 0; border-top: 3px solid var(--badge); border-radius: 6px; box-shadow: var(--shadow); padding: 14px 12px; }
+.ov-grid.two > .ov-card { padding: 16px 18px; }
+.ov-grid.two > .ov-card > h3 { font: 600 19px/1.3 var(--serif); }
+.ov-list { display: flex; flex-direction: column; gap: 0; }
+.ov-item { display: flex; gap: 6px; align-items: baseline; text-decoration: none; color: var(--ink); font-size: 13.5px; line-height: 1.35; padding: 5px 6px; margin: 0 -6px; border-radius: 5px; }
+.ov-item .cid { font-weight: 600; color: var(--navy); white-space: nowrap; min-width: 77px; } /* one edge for the titles: this face's figures are not of one width */
 .ov-item .ctitle { color: var(--muted); }
 .ov-item.pending .cid { color: var(--note-ink); }
 .ov-item:hover { background: var(--navy-tint); }
-.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 12px; align-items: end; margin: 8px 0 10px; }
+.all-courses .filter-host { background: var(--card); border-radius: 8px; box-shadow: var(--shadow); padding: 14px 16px 6px; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 12px; align-items: end; margin: 0 0 8px; }
 .filters .filter { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.filters .filter .label { font-size: 11.5px; font-weight: 600; color: var(--grey); letter-spacing: 0.02em; }
+.filters .filter .label { font-size: 13px; font-weight: 600; color: var(--grey); letter-spacing: 0.02em; }
 /* Every control the same box: the search input used to be taller than the
    selects beside it, which is what made the row look thrown together. */
 .filters input[type=search], .filters select {
@@ -100,41 +132,45 @@ table.course-rules.schedule-table { font-size: 13px; min-width: 0; } /* the clas
   border: 1px solid var(--control-line); border-radius: 8px; font: inherit; background: var(--card); /* RT-228 */
 }
 .filters select { padding-right: 6px; }
+/* Four columns: the view and the search share the first line, the four pickers
+   the second, each wide enough to show what is chosen in it. */
+@media not all and (max-width: 860px) {
+  .filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .filters > .view-filter, .filters > .view-filter + .filter { grid-column: span 2; }
+}
 /* The switches sit together on a line of their own, under the pickers. */
 .filters .switches { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
-.filters .check { font-size: 13.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.filters .check { font-size: 14px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 .filters .clear-filters { margin: 0 0 0 auto; }
 /* "Copy link to this list" (blue-team review 2026-10-17, U27) sits before Clear
    on the switches line; the read-only address appears beside it only when
    neither clipboard route worked. */
-.filters .copy-link-fallback { flex: 1 1 240px; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; background: var(--card); color: var(--ink); }
+.filters .copy-link-fallback { flex: 1 1 240px; min-width: 0; height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 14px; background: var(--card); color: var(--ink); }
 .filters .copy-link-fallback[hidden] { display: none; }
-/* "Find a course ↓" on the masthead's top line (U25), beside the theme switch:
-   the search box is more than a screen down the page, and nothing visible
-   jumped to it. The link takes the free space the switch's own auto margin
-   took, so the two sit together at the right. */
-.courses-page .masthead-top .find-course { margin-left: auto; font-size: 13.5px; font-weight: 600; color: var(--navy); text-decoration: none; padding: 4px 0; }
-.courses-page .masthead-top .find-course:hover, .courses-page .masthead-top .find-course:focus-visible { text-decoration: underline; }
-.courses-page .masthead-top .find-course + .theme-toggle { margin-left: 0; }
-@media print { .find-course { display: none; } }
 /* "More filters" (mobile review 2026-09-19): the fold courses-page.ts renders
    below 861 px; above it the same controls sit directly in the grid. */
 .filters details.more-filters { grid-column: 1 / -1; }
-.filters details.more-filters > summary { cursor: pointer; font-weight: 600; color: var(--navy); padding: 6px 0; min-height: 40px; box-sizing: border-box; }
+.filters details.more-filters > summary { cursor: pointer; font-weight: 600; color: var(--navy); padding: 6px 0 6px 18px; min-height: 40px; box-sizing: border-box; }
 .filters details.more-filters > .more-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 12px; margin-top: 4px; }
 /* Inside the fold the switches lose the grid row that spaced them; a 44 px
    row keeps the checkbox a touch target (axe target-size, 2026-09-19). */
 @media (max-width: 860px) { .filters .check { min-height: 44px; } .filters .check input { width: 20px; height: 20px; } }
 @media (max-width: 600px) { .filters input[type=search] { min-width: 0; } }
-.legend-block { margin: 6px 0 8px; }
+.legend-block { margin: 12px 0 8px; }
+.type-note { display: none; } /* only the phone's rows leave the type out (below) */
+/* The keys stand on white, as the tags they explain do: on the page's blue the
+   tags' tints were gone and the key showed loose coloured words. */
+.legend-key, .courses-page .sched-key { background: var(--card); border-radius: 6px; padding: 4px 10px; width: -moz-fit-content; width: fit-content; max-width: 100%; box-sizing: border-box; }
 .legend-key { margin: 6px 0; line-height: 2; }
 /* Each pill stays with the words it defines when the line wraps (trim review
    P-24): at 390 px "With ADGS approval" ended one line and "counts once the
    advisor…" started the next. */
 .legend-key .legend-entry { display: inline-block; }
+.legend-key .legend-entry + .legend-entry { margin-left: 4px; }
+.legend-key .pill.yes { margin-left: 3px; }
 details.legend { margin: 4px 0 8px; }
 details.legend summary { cursor: pointer; font-weight: 600; color: var(--navy); }
-table.course-rules tbody th { text-align: left; font-size: inherit; text-transform: none; letter-spacing: 0; color: inherit; background: none; position: static; border-bottom: 1px solid var(--line); padding: 7px 8px; vertical-align: top; font-weight: 700; }
+table.course-rules tbody th { text-align: left; font-size: inherit; text-transform: none; letter-spacing: 0; color: inherit; background: none; position: static; border-bottom: 1px solid var(--line); padding: 7px 10px; vertical-align: top; font-weight: 600; }
 /* `position: sticky; top: 0` on the headings never engaged: `overflow-x: auto`
    on the wrapper computes `overflow-y: auto`, which makes the WRAPPER the
    sticky scrollport, and it does not scroll (trim review P-31, 2026-09-18).
@@ -145,16 +181,20 @@ table.course-rules tbody th { text-align: left; font-size: inherit; text-transfo
    The second rule is not optional: with the header pinned, a row reached by a
    #CSE-60641 link would land underneath it. */
 @media (min-width: 1100px) {
-  .courses-page .all-courses .table-scroll { overflow: visible; }
+  .courses-page .all-courses .table-scroll, .courses-page .schedule-overview .table-scroll { overflow: visible; } /* the schedule's headings stay in view too (2026-12-22) */
   .courses-page .all-courses table.course-rules tbody tr { scroll-margin-top: 96px; }
 }
-.count { margin: 6px 0; }
-table.course-rules { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 980px; }
-table.course-rules th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border-bottom: 2px solid var(--line); padding: 8px 8px; background: var(--surface-soft); position: sticky; top: 0; }
+.count { margin: 6px 0; scroll-margin-top: 10px; }
+.btn.clear-here { display: none; } /* a phone's (below): on a desk the bar above has the button in sight */
+table.course-rules { width: 100%; border-collapse: collapse; font-size: 14.5px; min-width: 980px; }
+table.course-rules th { text-align: left; font-size: 14px; font-weight: 600; color: var(--navy); border-bottom: 2px solid var(--gold); padding: 9px 10px; background: var(--card); position: sticky; top: 0; vertical-align: bottom; }
 table.course-rules th .sort { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; padding: 0; text-transform: inherit; letter-spacing: inherit; text-align: left; }
-table.course-rules th .sort.active { color: var(--navy); }
-table.course-rules th .th-sub { display: block; font-size: 11px; font-weight: 400; letter-spacing: 0.04em; color: var(--muted); margin-top: 1px; } /* was 9.5px/--grey, the smallest and faintest text on the page — trim review P-23 */
-table.course-rules td { border-bottom: 1px solid var(--line); padding: 7px 8px; vertical-align: top; }
+table.course-rules th .th-sub { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 1px; } /* was 9.5px/--grey, the smallest and faintest text on the page — trim review P-23 */
+table.course-rules td { border-bottom: 1px solid var(--line); padding: 7px 10px; vertical-align: top; }
+/* What repeats down a column steps back, so the answers stand out (DGS 2026-12-22). */
+table.course-rules td.cell-type, table.course-rules td.cell-ineligible { color: var(--muted); }
+@media (min-width: 1100px) { table.course-rules td.cell-type, table.course-rules td.cell-offered { white-space: nowrap; } }
+@media (min-width: 1280px) { table.course-rules th .th-sub { white-space: nowrap; } } /* at 1100 px the embedded list has no room for it */
 /* Zebra rows and a blue-tinted hover on the desk-width table (blue-team review
    2026-10-17, U30): a row was a 1 px rule with a ~34 px pitch, and reading
    from "CSE 60641" to its Typically-offered cell crossed ~1,200 px with
@@ -181,18 +221,26 @@ table.course-rules tr:target td, table.course-rules tr:target th { background: v
    jumped-to row lost its only marker (review R-27, 2026-09-18). An outline is
    honoured there. */
 @media (forced-colors: active) {
+  .courses-page .pill.yes::before { forced-color-adjust: none; }
+  .ov-card, .page-bar, .all-courses .filter-host { border: 1px solid; }
   table.course-rules tr:target td, table.course-rules tr:target th,
   table.course-rules tr.deep-linked td, table.course-rules tr.deep-linked th { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 table.course-rules tr.retired td { color: var(--grey); }
 table.course-rules .course-id { font-weight: 700; white-space: nowrap; }
 table.course-rules .course-id .pill { margin-left: 6px; }
-.courses-page .pill.yes { background: var(--ok-bg); color: var(--ok); }
+/* The usual answer is quiet — a tick and the word, still green — so that No and
+   the two approvals, filled, are what the eye stops at (DGS 2026-12-22, D6). */
+.courses-page .pill.yes { background: none; color: var(--ok); padding: 0; }
+.courses-page .pill.yes::before { content: ''; display: inline-block; width: 15px; height: 15px; margin: 0 5px -2.5px 0; border-radius: 50%; background: var(--ok) var(--i-check) center / 11px no-repeat; }
 .courses-page .pill.no { background: var(--bad-bg); color: var(--bad); }
-.courses-page .pill.approval { background: var(--info-bg); color: var(--info); } /* DGS: blue */
+.courses-page .pill.approval { background: var(--sched-next-bg); color: var(--sched-next-ink); } /* DGS: blue — by day --info on its tint; at night the pair whose fill shows (2026-12-22) */
+/* Semesters have square corners, verdicts round ones: the two share their green
+   and blue (DGS 2026-09-17). */
+.courses-page .pill.sched-now, .courses-page .pill.sched-next { border-radius: 4px; }
 .courses-page .pill.sched-now { background: var(--ok-bg); color: var(--ok); margin-left: 0; } /* offered this semester (2026-09-17) */
 .courses-page .pill.sched-next { background: var(--sched-next-bg); color: var(--sched-next-ink); margin-left: 0; } /* offered next semester (its own night colours, 2026-11-08) */
-.courses-page .sched-key { margin: -4px 0 10px; }
+.courses-page .sched-key { margin: 0 0 10px; }
 /* A course line in a qualifier card is a row of parts that must be allowed to
    wrap on a phone: with two semester tags and a title, `white-space: nowrap`
    on the title squeezed it into a four-line sliver (review B-16, 2026-09-18).
@@ -214,11 +262,13 @@ table.course-rules tr.deep-linked td, table.course-rules tr.deep-linked th { bac
 .courses-page .pill.pending { background: var(--note-bg); color: var(--note-ink); }
 .courses-page .pill.retired { background: var(--neutral-bg-4); color: var(--muted); }
 .legend ul { padding-left: 18px; margin: 6px 0 0; }
-.legend li { margin: 4px 0; font-size: 13.5px; }
+.legend li { margin: 4px 0; font-size: 14px; }
 .legend-key .pill { vertical-align: middle; }
 @media print {
   .courses-page .banner { background: none; border: 0; border-left: 3px solid #999; padding: 4px 0 4px 10px; font-size: 10.5px; color: #333; }
   table.course-rules { min-width: 0; font-size: 11px; }
+  table.course-rules th { font-size: 11px; }
+  .ov-card { box-shadow: none; border: 1px solid #bbb; }
   /* The sort buttons are controls; on paper their labels are plain header text.
      As buttons, Chrome repeated the All courses header on every page after the
      first few as an empty grey band on landscape paper (cross-browser review,
@@ -227,6 +277,8 @@ table.course-rules tr.deep-linked td, table.course-rules tr.deep-linked th { bac
   /* Pills are colour on screen and grey boxes on paper: give the text its own
      weight so "Yes" and "No" stay apart when the ink does not. */
   .courses-page .pill { border: 1px solid #999; font-weight: 700; }
+  .courses-page .pill.yes { padding: 2px 9px; }
+  .courses-page .pill.yes::before { content: none; }
   /* Portrait paper is a table too (DGS 2026-10-10, "Tables"), and it is
      680–720 px wide: the All courses table needed 870 px and a schedule table
      757, so their right-hand columns were cut off the sheet. The paper has its
@@ -243,12 +295,12 @@ table.course-rules tr.deep-linked td, table.course-rules tr.deep-linked th { bac
    the paper's width, under 861 px on portrait Letter or A4, and this block
    printed the course list as 36 pages of phone cards; on paper the list is
    the table at every size. Wrapping a long title is right at any narrow
-   width, so those two rules stay for print too. */
+   width, so that rule stays for print too. */
 @media (max-width: 860px) {
   .schedule-table td.cell-title, .schedule-table th[scope='col'] { white-space: normal; }
-  .ov-item { white-space: normal; }
 }
 @media screen and (max-width: 860px) {
+  .ov-item { min-height: 40px; align-items: center; }
   .mobile-only { display: flex; }
   .filters .filter.mobile-only { display: flex; grid-column: 1 / -1; flex-direction: row; align-items: flex-end; gap: 12px; }
   .courses-page .table-scroll { overflow: visible; border: 0; background: none; }
@@ -259,21 +311,30 @@ table.course-rules tr.deep-linked td, table.course-rules tr.deep-linked th { bac
      past the card and drags the whole page sideways (DGS 2026-09-09, iPhone).
      Wrapping is the right behaviour once there are no columns to line up. */
   .schedule-table td.cell-title, .schedule-table th[scope='col'] { white-space: normal; }
-  /* The same bug in the overview cards, which had its wrap-back keyed to 600 px
-     while the card layout it pairs with starts here: between 601 and 860 px the
-     cards shrink (`min-width: min(100%, 260px)` overrides flex's automatic
-     minimum) while their one-line items do not, and the overflow drags the page
-     sideways. Found at the ~700 px of a WordPress content column, 2026-09-16. */
-  .ov-item { white-space: normal; }
   table.course-rules thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
   table.course-rules tbody { display: block; }
-  table.course-rules tbody tr { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 8px; }
+  /* One course, three short lines (DGS 2026-12-22, D7): number and title; the two
+     verdicts; the rest, small, under short names (`data-short`). Each was a card
+     of its own with a line per column, 190 px tall. The type is printed only when
+     it is not "Regular course", and the line above the list says so. */
+  table.course-rules tbody { background: var(--card); border-radius: 8px; box-shadow: var(--shadow); overflow: hidden; }
+  table.course-rules tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  table.course-rules tbody tr:last-child { border-bottom: 0; }
+  table.course-rules tbody tr::before { content: ''; order: 3; flex: 0 0 100%; margin-top: -5px; } /* the third line starts here */
   table.course-rules tbody tr:hover td { background: none; }
-  table.course-rules tbody tr:target { background: var(--note-bg); }
-  table.course-rules tbody th, table.course-rules tbody td { display: block; border: 0; padding: 2px 0; font-size: 14px; }
-  table.course-rules tbody th.course-id { font-size: 16px; white-space: normal; }
-  table.course-rules tbody td.cell-title { color: var(--muted); margin-bottom: 4px; }
-  table.course-rules tbody td[data-label]::before { content: attr(data-label) ': '; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+  table.course-rules tbody tr:target, table.course-rules tbody tr.deep-linked { background: var(--note-bg); }
+  table.course-rules tbody tr:target > *, table.course-rules tbody tr.deep-linked > * { background: none; }
+  table.course-rules tbody th, table.course-rules tbody td { display: inline; border: 0; padding: 0; font-size: 14px; }
+  table.course-rules tbody th.course-id { order: 0; flex: 0 0 auto; min-width: 90px; font-size: 15.5px; white-space: nowrap; }
+  table.course-rules tbody td.cell-title { order: 1; flex: 1 1 calc(100% - 124px); min-width: 0; font-size: 15.5px; color: var(--ink); }
+  table.course-rules tbody td.cell-verdict { order: 2; flex: 0 1 auto; min-width: 0; }
+  table.course-rules tbody td.cell-verdict .pill { margin-left: 4px; white-space: normal; } /* wraps under enlarged text instead of running out of the list */
+  table.course-rules tbody td.cell-verdict::before { content: attr(data-short) ' '; font-weight: 600; color: var(--muted); }
+  table.course-rules tbody td[data-label]:not(.cell-verdict):not(.cell-title) { order: 4; color: var(--muted); }
+  table.course-rules tbody td[data-short]:not(.cell-verdict)::before { content: attr(data-short) ': '; }
+  table.course-rules tbody td.cell-type.is-regular { display: none; }
+  .courses-page .type-note { display: block; margin: 4px 0; }
+  .legend-key .legend-entry + .legend-entry { margin-left: 0; } /* each starts a line here, at the page's edge */
   /* A card does not print its empty fields (embed review 2026-09-19): "Core
      knowledge: —", "Specialization: —", "Typically offered: —" were three of
      the six lines on most cards, and the 321-course list measured 31,600 px in
@@ -282,6 +343,7 @@ table.course-rules tr.deep-linked td, table.course-rules tr.deep-linked th { bac
      cell reads as a missing value. */
   table.course-rules tbody td.muted { display: none; }
   .courses-page .count { margin: 10px 0 4px; }
+  .btn.clear-here { display: inline-block; margin: 2px 0 10px; }
 }
 /* Non-CSE courses the DGS has reviewed sit under the CSE list (DGS 2026-09-21). */
 .non-cse { margin-top: 22px; }
@@ -304,12 +366,12 @@ table.course-rules tr.deep-linked td, table.course-rules tr.deep-linked th { bac
 }
 .course-pop[hidden] { display: none; }
 .course-pop h4 { margin: 0; font-size: 17px; color: var(--ink); display: flex; gap: 8px; align-items: baseline; }
-.course-pop .pop-title { margin: 2px 0 8px; color: var(--muted); font-size: 14px; }
-.course-pop .pop-row { display: flex; gap: 8px; align-items: baseline; margin-top: 4px; font-size: 13px; }
-.course-pop .pop-label { color: var(--grey); font-weight: 700; font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+.course-pop .pop-title { margin: 2px 0 8px; color: var(--muted); font-size: 14.5px; }
+.course-pop .pop-row { display: flex; gap: 8px; align-items: baseline; margin-top: 4px; font-size: 14px; }
+.course-pop .pop-label { color: var(--grey); font-weight: 700; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
 .course-pop .pop-value { color: var(--ink); }
 @media (max-width: 600px) { .course-pop { display: none; } } /* no pointer to hover with */
 
 /* A course's rule versions and a retired course's standing, printed in its row
    (red-team RT-201): the hover card is never seen on touch screens. */
-.row-note { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.35; }
+.row-note { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--muted); line-height: 1.35; }

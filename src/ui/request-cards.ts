@@ -170,7 +170,9 @@ export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsRe
           : el(
         'button',
         {
-          class: 'btn',
+          // Filled while there is something to ask: the one action the card is
+          // about, as "Save to a file" is its card's (2026-12-22).
+          class: 'btn primary',
           'data-key': 'review.copy',
           onclick: () => {
             if (args.refusedAsNewDay?.()) return; // RT-013
@@ -345,6 +347,7 @@ export function askGradAdminCard(args: RequestCardArgs, built: GradAdminRequests
             'button',
             {
               ...attrs,
+              class: 'btn primary', // ready to send, as the review request's
               onclick: () => {
                 if (args.refusedAsNewDay?.()) return; // RT-013
                 void copyDialog({

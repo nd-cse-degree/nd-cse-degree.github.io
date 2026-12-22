@@ -28,7 +28,7 @@ if (app) {
   trackInteractions();
   // The loading card (src/ui/loading.ts) shows progress and, on failure, suggests
   // reloading; it resolves with the live rules or the saved copy the student chose.
-  loadRulesWithCard(app, new Date().toISOString()).then(({ rules, today }) => {
+  loadRulesWithCard(app, new Date().toISOString(), 'Graduate Degree Requirement Simulation Tool').then(({ rules, today }) => {
     app.textContent = '';
     try {
       startApp(app, rules, today);

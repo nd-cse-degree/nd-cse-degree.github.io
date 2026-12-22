@@ -7,26 +7,73 @@
    rule goes: used by both pages, or unsure → here; the self-check page only →
    style-app.css; the course-rules page only → style-courses.css. The rules keep
    the order (and the media blocks) they had in the one style.css this replaced. */
-/* ND-ish palette, system fonts only (no runtime font fetches — CLAUDE.md). */
+/* The look of cse.nd.edu (DGS 2026-12-22): its navy band under a gold rule, its
+   sky-blue ground, Notre Dame's own palette (onmessage.nd.edu), and its two open
+   typefaces — Libre Franklin for text, Lora for headings (cse.nd.edu's Sumana has
+   Lora's Latin letters). Both are SIL OFL, unmodified, served by this site itself
+   (src/fonts/, licences beside them); nothing is fetched from another host. */
+@font-face { font-family: 'Libre Franklin'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('./fonts/libre-franklin-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Lora'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('./fonts/lora-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 /* Breakpoints used in this file (max-width unless said otherwise):
+     389 px  the narrower phones — the band's first line and the score line keep one line
      600 px  phones — the phone block near the end (stacked course rows, touch targets)
-     860 px  courses.html cards instead of the table, "More filters", the 44 px Remove target
+     800 px  the band's narrow layout: the two tabs take a line of their own
+     860 px  courses.html rows instead of the table, "More filters", the 44 px Remove target
      900 px  one column (report under the inputs), the sticky score bar, contact-card placement
     1100 px  (min-width) the course-rules table header pins to the page
     1120 px  tablets in landscape keep two columns, the report column narrower */
 :root {
+  --font: 'Libre Franklin', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --serif: Lora, Georgia, 'Times New Roman', Times, serif;
+  /* The band at the top of both pages and the panel the score stands on: navy,
+     with inks of its own. Contrast on --band: soft 9.8:1, gold 9.1:1, the gold
+     rule 5.2:1. */
+  --band: #0c2340;
+  --band-ink: #ffffff;
+  --band-text: #dfe7f2; /* running text on the band */
+  --band-soft: #c1cddd; /* its captions, and the chosen Auto · Light · Dark */
+  --band-on-soft: #0c2340; /* text on that chosen one */
+  --band-line: rgba(193, 205, 221, 0.32);
+  --band-track: rgba(193, 205, 221, 0.24); /* an empty meter on the panel */
+  --band-gold: #ddc278;
+  --band-link: #ffffff;
+  /* The status inks on that panel, day and night (the night palette's own). */
+  --panel-ok: #63cf92;
+  --panel-warn: #f0a650;
+  --panel-info: #92b8ef;
+  --panel-bad: #f28b80;
+  --link: #1c4f8f; /* the University's bright blue: 8.2:1 on white, 7.3:1 on --bg */
+  --badge: #1c4f8f; /* the program's block, "Start here", ticks and radios */
+  --on-badge: #ffffff;
+  --btn: #e1e8f2;
+  --btn-hover: #cfdaea;
+  --shadow: 0 1px 2px rgba(12, 35, 64, 0.06), 0 2px 8px rgba(12, 35, 64, 0.05);
+  --shadow-bar: 0 2px 14px rgba(12, 35, 64, 0.16);
+  --shadow-float: 0 10px 30px rgba(12, 35, 64, 0.28);
+  --toast-line: rgba(255, 255, 255, 0.42); /* a message's edge over the navy band and panel */
+  /* The marks' own amber and orange: shapes, not text, so 3:1 is their floor
+     (3.7:1 and 4.2:1 on white) — brighter than the text inks --warn and
+     --due-ink, which read as brown in a filled shape. */
+  --warn-mark: #bb7410;
+  --due-mark: #cc5a14;
+  /* The status marks' drawings (style-app.css, .req::before; the course list's
+     "Yes"): data: images, which the page's policy allows, with no text in them. */
+  --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.8 10.6l3.4 3.4 7-7.6' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --i-bang: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 4.6v6.4M10 14.6v.2' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  --i-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.4 10h.1M10 10h.1M14.6 10h.1' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+  --i-cal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3.5 5.5h13v11h-13zM3.5 9h13M7 3.2v3.4M13 3.2v3.4' fill='none' stroke='%230c2340' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --navy: #0c2340;
   --gold: #ae9142; /* rules, borders, large accents only */
-  --gold-text: #7a6220; /* the gold for TEXT — 5.8:1 on white, 5.5:1 on the page background; #ae9142 measured 2.9:1 at 12 px (WCAG 1.4.3; usability review 2026-09-05, item 4) */
-  --ink: #1b1f26;
-  --muted: #5a6472;
-  --line: #d9dde3;
+  --gold-text: #7a6220; /* the gold for TEXT — 5.8:1 on white, 5.2:1 on the page background; #ae9142 measured 2.9:1 at 12 px (WCAG 1.4.3; usability review 2026-09-05, item 4) */
+  --ink: #222a35;
+  --muted: #55606f;
+  --line: #d8dfe9;
   /* A text box's edge (red-team RT-228, WCAG 1.4.11): a box is filled like the
      card it sits on, so its border alone shows where it is, and --line measures
-     1.36:1 on white. #7b8594 is 3.73:1 on --card and 3.51:1 on --bg. Dividers
+     1.34:1 on white. #7b8594 is 3.73:1 on --card and 3.32:1 on --bg. Dividers
      keep --line. */
   --control-line: #7b8594;
-  --bg: #f7f8fa;
+  --bg: #edf2f9; /* the University's light sky blue, cse.nd.edu's ground */
   --card: #ffffff;
   --ok: #10693f;
   --warn: #8e5108;
@@ -109,6 +156,22 @@ html { color-scheme: light; }
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
+    /* The band, buttons and marks of 2026-12-22 — the theme's own values where it
+       has them; its palette below is as it was. */
+    --band: #081629; /* the theme's darkest blue: --brand-blue-dark */
+    --band-link: #ddc278; /* its links at night, in the band too */
+    --btn: #1b3d68;
+    --btn-hover: #24508a;
+    --shadow: 0 0 0 1px rgba(193, 205, 221, 0.1);
+    --shadow-bar: 0 0 0 1px rgba(193, 205, 221, 0.14);
+    --shadow-float: 0 0 0 1px rgba(193, 205, 221, 0.28), 0 10px 30px rgba(0, 0, 0, 0.5);
+    --toast-line: transparent; /* white messages at night */
+    --warn-mark: #f0a650;
+    --due-mark: #ff9a52;
+    --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.8 10.6l3.4 3.4 7-7.6' fill='none' stroke='%230c2340' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --i-bang: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 4.6v6.4M10 14.6v.2' fill='none' stroke='%230c2340' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E");
+    --i-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.4 10h.1M10 10h.1M14.6 10h.1' fill='none' stroke='%230c2340' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+    --i-cal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3.5 5.5h13v11h-13zM3.5 9h13M7 3.2v3.4M13 3.2v3.4' fill='none' stroke='%23c1cddd' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     --bg: #091b34; /* the theme's page */
     --card: #0c2340; /* its raised surfaces (cards, tags, dialogs): --brand-blue */
     --surface-soft: #0e2138; /* its table headers and striped rows */
@@ -181,10 +244,12 @@ html { color-scheme: light; }
     --failed: #d0782e;
   }
 }
-/* Links at night are the theme's gold. :where() keeps these rules at the
-   weight of a bare `a`, so every link that sets its own colour (buttons,
-   chips, the contact card's) keeps it. In light mode links keep the
-   browser's own colours, as before. */
+/* Links by day are the University's bright blue, visited or not (DGS 2026-12-22;
+   they were each browser's own blue and purple until then). At night they are
+   the theme's gold. :where() keeps these rules at the weight of a bare `a`, so
+   every link that sets its own colour (buttons, chips, the contact card's)
+   keeps it. */
+a { color: var(--link); text-underline-offset: 2px; }
 @media screen {
   :where(html[data-theme="dark"]) a { color: var(--link); }
   :where(html[data-theme="dark"]) a:where(:visited) { color: var(--link-visited); }
@@ -198,41 +263,54 @@ body {
      1.4.10). break-word, not anywhere: it leaves table columns' minimum widths
      alone, so ordinary words in cells are never split. */
   overflow-wrap: break-word;
-  font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font: 16px/1.5 var(--font);
   color: var(--ink);
   background: var(--bg);
 }
-#app { margin: 0 auto; padding: 20px 20px 60px; } /* fluid: the page fills the window at any width (DGS 2026-09-09), and so does every paragraph (DGS 2026-09-19) */
+#app { margin: 0 auto; padding: 0 20px 60px; } /* fluid: the page fills the window at any width (DGS 2026-09-09), and so does every paragraph (DGS 2026-09-19) */
 
-/* masthead */
-.masthead {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 400px);
-  column-gap: 28px; row-gap: 8px; align-items: start;
-  padding: 8px 0 14px; border-bottom: 3px solid var(--navy); margin-bottom: 14px;
-}
+/* masthead: cse.nd.edu's band — navy under 5 px of gold, edge to edge — with the
+   department's name, the two pages as tabs, the title and the contacts in it, and
+   the page's own tools in a white bar that overlaps its lower edge. */
+.masthead { margin: 0 -20px 18px; } /* out over #app's gutter: never 100vw, which counts the scroll bar */
+#app > .banner { margin-top: 14px; } /* a banner prepended above the band (out of date, a new day, nothing stored) */
+.masthead-band { background: var(--band); color: var(--band-ink); border-top: 5px solid var(--gold); padding: 14px 20px 48px; }
+.masthead-top { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+/* The University over the department, in the text face: its names are plain text
+   here, never its mark — a serif or spaced setting would imitate the wordmark
+   (onmessage.nd.edu; no logo until the department approves the tool). */
+.eyebrow { display: flex; flex-direction: column; line-height: 1.25; }
+.eyebrow-univ { color: var(--band-soft); font-size: 12px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; }
+.eyebrow-dept { color: var(--band-ink); font: 600 19px/1.25 var(--font); letter-spacing: -0.005em; }
+.eyebrow-dot { display: none; }
+.site-nav { display: flex; gap: 4px; margin-left: auto; }
+.site-tab { color: var(--band-ink); font-size: 15px; font-weight: 500; text-decoration: none; padding: 7px 12px 5px; border-bottom: 3px solid transparent; }
+.masthead-band a.site-tab { color: var(--band-soft); }
+.masthead-band a.site-tab:hover { color: var(--band-ink); border-bottom-color: var(--band-line); }
+.site-tab[aria-current] { font-weight: 600; border-bottom-color: var(--band-gold); }
+@media (forced-colors: active) { .site-tab:not([aria-current]) { border-bottom-color: Canvas; } } /* the mode draws a transparent border: both tabs were "here" */
+.masthead-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 40%); column-gap: 40px; align-items: start; margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--band-line); }
 .masthead-main { min-width: 0; }
-/* The second column holds the contacts card on BOTH pages from 900 px up (the
-   self-check page since 2026-09-30, DGS: "just like in the course rule page").
-   Below that the card is at the end of the page and the column would be empty,
-   so the masthead is one column — the intro must not wrap 400 px short of the
-   rule beneath it (DGS 2026-09-19). */
-@media (max-width: 900px) { .masthead { grid-template-columns: minmax(0, 1fr); } }
-/* The eyebrow's line, shared with the Auto · Light · Dark switch (night mode,
-   DGS 2026-10-04 — src/ui/theme.ts). */
-.masthead-top { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
-.theme-toggle { display: inline-flex; margin-left: auto; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--card); }
-.theme-choice { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; line-height: 1; padding: 6px 11px; min-height: 26px; border-radius: 999px; cursor: pointer; }
-.theme-choice:hover { color: var(--ink); }
-.theme-choice[aria-checked="true"] { background: var(--navy-fill); color: var(--on-fill); font-weight: 600; }
-@media print { .theme-toggle { display: none; } }
-.eyebrow { color: var(--gold-text); font-weight: 600; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
-.masthead h1 { margin: 2px 0 6px; color: var(--navy); font-size: 28px; }
-.masthead .sub { margin: 0; color: var(--muted); }
-.masthead .effective { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
-.masthead .sub a, .legal a { color: inherit; text-decoration: underline; }
-.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.tab { border: 0; background: var(--card); padding: 8px 16px; font: inherit; cursor: pointer; color: var(--muted); }
-.tab.active { background: var(--navy-fill); color: var(--on-fill); font-weight: 600; }
+@media (max-width: 900px) { .masthead-body { grid-template-columns: minmax(0, 1fr); } }
+.theme-toggle { display: inline-flex; border: 1px solid var(--band-line); border-radius: 999px; padding: 2px; }
+.theme-choice { border: 0; background: transparent; color: var(--band-soft); font: inherit; font-size: 12.5px; line-height: 1; padding: 6px 11px; min-height: 26px; border-radius: 999px; cursor: pointer; }
+.theme-choice:hover { color: var(--band-ink); }
+.theme-choice[aria-checked="true"] { background: var(--band-soft); color: var(--band-on-soft); font-weight: 600; }
+@media print { .theme-toggle, .site-nav { display: none; } }
+.masthead h1 { margin: 0 0 8px; color: var(--band-ink); font: 600 clamp(25px, 2.4vw, 36px)/1.18 var(--serif); letter-spacing: -0.005em; }
+.masthead .sub { margin: 0; color: var(--band-text); font-size: 16px; line-height: 1.55; }
+.masthead .sub-note { margin: 6px 0 0; color: var(--band-soft); font-size: 14px; }
+.masthead .effective { margin: 6px 0 0; font-size: 14px; color: var(--band-soft); }
+/* On a laptop the four lines beside the contacts wrapped, each for a word or two. */
+@media (max-width: 1400px) { @media not all and (max-width: 900px) {
+  .masthead-body { column-gap: 24px; }
+  .masthead .sub-note, .masthead .effective { font-size: 13px; }
+} }
+.masthead-band a { color: var(--band-link); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.masthead-band a:hover { color: var(--band-gold); }
+.masthead-band .site-tab { text-decoration: none; }
+.masthead-band :focus-visible { outline-color: var(--band-gold); }
+.legal a { color: inherit; text-decoration: underline; }
 
 .banner {
   background: var(--note-bg); border: 1px solid var(--note-line); color: var(--note-ink);
@@ -256,16 +334,24 @@ button.sec-ref[aria-expanded="true"] { background: var(--note-bg); }
 .sec-pop .sec-pop-title:first-child { margin-top: 0; }
 .sec-pop .sec-pop-source { margin-top: 10px; color: var(--muted); font-size: 12px; }
 @media print { .sec-pop { display: none !important; } }
-.hint { color: var(--muted); font-size: 13px; margin: 4px 0 12px; }
+.hint { color: var(--muted); font-size: 15px; margin: 4px 0 12px; }
 .hint.warn { color: var(--note-ink-strong); background: var(--note-bg); border: 1px solid var(--note-line-soft); padding: 6px 10px; border-radius: 6px; }
 input, select, button { font: inherit; }
+input[type='checkbox'], input[type='radio'] { accent-color: var(--badge); }
+/* A fold's arrow: one chevron in the text's own colour, turning when it opens,
+   in place of each browser's triangle. */
+summary { list-style: none; padding-left: 18px; } /* the arrow hangs in it, so a second line starts under the first one's words */
+summary::-webkit-details-marker { display: none; }
+summary::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 9px 2px -18px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+details[open] > summary::before { transform: rotate(45deg); margin-bottom: 4px; }
 input, select { border: 1px solid var(--control-line); border-radius: 6px; padding: 7px 9px; background: var(--card); color: var(--ink); max-width: 100%; }
 /* One visible focus style for every interactive element (WCAG 2.4.7; usability review 2026-09-05, item 18). */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
 input:focus-visible, select:focus-visible { outline-offset: 0; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.skip-link { position: absolute; left: 8px; top: -100px; background: var(--navy-fill); color: var(--on-fill); padding: 8px 12px; border-radius: 0 0 8px 8px; z-index: 1100; text-decoration: none; font-weight: 600; }
+.skip-link { position: absolute; left: 8px; top: -100px; background: var(--card); color: var(--navy); padding: 8px 12px; border-radius: 0 0 8px 8px; z-index: 1100; text-decoration: none; font-weight: 600; }
 .skip-link:focus { top: 0; }
+.skip-link:focus-visible { outline-color: var(--band-gold); } /* it opens over the navy band */
 /* A refused value is visible without reading the message (interface review R1,
    2026-09-18): a 1px border tint was the only mark a box had, and next to a
    grey --line border it is barely a change. Two pixels of --bad (#a81e14 —
@@ -280,14 +366,20 @@ input[aria-invalid="true"], select[aria-invalid="true"] {
   padding: 6px 8px; /* keep the box the same size as its neighbours */
 }
 
-.btn { border: 1px solid var(--line); background: var(--card); border-radius: 7px; padding: 7px 13px; cursor: pointer; margin-left: 6px; }
-.btn:hover { border-color: var(--navy); }
-.btn.primary { background: var(--navy-fill); border-color: var(--navy-fill); color: var(--on-fill); font-weight: 600; }
+/* cse.nd.edu's buttons: a sky-blue fill with navy text; navy with white text for
+   the one action a card is about. */
+.btn { border: 1px solid transparent; background: var(--btn); color: var(--navy); border-radius: 6px; padding: 8px 14px; font-weight: 500; cursor: pointer; margin-left: 6px; line-height: 1.35; }
+.btn:hover { background: var(--btn-hover); }
+.btn.primary { background: var(--navy-fill); color: var(--on-fill); font-weight: 600; }
+.btn.primary:hover { background: var(--badge); color: var(--on-badge); }
 /* A link styled as a button (the copy dialog's mailto:, 2026-09-13). */
 a.btn { text-decoration: none; display: inline-block; color: inherit; }
 a.btn.primary { color: var(--on-fill); }
 .btn.tiny { padding: 3px 8px; margin: 0; min-height: 24px; } /* ≥24 px target (WCAG 2.5.8) */
-button[disabled], button.inactive[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+/* A button that cannot act now looks it and can still be read (DGS 2026-09-06):
+   grey text on a grey fill, 5:1 or more, where it was faded to 45 %. */
+button[disabled], button.inactive[aria-disabled="true"] { cursor: not-allowed; }
+.btn[disabled], .btn.inactive[aria-disabled="true"], .btn.primary[disabled], .btn.primary.inactive[aria-disabled="true"] { background: var(--neutral-bg-2); color: var(--muted); font-weight: 500; }
 .hidden { display: none !important; }
 .empty { color: var(--muted); font-style: italic; }
 .issue { font-size: 13px; padding: 3px 0; border-bottom: 1px dotted var(--line); }
@@ -297,18 +389,27 @@ button[disabled], button.inactive[aria-disabled="true"] { opacity: 0.45; cursor:
    disclosure (blue-team B9, 2026-09-18) — it was ~1,900 characters of unbroken
    grey prose. Closed, the footer is five short lines. */
 .legal > div, .legal > details { margin-bottom: 10px; }
-.legal > details > summary { cursor: pointer; list-style-position: inside; } /* inside the page gutter (UI review, 2026-10-08) */
+.legal > details > summary { cursor: pointer; }
 .legal > details[open] > summary { margin-bottom: 4px; }
 .bar { height: 7px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--navy); }
 .bar i.done { background: var(--ok); }
 
 /* Sentence case, no abbreviations (usability review 2026-09-05, item 16). */
-.pill { font-size: 12px; font-weight: 700; border-radius: 99px; padding: 2px 9px; white-space: nowrap; }
-.pill.small { font-size: 11px; padding: 1px 7px; margin-left: 6px; vertical-align: middle; }
+.pill { font-size: 13px; font-weight: 600; border-radius: 99px; padding: 2px 10px; white-space: nowrap; }
+.pill.small { font-size: 12.5px; padding: 1px 8px; margin-left: 6px; vertical-align: middle; }
 
-.legal { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.legal { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 
+/* The band on paper is dark text on the sheet: a browser drops backgrounds, and
+   white letters with them. */
+@media print {
+  .masthead { margin: 0 0 12px; }
+  .masthead-band { background: none; color: #0c2340; padding: 0 0 8px; border-top: 0; border-bottom: 2px solid #0c2340; }
+  .masthead-body { border: 0; padding-top: 6px; margin-top: 0; }
+  .masthead h1, .eyebrow-dept, .masthead-band a { color: #0c2340; }
+  .eyebrow-univ, .masthead .sub, .masthead .sub-note, .masthead .effective { color: #333; }
+} /* the contacts in it: after their own rules, below */
 /* The self-check page on paper (the course-rules page and the contact card
    have their own print blocks further down, where source order matters). */
 @media print {
@@ -332,11 +433,11 @@ button[disabled], button.inactive[aria-disabled="true"] { opacity: 0.45; cursor:
 
 /* courses.html's section headings — in the SHARED sheet rather than style-courses.css
    because `.contact-card h2` further down must keep winning over it at equal
-   specificity (the contact card's small uppercase heading sits inside
-   #app.courses-page), and a page sheet is loaded after this one (W4, 2026-10-22). */
-.courses-page h2 { color: var(--navy); font-size: 20px; margin: 26px 0 10px; }
+   specificity (the contact card sits inside #app.courses-page), and a page sheet
+   is loaded after this one (W4, 2026-10-22). */
+.courses-page h2 { color: var(--navy); font: 600 26px/1.25 var(--serif); margin: 34px 0 8px; }
 .table-scroll:focus-visible { outline-offset: -3px; }
-.table-scroll { overflow-x: auto; position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 10px; } /* position: relative — so a visually-hidden (absolutely positioned) header label is clipped with the table instead of widening the page (2026-09-05) */
+.table-scroll { overflow-x: auto; position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 8px; } /* position: relative — so a visually-hidden (absolutely positioned) header label is clipped with the table instead of widening the page (2026-09-05) */
 @media print {
   /* This block once also removed the Notes column — `.notes-cell` hid its cells
      and `th:last-child` its header. The DGS's notes left this page on
@@ -360,20 +461,35 @@ button[disabled], button.inactive[aria-disabled="true"] { opacity: 0.45; cursor:
    <main> on a narrow screen and in the embed, where `.masthead .contact-card`
    would style nothing and it rendered as bare 15 px text (trim review P-21,
    2026-09-18, and the same trap the embed move hit on 2026-09-16). */
-.contact-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px 12px; font-size: 13px; margin-top: 4px; }
-.contact-card h2 { margin: 0 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+.contact-card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px 14px; font-size: 14px; margin-top: 4px; }
+.contact-card h2 { margin: 0 0 6px; font: 600 18px/1.35 var(--serif); color: var(--navy); }
 .contact-card ul { list-style: none; margin: 0; padding: 0; }
 .contact-card li { margin: 5px 0; line-height: 1.35; }
 .contact-card .role { font-weight: 700; color: var(--navy); }
-.contact-card .scope { display: block; color: var(--muted); font-size: 12px; }
+.contact-card .scope { display: block; color: var(--muted); font-size: 13.5px; }
 .contact-card a { color: inherit; }
-/* Printed, the card is text, not a boxed aside. */
-@media print { .contact-card { border: 0; padding: 0; break-inside: avoid; page-break-inside: avoid; } } /* never split across two sheets (2026-10-10) */
+/* On the band the contacts are a ruled list, one line and its scope each. */
+.masthead-band .contact-card { background: none; border: 0; border-left: 1px solid var(--band-line); border-radius: 0; margin: 0; padding: 0 0 0 22px; font-size: 13.5px; }
+.masthead-band .contact-card h2 { margin: 0 0 5px; color: var(--band-gold); font: 600 13px/1.3 var(--font); letter-spacing: 0; text-transform: none; }
+.masthead-band .contact-card li { margin: 0 0 6px; line-height: 1.38; }
+.masthead-band .contact-card li:last-child { margin-bottom: 0; }
+.masthead-band .contact-card .role { color: var(--band-ink); font-weight: 600; }
+.masthead-band .contact-card .scope { color: var(--band-soft); font-size: 13px; }
+/* Printed, the card is text, not a boxed aside — dark text in the band too. */
+@media print {
+  .contact-card { border: 0; padding: 0; break-inside: avoid; page-break-inside: avoid; } /* never split across two sheets (2026-10-10) */
+  .masthead-band .contact-card { border-color: #bbb; }
+  .masthead-band .contact-card .role, .masthead-band .contact-card h2 { color: #0c2340; }
+  .masthead-band .contact-card .scope { color: #333; }
+}
 
+/* The navy head of the loading card and the opening dialog (brand.ts). */
+.card-brand { background: var(--band); margin: -18px -22px 16px; padding: 12px 22px 12px; border-radius: 6px 6px 0 0; }
+.card-brand .card-tool { margin: 7px 0 0; color: var(--band-soft); font-size: 14.5px; line-height: 1.35; }
 /* loading card (src/ui/loading.ts) */
-.load-card { max-width: 560px; margin: 36px auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px; }
+.load-card { max-width: 560px; margin: 36px auto; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: 8px; padding: 18px 22px; }
 .load-head { display: flex; gap: 12px; align-items: flex-start; }
-.load-head strong { display: block; font-size: 16px; color: var(--navy); }
+.load-head strong { display: block; font: 600 19px/1.35 var(--serif); color: var(--navy); }
 .load-sub { color: var(--muted); font-size: 13px; }
 .spin { width: 18px; height: 18px; border: 2.5px solid var(--spinner-track); border-top-color: var(--navy); border-radius: 50%; display: inline-block; flex: none; animation: spin 0.9s linear infinite; }
 .spin.sm { width: 12px; height: 12px; border-width: 2px; }
@@ -405,16 +521,32 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--line
 /* Wide screens: the report sits beside the inputs, so the mobile-only pieces stay hidden. */
 .summary-mobile, .sticky-score, .mobile-only, .filters .filter.mobile-only { display: none; }
 
-@media (max-width: 900px) {
-  .masthead { grid-template-columns: minmax(0, 1fr); } /* minmax, so a long address cannot widen the page */
+/* The band where it is narrow: the name and the switch share the first line, the
+   two pages' tabs take the next one, edge to edge. */
+@media (max-width: 800px) {
+  .masthead-top { gap: 6px 8px; }
+  .eyebrow { flex: 1 1 auto; min-width: 0; } /* on the switch's line while both fit; enlarged text takes a line of its own and wraps (red-team RT-235) */
+  .eyebrow-univ { font-size: 10.5px; }
+  .eyebrow-dept { font-size: 14.5px; }
+  .masthead-top .theme-toggle { order: 1; margin-left: auto; }
+  .site-nav { order: 2; flex: 1 0 100%; margin: 4px 0 0; border-bottom: 1px solid var(--band-line); }
+  .site-tab { flex: 1 1 0; text-align: center; padding: 9px 6px 7px; margin-bottom: -1px; }
+  .masthead-body { margin-top: 12px; padding-top: 0; border-top: 0; }
 }
-
 @media (max-width: 600px) {
   /* Phones. */
-  #app { padding: 12px 12px 48px; }
-  .masthead h1 { font-size: 22px; }
-  .contact-card { font-size: 12px; padding: 8px 10px 9px; }
-  .contact-card li { margin: 3px 0; }
+  #app { padding: 0 12px 48px; }
+  .masthead { margin: 0 -12px 14px; }
+  .masthead-band { padding: 10px 12px 42px; }
+  .masthead-top .eyebrow-dept { font-size: 13.5px; }
+  .theme-choice { padding: 6px; font-size: 11.5px; min-width: 30px; min-height: 34px; }
+  .masthead h1 { font-size: 25px; }
+  .masthead .sub { font-size: 15.5px; }
+  /* The § key is in the report's "Terms used here" on a phone, as in the frame
+     (DGS 2026-12-22, D10). */
+  .masthead .sub-note { display: none; }
+  .contact-card { font-size: 14px; padding: 12px 14px; }
+  .contact-card li { margin: 6px 0; }
   .btn { min-height: 40px; }
   .btn.tiny { min-height: 32px; }
   /* iOS Safari zooms the page when a focused control's text is smaller than 16 px.
@@ -422,6 +554,12 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--line
      follow their 13 px — the one rule the split of 2026-10-22 (W4) divided.) */
   input, select, textarea { font-size: 16px; }
   .table-scroll.plain { overflow: visible; }
+}
+@media (max-width: 389px) {
+  /* The narrower phones (360 and 375 px): the name and the switch keep one line. */
+  .masthead-top .eyebrow-dept { font-size: 12.75px; }
+  .masthead-top .eyebrow-univ { font-size: 10px; }
+  .theme-choice { padding: 6px 4px; }
 }
 
 /* ---------- embed mode: ?embed=1, the pages inside someone else's page ----------
@@ -450,7 +588,14 @@ html.embed #app { padding: 0 0 10px; }
 @media (max-width: 600px) { html.embed #app { padding: 0 0 8px; } }
 /* The masthead is one column and loses its heavy navy rule — that rule reads as
    the top of a page, and this is not the top of the page any more. */
-html.embed .masthead { display: block; padding: 0 0 10px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+html.embed .masthead { margin: 0 0 12px; }
+html.embed .masthead-band { background: none; color: inherit; border: 0; padding: 0; }
+html.embed .masthead-body { display: block; border: 0; margin: 0; padding: 0; }
+html.embed .masthead-top { justify-content: flex-end; }
+html.embed .theme-toggle { border-color: var(--line); background: var(--card); }
+html.embed .masthead-band :focus-visible, html.embed .skip-link:focus-visible { outline-color: var(--navy); }
+html.embed .theme-choice { color: var(--muted); }
+html.embed .theme-choice[aria-checked="true"] { background: var(--navy-fill); color: var(--on-fill); }
 /* "Who to contact" moves to the end of the page (courses-page.ts / app.ts); the
    `.contact-card` rules above style it there too, and only its gap differs. */
 html.embed .contact-card { margin: 20px 0 0; }

@@ -128,7 +128,7 @@ export function contactCard(): HTMLElement {
   // axe "landmark-complementary-is-top-level"; usability review 2026-09-05).
   return el(
     'section',
-    { class: 'contact-card', 'aria-label': 'Who to contact' },
+    { class: 'contact-card', id: 'who-to-contact', 'aria-label': 'Who to contact' },
     el('h2', {}, 'Who to contact'),
     el(
       'ul',

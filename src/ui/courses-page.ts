@@ -20,9 +20,8 @@ import { clear, el, option } from './dom.ts';
 import { SIBLING_PARAM, allowedHostPage, siblingAnchorAttrs } from './sibling-links.ts';
 import { fullPageHref, isEmbedded, notifyEmbedHeight, openFullPageLink, postScrollTo, startAnchorScrollRelay } from './embed.ts';
 import { sectionRef } from './section-ref.ts';
-import { themeToggle } from './theme.ts';
 import { handbookLink, rulesDateLine } from './handbook.ts';
-import { clockBanner } from './page-frame.ts';
+import { clockBanner, mastheadTop } from './page-frame.ts';
 import { coursesPageWarnings, pageSheetIssues, sheetWarningText } from './sheet-warnings.ts';
 import { resultStamp, stampLine } from './stamp.ts';
 import { ndDateOnly } from '../data/rules-date.ts';
@@ -432,6 +431,18 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   const countsClass = (c: Counts | undefined): string => (c ? COUNTS_CLASS[c] : 'undecided');
   /** The Yes / No / With … approval pill, wherever a credit verdict is shown. */
   const countsPill = (c: Counts | undefined): HTMLElement => el('span', { class: `pill ${countsClass(c)}` }, countsLabel(c));
+  /** A row's cells carry two labels for the phone's rows (DGS 2026-12-22): `data-label`
+   * is the column's own name, `data-short` the word printed before the value there.
+   * The type is printed on a phone only when it is not "Regular course" — nearly
+   * every row's — and the line above the list says so (`typeNote`). */
+  const typeClass = (r: RuleCourse): string => `cell-type${r.courseType === 'regular' ? ' is-regular' : ''}`;
+  /** What a phone's rows leave out, said once above each list of them: the type
+   * where it is the usual one (typeClass), and what the short names Core and
+   * Specialization are about, which the table's headings say on a wide screen. */
+  const typeNote = (): HTMLElement =>
+    el('p', { class: 'muted small type-note' }, 'A course is a regular course unless its type is named. Core and Specialization are for the Ph.D. qualifier only.');
+  /** "Ineligible" is a ruling and stays in words, quieter than a category; a dash is `muted`. */
+  const categoryClass = (r: RuleCourse): string => (r.categoryIneligible ? 'cell-ineligible' : groupsOf(r).length === 0 ? 'muted' : '');
   /** The id of a course's row in All courses — the anchor every in-page link to it uses. */
   const rowAnchorId = (r: RuleCourse): string => r.courseId.replace(' ', '-');
   /** The schedule row a qualifier card's link jumps to (DGS 2026-09-17):
@@ -671,75 +682,126 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     return el(
       'header',
       { class: 'masthead' },
+      // The band the self-check page has too (DGS 2026-12-22, page-frame.ts):
+      // the department, the two pages as tabs, the title and the contacts.
       el(
         'div',
-        { class: 'masthead-main' },
-        // The eyebrow shares its line with the Auto · Light · Dark switch
-        // (night mode, DGS 2026-10-04 — src/ui/theme.ts); embedded, the
-        // switch is alone on it.
+        { class: 'masthead-band' },
+        mastheadTop('course-rules'),
         el(
           'div',
-          { class: 'masthead-top' },
-          embed ? null : el('div', { class: 'eyebrow' }, 'University of Notre Dame · Computer Science and Engineering'),
-          // "Find a course ↓" (blue-team review 2026-10-17, U25): the search
-          // box sits past the qualifier cards and the schedule tables — about
-          // 3,200 px down at 1400×1900 — and the only jump to it was the skip
-          // link, invisible until a keyboard reader tabs to it. Standalone
-          // only: the embedded top stays text-free (DGS 2026-09-16). Fragment
-          // navigation alone does not focus an input, so the click focuses it
-          // too (the box gets its id from `labelled()` in the filter bar).
-          embed
-            ? null
-            : el(
-                'a',
-                {
-                  href: '#filter-search',
-                  class: 'find-course',
-                  'data-key': 'masthead.find-course',
-                  onclick: () => document.getElementById('filter-search')?.focus(),
-                },
-                'Find a course ↓',
-              ),
-          themeToggle(),
+          { class: 'masthead-body' },
+          el(
+            'div',
+            { class: 'masthead-main' },
+            el('h1', embed ? { tabindex: '-1', class: 'visually-hidden' } : { tabindex: '-1' }, 'Graduate Course Rules'),
+            // Embedded, the WordPress page carries its own introduction: none of
+            // the masthead text is shown (DGS 2026-09-16, "get rid of the texts at
+            // the top"); the contact card and the dated line live in the footer.
+            ...(embed
+              ? []
+              : [
+                  el(
+                    'p',
+                    { class: 'sub' },
+                    // "Official course rules", "These mappings" and "these same rules"
+                    // were three names for one thing (trim review P-9, 2026-09-18).
+                    el('strong', {}, 'Official course rules. '),
+                    'The Graduate Studies Committee and the DGS set them under the ',
+                    handbookLink(),
+                    // Who does what (policy review 2026-10-03, P1-page-text-ui-10, DGS: apply
+                    // the suggested fix; it replaces the 2026-09-01 wording that named the
+                    // Grad Admin as a decider): the DGS decides, the Grad Admin processes.
+                    '; the DGS (the ADGS for MSCSE students) uses them to decide whether your courses satisfy the degree requirements, and the Grad Admin processes what is decided. The ',
+                    el('a', siblingAnchorAttrs('self-check', window.location.search, isEmbedded()), 'degree self-check tool'),
+                    ' applies them to your coursework.',
+                  ),
+                  el('p', { class: 'effective' }, rulesDateLine(rules, termLabel(currentTerm), todayIso)),
+                  // A sheet warning the DGS asked the pages to show (SheetIssue
+                  // `onPage`; DGS 2026-10-12: a university listed twice).
+                  ...sheetWarnings('masthead'),
+                  // The rules spreadsheet, linked with its faculty-only note (DGS, 2026-09-04).
+                  sheetSourceLine(),
+                ]),
+          ),
+          // On a narrow screen this card is not a right-hand column, it is 250 px
+          // of names and addresses between the introduction and the first heading:
+          // at 390 px the first screen held no course and no control (trim review
+          // P-21, 2026-09-18). Above 900 px it stays where it was, at no vertical
+          // cost. The node is moved on a width change rather than placed once, so
+          // a rotated tablet or a dragged window is not frozen in the other
+          // layout. (In embed mode it has been at the end since 2026-09-16.)
+          embed ? null : contactHost,
         ),
-        el('h1', embed ? { tabindex: '-1', class: 'visually-hidden' } : { tabindex: '-1' }, 'Graduate Course Rules'),
-        // Embedded, the WordPress page carries its own introduction: none of
-        // the masthead text is shown (DGS 2026-09-16, "get rid of the texts at
-        // the top"); the contact card and the dated line live in the footer.
-        ...(embed
-          ? []
-          : [
-              el(
-                'p',
-                { class: 'sub' },
-                // "Official course rules", "These mappings" and "these same rules"
-                // were three names for one thing (trim review P-9, 2026-09-18).
-                el('strong', {}, 'Official course rules. '),
-                'The Graduate Studies Committee and the DGS set them under the ',
-                handbookLink(),
-                // Who does what (policy review 2026-10-03, P1-page-text-ui-10, DGS: apply
-                // the suggested fix; it replaces the 2026-09-01 wording that named the
-                // Grad Admin as a decider): the DGS decides, the Grad Admin processes.
-                '; the DGS (the ADGS for MSCSE students) uses them to decide whether your courses satisfy the degree requirements, and the Grad Admin processes what is decided. The ',
-                el('a', siblingAnchorAttrs('self-check', window.location.search, isEmbedded()), 'degree self-check tool'),
-                ' applies them to your coursework.',
-              ),
-              el('p', { class: 'effective' }, rulesDateLine(rules, termLabel(currentTerm), todayIso)),
-              // A sheet warning the DGS asked the pages to show (SheetIssue
-              // `onPage`; DGS 2026-10-12: a university listed twice).
-              ...sheetWarnings('masthead'),
-              // The rules spreadsheet, linked with its faculty-only note (DGS, 2026-09-04).
-              sheetSourceLine(),
-            ]),
       ),
-      // On a narrow screen this card is not a right-hand column, it is 250 px
-      // of names and addresses between the introduction and the first heading:
-      // at 390 px the first screen held no course and no control (trim review
-      // P-21, 2026-09-18). Above 900 px it stays where it was, at no vertical
-      // cost. The node is moved on a width change rather than placed once, so
-      // a rotated tablet or a dragged window is not frozen in the other
-      // layout. (In embed mode it has been at the end since 2026-09-16.)
-      embed ? null : contactHost,
+      embed ? null : pageBar(),
+    );
+  }
+
+  /** The search box of the bar below, kept showing the search in effect. */
+  let barSearch: HTMLInputElement | undefined;
+  /** The white bar on the band's lower edge (DGS 2026-12-22): the page's three
+   * parts, and a search box in the first window — the list's own box is past the
+   * qualifier cards and the schedule, 4,600 px down at 1440 px. It replaces
+   * "Find a course ↓" (blue-team review 2026-10-17, U25), a link to that box.
+   * Enter or the button searches the whole list: the rows' filters are cleared
+   * (the view, which picks columns, and the sort are the reader's and stay), and
+   * the page goes to the answer. Focus goes to the section, not to its search
+   * box: on a phone that would open the keyboard over the rows. The jump is a
+   * step in the browser's history, as the link it replaced was: Back returns to
+   * the top, and the address opens at the list. Emptying the box takes its
+   * search away. Standalone only: the embedded top stays text-free (DGS 2026-09-16). */
+  function pageBar(): HTMLElement {
+    barSearch = el('input', {
+      type: 'search',
+      id: 'bar-search',
+      'data-key': 'bar.search',
+      value: filters.query,
+      placeholder: 'Number, title or area',
+      'aria-label': 'Find a course by number, title or area',
+      oninput: () => {
+        if (barSearch?.value !== '' || filters.query === '') return;
+        filters.query = '';
+        rebuildFilterBar();
+        refreshTable();
+      },
+    }) as HTMLInputElement;
+    return el(
+      'div',
+      { class: 'page-bar' },
+      el(
+        'nav',
+        { class: 'page-nav', 'aria-label': 'On this page' },
+        el('a', { href: '#qualifier', class: 'page-link' }, 'Qualifier'),
+        el('a', { href: '#schedule', class: 'page-link' }, 'Schedule'),
+        el('a', { href: '#all-courses', class: 'page-link' }, 'All courses'),
+      ),
+      el(
+        'form',
+        {
+          class: 'bar-find',
+          role: 'search',
+          'aria-label': 'Find a course',
+          onsubmit: (e: Event) => {
+            e.preventDefault();
+            const { view, sort, desc } = filters;
+            Object.assign(filters, defaultFilters(), { view, sort, desc, query: barSearch?.value ?? '' });
+            try {
+              if (window.location.hash !== '#all-courses') window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#all-courses`);
+            } catch {
+              /* a sandboxed page: the search works without the step */
+            }
+            rebuildFilterBar();
+            refreshTable();
+            const section = document.getElementById('all-courses');
+            // On a phone the filters and the key are most of a screen: go past them.
+            (wideFilters.matches ? section : countLine)?.scrollIntoView({ block: 'start' });
+            section?.focus({ preventScroll: true });
+          },
+        },
+        barSearch,
+        el('button', { class: 'btn primary', type: 'submit', 'data-key': 'bar.find' }, 'Find a course'),
+      ),
     );
   }
 
@@ -889,11 +951,11 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
                   r.dgsReviewed ? '' : el('span', { class: 'pill small pending', title: 'The DGS has not yet confirmed this row' }, 'Pending'),
                 ),
                 el('td', { class: 'cell-title', 'data-label': 'Title' }, r.title, ...rowNotes(r, term)),
-                el('td', { 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
-                el('td', { 'data-label': 'MSCSE degree credit' }, countsPill(r.countsTowardMscse)),
-                el('td', { 'data-label': 'Ph.D. degree credit' }, countsPill(r.countsTowardPhd)),
-                el('td', { class: r.coreArea ? '' : 'muted', 'data-label': 'Core knowledge (§4.4.1)' }, coreLabel(r)),
-                el('td', { class: groupsOf(r).length === 0 && !r.categoryIneligible ? 'muted' : '', 'data-label': 'Specialization (§4.4.2)' }, categoryLabel(r)),
+                el('td', { class: typeClass(r), 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
+                el('td', { class: 'cell-verdict', 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, countsPill(r.countsTowardMscse)),
+                el('td', { class: 'cell-verdict', 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, countsPill(r.countsTowardPhd)),
+                el('td', { class: r.coreArea ? '' : 'muted', 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, coreLabel(r)),
+                el('td', { class: categoryClass(r), 'data-label': 'Specialization (§4.4.2)', 'data-short': 'Specialization' }, categoryLabel(r)),
               ),
             ),
           ),
@@ -935,8 +997,9 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     };
     return el(
       'section',
-      { class: 'overview schedule-overview' },
+      { class: 'overview schedule-overview', id: 'schedule' },
       el('h2', {}, 'CSE courses on the schedule'),
+      typeNote(),
       // (The intro paragraph was removed at the DGS's request, 2026-09-16.)
       // The sheet still describes a semester the calendar has left (DGS
       // 2026-11-08: the schedule's semester is the sheet's own): said, so the
@@ -1043,7 +1106,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     );
     return el(
       'section',
-      { class: 'overview' },
+      { class: 'overview', id: 'qualifier' },
       // Each section chip shows the handbook's text on hover (DGS 2026-10-05).
       el('h2', {}, 'Ph.D. Qualifying Examination courses ', sectionRef('§4.4', { className: 'cite', dataKey: 'secref.qualifier' })),
       // The key names only the markers a reader can actually meet below
@@ -1130,7 +1193,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       popRow('Core knowledge (§4.4.1)', coreLabel(r)),
       popRow('Specialization (§4.4.2)', categoryLabel(r)),
       popRow('Typically offered', offeredLabel(r)),
-      popRow('DGS reviewed', r.dgsReviewed ? el('span', { class: 'pill yes' }, '✓ Confirmed') : el('span', { class: 'pill pending' }, 'Pending')),
+      popRow('DGS reviewed', r.dgsReviewed ? el('span', { class: 'pill yes' }, 'Confirmed') : el('span', { class: 'pill pending' }, 'Pending')),
     );
     // What this row cannot say for itself: that the course has more than one
     // rule version and which one is on screen, and that a retired course is
@@ -1596,6 +1659,26 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
    * not announced): screen-reader users hear "18 of 176 courses shown" after
    * each filter change (WCAG 4.1.3; usability review 2026-09-05, item 26). */
   const countLine = el('p', { class: 'muted small count', role: 'status', 'aria-live': 'polite' });
+  /** The way back to the whole list, under the count on a phone (2026-12-22):
+   * the bar's own Clear is folded behind "More filters" there, and after a wrong
+   * number in the search box at the top nothing in sight undid it. Shown while a
+   * filter hides rows; a view hides columns only. */
+  const clearHere = el(
+    'button',
+    {
+      class: 'btn tiny clear-here hidden',
+      'data-key': 'filter.clear.here',
+      onclick: () => {
+        Object.assign(filters, defaultFilters(), { view: filters.view });
+        rebuildFilterBar();
+        refreshTable();
+        document.getElementById('all-courses')?.focus({ preventScroll: true });
+      },
+    },
+    'Clear filters',
+  );
+  const rowsFiltered = (): boolean =>
+    filters.query.trim() !== '' || (['program', 'core', 'category', 'type', 'offered', 'includeRetired', 'confirmedOnly'] as const).some((k) => filters[k] !== DEFAULTS[k]);
 
   /** The search box's pending rebuild (W7) — see the input's handlers. */
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1620,6 +1703,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       (tableHost.querySelector<HTMLElement>(inNonCse ? `.non-cse ${sel}` : sel) ?? tableHost.querySelector<HTMLElement>(sel))?.focus();
     }
     clearButton?.classList.toggle('hidden', !filtersActive());
+    clearHere.classList.toggle('hidden', !rowsFiltered());
     // A hand-copy box still showing offers the list now on screen, not the one
     // it was filled for (red-team RT-208). Focus and selection are left alone.
     if (copyFallbackBox && !copyFallbackBox.hidden) copyFallbackBox.value = listHref();
@@ -1627,6 +1711,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     // the reader's (red-team RT-205).
     if (moreSummary?.isConnected) moreSummary.textContent = moreFiltersLabel(moreFiltersSet());
     filtersToUrl(filters, DEFAULTS);
+    if (barSearch && document.activeElement !== barSearch) barSearch.value = filters.query;
     // Filtering 176 rows down to three changes the page height by thousands of
     // pixels. The ResizeObserver in embed.ts sees it too; this just gets the
     // message out on the same frame as the rebuild.
@@ -1697,27 +1782,24 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     );
 
   const courseRow = (r: RuleCourse, hidden: Set<number>): HTMLElement => {
-    // "Ineligible" is a ruling, not a blank: it is printed in full ink on
-    // the schedule cards and was greyed out here (review B-14).
-    const catClass = groupsOf(r).length === 0 && !r.categoryIneligible ? 'muted' : '';
     return el(
       'tr',
       { id: rowAnchorId(r), class: r.active ? '' : 'retired' },
       el('th', { scope: 'row', class: colClass(hidden, 1, 'course-id') }, r.courseId, r.active ? '' : el('span', { class: 'pill retired' }, 'Retired')),
       el('td', { class: colClass(hidden, 2, 'cell-title') }, r.title, ...rowNotes(r)),
-      el('td', { ...colAttr(hidden, 3), 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
-      el('td', { ...colAttr(hidden, 4), 'data-label': 'MSCSE degree credit' }, countsPill(r.countsTowardMscse)),
-      el('td', { ...colAttr(hidden, 5), 'data-label': 'Ph.D. degree credit' }, countsPill(r.countsTowardPhd)),
-      el('td', { class: colClass(hidden, 6, r.coreArea ? '' : 'muted'), 'data-label': 'Core knowledge (§4.4.1)' }, coreLabel(r)),
-      el('td', { class: colClass(hidden, 7, catClass), 'data-label': 'Specialization (§4.4.2)' }, categoryLabel(r)),
-      el('td', { class: colClass(hidden, 8, r.typicallyOffered ? '' : 'muted'), 'data-label': 'Typically offered' }, offeredLabel(r)),
+      el('td', { class: colClass(hidden, 3, typeClass(r)), 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
+      el('td', { class: colClass(hidden, 4, 'cell-verdict'), 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, countsPill(r.countsTowardMscse)),
+      el('td', { class: colClass(hidden, 5, 'cell-verdict'), 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, countsPill(r.countsTowardPhd)),
+      el('td', { class: colClass(hidden, 6, r.coreArea ? '' : 'muted'), 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, coreLabel(r)),
+      el('td', { class: colClass(hidden, 7, categoryClass(r)), 'data-label': 'Specialization (§4.4.2)', 'data-short': 'Specialization' }, categoryLabel(r)),
+      el('td', { class: colClass(hidden, 8, r.typicallyOffered ? 'cell-offered' : 'muted'), 'data-label': 'Typically offered', 'data-short': 'Offered' }, offeredLabel(r)),
       // (Column 9 is hidden by no view.)
       ...(someRowPending
         ? [
             el(
               'td',
               { 'data-label': 'DGS reviewed' },
-              r.dgsReviewed ? el('span', { class: 'pill yes' }, '✓ Confirmed') : el('span', { class: 'pill pending' }, 'Pending'),
+              r.dgsReviewed ? el('span', { class: 'pill yes' }, 'Confirmed') : el('span', { class: 'pill pending' }, 'Pending'),
             ),
           ]
         : []),
@@ -1790,6 +1872,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       'div',
       {},
       countLine,
+      clearHere,
       scroller(
         el(
           'table',
@@ -1918,7 +2001,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         ...(someRowPending ? [li(el('span', { class: 'pill pending' }, 'Pending'), 'the DGS has not yet confirmed this row; treat it as provisional.')] : []),
       ),
     );
-    return el('div', { class: 'legend-block' }, key, details);
+    return el('div', { class: 'legend-block' }, key, typeNote(), details);
   }
 
   function footer(): HTMLElement {
@@ -2058,8 +2141,11 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       // (trim review P-20): scrolling to it without opening that first leaves
       // the reader on a blank stretch of page.
       for (let d = target.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
-      if (embedded) postScrollTo(target); // the frame cannot scroll itself
-      else target.scrollIntoView({ block: 'start' });
+      // A filtered list opened on a phone lands on its count, past a screen of
+      // filters and key — as the search at the top does.
+      const spot = id === 'all-courses' && !wideFilters.matches && rowsFiltered() ? countLine : target;
+      if (embedded) postScrollTo(spot); // the frame cannot scroll itself
+      else spot.scrollIntoView({ block: 'start' });
       // `:target` styling follows the address, which has not changed, so the
       // row carries its own class to be highlighted the same way.
       target.classList.add('deep-linked');

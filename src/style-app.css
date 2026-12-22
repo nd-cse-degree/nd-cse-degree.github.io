@@ -4,19 +4,44 @@
    dialogs, the toasts, the floating boxes, the next-step ring, simulation mode.
    A rule courses.html uses too belongs in style-base.css (its header has the
    rule). Order and media blocks are as in the one style.css this came from. */
-.masthead-tools { grid-column: 1 / -1; }
-.masthead-tools { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.moved-note { grid-column: 1 / -1; margin: 0; } /* a record at the old address (2026-12-21; src/ui/moved-note.ts) */
+/* The white bar on the band's lower edge (DGS 2026-12-22): the program's block,
+   then the six tools in the DGS's order, all of them always shown. */
+.masthead-tools { position: relative; margin: -28px 20px 0; background: var(--card); border-radius: 6px; box-shadow: var(--shadow-bar); padding: 0 10px 0 0; display: flex; justify-content: space-between; align-items: stretch; gap: 0 16px; flex-wrap: wrap; }
+.masthead-tools .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 0 9px 10px; }
+.masthead-tools .btn { margin: 0; padding: 8px 12px; font-size: 15px; }
+/* Where the tools take a line of their own, the program is the bar's head, edge to
+   edge, as on a phone: a block in one corner left an empty white field beside it.
+   The simulation's chip and "Exit" need more room. */
+@media (max-width: 1180px) {
+  .masthead-tools { padding-right: 0; }
+  .masthead-tools > .program-name-wrap { width: 100%; background: var(--badge); border-radius: 6px 6px 0 0; }
+}
+@media (max-width: 1480px) {
+  html.simulation .masthead-tools { padding-right: 0; }
+  html.simulation .masthead-tools > .program-name-wrap { width: 100%; background: var(--badge); border-radius: 6px 6px 0 0; }
+}
+.moved-note { margin: 12px 20px 0; } /* a record at the old address (2026-12-21; src/ui/moved-note.ts) */
 .banner.beta { background: var(--alert-bg); border-color: var(--alert-line); color: var(--alert-ink); }
 .banner.storage-failed { background: var(--alert-bg); border-color: var(--alert-line); color: var(--alert-ink); } /* the browser stores nothing (RT-164) */
 .banner.tabs-not-loaded { background: var(--alert-bg); border-color: var(--alert-line); color: var(--alert-ink); } /* part of the rules did not load (RT-074) */
-.notice-strips > .banner { margin-bottom: 8px; }
-.notice-strips { margin-bottom: 14px; }
+/* Side by side where two fit, one line each, the fold at the line's end
+   (DGS 2026-12-22); two strips, red and green, as split on 2026-09-19. */
+.notice-strips { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; margin-bottom: 18px; }
+.notice-strips > .banner { margin: 0; flex: 1 1 auto; max-width: 100%; box-sizing: border-box; }
 /* One slim strip instead of three stacked banners (item 8). */
-.notice-strip { padding: 8px 14px; }
-.notice-strip .notice-line { margin: 2px 0; font-size: 13px; } /* 12.5/13.5 px folded into 13 px page-wide (trim review 2026-09-18, P-69) */
+.notice-strip { padding: 8px 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; border-radius: 6px; border-width: 0 0 0 4px; }
+.notice-strip > .notice-line { flex: 1 1 auto; }
+.notice-strip > .notice-details { margin: 0; }
+.notice-strip > .notice-details[open] { flex: 1 0 100%; }
+@media (max-width: 600px) {
+  .notice-strip { display: block; }
+  .notice-strip > .notice-line, .notice-strip > .notice-details { display: inline; }
+  .notice-strip > .notice-details:not([open]) { display: inline-block; margin-left: 6px; }
+  .notice-strip > .notice-details[open] { display: block; }
+}
+.notice-strip .notice-line { margin: 2px 0; font-size: 15px; } /* 12.5/13.5 px folded into 13 px page-wide (trim review 2026-09-18, P-69) */
 .notice-strip a { color: inherit; }
-.notice-details { margin-top: 4px; font-size: 13px; }
+.notice-details { margin-top: 4px; font-size: 14px; }
 .notice-details summary { cursor: pointer; font-weight: 600; color: inherit; } /* red in the alpha strip, green in the privacy strip (2026-09-19) */
 .notice-details .notice-full { margin: 6px 0 0; }
 .banner.privacy { background: var(--privacy-bg); border-color: var(--privacy-line); color: var(--privacy-ink); } /* the green strip: privacy, split from the alpha strip (DGS 2026-09-19) */
@@ -36,8 +61,8 @@ html.opening-dialog #app { visibility: hidden; }
    Safari does not pass custom properties to it.) */
 dialog.consent-overlay { max-width: min(560px, calc(100vw - 32px)); width: 100%; margin: 36px auto auto; }
 dialog.consent-overlay::backdrop { background: var(--bg); }
-dialog.consent-overlay .consent-box { max-width: none; border: 1px solid var(--line); box-shadow: none; padding: 18px 22px; }
-dialog.consent-overlay .consent-box h2 { color: var(--navy); font-size: 18px; }
+dialog.consent-overlay .consent-box { max-width: none; border: 1px solid var(--line); border-top: 4px solid var(--gold); box-shadow: none; padding: 18px 22px; }
+dialog.consent-overlay .consent-box h2 { font-size: 24px; }
 dialog.consent-overlay .consent-box > .btn, dialog.consent-overlay .consent-actions > .btn { margin-left: 0; }
 /* Safari does not focus a radio on a mouse click, so focus rests on the dialog
    itself and the first key press drew a ring round the whole card. The ring
@@ -45,8 +70,8 @@ dialog.consent-overlay .consent-box > .btn, dialog.consent-overlay .consent-acti
 dialog.consent:focus, dialog.consent:focus-visible { outline: none; }
 /* Embedded, the loading card sits on the host page's own ground; so does the notice. */
 html.embed dialog.consent-overlay::backdrop { background: transparent; }
-.consent-box { background: var(--card); border-radius: 12px; max-width: 540px; padding: 22px 26px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); }
-.consent-box h2 { margin-top: 0; }
+.consent-box { background: var(--card); border-radius: 8px; max-width: 540px; padding: 22px 26px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); }
+.consent-box h2 { margin-top: 0; color: var(--navy); font: 600 22px/1.3 var(--serif); }
 /* The one sentence a tester must not miss (DGS 2026-09-22), as a note box
    rather than a red headline (DGS 2026-09-29: "ugly"): the red kept, on a
    light ground behind a red rule. */
@@ -75,21 +100,21 @@ legend.step-title::before { content: counter(step) '. '; }
 .choices { display: flex; flex-direction: column; gap: 6px; }
 .choices.inline { flex-direction: row; flex-wrap: wrap; }
 .choices.inline .choice { flex: 1 1 120px; }
-.choice { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; font-size: 14.5px; line-height: 1.35; }
+.choice { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; font-size: 15px; line-height: 1.35; }
 .choice:hover { border-color: var(--navy); }
 .choice:has(input:checked) { border-color: var(--navy); background: var(--navy-tint); box-shadow: inset 0 0 0 1px var(--navy); }
 .choice:has(input:focus-visible) { outline: 2px solid var(--navy); outline-offset: 2px; }
 .choice input[type='radio'] { margin: 3px 0 0; flex: none; width: 16px; height: 16px; accent-color: var(--navy); }
 .choice-text { display: flex; flex-direction: column; min-width: 0; }
 .choice-head { font-weight: 600; color: var(--ink); }
-.choice-sub { font-size: 13px; color: var(--muted); margin-top: 1px; }
+.choice-sub { font-size: 14px; color: var(--muted); margin-top: 1px; }
 /* A follow-up hangs under its step: a left rule, no number, a smaller question. */
 fieldset.field.group.background-followup { margin: 10px 0 0 12px; padding: 2px 0 2px 12px; border-left: 3px solid var(--line); }
 /* Under the answer that asked it (DGS 2026-10-07), inside the option list. */
 .choices > fieldset.field.group.background-followup { margin: 2px 0 6px 14px; }
-legend.followup-title { font-size: 13.5px; font-weight: 600; color: var(--ink); margin: 0 0 6px; padding: 0; }
+legend.followup-title { font-size: 14px; font-weight: 600; color: var(--ink); margin: 0 0 6px; padding: 0; }
 .consent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 18px; }
-.consent-hint { font-size: 13px; color: var(--muted); }
+.consent-hint { font-size: 14px; color: var(--muted); }
 .consent-hint[hidden] { display: none; }
 /* The check-before-you-send dialog behind every copy button (2026-09-06 evening). */
 dialog.copy-check { max-width: min(760px, calc(100vw - 32px)); width: 100%; }
@@ -120,7 +145,7 @@ html:not(.embed):not(.opening-dialog):has(> body > dialog.consent[open]) { scrol
 .copy-check .copy-to, .copy-check .copy-subject { margin: 4px 0; }
 .copy-check .copy-lead { margin: 12px 0 0; padding: 8px 12px; border-left: 4px solid var(--ok); border-radius: 6px; background: var(--ok-tint); }
 .copy-check .copy-lead.blocked { border-left-color: var(--warn); background: var(--warn-tint); }
-.copy-check .copy-preview { display: block; width: 100%; box-sizing: border-box; height: 40vh; min-height: 160px; margin: 6px 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: var(--surface-soft); white-space: pre-wrap; resize: vertical; }
+.copy-check .copy-preview { display: block; width: 100%; box-sizing: border-box; height: min(40vh, calc(100vh - 500px)); min-height: 160px; margin: 6px 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: var(--surface-soft); white-space: pre-wrap; resize: vertical; }
 .copy-check .copy-steps { margin: 8px 0 4px; padding-left: 22px; }
 .copy-check .copy-steps li { margin: 4px 0; }
 /* The step no request may be sent without (DGS 2026-12-19): attach ALL the
@@ -137,8 +162,8 @@ html:not(.embed):not(.opening-dialog):has(> body > dialog.consent[open]) { scrol
 }
 
 /* layout */
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(480px, 30%); gap: 18px; align-items: start; } /* minmax(0,…) — a wide preview table scrolls inside its card instead of widening the column (2026-09-05) */
-@media (max-width: 1120px) { .layout { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); } } /* tablets in landscape keep two columns */
+.layout { display: grid; grid-template-columns: minmax(0, 59fr) minmax(480px, 41fr); gap: 20px; align-items: start; } /* minmax(0,…) — a wide preview table scrolls inside its card instead of widening the column (2026-09-05) */
+@media (max-width: 1120px) { .layout { grid-template-columns: minmax(0, 1fr) minmax(340px, min(400px, 40%)); } } /* tablets in landscape keep two columns */
 @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } } /* tablets in portrait and phones: one column */
 /* Nothing may widen the columns on a phone (WCAG 1.4.10 reflow; usability review 2026-09-05, item 1): wide tables scroll inside their card. */
 .layout > * { min-width: 0; }
@@ -163,37 +188,54 @@ html:not(.embed):not(.opening-dialog):has(> body > dialog.consent[open]) { scrol
 table.courses .counts select { max-width: 100%; margin-top: 8px; min-height: 28px; }
 /* Every requirement a course feeds, under the credit sentence (2026-09-08).
    Quiet enough not to compete with it, and each name links to its card. */
-.counts-toward { margin-top: 3px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.counts-toward { margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--muted); }
 .counts-toward-label { font-weight: 600; }
 table.courses .qualifier-line { margin-top: 3px; }
 table.courses .line-label { font-weight: 600; }
 .counts-toward.later { color: var(--warn); }
-.group-hint { margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--warn); }
+.group-hint { margin-top: 4px; font-size: 14px; line-height: 1.4; color: var(--warn); }
 .counts-toward .req-link { color: inherit; text-decoration: underline; text-decoration-style: dotted; }
 .counts-toward .req-link:hover, .counts-toward .req-link:focus-visible { text-decoration-style: solid; }
 
+/* One score at a time on a phone and a tablet (UI review item 8 (3); DGS
+   2026-10-09): the summary above the inputs and the sticky bar show it, so the
+   report's own panel is hidden — up to 900 px since 2026-12-22, as wide as the
+   summary is shown; it was 600 px, and a tablet drew both. An untouched record
+   has no summary: its panel stays, and says "Getting started". Screen only:
+   portrait paper is under 900 px, and the printed report has the one panel. */
+@media screen and (max-width: 900px) {
+  .audit:not(.untouched) > .scorehead, .audit:not(.untouched) > .meters { display: none; }
+}
+/* The report's heading: read by a screen reader at every width, and shown where
+   the report is not beside the inputs — "Report ↓" landed on a link and a fold
+   with nothing that named the place (design review 2026-12-22). */
+@media screen and (max-width: 900px) {
+  .audit-col > .report-title { position: static !important; width: auto; height: auto; margin: 0 0 10px; overflow: visible; clip: auto; white-space: normal; font: 600 24px/1.3 var(--serif); color: var(--navy); }
+  .audit > .back-link { margin-top: 12px; }
+}
+
 /* cards */
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
-.card h2 { margin: 0 0 10px; font-size: 17px; color: var(--navy); }
+.card { background: var(--card); border: 0; border-radius: 8px; box-shadow: var(--shadow); padding: 20px 22px; margin-bottom: 18px; }
+.card h2 { margin: 0 0 12px; font: 600 22px/1.3 var(--serif); color: var(--navy); }
 .card h2.mt { margin-top: 18px; }
-.card h3.mt { margin: 18px 0 10px; font-size: 17px; color: var(--navy); }
+.card h3.mt { margin: 22px 0 8px; font: 600 18px/1.35 var(--serif); color: var(--navy); }
 .confirm-reading { margin-left: 6px; vertical-align: baseline; }
-.counted-toward-label { display: block; margin: 6px 0 2px; font-size: 12px; font-weight: 600; color: var(--navy); }
-.card h3.subhead { margin: 16px 0 6px; font-size: 14px; color: var(--navy); }
+.counted-toward-label { display: block; margin: 6px 0 2px; font-size: 13px; font-weight: 600; color: var(--navy); }
+.card h3.subhead { margin: 16px 0 6px; font-size: 15px; color: var(--navy); }
 /* The processing-request card (2026-09-06 evening) — the Grad Admin's half of the two roles. */
 .card.grad-admin-request { border-left: 4px solid var(--info); }
 /* One block per request (DGS 2026-12-19): its heading, what it asks for, what
    happens next, its own button. A request with nothing to send is quiet. */
 .ga-request { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
-.ga-request h3 { margin: 0 0 4px; font-size: 14px; color: var(--navy); }
+.ga-request h3 { margin: 0 0 4px; font-size: 15px; color: var(--navy); }
 .ga-request:not(.is-ready) h3 { color: var(--muted); }
 .ga-request .hint { margin: 4px 0 6px; }
 .ga-request .hint.ga-next { color: var(--ink); }
 .ga-request .save-buttons { margin-top: 6px; }
-.chip-note { font-size: 12px; color: var(--gold-text); font-weight: 600; }
+.chip-note { font-family: var(--font); font-size: 14px; color: var(--gold-text); font-weight: 600; }
 
 .field { display: block; margin-bottom: 10px; }
-.field .label, .ft-terms .label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 3px; }
+.field .label, .ft-terms .label { display: block; font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
 .field.inline { margin: 0; }
 .toast-action:focus-visible { outline-color: var(--on-fill); outline-offset: 1px; } /* inside the navy toast */
 /* Several controls, one question: the fieldset carries the legend as its label. */
@@ -206,16 +248,17 @@ fieldset.field.inline { margin: 0; }
 .background-questions fieldset[hidden] { display: none; }
 /* A graduate-degree answer the other answers rule out (DGS 2026-10-08). */
 .choice[hidden] { display: none; }
-.background-line .btn.link { padding: 0 2px; min-height: 0; border: 0; background: none; color: var(--navy); text-decoration: underline; font-size: inherit; }
+.background-line .keep-together { white-space: nowrap; } /* "Change" and its full stop */
+.background-line .btn.link { padding: 0; min-height: 0; border: 0; background: none; color: var(--navy); text-decoration: underline; font-size: inherit; }
 .background-dialog .save-buttons { margin-top: 10px; }
 .background-inline .earlier-done { margin-top: 16px; }
 .background-inline .earlier-done .btn { margin-left: 0; }
-.radios .radio { font-size: 14px; }
+.radios .radio { font-size: 15px; }
 .radios input[type="radio"] { margin: 0 4px 0 0; }
 .step-no { color: var(--gold-text); }
 /* "Start here" on the Transcripts card (DGS 2026-09-15): a filled badge in the heading and a
    navy callout line, so the first step is the first thing a student sees. */
-.chip-start { display: inline-block; vertical-align: middle; margin-left: 8px; padding: 3px 10px; border-radius: 999px; background: var(--navy-fill); color: var(--on-fill); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.chip-start { font-family: var(--font); display: inline-block; vertical-align: middle; margin-left: 8px; padding: 3px 10px; border-radius: 999px; background: var(--badge); color: var(--on-badge); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .start-callout { margin: 0 0 8px; padding: 8px 12px; border-left: 4px solid var(--navy); background: var(--navy-tint); color: var(--navy); font-size: 15px; }
 .start-callout strong { text-transform: uppercase; letter-spacing: 0.04em; }
 .field-hint { margin: -4px 0 10px; }
@@ -223,12 +266,13 @@ fieldset.field.inline { margin: 0; }
 .print-header { display: none; }
 .print-stamp { display: block; } /* shown on paper only — the print block below the toasts */
 /* A persistent problem message next to its source (item 6). */
-.field-error, .import-error { color: var(--bad); background: var(--bad-bg); border: 1px solid var(--alert-line); border-left: 4px solid var(--bad); border-radius: 6px; padding: 6px 10px; margin: 6px 0; font-size: 13px; }
+.field-error, .import-error { color: var(--bad); background: var(--bad-bg); border: 1px solid var(--alert-line); border-left: 4px solid var(--bad); border-radius: 6px; padding: 6px 10px; margin: 6px 0; font-size: 14px; }
 .import-error { flex-basis: 100%; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.import-warnings { background: var(--note-bg); border: 1px solid var(--note-line-soft); color: var(--note-ink); border-radius: 6px; padding: 6px 10px; margin: 6px 0 10px; font-size: 13px; }
+.import-warnings { background: var(--note-bg); border: 1px solid var(--note-line-soft); color: var(--note-ink); border-radius: 6px; padding: 6px 10px; margin: 6px 0 10px; font-size: 14px; }
 .import-warnings ul { margin: 4px 0 0; padding-left: 18px; }
 .gpa-choice .hint { margin: 2px 0 6px; }
 .gpa-note { margin-top: -6px; }
+input[data-key='courses.gpa'] { width: 84px; } /* 3.888, as a transcript prints it */
 .ft-auto { color: var(--muted); }
 /* A semester with courses that did not reach full-time (DGS 2026-10-04): shown, in the warnings' amber. */
 .ft-term.ft-warn { background: var(--warn-bg); border-left: 3px solid var(--warn); border-radius: 4px; padding: 2px 6px; color: var(--warn-ink); }
@@ -258,6 +302,7 @@ fieldset.field.inline { margin: 0; }
 .course-form .row1 input { width: 100%; }
 .course-form .id-note { margin: 4px 0 0; } /* "not in the course rules yet" under the number box (U10) */
 .course-form .row2 { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.course-form .btn { margin-left: 0; }
 .course-form .row3 { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 /* A field may shrink below its drop-down's longest choice ("Grad student —
    after your bachelor’s degree was awarded …"): without this the page
@@ -277,26 +322,29 @@ fieldset.field.inline { margin: 0; }
    add-a-course form, and the simulation banner's. */
 .course-form select, .simulation-banner select { height: calc(1.5em + 16px); }
 
-table.courses { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
-table.courses th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border-bottom: 2px solid var(--line); padding: 4px 6px; }
-table.courses td { border-bottom: 1px solid var(--line); padding: 6px; vertical-align: top; }
+table.courses { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 15px; }
+table.courses th { text-align: left; font-size: 14px; font-weight: 600; color: var(--navy); border-bottom: 2px solid var(--gold); padding: 6px 6px; }
+table.courses td { border-bottom: 1px solid var(--line); padding: 9px 6px; vertical-align: top; }
 table.courses .cid { font-weight: 600; white-space: nowrap; }
-table.courses .ctitle { color: var(--muted); font-size: 13px; }
+table.courses .ctitle { color: var(--muted); font-size: 15px; }
 /* A cell holding an unbroken run of 25 or more characters (dom.ts longRun, red-team
    RT-229) breaks anywhere rather than widen the table past its card; no other row
    changes. Safari before 15.4 ignores `anywhere` and keeps the old layout. */
 table.courses .long-run { white-space: normal; overflow-wrap: anywhere; }
-table.courses .counts { color: var(--muted); font-size: 13px; max-width: 260px; }
+table.courses .counts { color: var(--muted); font-size: 14px; }
+#coursework > .table-scroll table.courses .counts { width: 46%; } /* the verdicts' column; a preview's notes take what is left */
 table.courses tr.dropped .cid { text-decoration: line-through; color: var(--grey); }
 /* Per-course status marks (2026-09-06; four states since 2026-09-13): green ✓ counts,
-   blue ◐ in progress, amber ● pending approval, red ✕ does not count — a different shape
+   amber ◐ in progress, blue ● pending approval, red ✕ does not count — a different shape
    per colour so the meaning survives without colour (WCAG 1.4.1). "In progress" and
    "pending approval" shared the amber ● until the DGS asked for them to be told apart:
    one is the student taking a course, the other is waiting on someone's signature. */
 .mark { display: inline-block; font-weight: 700; margin-right: 0.35em; line-height: 1; }
 .mark-counts { color: var(--ok); }
-.mark-in_progress { color: var(--info); }
-.mark-pending { color: var(--warn); }
+/* The report's own colours since 2026-12-22: in progress amber, waiting for a
+   decision blue — the two were swapped between this table and the report. */
+.mark-in_progress { color: var(--warn-mark); }
+.mark-pending { color: var(--info); }
 .mark-excluded { color: var(--bad); }
 /* ✕ (U+2715) is in none of the page's fonts. Chrome on a Mac falls back to
    Zapf Dingbats; Safari to a font whose ✕ is a small thin ×, beside a full
@@ -306,7 +354,7 @@ table.courses tr.dropped .cid { text-decoration: line-through; color: var(--grey
    inside the bold marks while Chrome did not. */
 .mark-excluded > [aria-hidden='true'], .btn.tiny.remove, .x-glyph { font-family: 'Zapf Dingbats', 'Segoe UI Symbol', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 400; }
 
-.attest { display: block; margin: 6px 0; font-size: 13px; }
+.attest { display: block; margin: 6px 0; font-size: 14px; }
 .ft-terms { margin-top: 8px; }
 /* Since 2026-10-03 the Full-time terms fieldset lists EVERY semester from the
    entry term (DGS), so it is a grid of rows rather than one inline run — each
@@ -316,9 +364,9 @@ fieldset.ft-terms:not(.clock-fields):not(.nondegree) { display: grid; grid-templ
 fieldset.ft-terms:not(.clock-fields):not(.nondegree) > legend, fieldset.ft-terms:not(.clock-fields):not(.nondegree) > .hint, fieldset.ft-terms:not(.clock-fields):not(.nondegree) > p { grid-column: 1 / -1; }
 fieldset.ft-terms:not(.clock-fields):not(.nondegree) > details { grid-column: 1 / -1; order: 99; } /* Relevant Policies under the terms, full width (UI review, 2026-10-08) */
 .ft-terms > .ft-instruction { margin: 0 0 4px; } /* what a tick means, in view above the boxes (blue-team review 2026-10-17, U6) */
-.ft-term { display: flex; align-items: flex-start; gap: 6px; min-height: 24px; margin: 0; font-size: 13px; }
+.ft-term { display: flex; align-items: flex-start; gap: 6px; min-height: 24px; margin: 0; font-size: 14px; }
 .ft-term input[type="checkbox"] { width: 18px; height: 18px; margin: 2px 0 0; flex: none; }
-.ft-auto { display: flex; align-items: flex-start; gap: 6px; min-height: 24px; font-size: 13px; }
+.ft-auto { display: flex; align-items: flex-start; gap: 6px; min-height: 24px; font-size: 14px; }
 
 .save-card { border-left: 4px solid var(--gold); }
 .save-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -327,15 +375,15 @@ fieldset.ft-terms:not(.clock-fields):not(.nondegree) > details { grid-column: 1 
 .diagnostics summary { cursor: pointer; font-weight: 600; color: var(--info); }
 
 /* audit panel */
-.warnings { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 8px; padding: 8px 12px; margin: 10px 0; font-size: 13px; color: var(--warn-ink); }
-.warnings h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; color: inherit; }
+.warnings { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 8px; padding: 8px 12px; margin: 10px 0; font-size: 14px; color: var(--warn-ink); }
+.warnings h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; color: inherit; }
 .warnings h3 .warnings-toggle { display: none; margin-left: auto; }
 .warnings .warning-line { margin-top: 6px; }
 /* The warnings follow the screen (DGS 2026-10-05): fixed in the window's
    bottom-right corner, over the page, with its summary as the way to fold it
    to one line. On a phone it spans the width above the score bar. Printed, it
    is back in the page. */
-.warnings.floating { position: fixed; right: 18px; bottom: 18px; z-index: 950; width: min(440px, calc(100vw - 36px)); max-height: 45vh; overflow: auto; margin: 0; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
+.warnings.floating { position: fixed; right: 20px; bottom: 18px; z-index: 950; width: min(var(--report-w, 440px), calc(100vw - 36px)); max-height: 45vh; overflow: auto; margin: 0; box-shadow: var(--shadow-float); }
 /* Both boxes open at once take at most 45vh together (blue-team review
    2026-10-17, U15): on their own they may take 35vh + 45vh, and a nine-step
    list over a two-line warning covered ~63% of a laptop window — every card
@@ -351,30 +399,46 @@ fieldset.ft-terms:not(.clock-fields):not(.nondegree) > details { grid-column: 1 
 }
 /* The same heading-and-Hide-button shape as Next steps (DGS 2026-10-08). */
 .warnings.floating h3 { position: sticky; top: -8px; margin: -8px -12px 0; padding: 8px 12px; background: var(--warn-bg); }
-.warnings.floating h3 .warnings-toggle { display: inline-flex; }
+.warnings.floating h3 .warnings-toggle { display: inline-flex; align-items: center; background: var(--card); }
 .warnings.floating.folded { max-height: none; overflow: visible; }
 .warnings.floating.folded .warnings-body { display: none; }
 .warnings.floating.folded h3 { margin-bottom: -8px; }
-@media (max-width: 900px) { .warnings.floating { left: 12px; right: 12px; width: auto; bottom: 64px; max-height: 40vh; } }
+@media (max-width: 900px) { .warnings.floating { left: 20px; right: 20px; width: auto; bottom: 64px; max-height: 40vh; } }
 @media print { .warnings.floating { position: static; width: auto; max-height: none; overflow: visible; box-shadow: none; margin: 10px 0; } .warnings.floating h3 { position: static; margin: 0; padding: 0; } .warnings h3 .warnings-toggle { display: none !important; } .warnings.floating.folded .warnings-body { display: block; } }
 /* §3.5 / §3.6 track note (2026-09-10). Informational, not a warning: the
    amber .warnings box says "something is wrong with your entry", and neither
    of these is. Navy on a tint of it, and it sits above the dial. */
-.track-note { background: var(--navy-tint); border-left: 3px solid var(--navy); border-radius: 6px; padding: 9px 12px; margin-bottom: 10px; font-size: 13px; line-height: 1.45; color: var(--ink); }
+.track-note { background: var(--navy-tint); border-left: 3px solid var(--navy); border-radius: 6px; padding: 9px 12px; margin-bottom: 10px; font-size: 14px; line-height: 1.45; color: var(--ink); }
 .track-note strong { color: var(--navy); }
 .track-note summary { cursor: pointer; }
 .track-note p { margin: 8px 0 0; }
-.feeds-toggle { display: block; margin: 6px 0 4px; font-size: 13px; }
+.feeds-toggle { display: block; margin: 6px 0 4px; font-size: 14px; }
 table.courses .feeds-hidden .counts-toward.now { display: none; }
-.audit { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
-.scorehead { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
-.scorehead > div { min-width: 0; } /* the summary's text may wrap a long course number instead of widening the page (red-team RT-229) */
-.dial { width: 76px; height: 76px; flex: none; }
+/* The report (DGS 2026-12-22): a navy panel with the score, then one ruled list
+   per group — a status mark, the requirement, what satisfies it — where every
+   row used to be a box of its own. */
+.audit { background: var(--card); border: 0; border-radius: 8px; box-shadow: var(--shadow); padding: 0 22px 22px; }
+/* The panel's inks: the tokens the rules inside already read, set to the band's
+   for this block, so the ring, the dots, the meters and the text need no rules
+   of their own. The phone's summary is the same panel. */
+.audit > .scorehead, .audit > .meters, .summary-mobile {
+  --navy: var(--band-ink); --ink: var(--band-ink); --muted: var(--band-soft); --line: var(--band-line); --bg: var(--band-track); --link: var(--band-link);
+  --ok: var(--panel-ok); --warn: var(--panel-warn); --info: var(--panel-info); --bad: var(--panel-bad);
+  background: var(--band); color: var(--band-ink);
+}
+.audit > .scorehead { margin: 0 -22px; padding: 20px 22px 10px; border-radius: 8px 8px 0 0; border-top: 4px solid var(--gold); }
+.audit > .meters { margin: 0 -22px 10px; padding: 4px 22px 18px; }
+/* The ring beside the score: centred on it while the words are shorter than the
+   ring, level with their first line when they are longer. */
+.scorehead { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 10px; }
+.scorehead > div { min-width: 0; min-height: 84px; display: flex; flex-direction: column; justify-content: center; } /* the summary's text may wrap a long course number instead of widening the page (red-team RT-229) */
+.dial { width: 84px; height: 84px; flex: none; }
 .dial-track { fill: none; stroke: var(--line); stroke-width: 8; }
 .dial-arc { fill: none; stroke-width: 8; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 40px 40px; }
-.dial-text { font-size: 16px; font-weight: 700; fill: var(--ink); }
-.headline { font-size: 18px; font-weight: 700; color: var(--navy); }
-.subline { color: var(--muted); font-size: 13px; }
+.dial-arc[stroke-dasharray^='0 '] { display: none; } /* nothing met yet: no dot at the top of the ring */
+.dial-text { font-size: 17px; font-weight: 700; fill: var(--ink); }
+.headline { font: 600 20px/1.35 var(--serif); color: var(--navy); }
+.subline { color: var(--muted); font-size: 15px; }
 
 /* Conditional satisfaction reads as its own band on the ring, in the same blue
    as its pill (interface review R2, 2026-09-18). */
@@ -392,8 +456,8 @@ table.courses .feeds-hidden .counts-toward.now { display: none; }
    Moved into the headline (trim review 2026-09-18, P-49): the headline already
    carried the same counts in the same words, so each part now leads with its
    dot. The text stays navy; only the dot is coloured. */
-.headline .key-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.headline .key-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.headline .key-item { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; } /* baseline: the words, not the dot, sit on the line with the "·" between them */
+.headline .key-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; align-self: center; }
 .headline .s-met .key-dot { background: var(--ok); }
 .headline .s-needs_dgs_review .key-dot { background: var(--info); }
 .headline .s-in_progress .key-dot { background: var(--warn); }
@@ -407,54 +471,108 @@ table.courses .feeds-hidden .counts-toward.now { display: none; }
 /* The one pill whose wording overrides the status word, because "Conditionally
    met" would promise a degree whose eligibility may be forfeit (W-CS2). */
 .pill.s-alarm { background: var(--warn-bg); color: var(--warn-ink-strong); font-weight: 700; }
-.allowance-meter { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.allowance-meter { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .allowance-meter .bar { display: inline-block; width: 64px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .allowance-meter .bar i { display: block; height: 100%; background: var(--navy); }
 /* The end-of-report card (R7, 2026-09-18): Clear where someone who has just
    finished reading actually is, not only at the top of the page. */
 /* The program the record is for (DGS 2026-09-22: "nicer and more prominent") —
    a navy badge where the two tabs used to be. */
-.program-name { display: inline-block; background: var(--navy-fill); color: var(--on-fill); font-weight: 700; font-size: 1.05rem; letter-spacing: 0.01em; padding: 8px 16px; border-radius: 999px; }
+/* Since 2026-12-22 (D2) it is the filled block the tools bar starts with —
+   cse.nd.edu's bright-blue block — so it names the page's subject and cannot be
+   taken for one of the buttons beside it. */
+.program-name { display: flex; align-items: center; background: var(--badge); color: var(--on-badge); font: 600 20px/1.3 var(--serif); padding: 10px 22px; border-radius: 6px 0 0 6px; }
 /* The program choice inside the opening notice (blue-team B2, 2026-09-18):
    the question the page used to answer silently with "Ph.D.". */
 .consent-program-group { margin: 14px 0 0; }
-.consent-box .btn.primary[disabled] { opacity: 0.55; cursor: not-allowed; }
-.legal-head { font-size: 13px; font-weight: 700; color: var(--ink); margin: 0 6px 2px 0; display: inline; } /* inline, so a gap before the text — "Privacy" used to run into "Your coursework…" (trim review 2026-09-18, P-56) */
+.legal-head { font-size: 14px; font-weight: 700; color: var(--ink); margin: 0 6px 2px 0; display: inline; } /* inline, so a gap before the text — "Privacy" used to run into "Your coursework…" (trim review 2026-09-18, P-56) */
 .legal > details > summary .legal-head { color: var(--navy); }
 .meters { margin: 6px 0 4px; }
-.meter { margin-bottom: 6px; }
-.meter-label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+.meter { margin-bottom: 9px; }
+.meter:last-child { margin-bottom: 0; }
+.meter-label { font-size: 14px; color: var(--muted); display: flex; justify-content: space-between; margin-bottom: 3px; }
+.meter-label span { color: var(--ink); font-weight: 600; }
+.meters .bar { height: 8px; border: 0; border-radius: 99px; }
+.meters .bar i { background: var(--band-gold); border-radius: 99px; }
+.meters .bar i.done { background: var(--ok); }
 
-.group-head { font-size: 12px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--gold-text); margin: 18px 0 6px; }
-.req { border: 1px solid var(--line); border-left-width: 4px; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: var(--card); }
-.req-sub { margin-left: 18px; }
-.req-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.group-head { font: 600 18px/1.35 var(--serif); color: var(--navy); margin: 26px 0 0; padding-bottom: 7px; border-bottom: 2px solid var(--gold); }
+.req { position: relative; padding: 13px 0 12px 34px; border-bottom: 1px solid var(--line); }
+/* The status mark: a disc in the pill's colour — a tick, a half disc, three
+   dots, an exclamation mark — so a column of marks reads down the page before any
+   word does (DGS 2026-10-06: "it's hard to see what are met and what are not
+   met"). It replaced the coloured left edge on 2026-12-22 (D5) and follows the
+   pill as that did (report.ts puts the pill's state on the card). Drawn, not
+   typed: it adds no text, and the pill says the status in words. */
+.req::before { content: ''; position: absolute; left: 0; top: 14px; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--line); background: center / 16px no-repeat; }
+.req-sub { margin-left: 34px; }
+/* A part of a requirement is quieter than a requirement: a smaller mark, and its
+   status as a word without a fill, so the filled pills count what the score counts. */
+.req-sub::before { width: 18px; height: 18px; left: 2px; top: 16px; background-size: 13px; }
+.req-sub > .req-head .pill, .req-area > .req-area-head .pill { background: none; box-shadow: none; padding-left: 0; padding-right: 0; }
+/* Nothing entered yet: what the degree asks for, without a verdict's colours. */
+.audit.untouched .req::before { border-color: var(--control-line); background: none; }
+.audit.untouched .req-date::before { border: 0; background: var(--i-cal) center / 22px no-repeat; }
+.audit.untouched .pill { background: var(--neutral-bg-2); color: var(--muted); box-shadow: none; }
+.audit.untouched .req-sub > .req-head .pill, .audit.untouched .req-area .pill { background: none; }
+/* "Relevant Policies" closes the facts' own line, at the right under the status
+   (DGS 2026-12-22): it took a line of its own on every card. Open, it is a
+   block of its own under that line, before the courses counted. */
+@media not all and (max-width: 600px) {
+  .req { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 14px; }
+  .req > * { flex: 1 1 100%; min-width: 0; }
+  .req > .req-detail, .req > .req-chips.last-line { flex: 1 1 58%; }
+  .req > ul.req-detail { flex-basis: 100%; } /* a list has the whole row: beside the fold it was a narrow column, longest where a student is in trouble */
+  .req > .req-more { order: 1; }
+  .req > .req-more:not([open]) { flex: 0 0 auto; margin: 0 0 0 auto; }
+  .req > .contrib { order: 2; }
+}
+/* …and stays at the right when it opens, where the reader pressed it: on a desk
+   the facts never run under it, and the open fold is pulled up to their last line. */
+.req > .req-more[open] > summary { width: max-content; margin-left: auto; }
+@media not all and (max-width: 600px) {
+  .req > .req-detail:not(ul), .req > .req-chips.last-line { max-width: calc(100% - 150px); }
+  .req > .req-more > summary { padding-top: 1.5px; padding-bottom: 1.5px; } /* on the fact's own baseline; 24 px tall with its min-height */
+  .req > .req-more[open] { margin-top: 0; }
+  .req > .req-detail:not(ul) ~ .req-more[open], .req > .req-chips.last-line ~ .req-more[open] { margin-top: -24px; }
+}
+/* Two columns on a tablet leave the report too narrow for both on one line: the
+   facts have the row, the fold the next one, open or closed. */
+@media (max-width: 1120px) { @media not all and (max-width: 900px) {
+  .req > .req-detail:not(ul), .req > .req-chips.last-line { flex-basis: 100%; max-width: none; }
+  .req > .req-detail:not(ul) ~ .req-more[open], .req > .req-chips.last-line ~ .req-more[open] { margin-top: 0; }
+} }
+/* The status word stands at the right of its title. In a narrow report column
+   (tablets, 901–1120 px) a long one, "In progress · due next semester", leaves the
+   title less than 170 px and goes under it instead, at the left as on a phone. */
+.req-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; align-items: baseline; }
+.req-head > .req-title, .req-area-head > .req-area-title { flex: 1 1 0; min-width: min(100%, 170px); }
 /* §4.4.1's one card (DGS 2026-10-27): a sub-row per core area, each with its
    own pill on the card's right edge, a hairline between them. */
 .req-area { margin: 8px 0 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
-.req-area-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.req-area-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; align-items: baseline; }
 h5.req-area-title { margin: 0; font-size: inherit; line-height: inherit; color: inherit; font-weight: 600; }
 .req-core > .req-chips + .req-area { margin-top: 6px; }
 /* The allowances not used yet, one quiet line at the end of Coursework (DGS 2026-10-27). */
 details.allowance-fold { margin: 2px 0 10px; }
-details.allowance-fold > summary { cursor: pointer; color: var(--navy); font-weight: 600; font-size: 13px; padding: 3px 0; min-height: 24px; box-sizing: border-box; }
+details.allowance-fold > summary { cursor: pointer; color: var(--navy); font-weight: 600; font-size: 14px; padding: 3px 0 3px 18px; min-height: 24px; box-sizing: border-box; }
 details.allowance-fold[open] > summary { margin-bottom: 6px; }
-.req-title { font-weight: 600; }
-h4.req-title { margin: 0; font-size: inherit; line-height: inherit; color: inherit; }
+.req-title { font-weight: 600; font-size: 16px; line-height: 1.4; }
+h4.req-title { margin: 0; color: inherit; }
 /* The § chip sits inside the title span, after the last word, so a row with no
    deadline and no course link has no second line (trim review 2026-09-18, P-70).
    The .cite margin-left: -4px (style-courses.css) is live on courses.html, whose
    § marks follow a heading. */
-.req .contrib { margin: 6px 0 0; font-size: 13px; }
+.req .contrib { margin: 6px 0 0; font-size: 14px; }
 /* The card shows what is satisfied by what; the rule, the reasons and the next
    steps sit behind one "Relevant Policies" selector per card (DGS 2026-10-03; renamed from "Details" 2026-10-04). */
 /* The input side's "Relevant Policies" (DGS 2026-10-04), styled like the cards'. */
-details.policy-fold { margin: 2px 0 6px; font-size: 13px; }
-details.policy-fold > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 3px 0; min-height: 24px; box-sizing: border-box; }
+details.policy-fold { margin: 2px 0 6px; font-size: 14px; }
+details.policy-fold > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 3px 0 3px 18px; min-height: 24px; box-sizing: border-box; }
 details.policy-fold[open] > summary { color: var(--navy); }
 details.policy-fold > .hint { margin-top: 2px; }
-.req .req-more { margin: 4px 0 0; font-size: 13px; }
-.req .req-more > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 3px 0; min-height: 24px; box-sizing: border-box; }
+.req .req-more { margin: 4px 0 0; font-size: 14px; }
+.req .req-more > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 3px 0 3px 18px; min-height: 24px; box-sizing: border-box; }
 .req .req-more[open] > summary { color: var(--navy); }
 .req .req-notes { margin: 4px 0 0; padding-left: 18px; color: var(--ink); }
 .req .req-notes li { margin: 2px 0; }
@@ -465,28 +583,28 @@ details.policy-fold > .hint { margin-top: 2px; }
 .req .req-more .req-problem { margin: 6px 0 0; color: var(--muted); }
 /* The import's own totals check (DGS 2026-10-11, item 11): a term that does not add up. */
 tr.totals-doubt > td { background: var(--warn-tint); }
-.totals-doubt-note { display: block; color: var(--warn-ink); font-size: 12px; }
+.totals-doubt-note { display: block; color: var(--warn-ink); font-size: 13px; }
 .req .req-more .rule-quote { margin-top: 6px; }
 .rule-source { font-style: normal; font-weight: 600; }
 /* An uncommon case behind a selector (DGS 2026-10-03): one quiet line until opened. */
 details.rare { margin: 6px 0 10px; }
-details.rare > summary { cursor: pointer; color: var(--navy); font-weight: 600; font-size: 13px; padding: 3px 0; min-height: 24px; box-sizing: border-box; }
+details.rare > summary { cursor: pointer; color: var(--navy); font-weight: 600; font-size: 14px; padding: 3px 0 3px 18px; min-height: 24px; box-sizing: border-box; }
 details.rare[open] > summary { margin-bottom: 6px; }
 /* Your standing's rare cases, one level down under "Special situations?" (DGS 2026-11-05). */
 details.special-situations > details.rare { margin-left: 18px; }
-.req details.detail-fold > summary { cursor: pointer; color: var(--navy); font-weight: 600; font-size: 13px; } /* a card's folded list (2026-10-04) */
-.req .contrib > summary { cursor: pointer; color: var(--navy); font-weight: 600; }
+.req details.detail-fold > summary { cursor: pointer; color: var(--navy); font-weight: 600; font-size: 14px; } /* a card's folded list (2026-10-04) */
+.req .contrib > summary { cursor: pointer; color: var(--navy); font-weight: 500; }
 .req .contrib-list { margin: 4px 0 0; padding-left: 18px; color: var(--ink); }
 .req .contrib-list li.pending { color: var(--muted); }
 .req .contrib-list .cid { font-weight: 600; }
 .req-title .cite { margin-left: 6px; vertical-align: baseline; }
 .req-chips { margin: 3px 0; display: flex; gap: 8px; flex-wrap: wrap; }
-.rule-quote { margin-top: 6px; font-size: 12px; font-style: italic; color: var(--quote-ink); border-left: 3px solid var(--gold); padding-left: 8px; }
+.rule-quote { margin-top: 6px; font-size: 13px; font-style: italic; color: var(--quote-ink); border-left: 3px solid var(--gold); padding-left: 8px; }
 /* Deadlines in body-size type, coloured by state (item 15). Item 15's lead
    word ("Deadline:" / "Deadline passed:") and its .deadline-word rules went in
    the trim review (2026-09-18, P-50): the engine's label already opens with
    "Due by" / "Overdue —", and the whole chip carries the state colour. */
-.chip { font-size: 13px; color: var(--muted); }
+.chip { font-size: 14px; color: var(--muted); }
 .chip.deadline { display: inline-block; padding: 2px 8px; border-radius: 6px; background: var(--neutral-bg); color: var(--ink); }
 /* The deadline alert (DGS 2026-09-28): a deadline in this semester or the
    next turns the chip AND the row's pill (.s-duesoon) a deeper orange than the
@@ -494,16 +612,16 @@ details.special-situations > details.rare { margin-left: 18px; }
    var(--due-ink) on var(--due-bg) measures 6.4:1. */
 .chip.deadline.d-due_soon { background: var(--due-bg); color: var(--due-ink); }
 .chip.deadline.d-overdue { background: var(--bad-bg); color: var(--alert-ink); }
-.course-link { font-size: 13px; color: var(--navy); font-weight: 600; }
+.course-link { font-size: 14px; color: var(--navy); font-weight: 600; }
 /* "Needs your attention" (item 27) */
 .attention { margin: 6px 0 10px; background: var(--note-bg-soft); border: 1px solid var(--note-line-soft); border-left: 4px solid var(--warn); border-radius: 8px; padding: 8px 12px; }
-.attention h3 { margin: 0 0 4px; font-size: 14px; color: var(--navy); }
+.attention h3 { margin: 0 0 4px; font-size: 15px; color: var(--navy); }
 .attention ul { margin: 0; padding-left: 18px; }
-.attention li { margin: 3px 0; font-size: 13px; }
+.attention li { margin: 3px 0; font-size: 14px; }
 .attention li a { color: var(--navy); font-weight: 600; }
 .attention-next { color: var(--muted); }
 .attention ol.next-steps { margin: 0 0 6px; padding-left: 20px; }
-.attention ol.next-steps li { margin: 3px 0; font-size: 13px; }
+.attention ol.next-steps li { margin: 3px 0; font-size: 14px; }
 .attention ol.next-steps li a { color: var(--navy); font-weight: 600; }
 /* A step that waits on someone else (next-steps.ts `waiting`: the DGS's
    answer, the Graduate School's approval, simulation's "nothing is sent") is
@@ -512,12 +630,12 @@ details.special-situations > details.rare { margin-left: 18px; }
    link are unchanged; the words already open with the condition. */
 .attention ol.next-steps li.waiting { color: var(--muted); }
 .attention ol.next-steps li.waiting a { color: inherit; font-weight: 400; text-decoration-style: dotted; }
-.attention-empty { margin: 0; font-size: 13px; }
+.attention-empty { margin: 0; font-size: 14px; }
 .subline.coursework-line { margin-top: 4px; color: var(--ink); }
-.summary-mobile .next-first { margin: 6px 0 0; font-size: 13px; }
+.summary-mobile .next-first { margin: 6px 0 0; font-size: 14px; }
 .attention-overdue { color: var(--bad); font-weight: 600; }
 /* "Terms used here" (item 28) */
-.glossary { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; }
+.glossary { margin-top: 14px; font-size: 14px; }
 .glossary summary { cursor: pointer; font-weight: 600; color: var(--navy); }
 .glossary dl { margin: 8px 0 0; }
 .glossary dt { font-weight: 700; margin-top: 8px; }
@@ -526,7 +644,7 @@ details.special-situations > details.rare { margin-left: 18px; }
 /* The detail sentence carries the fact the student came for, so it is set in
    ink, not the hint grey (trim review 2026-09-18, P-68); .detail-warn keeps its
    amber above. A "Does not apply" row stays quiet as a whole (its title is muted below). */
-.req-detail { color: var(--ink); font-size: 13px; }
+.req-detail { color: var(--ink); font-size: 15px; margin-top: 2px; }
 .req.s-not_applicable .req-detail { color: var(--muted); }
 ul.req-detail.detail-list { margin: 4px 0 0; padding-left: 18px; }
 ul.req-detail.detail-list li { margin: 2px 0; }
@@ -537,52 +655,56 @@ ul.req-detail.detail-list .detail-sublist { margin: 2px 0 0; padding-left: 16px;
    ✓ met, ◐ in progress, ● waiting for the DGS, ✕ not yet (marks.ts). */
 ul.req-detail.detail-list li.check { list-style: none; position: relative; }
 ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; top: 0.05em; width: 1.1em; margin: 0; text-align: center; }
-.req.s-met { border-left-color: var(--ok); }
+.req.s-met::before { border-color: var(--ok); background-color: var(--ok); background-image: var(--i-check); }
 .pill.s-met { background: var(--ok-bg); color: var(--ok); }
-.req.s-in_progress { border-left-color: var(--warn); }
+.req.s-in_progress::before, .req.s-unmet::before { border-color: var(--warn-mark); background-image: linear-gradient(90deg, var(--warn-mark) 50%, transparent 0); background-size: 100% 100%; }
 .pill.s-in_progress { background: var(--warn-bg); color: var(--warn); }
 /* "Not yet" reads "In progress" since 2026-09-22, in the same amber; only an
    unmet row past its deadline (.s-overdue) keeps the red. */
-.req.s-unmet { border-left-color: var(--warn); }
 .pill.s-unmet { background: var(--warn-bg); color: var(--warn); }
 .pill.s-duesoon { background: var(--due-bg); color: var(--due-ink); box-shadow: inset 0 0 0 1px var(--due-line); }
 .pill.s-overdue { background: var(--bad-bg); color: var(--bad); }
 /* A stage that has not begun (the dissertation rows before the OCE, DGS 2026-09-22): grey, not amber. */
 .pill.s-notstarted { background: var(--neutral-bg-2); color: var(--muted); }
-.req.s-needs_dgs_review { border-left-color: var(--info); }
-.pill.s-needs_dgs_review { background: var(--info-bg); color: var(--info); }
+.req.s-needs_dgs_review::before { border-color: var(--info); background-color: var(--info); background-image: var(--i-dots); }
+.pill.s-needs_dgs_review { background: var(--sched-next-bg); color: var(--sched-next-ink); } /* by day --info on its tint; at night that tint is the card's own colour, and a word without a fill means a part (2026-12-22) */
 /* "Cannot evaluate" — a missing input only the student can supply — is a
    HOLLOW grey mark (blue-team review 2026-10-17, U17): its filled grey pill
    was indistinguishable from "Not started" (nothing to do yet). A ring
-   instead of a fill, a dashed stripe instead of a solid one, in the same
+   instead of a fill, a dashed mark instead of a solid one, in the same
    grey, so no other status's colour is borrowed (navy would read as "waiting
    for the DGS"); the emails' colour map (report.ts standingColor) is unchanged. */
-.req.s-cannot_evaluate { border-left-color: var(--grey); border-left-style: dashed; }
+.req.s-cannot_evaluate::before { border-color: var(--grey); border-style: dashed; }
 .pill.s-cannot_evaluate { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--muted); }
 /* Not-applicable rows are toned down with colour, not opacity — the faded pill text measured 4.3:1 (usability review 2026-09-05). */
-.req.s-not_applicable { border-left-color: var(--line); background: var(--na-bg); }
+.req.s-not_applicable::before { border-color: var(--line); }
 .req.s-not_applicable .req-title { color: var(--muted); }
 .pill.s-not_applicable { background: var(--neutral-bg-4); color: var(--muted); }
-/* The stripe follows the card's pill (report.ts puts the pill's state on the
+/* The mark follows the card's pill (report.ts puts the pill's state on the
    card as req-overdue / req-duesoon / req-notstarted). These were :has() rules
    until 2026-10-10, which Firefox before 121 (ESR 115) drops: an overdue card
    lost its red (cross-browser review). After the status rules above, so the
    deadline alert still wins over them, as the :has() rule's weight made it. */
-.req.s-unmet.req-overdue { border-left-color: var(--bad); }
-.req.req-duesoon { border-left-color: var(--due-line); }
-.req.s-unmet.req-notstarted { border-left-color: var(--line); }
+.req.s-unmet.req-overdue::before { border-color: var(--bad); background: var(--bad) var(--i-bang) center / 16px no-repeat; }
+.req.req-duesoon::before { border-color: var(--due-mark); background-image: linear-gradient(90deg, var(--due-mark) 50%, transparent 0); background-size: 100% 100%; }
+/* Conditionally met, and due soon: still the three dots, in the deadline's orange. */
+.req.s-needs_dgs_review.req-duesoon::before { background: var(--due-mark) var(--i-dots) center / 16px no-repeat; }
+.req.s-unmet.req-notstarted::before { border-color: var(--control-line); background-image: none; }
+/* An allowance is a meter, not a verdict (DGS 2026-09-27): used up, it read as a
+   requirement met. */
+.req.req-allowance::before { border-color: var(--control-line); border-style: solid; background: none; }
 /* A date the page shows and does not check (DGS 2026-12-19): no pill and no
-   state colour — a dotted navy stripe, so the card reads as a note beside the
+   state colour — a small calendar, so the line reads as a note beside the
    checked ones — and the group's one-sentence introduction under its heading. */
-.req.req-date { border-left-color: var(--navy); border-left-style: dotted; }
-.group-intro { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.req.req-date::before { border: 0; border-radius: 0; background-image: var(--i-cal); background-size: 22px; }
+.group-intro { margin: 8px 0; font-size: 14px; color: var(--muted); }
 
 /* Toasts stack in one fixed live region outside the page root (2026-09-06 evening):
    a plain message (4 s) and up to three Undo toasts that survive re-renders. */
-.toast-stack { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 1000; max-width: 90vw; pointer-events: none; }
+.toast-stack { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 1000; width: max-content; max-width: min(90vw, 640px); pointer-events: none; } /* max-content: centred by `left: 50%`, the stack had half the window, and a phone's message was a tall 160 px column */
 .toast {
-  background: var(--navy-fill); color: var(--on-fill); border-radius: 8px; padding: 10px 16px;
-  opacity: 0; transition: opacity 0.25s; font-size: 14px; max-width: 90vw;
+  background: var(--navy-fill); color: var(--on-fill); border: 1px solid var(--toast-line); border-radius: 8px; padding: 10px 16px;
+  opacity: 0; transition: opacity 0.25s; font-size: 15px; max-width: 90vw;
 }
 .toast.show { opacity: 1; }
 .toast.has-action { pointer-events: auto; }
@@ -601,7 +723,7 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
    block). Embedded pages have no floating box, so neither rule applies. */
 @media screen {
   @media not all and (max-width: 1120px) {
-  html.has-floats .toast-stack { left: 18px; right: calc(36px + min(440px, 100vw - 36px)); transform: none; max-width: none; }
+  html.has-floats .toast-stack { left: 18px; right: calc(38px + var(--report-w, 440px)); width: auto; transform: none; max-width: none; }
   html.has-floats .toast { max-width: 100%; }
   }
 }
@@ -614,7 +736,7 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
 @media print {
   table.courses .feeds-hidden .counts-toward.now { display: block; }
   .warnings .warning-line, .track-note p { display: block; }
-  .print-header { display: block; font-size: 12px; color: #333; border-bottom: 1px solid #bbb; padding-bottom: 4px; margin: 0 0 8px; }
+  .print-header { display: block; font-size: 13px; color: #333; border-bottom: 1px solid #bbb; padding-bottom: 4px; margin: 0 0 8px; }
   .notice-strip { display: none; }
   /* Not .attention (red-team RT-169): Next steps prints in the page, as the
      warnings box does — the rule further down puts it there; this 2026-09-05
@@ -623,12 +745,23 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
   .layout { display: block; }
   .audit-col { position: static; max-height: none; overflow: visible; }
   .audit, .req { border-color: #bbb; }
+  /* The score's panel is dark text on the sheet: a browser drops backgrounds,
+     and the panel's white letters with them. The marks and the meters are small
+     drawings and are printed as such. */
+  .audit { box-shadow: none; padding: 0; }
+  .audit > .scorehead, .audit > .meters {
+    --navy: #0c2340; --ink: #222a35; --muted: #55606f; --line: #bbb; --bg: #fff; --ok: #10693f; --warn: #8e5108; --info: #1f4e8c; --bad: #a81e14;
+    background: none; color: inherit; border: 0; margin: 0; padding: 0 0 8px;
+  }
+  .meters .bar { border: 1px solid #bbb; }
+  .meters .bar i { background: #0c2340; }
+  .req::before, .meters .bar i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
 /* transcript upload */
 .transcript-upload { margin: 0 0 12px; }
-.transcript-upload .btn { margin-left: 0; }
-.hint-inline { color: var(--muted); font-size: 13px; }
+.transcript-upload .btn, .external-slot .btn { margin-left: 0; }
+.hint-inline { color: var(--muted); font-size: 14px; }
 .transcript-preview { border: 1px dashed var(--gold); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; background: var(--note-bg-soft); overflow-x: auto; position: relative; container-type: inline-size; } /* container-type: the editable preview lays itself out by ITS width (2026-09-06) */
 .transcript-preview h3 { margin: 0 0 6px; font-size: 14px; color: var(--navy); }
 .transcript-preview .save-buttons { margin-top: 10px; }
@@ -636,7 +769,7 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
 /* privacy notes (FERPA) */
 .legal-privacy strong { color: var(--ink); }
 /* Simulation mode: the course rules' word on a planned course (DGS 2026-10-11, item 19). */
-.plan-note { margin-top: 4px; color: var(--warn-ink); font-size: 13px; }
+.plan-note { margin-top: 4px; color: var(--warn-ink); font-size: 14px; }
 /* The next step after the earlier-degrees "Done" (DGS 2026-10-16:
    "Highlight the next step on the page"), and after every step the student
    finishes since 2026-10-17: ringed, tagged, and pulsing until the step is
@@ -653,7 +786,11 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
 @media (prefers-reduced-motion: reduce) { .next-step-ring { animation: none; } }
 
 /* external transcripts card (src/ui/external-upload.ts) */
-.external-slot { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.external-slot { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 14px 0 12px; border-bottom: 1px solid var(--line); font-size: 15px; }
+/* The name at the left, its button at the right, the hint under both (DGS
+   2026-12-22); the dash between name and button is for text alone. */
+.external-slot > .slot-sep { display: none; }
+.external-slot > .hint-inline { flex: 1 0 100%; font-size: 15px; }
 /* Where a combined BS+MS transcript goes (DGS request 2026-09-05): a callout the eye lands on before the three rows.
    Folded behind its one-line summary (trim review 2026-09-18, P-1) — the body opens on a click, or by itself when it applies. */
 .unofficial-note { margin-top: 2px; }
@@ -665,11 +802,13 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
 .external-slot details.rare { flex-basis: 100%; margin: 2px 0 0; }
 .external-slot details.rare .another-note { margin: 0 0 2px; }
 .external-slot:last-of-type { border-bottom: 0; }
-.external-slot .slot-label { font-weight: 600; color: var(--navy); min-width: 140px; display: inline-block; }
+.external-slot .slot-label { font-weight: 600; color: var(--navy); min-width: 140px; display: inline-block; font-size: 15.5px; }
+.external-slot > .slot-label { flex: 1 1 260px; }
+.external-slot > .slot-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-width: 100%; } /* what was imported and its two buttons, kept together */
 /* A slot's text may shrink below its longest word, which the body's break-word then
    wraps: a university's name with no space ran the line past the card (red-team RT-229).
    The label keeps its 140 px (.slot-label outranks these). */
-.external-slot > span, .external-slot .slot-line > span { min-width: 0; }
+.external-slot > span, .external-slot .slot-line > span, .external-slot .slot-actions > span { min-width: 0; }
 .external-card .transcript-preview input, .external-card .transcript-preview select { padding: 4px 6px; font-size: 13px; max-width: 130px; }
 .external-card .transcript-preview .field input { width: 100%; max-width: 420px; } /* the university name in full (2026-09-06) */
 /* Eight columns must fit the inputs column at 1400px (2026-09-05, "Taken as" added): tight widths per field. */
@@ -703,14 +842,14 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
 .transcript-preview tr.blocked-row .cell-check, .transcript-preview tr.blocked-row .course-title.locked { cursor: help; } /* the row explains itself on hover (2026-09-06) */
 .transcript-preview tr.blocked-row input[type="checkbox"][disabled] { cursor: not-allowed; }
 .transcript-preview tr.blocked-row .course-title.locked { color: var(--muted); }
-.review-line { font-size: 13px; margin: 3px 0; color: var(--ink); }
+.review-line { font-size: 14px; margin: 3px 0; color: var(--ink); }
 .review-line .cid { font-weight: 600; }
 
 /* opt-in OCR for scanned external transcripts (src/ui/external-upload.ts) */
 .ocr-optin { margin-top: 10px; background: var(--note-bg); border: 1px solid var(--note-line); color: var(--note-ink); border-radius: 8px; padding: 12px 14px; }
 .ocr-optin p { margin: 0 0 10px; }
-.ocr-banner { background: var(--note-bg); border: 1px solid var(--note-line); color: var(--note-ink); border-radius: 8px; padding: 8px 12px; margin: 6px 0 10px; font-size: 13px; }
-.ocr-progress { margin-top: 10px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ocr-banner { background: var(--note-bg); border: 1px solid var(--note-line); color: var(--note-ink); border-radius: 8px; padding: 8px 12px; margin: 6px 0 10px; font-size: 14px; }
+.ocr-progress { margin-top: 10px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 tr.ocr-low td { background: var(--note-bg); }
 /* What the scan showed in a credits or grade cell the OCR numeric correction filled (Batch C answer (4),
    DGS 2026-10-09): under the value, small, in the scan's own characters. */
@@ -727,22 +866,23 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
 .transcript-preview .scan-strip { max-width: 100%; }
 .transcript-preview .scan-strip canvas { display: block; width: 100%; height: auto; margin-top: 4px; border: 1px solid var(--line); border-radius: 4px; }
 .transcript-preview details.scan-line > summary { font-size: 12px; color: var(--muted); cursor: pointer; width: max-content; }
-.jump-link { display: inline-block; margin-top: 8px; font-size: 13px; color: var(--navy); font-weight: 600; }
+.jump-link { display: inline-block; margin-top: 8px; font-size: 14px; color: var(--navy); font-weight: 600; }
 .summary-mobile .jump-link { margin-top: 4px; }
+.summary-mobile .jump-link + .jump-link { margin-left: 20px; }
 .jump-link.back-link { display: none; }
-.slot-sep { white-space: pre; }
 
 @media (max-width: 900px) {
   /* The result first (dial + meters), then the inputs, then the full report. */
-  .summary-mobile { display: block; background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--navy); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+  .summary-mobile { display: block; border-top: 4px solid var(--gold); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
   .jump-link.back-link { display: inline-block; margin: 0 0 8px; }
+
   /* A small sticky score bar with jumps between the two halves of the page. */
-  .sticky-score { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; align-items: center; gap: 14px; padding: 9px 14px; background: var(--navy-fill); color: var(--on-fill); font-size: 14px; box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.18); }
+  .sticky-score { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 9px 14px; background: var(--navy-fill); color: var(--on-fill); font-size: 14px; box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.18); }
   /* Hidden while the score is already on screen — app.ts sets the class from an
      IntersectionObserver on the two score headlines (trim review 2026-09-18, P-66). */
   .sticky-score.score-on-screen { display: none; }
-  .sticky-score .sticky-text { flex: 1 1 auto; font-weight: 700; }
-  .sticky-score a { color: var(--on-fill); text-decoration: underline; font-weight: 600; min-height: 24px; display: inline-flex; align-items: center; }
+  .sticky-score .sticky-text { flex: 1 1 0; min-width: 40%; font-weight: 700; }
+  .sticky-score a { white-space: nowrap; color: var(--on-fill); text-decoration: underline; font-weight: 600; min-height: 24px; display: inline-flex; align-items: center; }
   .sticky-score a:focus-visible { outline-color: var(--on-fill); outline-offset: 1px; }
   /* A focused control is never hidden behind the bar (WCAG 2.4.11): see the
      floating boxes' rules near the end of this file, which add their room. */
@@ -754,20 +894,23 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
   .toast-stack { bottom: calc(62px + var(--float-warnings, 0px) + var(--float-steps, 0px)); } /* above the bar AND the floating boxes (U16) */
 }
 
+@media (max-width: 389px) { .summary-mobile .headline { font-size: 17px; } } /* "4 of 8 met · 4 in progress" on one line of a 360 px phone */
 @media (max-width: 600px) {
   .card { padding: 12px; }
   /* One field per line in the add-a-course form: at 390 px the two-column grid
      left the Title box 114 px wide (2026-09-08). */
   .course-form .row1 { grid-template-columns: minmax(0, 1fr); }
   .external-slot .slot-label { min-width: 0; }
-  .masthead-tools { gap: 8px; }
-  .masthead-tools .tabs { display: flex; width: 100%; }
-  .masthead-tools .tab { flex: 1 1 0; text-align: center; padding: 10px 6px; }
-  /* Load example and Clear are tools, not a second pair of tabs: at phone
-     width two full-width buttons under two full-width tabs read as four tabs
-     (mobile review 2026-09-19). Auto width, same 40 px height. */
-  .masthead-tools > div:not(.tabs) { display: flex; gap: 8px; width: 100%; flex-wrap: wrap; } /* three buttons since 2026-09-22 — they wrap on a phone */
-  .masthead-tools > div:not(.tabs) .btn { flex: 0 1 auto; max-width: 100%; margin: 0; padding-left: 14px; padding-right: 14px; } /* may shrink and wrap its label under enlarged text (red-team RT-235) */
+  .masthead-tools { margin: -28px 12px 0; padding: 0; gap: 0; }
+  .moved-note { margin: 12px 12px 0; }
+  .program-name-wrap { width: 100%; }
+  .program-name { flex: 1 1 auto; font-size: 18px; padding: 8px 14px; border-radius: 6px 6px 0 0; }
+  .program-name-wrap .chip-simulation { margin: 8px 8px 0 0; align-self: center; }
+  /* All six tools, at their own width and at least 40 px tall (mobile review
+     2026-09-19; UI review, DGS 2026-10-09): they wrap rather than fill the row
+     like tabs. A label may shrink and wrap under enlarged text (red-team RT-235). */
+  .masthead-tools .tools { width: 100%; padding: 10px; }
+  .masthead-tools .btn { flex: 0 1 auto; max-width: 100%; padding: 7px 12px; font-size: 14.5px; }
   /* The sheet's source line is faculty-facing and is in the footer's "Where the
      rules come from" fold too; on a phone it was three of the nine lines before
      the tabs (mobile review 2026-09-19). courses.html keeps it: there it is the
@@ -780,8 +923,10 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
   /* The rare-input, Relevant Policies and "more" folds open from one 13-px
      line: 24 px tall beside 40–44 px controls, so a thumb opened the fold
      above (blue-team review 2026-10-17, U13). Padding, not display: flex —
-     flex on a <summary> drops the ▶ marker that says the line opens. */
-  details.rare > summary, details.policy-fold > summary, .req .req-more > summary, details.allowance-fold > summary { min-height: 40px; padding: 10px 0; box-sizing: border-box; }
+     flex would make each run of words in the line a column of its own. */
+  details.rare > summary, details.policy-fold > summary, .req .req-more > summary, .req .contrib > summary, .req details.detail-fold > summary, details.allowance-fold > summary, .glossary > summary, .track-note > summary { min-height: 40px; padding: 10px 0 10px 18px; box-sizing: border-box; }
+  .jump-link { min-height: 40px; display: inline-flex; align-items: center; }
+  .jump-link.back-link { display: inline-flex; }
   /* A mis-tap on "Prior graduate study" silently changes the §5.2 caps, so the
      radios and the approval checkboxes get a real touch target (2026-09-08). */
   .radios { gap: 8px; }
@@ -803,21 +948,36 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
   .pair input { width: 96px; }
   .external-slot { display: block; }
   .external-slot .slot-label { display: block; margin-bottom: 4px; }
-  .external-slot .slot-sep { display: none; }
   .external-slot .hint-inline { display: block; margin-top: 4px; }
-  /* The status pill parks flush right — on the title's first line when it
-     fits, else on a line of its own under the title (UI review item 8 (1);
-     DGS 2026-10-09): a long pill used to squeeze the title to four lines
-     (the 2026-09-08 one-line rule). `.pill` is already nowrap. */
-  .req-head, .req-area-head { flex-wrap: wrap; }
+  .audit { padding: 0 14px 16px; }
+  .audit > .scorehead, .audit > .meters { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; } /* edge to edge with the card's own 14 px */
+  .req-sub { margin-left: 14px; }
+  /* One left edge on a phone (DGS 2026-12-22, D4): the title across the row, the
+     status word under it with "Relevant Policies" closing that line, then the
+     facts. Until then a pill that did not fit beside its title sat alone at the
+     right edge (UI review item 8 (1), DGS 2026-10-09), and the fold took a line
+     of its own. The core areas' short names keep their word at the right. */
+  .req { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+  .req > * { flex: 1 1 100%; min-width: 0; order: 3; }
+  .req > .req-head { display: contents; }
+  .req > .req-head > .req-title { flex: 1 1 100%; order: 0; }
+  .req > .req-head > .pill, .req > .req-head > .allowance-meter { flex: 0 1 auto; order: 1; margin: 0; }
+  .req > .req-more { order: 2; }
+  .req > .req-more:not([open]) { flex: 0 0 auto; margin: 0 0 0 auto; }
+  /* Open, it is a line lower; the line reaches up to where it was tapped, so a
+     second tap there closes it. */
+  .req > .req-more[open] { margin-top: -12px; margin-bottom: 12px; }
+  .req > .req-more[open] > summary { padding-top: 22px; }
+  /* A long status word ("In progress · due next semester") leaves the fold no room
+     beside it: its date follows it at once, and the fold closes the card. */
+  .req.req-duesoon > .req-head > .pill { margin: 4px 0; }
+  .req.req-duesoon > .req-more { order: 5; }
+  .req-date > .req-chips { order: 1; flex: 1 1 100%; }
   .req-head .req-title, .req-area-head .req-area-title { min-width: 0; }
-  .req-head .pill, .req-area-head .pill { flex: 0 1 auto; margin-left: auto; white-space: normal; max-width: 100%; } /* wraps inside the card under enlarged text (red-team RT-235); still flush right */
-  /* The report column's own dial and meters are hidden on phones (UI review
-     item 8 (3); DGS 2026-10-09): the summary at the top and the sticky bar
-     already show them, so the report starts with Next steps. */
-  .audit .scorehead, .audit > .meters { display: none; }
+  .req-head .pill, .req-area-head .pill { flex: 0 1 auto; margin-left: auto; white-space: normal; max-width: 100%; } /* wraps inside the card under enlarged text (red-team RT-235) */
   .scorehead { gap: 10px; }
   .dial { width: 64px; height: 64px; }
+  .scorehead > div { min-height: 64px; }
 
   /* Course tables as stacked rows: course and its Remove/Add control on the
      first line, the term/credits/grade facts on the next, notes after. The
@@ -831,8 +991,8 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
   table.courses.stack td.cell-course { order: 0; flex: 1 1 0; min-width: 0; }
   table.courses.stack td.cell-remove { order: 1; flex: 0 0 auto; margin-left: auto; }
   table.courses.stack td.cell-title { order: 2; flex: 0 0 100%; }
-  table.courses.stack td.cell-meta { order: 3; font-size: 13px; }
-  table.courses.stack td.cell-meta::before { content: attr(data-label) ': '; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+  table.courses.stack td.cell-meta { order: 3; font-size: 14px; }
+  table.courses.stack td.cell-meta::before { content: attr(data-label) ': '; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
   table.courses.stack td.cell-note { order: 4; flex: 0 0 100%; max-width: none; }
   table.courses.stack td.cell-note:empty { display: none; }
   table.courses.stack td.cell-scan { order: 5; flex: 0 0 100%; min-width: 0; }
@@ -842,7 +1002,7 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
   table.courses.stack.edit tr.ocr-low { background: var(--note-bg); }
   table.courses.stack.edit td.cell-meta { display: flex; flex-direction: column; gap: 2px; }
   table.courses.stack.edit td.cell-meta::before { content: attr(data-label); }
-  table.courses.stack.edit td.cell-course::before, table.courses.stack.edit td.cell-title::before { content: attr(data-label); display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+  table.courses.stack.edit td.cell-course::before, table.courses.stack.edit td.cell-title::before { content: attr(data-label); display: block; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
   .external-card .transcript-preview table.courses.stack.edit input, .external-card .transcript-preview table.courses.stack.edit select { max-width: 100%; }
   .external-card .transcript-preview table.courses.stack.edit input.course-id, .external-card .transcript-preview table.courses.stack.edit input.course-title { width: 100%; }
   .external-card .transcript-preview table.courses.stack.edit .locked { display: block; }
@@ -945,7 +1105,9 @@ html.embed .sticky-score { display: none; }
    empty textarea under a short summary (DGS 2026-09-16). A fixed height instead. */
 html.embed .copy-check .copy-preview { height: 320px; }
 /* The self-check tool only: where its saved work is going (src/ui/app.ts). */
-html.embed .banner.embed-storage { margin: 12px 0 0; font-size: 13px; }
+/* No band to overlap: in a frame the tools bar is a card like the others. */
+html.embed .masthead-tools { margin: 12px 0 0; }
+html.embed .banner.embed-storage { margin: 12px 0 0; font-size: 14px; }
 
 /* A milestone date with its deadline beside it (DGS 2026-10-04). The note
    goes under the box when the card itself is narrow (a container query on
@@ -956,7 +1118,7 @@ html.embed .banner.embed-storage { margin: 12px 0 0; font-size: 13px; }
 .dated > .label { grid-column: 1 / -1; margin-bottom: 1px; }
 .dated > input { justify-self: start; } /* the box keeps its own width when the note goes under it */
 .dated > .field-error { grid-column: 1 / -1; margin: 4px 0 0; } /* a date after today (U12): its own line under the box and the deadline */
-.ms-deadline { min-width: 0; max-width: 560px; font-size: 13px; line-height: 1.35; color: var(--muted); }
+.ms-deadline { min-width: 0; max-width: 560px; font-size: 14px; line-height: 1.35; color: var(--muted); }
 @container (max-width: 480px) {
   .dated { grid-template-columns: minmax(0, 1fr); }
   .ms-deadline { margin-top: 2px; }
@@ -975,13 +1137,19 @@ table.courses tr[hidden] { display: none !important; }
    embedded (no .floating) and in print. */
 .attention h3 { display: flex; align-items: center; gap: 8px; }
 .attention h3 .attention-toggle { display: none; margin-left: auto; }
-.attention.floating { position: fixed; right: 18px; bottom: calc(18px + var(--float-warnings, 0px)); z-index: 950; width: min(440px, calc(100vw - 36px)); max-height: 35vh; overflow: auto; margin: 0; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
-.attention.floating h3 { position: sticky; top: -8px; margin: -8px -12px 4px; padding: 8px 12px; background: var(--note-bg-soft); }
-.attention.floating h3 .attention-toggle { display: inline-flex; }
-.attention.floating.folded { max-height: none; overflow: visible; }
+.attention.floating { position: fixed; right: 20px; bottom: calc(18px + var(--float-warnings, 0px)); z-index: 950; width: min(var(--report-w, 440px), calc(100vw - 36px)); max-height: 35vh; overflow: auto; margin: 0; padding: 8px 14px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-float); }
+.attention.floating h3 { position: sticky; top: -8px; margin: -8px -14px 8px; padding: 9px 14px; background: var(--btn); color: var(--navy); border-top: 3px solid var(--gold); font: 600 17px/1.35 var(--serif); }
+.attention.floating h3 .btn { font-family: var(--font); font-size: 14px; background: var(--card); }
+.attention.floating h3 .attention-toggle { display: inline-flex; align-items: center; }
+.attention.floating.folded { max-height: none; overflow: hidden; padding-bottom: 0; }
 .attention.floating.folded .attention-body { display: none; }
-.attention.floating.folded h3 { margin-bottom: -8px; }
-@media (max-width: 900px) { .attention.floating { left: 12px; right: 12px; width: auto; bottom: calc(64px + var(--float-warnings, 0px)); max-height: 35vh; } }
+.attention.floating.folded h3 { margin-bottom: 0; }
+@media (max-width: 900px) {
+  .attention.floating { left: 20px; right: 20px; width: auto; bottom: calc(64px + var(--float-warnings, 0px)); max-height: 35vh; }
+  html.score-visible .attention.floating { bottom: calc(10px + var(--float-warnings, 0px)); } /* the score bar is away: the boxes sit at the window's edge */
+  html.score-visible .warnings.floating { bottom: 10px; }
+}
+@media (max-width: 600px) { .warnings.floating, .attention.floating { left: 12px; right: 12px; } } /* the page's own margins at each width */
 /* Room for the floating boxes at the end of the page, as well as for the
    score bar (cross-browser review, 2026-10-10): the folded Next steps bar sat
    over the footer's last lines and links on every phone and tablet, with
@@ -990,9 +1158,9 @@ table.courses tr[hidden] { display: none !important; }
 @media screen {
   #app:not(.courses-page) { padding-bottom: calc(60px + var(--float-warnings, 0px) + var(--float-steps, 0px)); }
 }
-/* From 1121 px up the report column is at least 480 px wide, so the 440 px
-   boxes float over it alone and never reach the footer's column: their room
-   goes under the report column, not under the whole page. */
+/* From 1121 px up the boxes, as wide as the report column, float over it alone
+   and never reach the footer's column: their room goes under the report column,
+   not under the whole page. */
 @media screen {
   @media not all and (max-width: 1120px) {
   #app:not(.courses-page) { padding-bottom: 60px; }
@@ -1011,7 +1179,7 @@ table.courses tr[hidden] { display: none !important; }
    also applies on portrait paper, so this must follow it; the rule's other two
    selectors (`#app`, `html.embed #app`) are in style-base.css (W4, 2026-10-22). */
 @media print { #app:not(.courses-page) { padding-bottom: 0; } }
-@media print { .attention.floating { position: static; width: auto; max-height: none; overflow: visible; box-shadow: none; margin: 6px 0 10px; } .attention.floating h3 { position: static; margin: 0 0 4px; padding: 0; } .attention.floating.folded h3 { margin-bottom: 4px; } .attention h3 .attention-toggle { display: none !important; } .attention.floating.folded .attention-body { display: block; } }
+@media print { .attention.floating { position: static; width: auto; max-height: none; overflow: visible; box-shadow: none; margin: 6px 0 10px; } .attention.floating h3 { position: static; margin: 0 0 4px; padding: 0; background: none; border-top: 0; } .attention.floating.folded h3 { margin-bottom: 4px; } .attention h3 .attention-toggle { display: none !important; } .attention.floating.folded .attention-body { display: block; } }
 
 /* ---------- simulation mode (DGS 2026-10-09; src/ui/simulation.ts, app.ts) ---------- */
 /* The whole page says so: a 6-px navy rule across the top of the document at
@@ -1046,14 +1214,16 @@ html.embed .stale-banner { position: static; }
 .simulation-banner .btn { margin-left: 0; }
 .simulation-banner details.rare { margin-top: 10px; }
 .simulation-banner details.rare > summary { color: var(--on-fill); }
-.simulation-banner details.rare p { margin: 6px 0 0; font-size: 13px; line-height: 1.45; }
+.simulation-banner details.rare p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; }
 .simulation-banner :where(select, button, summary):focus-visible { outline-color: var(--on-fill); outline-offset: 1px; }
 /* The chip beside the program name (and, in the frame, beside the report
    headline and in each request card): bordered, so it reads apart from the
    filled program pill next to it. */
-.program-name-wrap { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.program-name-wrap { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; }
+.program-name-wrap .chip-simulation { align-self: center; }
 .chip-simulation { margin-left: 0; background: var(--card); color: var(--navy); border: 2px solid var(--navy); padding: 2px 9px; }
 h2 .chip-simulation, .headline .chip-simulation { margin-left: 8px; }
+.headline .chip-simulation { background: transparent; } /* on the panel --navy is white: white words need the panel behind them */
 /* The mode's own sentences on the cards (D6/D7/D10: the imports are off, nothing
    is sent, give each planned course its grade): a navy rule marks them as the
    mode's, not the card's usual hint. */
@@ -1067,10 +1237,11 @@ h2 .chip-simulation, .headline .chip-simulation { margin-left: 8px; }
    the masthead is never under it; a focused control is never hidden behind it. */
 .simulation-strip { display: none; }
 @media not all and (max-width: 900px) {
-  html.simulation:not(.embed) body { padding-top: 34px; }
+  html.simulation:not(.embed) body { padding-top: 28px; } /* with the 6 px above: the strip's 34 */
+  html.simulation:not(.embed) .masthead-band { border-top: 0; } /* the strip's gold line is the band's */
   html.simulation:not(.embed) { scroll-padding-top: 40px; }
   html.simulation:not(.embed) .stale-banner { top: 34px; } /* under the strip (RT-158) */
-  html.simulation:not(.embed) .simulation-strip { display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 950; align-items: center; justify-content: center; gap: 14px; height: 34px; padding: 0 14px; box-sizing: border-box; background: var(--navy-fill); color: var(--on-fill); font-weight: 700; font-size: 14px; border-bottom: 2px solid var(--gold); }
+  html.simulation:not(.embed) .simulation-strip { display: flex; position: fixed; top: 0; left: 0; right: 0; z-index: 950; align-items: center; justify-content: center; gap: 14px; height: 34px; padding: 0 14px; box-sizing: border-box; background: var(--navy-fill); color: var(--on-fill); font-weight: 700; font-size: 15px; border-bottom: 2px solid var(--gold); }
   .simulation-strip .btn { background: var(--on-fill); color: var(--navy-fill); border-color: var(--on-fill); margin: 0; font-weight: 600; }
   .simulation-strip .btn:focus-visible { outline-color: var(--on-fill); outline-offset: 1px; }
 }
@@ -1094,7 +1265,15 @@ h2 .chip-simulation, .headline .chip-simulation { margin-left: 8px; }
    `.allowance-meter .bar i` outrank a lone `.bar i`. The deep-linked row's outline
    (style-courses.css, review R-27) is the precedent. */
 @media (forced-colors: active) {
-  .bar i, .bar i.done, .allowance-meter .bar i { background: Highlight; forced-color-adjust: none; }
+  .meters .bar { border: 1px solid; }
+  .bar i, .bar i.done, .allowance-meter .bar i, .meters .bar i, .meters .bar i.done { background: Highlight; forced-color-adjust: none; }
   .toast, .sticky-score { border: 1px solid; }
   .sticky-score { border-width: 1px 0 0; }
+  /* Cards have no edge of their own since 2026-12-22: the mode drops the shadow
+     that draws it. */
+  .card, .audit, .summary-mobile, .masthead-tools { border: 1px solid; }
+  /* The status marks are colour and a white drawing: on a forced ground the drawing
+     went with it. The word beside each says the same. */
+  .req::before { forced-color-adjust: none; }
+  .dial-text { fill: CanvasText; }
 }

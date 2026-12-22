@@ -19,6 +19,7 @@ import { transcriptGapSemesters, withdrawalQuestion, withdrawalSemesters } from 
 import { uncoveredRegistrationGaps } from '../engine/registration-gaps.ts';
 import type { AuditReport, CourseEntry, CourseLine, MilestoneDateKey, MilestoneDeadline, Program, Season, Student, Term } from '../engine/types.ts';
 import { deadlineText } from './milestone-deadline.ts';
+import { cardBrand } from './brand.ts';
 import { el, inactiveButton, longRun, option, simulationSendNote } from './dom.ts';
 import {
   type Simulation,
@@ -405,6 +406,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     el(
       'div',
       { class: 'consent-box' },
+      cardBrand('Graduate Degree Requirement Simulation Tool'),
       el('h2', { id: 'consent-title' }, 'Before you continue'),
       // In red (DGS 2026-09-22): the one sentence a tester must not miss —
       // with the acknowledgement it asks for right under it (DGS 2026-09-29).
@@ -1010,6 +1012,9 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         else onScreen.delete(e.target);
       }
       bar.classList.toggle('score-on-screen', onScreen.size > 0);
+      // …and on <html>: with the bar away, the floating boxes take its place at
+      // the window's edge (style-app.css, ≤900 px).
+      document.documentElement.classList.toggle('score-visible', onScreen.size > 0);
     });
     for (const h of headlines) scoreObserver.observe(h);
   }
@@ -1031,7 +1036,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
    * Called after every render (the boxes are new elements each time) and
    * when either box is folded or unfolded (the two classes below). */
   const floatVars = new Map<string, string>();
-  const setFloatVar = (name: '--float-warnings' | '--float-steps', value: string): void => {
+  const setFloatVar = (name: '--float-warnings' | '--float-steps' | '--report-w', value: string): void => {
     if (floatVars.get(name) === value) return;
     floatVars.set(name, value);
     document.documentElement.style.setProperty(name, value);
@@ -1040,7 +1045,10 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   const floatObserver =
     typeof ResizeObserver === 'function'
       ? new ResizeObserver((entries) => {
-          for (const e of entries) setFloatVar(e.target.classList.contains('warnings') ? '--float-warnings' : '--float-steps', floatHeight(e.target));
+          for (const e of entries) {
+            if (e.target.classList.contains('audit-col')) setFloatVar('--report-w', `${Math.floor((e.target as HTMLElement).offsetWidth)}px`);
+            else setFloatVar(e.target.classList.contains('warnings') ? '--float-warnings' : '--float-steps', floatHeight(e.target));
+          }
         })
       : undefined;
   function layoutFloats(): void {
@@ -1056,8 +1064,12 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     document.documentElement.classList.toggle('two-floats', open(warnings) && open(steps));
     if (!warnings) setFloatVar('--float-warnings', '0px');
     if (!steps) setFloatVar('--float-steps', '0px');
+    // The boxes dock on the report column, edge to edge with it (DGS 2026-12-22,
+    // D9): `--report-w` is the column's width, read by the same observer.
+    const column = root.querySelector<HTMLElement>('.audit-col');
     if (floatObserver) {
       floatObserver.disconnect();
+      if (column) floatObserver.observe(column);
       if (warnings) floatObserver.observe(warnings);
       if (steps) floatObserver.observe(steps);
     } else {
@@ -1325,8 +1337,10 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
             transcriptsCard(),
             standingCard(classified),
             coursesCard(plan && simulation ? planCourseLines(report.courseLines, plan, simulation.term) : report.courseLines),
-            askDgsCard(requestCardArgs(), pending, report),
             milestonesCard(classified, report),
+            // After the four numbered cards, beside the Grad Admin's (DGS 2026-12-22,
+            // D5): it stood between 3 and 4 and broke the count.
+            askDgsCard(requestCardArgs(), pending, report),
             askGradAdminCard(requestCardArgs(), gaRequest, report),
             saveCard(report),
             // …with a last_offered too late to be true (DGS 2026-11-08), dated by today.
@@ -1336,7 +1350,8 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
             'div',
             { class: 'audit-col', id: 'report', tabindex: '-1', 'aria-label': 'Your report' },
             // The report's own heading, for screen readers (UI review, 2026-10-08).
-            el('h2', { class: 'visually-hidden' }, 'Your report'),
+            // Shown at 900 px and below, where the report is not beside the inputs (style-app.css).
+            el('h2', { class: 'visually-hidden report-title' }, 'Your report'),
             // The warnings live inside the report since 2026-09-27, folded
             // under the meters (report.ts).
             // "Does this look wrong?" on every card (item 18), except in a plan.
@@ -1358,8 +1373,9 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
           'nav',
           { class: 'sticky-score', 'aria-label': 'Your score, and jumps between inputs and report' },
           // On a phone the mode is said HERE, in the one fixed bar the page
-          // already has (D9) — a second fixed strip would eat the small screen.
-          el('span', { class: 'sticky-text' }, simulation ? el('span', { class: 'sticky-sim' }, `Simulation · ${termLabel(simulation.term)}`) : null, simulation ? ' — ' : null, scoreLine(report)),
+          // already has (D9) — a second fixed strip would eat the small screen. It leads
+          // to the mode's own card, where Exit is (design review 2026-12-22).
+          el('span', { class: 'sticky-text' }, simulation ? el('a', { class: 'sticky-sim', href: '#simulation-lead' }, `Simulation · ${termLabel(simulation.term)}`) : null, simulation ? ' — ' : null, scoreLine(report)),
           el('a', { href: '#inputs' }, 'Inputs ↑'),
           el('a', { href: '#report' }, 'Report ↓'),
         ),
@@ -1712,7 +1728,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       { class: 'hint background-line', 'data-key': 'standing.background' },
       el('strong', {}, 'Earlier degrees: '),
       ...(student.background
-        ? [describeBackground(student.background) + readNote + ' — ', el('button', { class: 'btn tiny link', 'data-key': changeKey, onclick: () => openBackgroundDialog(student, update, changeKey) }, 'Change'), '.', backgroundConsequence()]
+        ? [describeBackground(student.background) + readNote + ' — ', el('span', { class: 'keep-together' }, el('button', { class: 'btn tiny link', 'data-key': changeKey, onclick: () => openBackgroundDialog(student, update, changeKey) }, 'Change'), '.'), backgroundConsequence()]
         : ['not answered yet — ', el('a', { href: '#earlier-degrees', 'data-key': 'standing.background.goto' }, 'answer them in the Transcripts card'), '.']),
     );
     // Bachelor's degree awarded (DGS 2026-09-06): graduate-level courses dated
@@ -2625,8 +2641,15 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       el(
         'p',
         { class: 'hint course-key' },
-        'Key: ✓ counts · ◐ in progress · ● pending approval · ',
-        el('span', { class: 'x-glyph' }, '✕'), // the table's own ✕ (style-app.css)
+        // Each mark in its own colour, as the table draws it (design review 2026-12-22).
+        'Key: ',
+        el('span', { class: 'mark-counts' }, '✓'),
+        ' counts · ',
+        el('span', { class: 'mark-in_progress' }, '◐'),
+        ' in progress · ',
+        el('span', { class: 'mark-pending' }, '●'),
+        ' pending approval · ',
+        el('span', { class: 'x-glyph mark-excluded' }, '✕'), // the table's own ✕ (style-app.css)
         // "toward the total only" was untrue of the project credits and the
         // first-year seminars, each required in its own right (policy review
         // round 4, P4-text-5; DGS 2026-10-12) — the 2026-09-18 wording again.

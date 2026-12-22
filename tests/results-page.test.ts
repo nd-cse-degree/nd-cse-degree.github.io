@@ -48,6 +48,11 @@ describe('the downloaded results page (DGS 2026-11-22)', () => {
     // A sheet with no night rules adds no block.
     assert.equal(fileCss([[style('.x', 'color: red;')]]), '.x { color: red; }');
   });
+
+  it('leaves out the typefaces’ files: the file fetches nothing, and shows the fallbacks instead (2026-12-22)', () => {
+    const face: CssRuleLike = { cssText: "@font-face { font-family: Lora; src: url(\"./lora.woff2\"); }" };
+    assert.equal(fileCss([[face, { selectorText: '.x', cssText: '.x { font-family: Lora, Georgia, serif; }' }]]), '.x { font-family: Lora, Georgia, serif; }');
+  });
 });
 
 // ---- No grades in the file (DGS 2026-11-22: "The purpose is to ensure those

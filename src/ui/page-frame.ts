@@ -13,12 +13,13 @@ import { clockNotice } from './clock-notice.ts';
 import { termLabel, termOfDate } from '../engine/term.ts';
 import type { Program } from '../engine/types.ts';
 import { LICENSE_URL, REPO_URL, mailto, reportToDgs } from './contacts.ts';
+import { brandLockup } from './brand.ts';
 import { el } from './dom.ts';
 import { isEmbedded, openFullPageLink } from './embed.ts';
 import { BETA_NOTICE, BETA_SCOPE_NOTICE, RULES_ACCURACY_NOTICE, handbookLink, rulesDateLine } from './handbook.ts';
 import { sheetSourceLine, sheetSourceNote } from './sheet-source.ts';
 import { diagnosticsContent, tabsNotLoadedNotice } from './sheet-warnings.ts';
-import { siblingAnchorAttrs } from './sibling-links.ts';
+import { type SiblingPage, siblingAnchorAttrs } from './sibling-links.ts';
 import { type ResultStamp, checkedWithLine } from './stamp.ts';
 import { themeToggle } from './theme.ts';
 
@@ -54,68 +55,73 @@ export function masthead({ program, rules, realTodayIso, contactHost, simulation
   return el(
     'header',
     { class: 'masthead' },
+    // The band across the top of both pages (DGS 2026-12-22): cse.nd.edu's
+    // own — navy under a gold rule — with the department, the two pages as
+    // tabs, the title and the contacts in it. In a frame it is only a wrapper:
+    // no ground, no name (style-base.css, html.embed).
     el(
       'div',
-      { class: 'masthead-main' },
-      // The eyebrow shares its line with the Auto · Light · Dark switch
-      // (night mode, DGS 2026-10-04 — src/ui/theme.ts); embedded, the
-      // switch is alone on it.
+      { class: 'masthead-band' },
+      mastheadTop('self-check', program),
       el(
         'div',
-        { class: 'masthead-top' },
-        embed ? null : el('div', { class: 'eyebrow' }, 'University of Notre Dame · Computer Science and Engineering'),
-        themeToggle(),
+        { class: 'masthead-body' },
+        el(
+          'div',
+          { class: 'masthead-main' },
+          el('h1', embed ? { tabindex: '-1', class: 'visually-hidden' } : { tabindex: '-1' }, 'Graduate Degree Requirement Simulation Tool'),
+          // Embedded, the WordPress page carries its own introduction: none of
+          // the masthead text is shown (DGS 2026-09-16, "get rid of the texts at
+          // the top"). The storage warning below stays — it is a safety note.
+          ...(embed
+            ? []
+            : [
+                el(
+                  'p',
+                  { class: 'sub' },
+                  // No "enter your coursework" above the card that imports it
+                  // (trim review 2026-09-18, P-25). The sentence that led to the
+                  // course rules page is the band's tab now (DGS 2026-12-22).
+                  'See where you stand, requirement by requirement, against the ',
+                  handbookLink(),
+                  '.',
+                ),
+                // Which document a section is from, once (DGS 2026-10-03). On a
+                // phone the report's "Terms used here" carries it alone, as in the
+                // frame (DGS 2026-12-22; style-base.css hides this line there).
+                el('p', { class: 'sub-note' }, 'Every check cites its section: CSE § is that handbook; Academic Code § and DGS Handbook § are the Graduate School’s.'),
+                el('p', { class: 'effective' }, rulesDateLine(rules, termLabel(termOfDate(realTodayIso)), realTodayIso)), // the rules' date is a fact about the sheet: real even in simulation mode (D5)
+                // The rules spreadsheet, linked with its faculty-only note (DGS, 2026-09-04).
+                sheetSourceLine(),
+              ]),
+          // Framed, this tool is saving into the FRAME's storage, which is not the
+          // same store as the tool opened on its own — and Safari blocks it for an
+          // embedded page outright. The work is never lost (the file save always
+          // works), but the student has to be told where it is going before they
+          // spend an hour on it (DGS 2026-09-16).
+          embed
+            ? el(
+                'p',
+                { class: 'banner embed-storage', role: 'note' },
+                // 55 words → 30 (embed review 2026-09-19): the fact, the risk,
+                // the two ways out — the first thing on the page has to be short.
+                el('strong', {}, 'This is the tool inside another page. '),
+                'Your entries may not be here when you come back (Safari saves nothing for an embedded page). Use ',
+                el('strong', {}, '“Save to a file”'), // the button's label since 2026-09-03 (trim review 2026-09-18, P-62)
+                ', or ',
+                openFullPageLink('open the full page'),
+                '.',
+              )
+            : null,
+        ),
+        // The Who-to-contact card's desk-width host (DGS 2026-09-30) — the
+        // band's right-hand column, as on the course rules page. Below
+        // 900 px and in the frame the card is at the end of the page instead
+        // (B1 of 2026-09-18 kept for those).
+        embed ? null : contactHost,
       ),
-      el('h1', embed ? { tabindex: '-1', class: 'visually-hidden' } : { tabindex: '-1' }, 'Graduate Degree Requirement Simulation Tool'),
-      // Embedded, the WordPress page carries its own introduction: none of
-      // the masthead text is shown (DGS 2026-09-16, "get rid of the texts at
-      // the top"). The storage warning below stays — it is a safety note.
-      ...(embed
-        ? []
-        : [
-            el(
-              'p',
-              { class: 'sub' },
-              // No "enter your coursework" above the card that imports it;
-              // four lines instead of six at 390 px (trim review 2026-09-18, P-25).
-              'See where you stand, requirement by requirement, against the ',
-              handbookLink(),
-              // Which document a section is from, once (DGS 2026-10-03); the
-              // embedded page carries the same key in the report's glossary.
-              '; every check cites its section (CSE § is that handbook; Academic Code § and DGS Handbook § are the Graduate School’s). The courses that count are on the ',
-              // The link opens the list on this student's degree view (blue-team review 2026-10-17, U29).
-              el('a', siblingAnchorAttrs('course-rules', window.location.search, isEmbedded(), { view: program }), 'course rules page'),
-              '.',
-            ),
-            el('p', { class: 'effective' }, rulesDateLine(rules, termLabel(termOfDate(realTodayIso)), realTodayIso)), // the rules' date is a fact about the sheet: real even in simulation mode (D5)
-            // The rules spreadsheet, linked with its faculty-only note (DGS, 2026-09-04).
-            sheetSourceLine(),
-          ]),
-      // Framed, this tool is saving into the FRAME's storage, which is not the
-      // same store as the tool opened on its own — and Safari blocks it for an
-      // embedded page outright. The work is never lost (the file save always
-      // works), but the student has to be told where it is going before they
-      // spend an hour on it (DGS 2026-09-16).
-      embed
-        ? el(
-            'p',
-            { class: 'banner embed-storage', role: 'note' },
-            // 55 words → 30 (embed review 2026-09-19): the fact, the risk,
-            // the two ways out — the first thing on the page has to be short.
-            el('strong', {}, 'This is the tool inside another page. '),
-            'Your entries may not be here when you come back (Safari saves nothing for an embedded page). Use ',
-            el('strong', {}, '“Save to a file”'), // the button's label since 2026-09-03 (trim review 2026-09-18, P-62)
-            ', or ',
-            openFullPageLink('open the full page'),
-            '.',
-          )
-        : null,
     ),
-    // The Who-to-contact card's desk-width host (DGS 2026-09-30) — the
-    // masthead's right-hand column, as on the course rules page. Below
-    // 900 px and in the frame the card is at the end of the page instead
-    // (B1 of 2026-09-18 kept for those).
-    embed ? null : contactHost,
+    // The white bar on the band's lower edge: the program, then the tools.
     el(
       'div',
       { class: 'masthead-tools' },
@@ -123,9 +129,30 @@ export function masthead({ program, rules, realTodayIso, contactHost, simulation
       // The tools row — Save to a file, Load a file, Print, the advisor
       // summary, Simulate / Exit, Reset — built in app.ts (mastheadTools),
       // where the record and the simulation state live.
-      el('div', {}, ...tools),
+      el('div', { class: 'tools' }, ...tools),
     ),
     movedNote,
+  );
+}
+
+/** The band's first line, the same on both pages (DGS 2026-12-22): the
+ * department, the two pages as tabs — the one you are on marked, the other a
+ * link — and the Auto · Light · Dark switch (night mode, DGS 2026-10-04 —
+ * src/ui/theme.ts). In a frame the switch is alone on it: the host page has a
+ * name and a menu of its own. The course-rules tab opens on this student's
+ * degree view, as the sentence it replaced did (blue-team review 2026-10-17, U29). */
+export function mastheadTop(page: SiblingPage, program?: Program): HTMLElement {
+  const embed = isEmbedded();
+  const tab = (to: SiblingPage, label: string): HTMLElement =>
+    to === page
+      ? el('span', { class: 'site-tab', 'aria-current': 'page' }, label)
+      : el('a', { class: 'site-tab', ...siblingAnchorAttrs(to, window.location.search, embed, to === 'course-rules' && program ? { view: program } : undefined) }, label);
+  return el(
+    'div',
+    { class: 'masthead-top' },
+    embed ? null : brandLockup(),
+    embed ? null : el('nav', { class: 'site-nav', 'aria-label': 'Pages' }, tab('self-check', 'Degree self-check'), tab('course-rules', 'Course rules')),
+    themeToggle(),
   );
 }
 

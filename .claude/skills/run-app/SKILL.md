@@ -109,6 +109,9 @@ each in a fresh tab, in this order:
   (Chrome only; `phone-app-forced-colours.png`), text at 200 % (`phone-app-text-200.png`),
   80-letter words that wrap with nothing past its card, no ordinary word split, and accessible
   names that hold the words a control shows (WCAG 2.5.3).
+  Since the design of 2026-12-22 `drive-app.mjs` also checks the navy band and its two tabs on both
+  pages with the typefaces loaded (`checkBand`), the floating boxes as wide as the report column
+  (`checkDockedBoxes`) and the course list's search bar.
   Since 2026-12-08 `checkWheelBesideDialog` also turns a real mouse wheel beside the opening
   notice's and the Change dialog's cards (the dialog must scroll and the page must not), and the
   Notre Dame-only answers are checked to offer no Skip (`nd-only-transcript.png`).

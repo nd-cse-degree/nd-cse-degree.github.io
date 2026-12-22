@@ -260,6 +260,12 @@ try {
         '--no-first-run',
         '--no-default-browser-check',
         '--no-sandbox', // required on CI runners; harmless locally
+        // A Mac whose display goes to sleep covers every window, a headless one's too:
+        // Chrome then calls the page hidden and draws no frame, and `settle` (which
+        // waits for one) never came back (2026-12-22: two runs stood still until the
+        // display woke).
+        '--disable-backgrounding-occluded-windows',
+        '--disable-renderer-backgrounding',
         'about:blank',
       ],
       { stdio: 'ignore' },
