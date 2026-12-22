@@ -141,30 +141,15 @@ describe('the note on the new page', () => {
   });
 });
 
-describe('the script on the department’s WordPress site (docs/wordpress-head-redirect.html)', () => {
-  const script = readFileSync(new URL('../docs/wordpress-head-redirect.html', import.meta.url), 'utf8');
-  const constant = (name: string): string | undefined => new RegExp(`var ${name} = '([^']+)';`).exec(script)?.[1];
-  it('sends the two pages the app links to on to the app’s address, and asks the old address first', () => {
-    assert.equal(constant('APP'), APP_ADDRESS);
-    assert.equal(constant('OLD_ORIGIN'), new URL(OLD_ADDRESS).origin);
-    const paths = [...script.matchAll(/page [!=]== '([^']+)'/g)].map((m) => `${HOST}${m[1]}/`);
-    assert.deepEqual(paths, [DEFAULT_HOST_PAGES['course-rules'], DEFAULT_HOST_PAGES['self-check']]);
-    assert.equal(HOST_PAGE, DEFAULT_HOST_PAGES['self-check']);
-  });
-  it('is one script and nothing that WordPress or the plugin would run as something else', () => {
-    assert.equal(script.match(/<script>/g)?.length, 1);
-    assert.doesNotMatch(script, /<\?|\[[a-z]/); // no PHP and no shortcode: the field may run either
-  });
-});
-
 describe('the page at the old address: it sends nothing anywhere', () => {
   it('asks the network for nothing, and its policy refuses it too', () => {
     const js = text('moved.js');
     assert.doesNotMatch(js, /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|\bimport\(|innerHTML|\.submit\(/);
-    // A frame's two messages go to the department's site alone, and carry a yes/no and a height.
+    // A frame's one message goes to the department's site alone, and carries a height.
     const messages = [...js.matchAll(/postMessage\(([^\n]*)\)/g)].map((m) => m[1]);
-    assert.deepEqual(messages, ["{ type: 'nd-cse-moved', stay }, HOST", "{ type: 'nd-cse-audit:height', height: Math.ceil(document.body.offsetHeight) }, HOST"]);
+    assert.deepEqual(messages, ["{ type: 'nd-cse-audit:height', height: Math.ceil(document.body.offsetHeight) }, HOST"]);
     assert.equal(HOST, 'https://sites.nd.edu');
+    assert.equal(HOST_PAGE, DEFAULT_HOST_PAGES['self-check']); // where a student looks for a record saved in the frame
     for (const page of ['index.html', 'courses.html', '404.html']) {
       const html = text(page);
       const policy = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html)?.[1] ?? '';

@@ -2852,11 +2852,11 @@ are dates only”).
 - **In a frame, moved.js never moves on by itself** (DGS 2026-12-22). A browser keeps a frame's storage
   apart from the same address opened on its own, so a record saved in the department page's frame can be
   read there only (checked in Chrome on the live pages). The two pages of sites.nd.edu/csedept therefore keep
-  their frames: moved.js draws where the page went, links with `target="_top"`, tells its height to
-  `HOST` with embed.ts's message (that site's footer snippet still names the old origin, and must), and
-  answers `{ type: 'nd-cse-moved', stay }` for docs/wordpress-head-redirect.html — written and tested, but
-  the site's firewall refused to save it, so the University's web team has to add it. Never work around
-  that firewall.
+  their frames: moved.js draws where the page went, links with `target="_top"`, and tells its height to
+  `HOST` with embed.ts's message (that site's footer snippet still names the old origin, and must). A
+  script that redirected the two pages, asking the frame first, was written and dropped: the site's
+  firewall (Wordfence) refuses it from a site administrator, and the DGS finds the notice good enough. It is
+  in git history (`4cb0493`, docs/wordpress-head-redirect.html). Never work around that firewall.
 - **The note on the new page** (`src/ui/moved-note.ts`, drawn by page-frame.ts under the tools row): only
   while `recordHoldsEntries` is false, outside simulation mode and the frame, through `MOVED_NOTE_UNTIL`.
 - **Tests:** tests/old-address.test.ts (every scenario's record through the file and the app's loader; the

@@ -18,9 +18,8 @@
 // department's WordPress site framed the tool and the course rules and still
 // hold this address, so in a frame this page never moves on by itself: it shows
 // where the page went, with a button that opens it in the whole window, and the
-// record if there is one. If that site also carries the script of
-// docs/wordpress-head-redirect.html, it goes on by itself unless this page
-// answers that there is something to save: see `tellHost`.
+// record if there is one. (A redirect of those two pages was tried and dropped:
+// DGS 2026-12-22, the notice is good enough.)
 //
 // Plain JavaScript with no build step: the old repository holds a copy of this
 // folder (see README.md here). The storage keys and the files' shape are the
@@ -36,8 +35,8 @@ export const RECORD_KEY = 'cse-degree-audit/v1/student';
 export const SIMULATION_KEY = 'cse-degree-audit/v1/simulation';
 export const UNREADABLE_KEY = 'cse-degree-audit/v1/unreadable';
 
-/** The site whose page framed the tool. It alone is told anything, and only
- * whether to stay and how tall this page is. */
+/** The site whose page frames this one. It alone is told anything, and only how
+ * tall this page is. */
 export const HOST = 'https://sites.nd.edu';
 
 /** That page, for a student whose record is not at this address on its own. */
@@ -147,12 +146,6 @@ function make(tag, attrs = {}, ...children) {
 }
 
 const framed = () => window.parent !== window;
-
-/** Answer the page around the frame: it stays when there is something here for
- * the student to save, and goes on to the new address when there is not. */
-function tellHost(stay) {
-  window.parent.postMessage({ type: 'nd-cse-moved', stay }, HOST);
-}
 
 /** Tell the page around the frame how tall this one is, with the message the
  * app's own frame sends (src/ui/embed.ts), so that it fits the frame to it. */
@@ -287,8 +280,7 @@ function start() {
   const saved = savedHere(readStorage);
   const looking = new URLSearchParams(location.search).has(LOOKING);
   const nothing = holdsNothing(saved) && !looking;
-  if (framed()) tellHost(!nothing);
-  else if (nothing) return location.replace(to);
+  if (nothing && !framed()) return location.replace(to);
   draw(saved, to, looking);
 }
 

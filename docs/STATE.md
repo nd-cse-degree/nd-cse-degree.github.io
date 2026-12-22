@@ -2,12 +2,13 @@
 
 Last updated: 2026-12-22
 
-2026-12-22 (DGS: redirect the two old pages of sites.nd.edu/csedept, and point its menu to the new pages) — **the menu links to the new pages; the redirect waits for the University's web team.** DECISIONS 2026-12-22; README § E7.
+2026-12-22 (DGS: redirect the two old pages of sites.nd.edu/csedept, and point its menu to the new pages) — **the menu links to the new pages, and the old ones say where they went.** DECISIONS 2026-12-22 (two rows); README § E7.
 - **Menu:** *Student Information → CSE Graduate*: “Courses and Rules” and “Degree Requirement Self-checking & Simulation” are now links to https://nd-cse-degree.github.io/courses.html and https://nd-cse-degree.github.io/. Their names, places and the other 26 items are as before.
-- **Redirect:** `docs/wordpress-head-redirect.html`, tested in the three engines. The site's firewall (Wordfence) refused to save it in *Settings → Head and Footer* (HTTP 403); all 104 settings of that page are unchanged. Not worked around: the web team has to add it.
-- **Meanwhile:** both pages still frame the old address, which since `bd62e87` in the old repository says where the page went, with a button that opens it in the whole window. Since the move the frames had shown the app cut off at 1,200 px, because the site's footer snippet listens to the old address only; that snippet now sizes the notice and stays as it is.
+- **No redirect.** The site's firewall (Wordfence) refused to save the script (HTTP 403; nothing changed, and it was not worked around); then the DGS: “the old URLs are fine … That's good enough.” The script and the message it waited for are out of the code (git history: `4cb0493`).
+- **The notice:** both pages still frame the old address, which since `bd62e87` in the old repository says where the page went, with a button that opens it in the whole window. Since the move the frames had shown the app cut off at 1,200 px, because the site's footer snippet listens to the old address only; that snippet now sizes the notice and stays as it is.
 - **A record saved inside the department's frame** is kept by the browser for that frame alone (checked in Chrome on the live page). The frame offers it as a file; the old address on its own now points there (W-CL1052).
-- **Seen on the way:** two pages of the DGS's own site, https://sites.nd.edu/taeho-jung/course/ (page 2960) and `/taeho-jung/app/`, frame an even older address (`…/ND-CSE-Degree-Requirement-Progress-Checking/`) that answers 404. Not touched.
+- **The DGS's own site:** https://sites.nd.edu/taeho-jung/course/ and `/taeho-jung/app/`, which framed an even older address that answers 404, are in that site's Trash (DGS: “Remove those pages on taeho-jung”).
+- **Dark mode on sites.nd.edu/csedept** (the department's site, not this app; DGS): 21 pages gave text and links the fixed navy `#0c2340`, which is the page's own colour in dark mode. The fixed colour was removed from 184 blocks, so the theme's colours apply in both modes; every word and link is unchanged except the graduate page's last two links, which now open the app and the course rules. Each page's earlier version is in its revisions. Every link on the 29 published pages was measured afterwards: readable in both modes.
 
 2026-12-21 (DGS: “Can I move this repository to an organization?”, “Plan the move”, and two picks) — **the app moves to its own GitHub organization.** DECISIONS 2026-12-21 (two rows); how it works: docs/CLAUDE-HANDOFF.md, “The move to the organization”.
 - **New address:** https://nd-cse-degree.github.io/ (course rules: `/courses.html`), from the repository `nd-cse-degree/nd-cse-degree.github.io`. The next DGS becomes an owner of the organization; the address stays the same at every handoff.
@@ -1275,10 +1276,6 @@ committed `data/snapshot.json` lags the sheet by up to six hours; the deployed p
   per session, no wait for the load event after `Page.navigate`) before trusting a red run.
 - Link both pages from cse.nd.edu — at the new address, https://nd-cse-degree.github.io/ (2026-12-21); remove the alpha banner when ready (the opening notice is separate).
   Embedding is now supported as well (`?embed=1`) — README § "Embedding these pages in a WordPress page".
-- **Waiting on the University's web team** (the DGS asks them): adding `docs/wordpress-head-redirect.html` to
-  sites.nd.edu/csedept, whose firewall refuses it from a site administrator (2026-12-22; README § E7).
-- **Waiting on the DGS:** what to do with `/taeho-jung/course/` and `/taeho-jung/app/`, which frame an address
-  that no longer exists (2026-12-22).
 - Housekeeping: `.git/stale-locks/` and `.git/objects/*/tmp_obj_*` litter in the Mac clone came from the
   Cowork VM (it could not delete files) — safe to remove. (The starter kit — `START-HERE.md`,
   `KICKOFF-PROMPT.md`, `reference/`, the seed xlsx, `cse_courses.csv` — was removed 2026-09-14.)

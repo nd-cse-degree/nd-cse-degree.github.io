@@ -9,11 +9,10 @@
 // one. The folder is served as it is, with the new address in it replaced by
 // the preview server's.
 //
-// The old server also plays the department's WordPress site (since 2026-12-22,
-// docs/wordpress-head-redirect.html): its two pages, with the script in <head>
-// and the old address in a frame. One server for both, so that the driver can
-// look into the frame; in the real pair the browser keeps the frame's storage
-// for that page alone, which is why the page asks.
+// The old server also plays the department's WordPress site, whose two pages
+// hold the old address in a frame: one server for both, so that the driver can
+// look into the frame. (In the real pair the browser keeps the frame's storage
+// for that page alone.)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { checkAxe } from './drive-a11y.mjs';
@@ -25,25 +24,12 @@ const SIMULATION = 'cse-degree-audit/v1/simulation';
 const UNREADABLE = 'cse-degree-audit/v1/unreadable';
 const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8' };
 
-/** old-address/ on a free port, plus pages that hold it in a frame: two plain
- * ones, as the department's pages are without the redirect script, and that
- * site's two pages with it. */
+/** old-address/ on a free port, plus two pages that hold it in a frame, as the
+ * department's pages do. */
 async function serveOldAddress(baseUrl) {
-  const pages = ['/csedept/courses-and-rules/', '/csedept/degree-requirement-self-checking/', '/silent/csedept/'];
   const server = createServer((req, res) => {
     const name = (req.url ?? '/').split('?')[0].slice(1) || 'index.html';
     const here = `http://localhost:${server.address().port}`;
-    if (pages.includes(`/${name}`)) {
-      const script = readFileSync(new URL('../../docs/wordpress-head-redirect.html', import.meta.url), 'utf8').replaceAll(NEW_ADDRESS, baseUrl).replaceAll('https://tjungnd.github.io', here);
-      const silent = name.startsWith('silent/'); // a frame that never answers
-      const frame = silent ? '/silent.html' : `/${name.includes('courses') ? 'courses' : 'index'}.html?embed=1`;
-      res.writeHead(200, { 'Content-Type': TYPES.html, 'Cache-Control': 'no-store' });
-      return res.end(`<!doctype html><html lang="en"><head><title>The department</title>${silent ? script.replaceAll('/csedept/degree-requirement-self-checking', '/silent/csedept') : script}</head><body><h1>The department</h1><iframe title="The tool" src="${frame}" width="100%" height="1200"></iframe></body></html>`);
-    }
-    if (name === 'silent.html') {
-      res.writeHead(200, { 'Content-Type': TYPES.html });
-      return res.end('<!doctype html><title>Silent</title>');
-    }
     if (name === 'host-courses.html' || name === 'host-index.html') {
       res.writeHead(200, { 'Content-Type': TYPES.html });
       return res.end(`<!doctype html><html lang="en"><title>A page around the frame</title><body><h1>Host</h1><iframe title="The old address" src="${name.slice(5)}?embed=1" width="700" height="1200"></iframe></body></html>`);
@@ -125,14 +111,6 @@ export async function driveOldAddress(s, baseUrl) {
     await s.open(`${old.url}some/old/path`, '#moved h1');
     must(/The degree simulation tool is now at/.test((await card(s)).text), 'an unknown path must say where the tool is', await card(s));
 
-    // ---- the department's two pages (WordPress): straight on when there is nothing to save
-    await s.open(`${old.url}csedept/courses-and-rules/`, '.all-courses table.course-rules');
-    must((await at()) === `${baseUrl}courses.html`, 'the department’s course page must send the visitor on', await at());
-    await s.open(`${old.url}csedept/degree-requirement-self-checking/`, '.masthead h1');
-    must((await at()) === baseUrl, 'the department’s self-check page must send the visitor on, out of the frame', await at());
-    await s.open(`${old.url}silent/csedept/`, '.masthead h1'); // the frame never answers: on after 5 seconds, never a blank page for good
-    must((await at()) === baseUrl, 'without an answer the department’s page must go on by itself', await at());
-
     // ---- a record: saved to a file here, loaded there, the same record
     const record = exampleRecord('phd');
     await s.open(looking, '#moved h1');
@@ -165,19 +143,18 @@ export async function driveOldAddress(s, baseUrl) {
     must((await json(s, `document.querySelector('[data-key="moved.note"]')`)) === null, 'the note must be gone once there is a record', null);
     console.log(`  old address, a record: ${file.name} loads on the new page as the same ${record.courses.length} courses; the note there is gone after it`);
 
-    // ---- the department's page again: a record saved in its frame stays within reach
+    // ---- the department's page: a record saved in its frame stays within reach
     await s.open(looking, '#moved h1');
     await store(s, { [RECORD]: JSON.stringify(record) });
-    await s.open(`${old.url}csedept/degree-requirement-self-checking/`, 'iframe');
-    await s.waitFor(`document.documentElement.style.visibility === '' && document.querySelector('iframe').contentDocument?.querySelector('#moved ol')`);
-    await s.settle?.(1800); // longer than a frame's own fallback: nothing may move on
+    await s.open(`${old.url}host-index.html`, 'iframe');
+    await s.waitFor(`document.querySelector('iframe').contentDocument?.querySelector('#moved ol')`);
     const framedCard = await json(
       s,
       `(() => { const f = document.querySelector('iframe').contentDocument; const a = f.querySelector('[data-key="open"]'); return { at: location.pathname, buttons: [...f.querySelectorAll('[data-key]')].map((b) => b.dataset.key), open: a.href, target: a.target }; })()`,
     );
-    must(framedCard.at === '/csedept/degree-requirement-self-checking/' && framedCard.buttons.join() === 'save.record,open,delete.ask', 'a record saved in the frame must be offered there', framedCard);
+    must(framedCard.at === '/host-index.html' && framedCard.buttons.join() === 'save.record,open,delete.ask', 'a record saved in the frame must be offered there', framedCard);
     must(framedCard.open === baseUrl && framedCard.target === '_top', 'the new page must open in the whole window', framedCard);
-    console.log('  the department’s pages: straight on with nothing saved, and after 5 seconds without an answer; a record in the frame is offered first');
+    console.log('  the department’s page: a record saved in its frame is offered there, and the new page opens in the whole window');
 
     // ---- a simulation and a record that could not be read, at phone width
     await s.open(looking, '#moved h1');

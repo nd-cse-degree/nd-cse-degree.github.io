@@ -661,7 +661,9 @@ At a phone width the course table becomes one card per course, so the embedded p
 long — around 27 000 px at a phone width (measured 2026-12-10; about 64 000 px if a reader
 ticks “Include retired courses”) — and it becomes part of your page's scroll. If that
 bothers you, hide the frame on small screens and show a link instead. This is CSS only, which
-*is* allowed on the page: **Appearance → Customize → Additional CSS**:
+*is* allowed on the page: **Appearance → Customize → Additional CSS** — on a site where that panel is
+yours to use. (On sites.nd.edu/csedept it is empty for a site administrator, seen 2026-12-22: only the
+University's web team can add CSS there.)
 
 ```css
 @media (max-width: 700px) {
@@ -724,18 +726,15 @@ there.
 
 ### E7. The department's two pages (sites.nd.edu/csedept, DGS 2026-12-22)
 
-The menu there (*Student Information → CSE Graduate*) links to the app and the course rules at their own
-address. The two old pages, `/csedept/courses-and-rules/` and `/csedept/degree-requirement-self-checking/`,
-**still hold the app's old address in a frame, on purpose**: it shows where the page went, with a button
-that opens it in the whole window, and it gives a student a record they saved inside that frame — the
-browser keeps such a record for that frame alone, so nothing else can reach it. So on that site:
+The menu there (*Student Information → CSE Graduate*) and the graduate page link to the app and the
+course rules at their own address. The two old pages, `/csedept/courses-and-rules/` and
+`/csedept/degree-requirement-self-checking/`, **still hold the app's old address in a frame, on purpose**:
+it shows where the page went, with a button that opens it in the whole window, and it gives a student a
+record they saved inside that frame — the browser keeps such a record for that frame alone, so nothing
+else can reach it. The DGS chose this notice over an automatic redirect. So on that site:
 
 - **Do not change the two shortcodes, or delete the pages.**
 - **Leave the footer snippet as it is.** It names the old address, and sizes these frames.
-- **To have the pages go on by themselves**, [`docs/wordpress-head-redirect.html`](docs/wordpress-head-redirect.html)
-  goes into *Settings → Head and Footer → "On every page"*. The site's firewall refuses it from a site
-  administrator (2026-12-22), so the University's web team has to add it. Do not reword it to get it past
-  the firewall. It asks the frame first, so a saved record is still offered.
 
 ## Print — the results as a web page (DGS 2026-11-22)
 
