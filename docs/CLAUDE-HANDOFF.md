@@ -2933,7 +2933,8 @@ DECISIONS 2026-12-22 (four rows) says what was decided; this is how it is built.
   the white academic mark, and under 768 px the white wordmark, in the first 50 px of the page. Its rules
   (onmessage.nd.edu, “Header and Favicon Requirements” and “Academic Mark”) fix the size, 200 px, and a clear
   space of a shield's width, 38 px, which is where the band's paddings and margins come from: `checkMark`
-  measures them at seven widths, so a band made lower fails. Never recolour, crop, redraw or animate it. It is
+  measures them at seven widths, so a band made lower fails. It stands at the left end by the DGS's word
+  (DECISIONS 2026-12-23), though those rules name the upper right corner. Never recolour, crop, redraw or animate it. It is
   drawn as a CSS background so that a redraw of the page never makes it blink; the University's name is text
   in the same element, which paper and forced colours show instead (white on white otherwise). The text and
   the cards under the band start 40 px in, like the white bar's own.

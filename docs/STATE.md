@@ -1,6 +1,8 @@
 # Where things stand (kept current by every session — read after CLAUDE.md and docs/CLAUDE-HANDOFF.md)
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
+
+2026-12-23 (DGS, in Korean: “Leave it at the left”) — **the University's mark stays at the left of the band.** DECISIONS 2026-12-23. No code changed. The University's header rules name the upper right corner, for sites under an nd.edu address; ask the DGS again if the tool ever gets one.
 
 2026-12-22, evening (DGS, in Korean: three separate pages, “ND CSE courses”, “ND non-CSE courses” and “Non-ND courses”) — **the course rules are three pages.** DECISIONS 2026-12-22 (two rows); how they are built: docs/CLAUDE-HANDOFF.md, “The three pages of course rules”.
 - **Addresses:** https://nd-cse-degree.github.io/courses.html (as before), `/courses-non-cse.html`, `/courses-non-nd.html`; a tab for each, with its number of courses.
