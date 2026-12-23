@@ -292,6 +292,9 @@ body {
    that a redraw of the page never makes it blink. */
 .eyebrow { display: flex; align-items: center; min-width: 0; }
 .nd-mark { display: block; position: relative; flex: 0 0 200px; height: 47px; background: url('./images/nd-mark-white.svg') 0 0 / 200px auto no-repeat; }
+/* Its width too, not only the basis: Safari's engine and Firefox leave the basis out when
+   they size the pair, and broke the department's name on three lines (2026-12-22). */
+@media screen { @media not all and (max-width: 767px) { .masthead-top .nd-mark { width: 200px; } } }
 .nd-mark-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .eyebrow-dept { display: flex; align-items: center; min-width: 0; min-height: 47px; margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--band-line); color: var(--band-ink); font: 600 19px/1.25 var(--font); letter-spacing: -0.005em; text-wrap: balance; }
 .eyebrow-dot { display: none; }
@@ -575,7 +578,7 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--line
 /* A high-contrast screen paints its own ground, where a white picture may be white
    on white: the University's name shows as text instead. After the widths above. */
 @media (forced-colors: active) {
-  .nd-mark { flex-basis: auto; height: auto; background: none; }
+  .nd-mark, .masthead-top .nd-mark { flex-basis: auto; width: auto; height: auto; background: none; }
   .nd-mark-name { position: static; width: auto; height: auto; clip: auto; }
 }
 @media (max-width: 600px) {

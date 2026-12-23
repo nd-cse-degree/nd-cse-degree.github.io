@@ -2954,6 +2954,13 @@ async function checkGradeInTable(s) {
   if (Math.abs(phone.term - phone.grade) > 14 || phone.font < 16 || phone.tall < 36 || phone.over > 0) throw new Error('on a phone the grade stands on the line of the term and the credits, in a box a finger can hit and letters iOS does not zoom to: ' + JSON.stringify(phone));
   await set(a, 'IP');
   await set(b, 'IP');
+  // “In progress” is read in full in every two-column window, and the table stays in its card.
+  for (const width of [901, 1024, 1240]) {
+    await s.setViewport({ width, height: 900, settleMs: 250 });
+    const wide = JSON.parse(await s.evalJs(`JSON.stringify((() => { const g = document.querySelector('[data-key="${b}"]'); const cs = getComputedStyle(g); const pen = document.createElement('canvas').getContext('2d'); pen.font = cs.font || (cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily); const t = g.closest('table'); return { words: Math.ceil(pen.measureText(g.selectedOptions[0].textContent).width), box: g.clientWidth, sideways: t.parentElement.scrollWidth - t.parentElement.clientWidth }; })())`));
+    if (wide.box < wide.words + 8 || wide.sideways > 0) throw new Error(`at ${width} px the grade must be read in full: ` + JSON.stringify(wide));
+  }
+  await s.setViewport({ width: 1400, height: 1900, settleMs: 250 });
   const back = await read(b);
   if (back.under !== null || back.read !== null || back.changed !== null || !back.step) throw new Error('set back to the transcript’s grade, nothing is left of the change: ' + JSON.stringify(back));
   // Chosen with the mouse, the last grade goes on to the next step, as every finished step does (DGS 2026-10-17).
@@ -4746,11 +4753,14 @@ async function checkMark(s, page) {
       const drawn = await new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = url; });
       // The words nearest under it: the tabs' where they have a line of their own, else the title's.
       const words = [...document.querySelectorAll('.site-nav a, .masthead h1')].map((e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }).filter((w) => w.top >= r.bottom);
-      return JSON.stringify({ file: url.split('/').pop().replace(/-[\\w-]{8}\\.svg$/, ''), served: got.ok && (got.headers.get('content-type') ?? '').startsWith('image/svg+xml'), drawn, size: cs.backgroundSize, box: [r.left, r.top, r.width, r.height].map(Math.round), gold: parseFloat(getComputedStyle(document.querySelector('.masthead-band')).borderTopWidth), under: Math.round(Math.min(...words.map((w) => w.top)) - r.bottom), href: mark.getAttribute('href'), target: mark.target, name: mark.textContent });
+      // How many lines the department's name takes beside it: three in Safari's engine and Firefox (2026-12-22).
+      const dept = document.createRange(); dept.selectNodeContents(document.querySelector('.masthead-band .eyebrow-dept'));
+      const lines = new Set([...dept.getClientRects()].map((q) => Math.round(q.top))).size;
+      return JSON.stringify({ lines, file: url.split('/').pop().replace(/-[\\w-]{8}\\.svg$/, ''), served: got.ok && (got.headers.get('content-type') ?? '').startsWith('image/svg+xml'), drawn, size: cs.backgroundSize, box: [r.left, r.top, r.width, r.height].map(Math.round), gold: parseFloat(getComputedStyle(document.querySelector('.masthead-band')).borderTopWidth), under: Math.round(Math.min(...words.map((w) => w.top)) - r.bottom), href: mark.getAttribute('href'), target: mark.target, name: mark.textContent });
     })()`));
     const [left, top, w, h] = m.box;
     const bar = left + w / 2;
-    const ok = width >= 768 ? m.file === 'nd-mark-white' && w === 200 && h === 47 && left >= 38 && top - m.gold >= 38 && m.under >= 38 : m.file === 'nd-wordmark-white' && top === m.gold && h === 50 && Math.abs(bar - width / 2) <= 8 && Math.abs(parseFloat(m.size) - Math.min(301, 0.9 * width)) <= 1;
+    const ok = width >= 768 ? m.file === 'nd-mark-white' && w === 200 && h === 47 && left >= 38 && top - m.gold >= 38 && m.under >= 38 && m.lines <= (width === 1440 ? 1 : 2) : m.file === 'nd-wordmark-white' && top === m.gold && h === 50 && Math.abs(bar - width / 2) <= 8 && Math.abs(parseFloat(m.size) - Math.min(301, 0.9 * width)) <= 1;
     if (!ok || !m.served || !m.drawn || m.href !== 'https://www.nd.edu/' || m.target !== '_blank' || m.name !== 'University of Notre Dame') throw new Error(`the University's mark at ${width} px (${page}): ` + JSON.stringify(m));
     seen.push(`${width}: ${m.file} ${w}×${h}, ${m.under} px clear below`);
   }

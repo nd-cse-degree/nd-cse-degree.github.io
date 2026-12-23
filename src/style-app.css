@@ -338,7 +338,8 @@ table.courses .counts { color: var(--muted); font-size: 14px; }
    longest choice does not hold the table wider than its card. The transcript's own grade
    stands under a changed one. */
 table.courses .grade-select { width: 100%; min-width: 104px; max-width: 112px; min-height: 28px; padding: 2px 4px; background: transparent; font-size: 14.5px; }
-@media (max-width: 1240px) { @media not all and (max-width: 900px) { table.courses .grade-select { min-width: 64px; } } } /* two columns side by side in a narrow window: “In progress” may be cut */
+@media (max-width: 1240px) { @media not all and (max-width: 900px) { table.courses .grade-select { min-width: 88px; } } } /* two columns side by side in a narrow window: “In progress” still in full */
+@media (max-width: 960px) { @media not all and (max-width: 900px) { table.courses th, table.courses td { padding-left: 4px; padding-right: 4px; } } } /* the room for it */
 table.courses .grade-read { margin-top: 4px; color: var(--muted); font-size: 13px; }
 #coursework > .table-scroll table.courses .counts { width: 46%; } /* the verdicts' column; a preview's notes take what is left */
 table.courses tr.dropped .cid { text-decoration: line-through; color: var(--grey); }
