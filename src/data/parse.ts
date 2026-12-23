@@ -612,6 +612,7 @@ export function parseExternalTab(
     else if (core !== '') {
       if (coreAreas.some((a) => a.code === core)) rule.satisfiesCoreArea = core;
       else {
+        rule.coreAreaUnread = true;
         err(rowNum, 'satisfies_core_area',
           `ExternalCourses row ${rowNum} (${who}): satisfies_core_area '${core}' is not one of the Categories tab's core areas (${coreAreas.map((a) => a.code).join(', ')}), 'none' or blank. That cell is ignored.`);
       }

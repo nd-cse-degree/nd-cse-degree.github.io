@@ -42,7 +42,7 @@ export function validateCourses(
         column: 'core_area',
         message: `Courses row ${c.sheetRow} (${c.courseId}), column core_area: '${c.coreArea}' is not in the Categories tab's core list (${[...coreCodes].join(', ')}) — ignored.`,
       });
-      c = { ...c, coreArea: undefined };
+      c = { ...c, coreArea: undefined, coreAreaUnread: true };
     }
     // A cell may now name several groups (DGS 2026-09-08): each code is
     // checked on its own, the good ones are kept, and only the bad ones are

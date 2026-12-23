@@ -17,8 +17,8 @@ import { cardReading, emptyScheduleCardText, latestDatable, rowSchedule, sameTea
 // of schedule-terms.ts's own arithmetic, kept only for a sentence about
 // one-semester-behind rows that the DGS's `last_offered` ruling retired.)
 import { applyContactOverrides, reportToDgs } from './contacts.ts';
-import { type GoToList, COUNTS_CLASS, COUNTS_LABEL, OFFERED_LABEL, RETIRED_SENTENCE, TYPE_LABEL, countsLabel, courseFrame, listHref as addressOf, listLink, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, versionSentence, whileShown } from './course-frame.ts';
-import { LISTS, capNote, found, isCseNumber, listCounter, listOfPath, ndCourses, searchableNd, sharedCap, wordsOf } from './course-lists.ts';
+import { type GoToList, COUNTS_CLASS, COUNTS_LABEL, OFFERED_LABEL, RETIRED_SENTENCE, TYPE_LABEL, coreAnswer, countsLabel, courseFrame, listHref as addressOf, listLink, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, versionSentence, whileShown } from './course-frame.ts';
+import { LISTS, capNote, coreAreaOf, found, isCseNumber, listCounter, listOfPath, ndCourses, searchableNd, sharedCap, wordsOf } from './course-lists.ts';
 import { clear, el, option } from './dom.ts';
 import { SIBLING_PARAM, allowedHostPage, siblingAnchorAttrs } from './sibling-links.ts';
 import { fullPageHref, isEmbedded, notifyEmbedHeight, postScrollTo, startAnchorScrollRelay } from './embed.ts';
@@ -394,6 +394,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
    * this semester's card first, else next semester's. */
   const scheduleRowId = (r: RuleCourse, which: 'this' | 'next'): string => `sched-${which}-${rowAnchorId(r)}`;
   const coreLabel = (r: RuleCourse): string => (r.coreArea ? (coreName.get(r.coreArea) ?? r.coreArea) : '—');
+  /** The same as an answer, in the tables and the course card. */
+  const core = (r: RuleCourse): (HTMLElement | string)[] => coreAnswer(coreAreaOf(r) && coreLabel(r));
   const allGroupCodes = rules.categoryGroups.map((g) => g.code);
   /** Whether the sheet says anything about each card's semester (a yes or a
    * no), and whether any row is marked offered in it — asked by the filter,
@@ -747,7 +749,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
                 el('td', { class: typeClass(r), 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
                 el('td', { class: 'cell-verdict', 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, ...verdict(r, 'mscse')),
                 el('td', { class: 'cell-verdict', 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, ...verdict(r, 'phd')),
-                el('td', { class: r.coreArea ? '' : 'muted', 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, coreLabel(r)),
+                el('td', { 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, ...core(r)),
                 el('td', { class: categoryClass(r), 'data-label': 'Specialization (§4.4.2)', 'data-short': 'Specialization' }, categoryLabel(r)),
               ),
             ),
@@ -982,7 +984,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       popRow('Type', TYPE_LABEL[r.courseType]),
       popRow('MSCSE degree credit', el('span', {}, ...verdict(r, 'mscse'))),
       popRow('Ph.D. degree credit', el('span', {}, ...verdict(r, 'phd'))),
-      popRow('Core knowledge (§4.4.1)', coreLabel(r)),
+      popRow('Core knowledge (§4.4.1)', el('span', {}, ...core(r))),
       popRow('Specialization (§4.4.2)', categoryLabel(r)),
       popRow('Typically offered', offeredLabel(r)),
       popRow('DGS reviewed', r.dgsReviewed ? el('span', { class: 'pill yes' }, 'Confirmed') : el('span', { class: 'pill pending' }, 'Pending')),
@@ -1601,7 +1603,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       el('td', { class: colClass(hidden, 3, typeClass(r)), 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
       el('td', { class: colClass(hidden, 4, 'cell-verdict'), 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, ...verdict(r, 'mscse')),
       el('td', { class: colClass(hidden, 5, 'cell-verdict'), 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, ...verdict(r, 'phd')),
-      el('td', { class: colClass(hidden, 6, r.coreArea ? '' : 'muted'), 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, coreLabel(r)),
+      el('td', { ...colAttr(hidden, 6), 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, ...core(r)),
       el('td', { class: colClass(hidden, 7, categoryClass(r)), 'data-label': 'Specialization (§4.4.2)', 'data-short': 'Specialization' }, categoryLabel(r)),
       el('td', { class: colClass(hidden, 8, r.typicallyOffered ? 'cell-offered' : 'muted'), 'data-label': 'Typically offered', 'data-short': 'Offered' }, offeredLabel(r)),
       // (Column 9 is hidden by no view.)
@@ -1723,8 +1725,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       // The Pending half appears only while some row is unconfirmed, with the
       // column and the switch it explains (trim review P-18).
       ...(someRowPending ? [entry(' · ', el('span', { class: 'pill pending' }, 'Pending'), ' row not yet confirmed by the DGS')] : []),
-      '.',
     );
+    key.lastElementChild!.append('.'); // in the last entry: after it, the full stop stood apart
     const details = el('details', { class: 'legend' });
     // Print it open. Closed, a printed copy carried 117 rows of pills and lost
     // every sentence that qualifies them — that only regular courses count

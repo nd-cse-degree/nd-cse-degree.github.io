@@ -159,7 +159,7 @@ the Graduate School's 6 credits (§3.5; Academic Code §4.6) — `BS_SHARED_CRED
 Since 2026-09-09 the app can tell a CSE course from a non-CSE one on ANOTHER university's
 transcript, which is what §4.2's nine-credit limit on courses "taken from a department other than
 CSE" needs. Two places say so, and both are yours: the Parameters key `cse_subject_codes` lists the
-subject codes that mean CSE (`CS; CSCI; COMPSCI; CSE; CMSC; EECS; CSYE; ECE; 198; 332; 601` — a number is the subject
+subject codes that mean CSE (`CS; CSCI; COMPSCI; CSE; CMSC; EECS; CSYE; ECE; 198; 332; 601; CPSC` — a number is the subject
 of a school:subject:course code, Rutgers' `16:198:507` → `198`, Computer Science, and `332`, its Electrical and
 Computer Engineering, DGS 2026-10-16; `601` is Johns Hopkins' Computer Science, `EN.601.433`, 2026-10-30), and an
 ExternalCourses row's `is_cse override` checkbox, ticked, makes one course a CSE course whatever its

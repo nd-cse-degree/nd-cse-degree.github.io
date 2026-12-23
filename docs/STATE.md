@@ -2,6 +2,13 @@
 
 Last updated: 2026-12-23
 
+2026-12-23, morning (DGS: “Make yes and no have the same style. Let no follow the style of yes.”) — **on the three course lists Yes, No and “Not yet decided” have one style, and the Core knowledge column answers too.** DECISIONS 2026-12-23; wording W-CL1084–W-CL1086.
+- **The marks:** a green tick and Yes, a red cross and No, an amber question mark and “Not yet decided”; the two approvals stay filled. In the tables, the schedule tables, the course card and the key.
+- **Core knowledge:** Yes and the area, or No, where it was the area’s name or a dash. Another university’s course that is not decided says why under it: “The DGS needs more information from students.” Two rows today: Western Ontario COMPSCI 3340B and Xi’an Jiaotong “Computer Organization”.
+- **Also mended,** found by a fresh reviewer: the long answers and the approvals take a second line in the narrow columns instead of being cut off or running into the next; the grey of retired rows is dark enough on their stripe (it was 4.4:1); the list’s search and filters are no longer printed; the key’s full stop stands by its word.
+- **The browser tests:** `checkAnswerMarks` holds all of this (tried against eight pages broken on purpose). `waitFor` survives a page that is being replaced, and the runner keeps the Mac’s display from going off, which had stopped Chrome runs for good.
+- **The DGS’s question, answered from the engine, nothing changed:** may courses beyond the nine credits from outside CSE still count toward the Ph.D.’s 60? Taken at Notre Dame, yes, toward the 60 and not toward the 24. Transferred, no: what is over the nine is not transferred (DGS 2026-10-27). For the MSCSE they count toward neither the 30 nor the 24 (§3.2).
+
 2026-12-23, later (DGS: “Update the Changelog tab”) — **the sheet's Changelog tab is up to date again: nine rows added.**
 - **Seven for 2026-12-19 to 2026-12-22:** the three requests to the Grad Admin; the five questions gone from the review request; the credit transfer request's first semester; the six universities added on 2026-12-20 (two rows), with the lookup of a mark that carries a raised sign; what the public pages show of ExternalCourses; the new sheet check of a course from outside CSE below the 60000 level.
 - **Two older gaps:** the `is_cse override` checkbox (2026-12-07), and seven Universities rows of November and December that the tab had never named. The months before were not searched for others.

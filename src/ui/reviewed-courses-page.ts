@@ -13,8 +13,8 @@ import type { Counts, ExternalRule, RuleCourse, Rules } from '../data/types.ts';
 import { termOfDate } from '../engine/term.ts';
 import { labelCitationsIn } from './citations.ts';
 import { applyContactOverrides } from './contacts.ts';
-import { type GoToList, OFFERED_LABEL, TYPE_LABEL, countsPill, courseFrame, landOnHash, listHref, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, whileShown } from './course-frame.ts';
-import { type CourseList, type UniversityCourses, LISTS, capCredits, capNote, cseUndecided, found, isCseNumber, listCounter, ndCourses, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from './course-lists.ts';
+import { type GoToList, OFFERED_LABEL, TYPE_LABEL, coreAnswer, countsPill, courseFrame, landOnHash, listHref, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, whileShown } from './course-frame.ts';
+import { type CourseList, type UniversityCourses, LISTS, capCredits, capNote, coreAreaOf, cseUndecided, found, isCseNumber, listCounter, ndCourses, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from './course-lists.ts';
 import { clear, el } from './dom.ts';
 import { isEmbedded, notifyEmbedHeight, startAnchorScrollRelay } from './embed.ts';
 import { siblingAnchorAttrs } from './sibling-links.ts';
@@ -27,6 +27,8 @@ interface ListBody {
   /** The answers the list holds, in order, for the key above it. */
   answers: ReadonlySet<Counts | undefined>;
   words: { yes: string; approval: string; no: string };
+  /** What the key is about, where not every column with these marks is meant. */
+  keyTitle?: string;
   /** For the key, the limits that no row shows whole: “9-credit cap” and who shares it. */
   limits: [string, string][];
   /** The guide behind “How to read the columns”. */
@@ -193,7 +195,7 @@ function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, list: 
           : el(
               'div',
               { class: 'legend-block' },
-              el('p', { class: 'legend-key muted small' }, 'Key: ', ...entries.map((parts, i) => el('span', { class: 'legend-entry' }, ...parts, i < entries.length - 1 ? ' · ' : '.'))),
+              el('p', { class: 'legend-key muted small' }, `${body.keyTitle ?? 'Key'}: `, ...entries.map((parts, i) => el('span', { class: 'legend-entry' }, ...parts, i < entries.length - 1 ? ' · ' : '.'))),
               guide,
             ),
         el('div', { class: 'count-row' }, count, ...(body.actions ?? []), clearHere),
@@ -256,7 +258,7 @@ export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDa
       el('td', { class: `cell-type${r.courseType === 'regular' ? ' is-regular' : ''}`, 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
       el('td', { class: 'cell-verdict', 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, ...verdictOf(r.countsTowardMscse, cap(r, 'mscse'))),
       el('td', { class: 'cell-verdict', 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, ...verdictOf(r.countsTowardPhd, cap(r, 'phd'))),
-      ...(anyCore ? [el('td', { class: r.coreArea ? '' : 'muted', 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, r.coreArea ? (core.get(r.coreArea) ?? r.coreArea) : '—')] : []),
+      ...(anyCore ? [el('td', { class: 'cell-verdict', 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, ...coreAnswer(coreAreaOf(r) && (core.get(r.coreArea!) ?? r.coreArea)))] : []),
       ...(anyGroup ? [el('td', { class: groups(r) ? '' : 'muted', 'data-label': 'Specialization (§4.4.2)', 'data-short': 'Specialization' }, groups(r) || '—')] : []),
       el('td', { class: r.typicallyOffered ? 'cell-offered' : 'muted', 'data-label': 'Typically offered', 'data-short': 'Offered' }, r.typicallyOffered ? (OFFERED_LABEL[r.typicallyOffered] ?? r.typicallyOffered) : '—'),
     );
@@ -318,7 +320,9 @@ export function renderNonNdPage(root: HTMLElement, rules: Rules, today: NotreDam
       el('td', { class: 'cell-title' }, ...(r.title ? breakable(r.title) : ['Every course with this number']), r.ndCredits !== undefined ? el('span', { class: 'row-note' }, `Counts as ${plural(r.ndCredits, 'credit')} at Notre Dame.`) : '', cseUndecided(r, cseCodes) ? el('span', { class: 'row-note' }, 'The DGS first decides whether it is a CSE course.') : ''),
       el('td', { class: 'cell-verdict', 'data-label': 'MSCSE transfer credit', 'data-short': 'MSCSE' }, ...verdictOf(r.transferableMscse, cap(r, 'mscse'))),
       el('td', { class: 'cell-verdict', 'data-label': 'Ph.D. transfer credit', 'data-short': 'Ph.D.' }, ...verdictOf(r.transferablePhd, cap(r, 'phd'))),
-      el('td', { class: r.satisfiesCoreArea === null ? 'muted' : '', 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, r.satisfiesCoreArea === null ? '—' : r.satisfiesCoreArea === undefined ? 'Not yet decided' : (core.get(r.satisfiesCoreArea) ?? r.satisfiesCoreArea)),
+      // An answer like the two before it, so it stands on a phone's line of answers. An
+      // area not decided yet says why (DGS 2026-12-23).
+      el('td', { class: 'cell-verdict', 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, ...coreAnswer(r.satisfiesCoreArea && (core.get(r.satisfiesCoreArea) ?? r.satisfiesCoreArea)), r.satisfiesCoreArea === undefined && !r.coreAreaUnread ? el('span', { class: 'row-note' }, 'The DGS needs more information from students.') : ''),
     );
 
   /** The columns, for their widths, and their headings — on paper under the university's
@@ -402,13 +406,14 @@ export function renderNonNdPage(root: HTMLElement, rules: Rules, today: NotreDam
   renderList(root, rules, today, 'non-nd', go, {
     note: ['A course that is not here has not been reviewed yet; that is not the same as “does not transfer”. Import your transcript in the ', selfCheck(), ', which prepares the review request.'],
     answers: new Set(all.flatMap((r) => [r.transferableMscse, r.transferablePhd])),
+    keyTitle: 'Key to the transfer credit', // “Yes” in the Core knowledge column is another answer
     words: { yes: 'may transfer', approval: 'decided for each student', no: 'does not transfer' },
     limits: [...(all.some((r) => cap(r, 'mscse') ?? cap(r, 'phd')) ? [outsideCapKey(rules)] : []), ...transferLimits(rules)],
     guide: [
       ['University', 'each stands under the name its transcript prints.'],
       ['Course', 'a course is its number and its title: the same number under another title is another course.'],
       ['MSCSE, Ph.D.', 'whether the course’s credit may transfer to that degree (§5.2). “Yes” is for every student who meets the conditions of §5.2, within its limits; you still send the credit transfer request, and the Graduate School approves it.'],
-      ['Core knowledge', 'the area of the Ph.D. Qualifying Examination the course satisfies (§4.4.1); Ph.D. students only. A course taken as an undergraduate can satisfy an area although its credit does not transfer. A dash means no area.'],
+      ['Core knowledge', 'the area of the Ph.D. Qualifying Examination the course satisfies (§4.4.1); Ph.D. students only. A course taken as an undergraduate can satisfy an area although its credit does not transfer. “No” means it satisfies none.'],
     ],
     searchLabel: 'Find a course by university, number, title or area',
     placeholder: 'University, number, title or area',

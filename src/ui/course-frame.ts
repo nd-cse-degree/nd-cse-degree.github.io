@@ -51,6 +51,12 @@ export const countsPill = (c: Counts | undefined): HTMLElement => el('span', { c
 /** An answer, and the credit cap it shares with other courses (“6-credit cap”) beside it. */
 export const verdictOf = (c: Counts | undefined, cap: string | undefined): (HTMLElement | string)[] => [countsPill(c), ...(cap ? [' ', el('span', { class: 'cap-note' }, cap)] : [])];
 
+/** Whether a course satisfies an area of the Ph.D. qualifier's core knowledge (§4.4.1):
+ * Yes and the area's name, No (`null`), or not yet decided — in the credit answers' own
+ * style (DGS 2026-12-23; until then an area's name alone, and a dash for none). */
+export const coreAnswer = (area: string | null | undefined): (HTMLElement | string)[] =>
+  area ? [countsPill('yes'), ' ', el('span', { class: 'core-area' }, area)] : [countsPill(area === null ? 'no' : undefined)];
+
 /** What a course's own row can tell a reader beyond its columns. The DGS's
  * `notes` are NOT part of it (DGS 2026-09-09): they are the DGS's working
  * notes, and students should not read them. */

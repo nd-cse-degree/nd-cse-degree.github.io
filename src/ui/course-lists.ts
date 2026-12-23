@@ -61,6 +61,12 @@ function asAnswered(r: RuleCourse): RuleCourse {
   return mscse === r.countsTowardMscse && phd === r.countsTowardPhd ? r : { ...r, countsTowardMscse: mscse, countsTowardPhd: phd };
 }
 
+/** The core-knowledge area a Notre Dame course satisfies (§4.4.1), as its row answers: the
+ * area's code, or `null` for none, which is what a blank cell says — but nothing where the
+ * row holds no answer at all, or an area that could not be read. */
+export const coreAreaOf = (r: RuleCourse): string | null | undefined =>
+  r.coreArea ?? (r.coreAreaUnread || (r.countsTowardMscse === undefined && r.countsTowardPhd === undefined) ? undefined : null);
+
 /** The allowance a course that can count shares with others: CSE courses below 60000
  * the one of six credits (§3.2: “Up to six (6) credits at the 40000 level may count …”;
  * §4.2: “Up to six (6) credits from CSE 4xxxx may count …”), courses from outside CSE the

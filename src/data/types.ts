@@ -55,6 +55,7 @@ export interface ExternalRule {
   courseId: string;
   title: string;
   satisfiesCoreArea?: string | null; // null = decided, no core area (`none` in the sheet, DGS 2026-09-06); undefined = blank, not decided yet
+  coreAreaUnread?: true; // the cell names no area of the Categories tab: reported, not decided
   /** §5.2 transferability, decided per PROGRAM since 2026-09-09: the sheet's
    * `transferable_PhD` and `transferable_MSCSE` columns. A sheet still using
    * the single `transferable` column fills both. Read them through
@@ -99,6 +100,7 @@ export interface RuleCourse {
   countsTowardMscse?: Counts; // blank → needs DGS review
   countsTowardPhd?: Counts;
   coreArea?: string; // validated against the Categories core list (§4.4.1)
+  coreAreaUnread?: true; // the cell names no area of that list: reported, and no answer (never “none”)
   /** §4.4.2: every specialization group this course may satisfy (DGS
    * 2026-09-08 — the sheet's `category_group` cell may now name SEVERAL, so a
    * course can be worth a choice of two or three groups and not only one or

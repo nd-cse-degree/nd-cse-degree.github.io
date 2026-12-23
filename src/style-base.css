@@ -64,9 +64,12 @@
      --due-ink, which read as brown in a filled shape. */
   --warn-mark: #bb7410;
   --due-mark: #cc5a14;
-  /* The status marks' drawings (style-app.css, .req::before; the course list's
-     "Yes"): data: images, which the page's policy allows, with no text in them. */
+  /* The status marks' drawings (style-app.css, .req::before; the course lists'
+     Yes, No and "Not yet decided"): data: images, which the page's policy allows,
+     with no text in them. */
   --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.8 10.6l3.4 3.4 7-7.6' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --i-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 6l8 8M14 6l-8 8' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --i-query: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.9 7.2a3.2 3.2 0 1 1 5 2.7c-1.2.8-1.8 1.3-1.8 2.6M10.1 16v.1' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --i-bang: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 4.6v6.4M10 14.6v.2' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E");
   --i-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.4 10h.1M10 10h.1M14.6 10h.1' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
   --i-cal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3.5 5.5h13v11h-13zM3.5 9h13M7 3.2v3.4M13 3.2v3.4' fill='none' stroke='%230c2340' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -177,6 +180,8 @@ html { color-scheme: light; }
     --warn-mark: #f0a650;
     --due-mark: #ff9a52;
     --i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.8 10.6l3.4 3.4 7-7.6' fill='none' stroke='%230c2340' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --i-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 6l8 8M14 6l-8 8' fill='none' stroke='%230c2340' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --i-query: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6.9 7.2a3.2 3.2 0 1 1 5 2.7c-1.2.8-1.8 1.3-1.8 2.6M10.1 16v.1' fill='none' stroke='%230c2340' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     --i-bang: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 4.6v6.4M10 14.6v.2' fill='none' stroke='%230c2340' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E");
     --i-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5.4 10h.1M10 10h.1M14.6 10h.1' fill='none' stroke='%230c2340' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
     --i-cal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3.5 5.5h13v11h-13zM3.5 9h13M7 3.2v3.4M13 3.2v3.4' fill='none' stroke='%23c1cddd' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");

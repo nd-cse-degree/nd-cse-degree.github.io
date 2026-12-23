@@ -7,7 +7,7 @@ import { rulesFromCsvTexts } from '../src/data/assemble.ts';
 import { serializeCsv } from '../src/data/csv.ts';
 import { classify } from '../src/engine/allocate.ts';
 import type { CourseEntry, Student } from '../src/engine/types.ts';
-import { LISTS, LIST_ORDER, capNote, cseUndecided, found, isCseNumber, listCounter, listOfPath, ndCourses, outsideBelow60000, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from '../src/ui/course-lists.ts';
+import { LISTS, LIST_ORDER, capNote, coreAreaOf, cseUndecided, found, isCseNumber, listCounter, listOfPath, ndCourses, outsideBelow60000, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from '../src/ui/course-lists.ts';
 import { buildRules, fixtureCsvTexts } from './helpers.ts';
 
 const term = { season: 'fall' as const, year: 2026 };
@@ -108,6 +108,26 @@ describe('the pages say of a course what the self-check does with it', () => {
       held += Number(c.cseUnknown === true);
     }
     assert.equal(held, 6, 'the three rows without a number that may transfer, for each degree');
+  });
+});
+
+describe('core knowledge is answered as the row answers it (DGS 2026-12-23)', () => {
+  const answers = (r: Record<string, string>) => ({ counts_toward_mscse: 'yes', counts_toward_phd: 'yes', ...r });
+  it('an area, none — or no answer, where the row gives none', () => {
+    const rules = ndRules([
+      answers({ course_id: 'CSE 60001', core_area: 'os' }),
+      answers({ course_id: 'CSE 60002' }),
+      { course_id: 'CSE 60003' }, // nothing decided yet
+      { course_id: 'EE 40001' }, // a course from outside CSE below 60000 counts for nothing, whatever its row says
+      answers({ course_id: 'CSE 60004', core_area: 'operating' }), // no code of the Categories tab: reported, and not a No
+    ]);
+    const area = Object.fromEntries(ndCourses(rules, term).map((r) => [r.courseId, coreAreaOf(r)]));
+    assert.deepEqual(area, { 'CSE 60001': 'os', 'CSE 60002': null, 'CSE 60003': undefined, 'EE 40001': null, 'CSE 60004': undefined });
+    assert.ok(rules.issues.some((i) => i.column === 'core_area'));
+  });
+  it('another university’s area that cannot be read is told from one not decided', () => {
+    const rules = buildRules({ external: [row('Example Harbour University', 'CS 200', 'Misspelled', { satisfies_core_area: 'operating' }), row('Example Harbour University', 'CS 201', 'Not decided', { satisfies_core_area: '' })] });
+    assert.deepEqual(rules.external.map((r) => [r.satisfiesCoreArea, r.coreAreaUnread]), [[undefined, true], [undefined, undefined]]);
   });
 });
 

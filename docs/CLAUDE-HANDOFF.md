@@ -2892,6 +2892,12 @@ are dates only”).
   three letters is found only where a word begins (“uc” is in “Introduction”); names are compared folded, as
   `normalizeUniversity` folds them, so a comma, a hyphen or a curly apostrophe makes no difference; and a
   university is found by its initials (“UIUC”, “UC San Diego”), not by “UMass”.
+- **Every answer has one style** (DGS 2026-12-23): a round mark and the word, drawn by `.pill.yes`, `.pill.no` and
+  `.pill.undecided` in style-courses.css from the tokens `--i-check`, `--i-cross`, `--i-query`; the two approvals
+  are filled pills. Make them with `countsPill` / `verdictOf`, and core knowledge with `coreAnswer(coreAreaOf(row))` (Yes
+  and the area, No for `null`, not yet decided for `undefined`) — never a dash there, and never No for a cell that could
+  not be read (`coreAreaUnread`). On paper a mark is not printed, so each word has a border instead. `checkAnswerMarks`
+  in drive-app.mjs measures all of it, on a phone and in the course card too.
 - **What the three share:** `src/ui/course-frame.ts` — the codes in words, the band, the tabs (`listTabs`), “Also
   found” (`showAlsoFound`), what an empty search says (`nothingFound`), the notices, the contacts, the footer. `courses-page.ts` draws the first page,
   `reviewed-courses-page.ts` the other two (`renderList` is their common body).

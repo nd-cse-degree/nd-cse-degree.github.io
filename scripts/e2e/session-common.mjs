@@ -26,7 +26,14 @@ export function sessionHelpers({ navigate, evalJs, shot }) {
   const waitFor = async (expression, timeoutMs = 20000) => {
     const t0 = Date.now();
     while (Date.now() - t0 < timeoutMs) {
-      if (await evalJs(`!!(${expression})`)) return;
+      // Asked just as the page is being replaced, the question dies with the
+      // old page (Chrome: "Inspected target navigated or closed", seen
+      // 2026-12-23 on a busy Mac): it is asked again of the new one.
+      const met = await evalJs(`!!(${expression})`).catch((e) => {
+        if (/navigated or closed|Execution context was destroyed/.test(e.message)) return false;
+        throw e;
+      });
+      if (met) return;
       await new Promise((r) => setTimeout(r, 250));
     }
     throw new Error('timeout waiting for: ' + expression);

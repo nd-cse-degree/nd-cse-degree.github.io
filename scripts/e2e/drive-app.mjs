@@ -4121,6 +4121,7 @@ export async function driveCourses(s, baseUrl) {
   await checkListAnswers(s, baseUrl);
   await checkThreeLists(s, baseUrl);
   await checkListsLetGo(s, baseUrl);
+  await checkAnswerMarks(s, baseUrl);
 
   // Embedded links (DGS 2026-09-16): with the host page named in the query
   // string, the cross-link goes there in the top window; without it, the
@@ -4886,6 +4887,73 @@ async function checkThreeLists(s, baseUrl) {
   if (barAddress.rows !== 1 || barAddress.y < 500) throw new Error('a searched list opens at the list: ' + JSON.stringify(barAddress));
 
   console.log(`  three pages of course rules: ${first.counts.join(' + ')} courses; a tab changes the list in place, at its own address, and Back returns; "${word}" and ${ids[0]} are found from any of them; ${universities.length} universities`);
+}
+
+/** Yes, No and "Not yet decided" are one style, a round mark and the word without a box
+ * (DGS 2026-12-23: "Let no follow the style of yes"), and the core-knowledge column
+ * answers in it too: Yes and the area, No, or — another university's course the DGS has
+ * not ruled on — not yet decided, with the reason under it. */
+async function checkAnswerMarks(s, baseUrl) {
+  // What each answer is by day: its word, the word's colour, the mark's, and the mark's drawing.
+  const ANSWERS = {
+    yes: ['Yes', 'rgb(16, 105, 63)', 'rgb(16, 105, 63)', 'M4.8 10.6'],
+    no: ['No', 'rgb(168, 30, 20)', 'rgb(168, 30, 20)', 'M6 6l8 8'],
+    undecided: ['Not yet decided', 'rgb(142, 81, 8)', 'rgb(187, 116, 16)', 'M6.9 7.2'],
+  };
+  const SHAPE = 'rgba(0, 0, 0, 0) | 0px | 600 | 15px | 15px | 50%';
+  // Only the answers' own cells (data-short): the DGS-reviewed column's "Confirmed" shares a class.
+  const read = async (page, ready, width) => {
+    await s.setViewport({ width, height: 900, mobile: width < 600 });
+    await s.open(new URL(page, baseUrl).href, ready);
+    await s.evalJs(`document.querySelector('[data-key="universities.open"]')?.click()`);
+    await s.settle(300);
+    return JSON.parse(
+      await s.evalJs(`JSON.stringify((() => {
+        const text = (e) => e.textContent.replace(/\\s+/g, ' ').trim();
+        const PILL = '.pill.yes, .pill.no, .pill.undecided';
+        const looks = {};
+        for (const cell of document.querySelectorAll('.course-rules tbody td[data-short]')) for (const p of cell.querySelectorAll(PILL)) {
+          const [box, mark] = [getComputedStyle(p), getComputedStyle(p, '::before')];
+          const drawing = ['M4.8 10.6', 'M6 6l8 8', 'M6.9 7.2'].find((d) => mark.backgroundImage.includes(d)) ?? 'no drawing';
+          (looks[p.classList[1]] ??= new Set()).add([text(p), box.color, mark.backgroundColor, drawing, box.backgroundColor, box.paddingLeft, box.fontWeight, mark.width, mark.height, mark.borderTopLeftRadius].join(' | '));
+        }
+        const core = [...document.querySelectorAll('.course-rules tbody td[data-short="Core"]')].map((td) => (td.firstElementChild?.matches(PILL) && getComputedStyle(td).display !== 'none' ? '' : 'no mark: ') + text(td));
+        // The card a pointer opens on a course of the qualifier's lists.
+        document.querySelector('.overview:not(.schedule-overview) a.ov-item')?.dispatchEvent(new Event('mouseenter'));
+        const row = [...document.querySelectorAll('#course-pop .pop-row')].find((r) => /^Core knowledge/.test(text(r)));
+        const card = row && (row.querySelector('.pop-value')?.querySelector(PILL) ? '' : 'no mark: ') + text(row.querySelector('.pop-value') ?? row);
+        return { looks: Object.fromEntries(Object.entries(looks).map(([k, v]) => [k, [...v]])), core, card };
+      })())`),
+    );
+  };
+  const seen = [];
+  for (const [page, ready, core, answers] of [
+    ['courses.html', '.all-courses table.course-rules', /^(Yes \S.*|No)$/, ['yes', 'no']],
+    ['courses-non-cse.html', '.reviewed table.course-rules', /^(Yes \S.*|No)$/, []],
+    ['courses-non-nd.html', '.universities', /^(Yes \S.*|No|Not yet decided ?The DGS needs more information from students\.)$/, ['yes', 'no']],
+  ]) {
+    for (const width of [1400, 390]) {
+      const { looks, core: cells, card } = await read(page, ready, width);
+      const where = `${page} at ${width} px`;
+      for (const a of answers) if (!looks[a]) throw new Error(`${where}: no “${ANSWERS[a][0]}” on the list`);
+      for (const [a, found] of Object.entries(looks)) if (found.join() !== `${ANSWERS[a].join(' | ')} | ${SHAPE}`) throw new Error(`${where}: “${ANSWERS[a][0]}” is a round mark and the word, like the other answers: ` + JSON.stringify(found));
+      const odd = cells.filter((c) => !core.test(c));
+      if (odd.length > 0) throw new Error(`${where}: the core-knowledge column answers yes and the area, no, or not yet decided, each with its mark: ` + JSON.stringify(odd.slice(0, 5)));
+      if (page === 'courses.html' && !/^(Yes \S.*|No)$/.test(card ?? '')) throw new Error(`${where}: the course card answers core knowledge as the table does: ` + JSON.stringify(card));
+      if (width === 1400) seen.push(`${page} ${cells.filter((c) => c.startsWith('Yes')).length} yes, ${cells.filter((c) => c === 'No').length} no, ${cells.filter((c) => c.startsWith('Not')).length} undecided`);
+    }
+  }
+  // “Not yet decided” may take a second line: on one it was cut off just above the phone layout (2026-12-23).
+  for (const width of [861, 1024]) {
+    await s.setViewport({ width, height: 900 });
+    await s.open(new URL('courses-non-nd.html', baseUrl).href, '.universities');
+    await s.evalJs(`document.querySelector('[data-key="universities.open"]')?.click()`);
+    await s.settle(300);
+    const out = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('.course-rules tbody td .pill')].filter((p) => p.getBoundingClientRect().right > p.closest('td').getBoundingClientRect().right - 2).map((p) => p.textContent))`));
+    if (out.length > 0) throw new Error(`courses-non-nd.html at ${width} px: an answer runs out of its column: ` + JSON.stringify([...new Set(out)]));
+  }
+  await s.setViewport({ width: 1400, height: 900 });
+  console.log(`  answers: Yes, No and “Not yet decided” in one style, on a phone and in the course card too; core knowledge — ${seen.join('; ')}`);
 }
 
 /** A list lets the one before go (DGS 2026-12-22; as red-team RT-166 for the
