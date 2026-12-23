@@ -150,7 +150,7 @@ export function mastheadTop(page: SiblingPage, program?: Program): HTMLElement {
   return el(
     'div',
     { class: 'masthead-top' },
-    embed ? null : brandLockup(),
+    embed ? null : brandLockup({ linked: true }),
     embed ? null : el('nav', { class: 'site-nav', 'aria-label': 'Pages' }, tab('self-check', 'Degree self-check'), tab('course-rules', 'Course rules')),
     themeToggle(),
   );

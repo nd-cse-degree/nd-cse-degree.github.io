@@ -241,7 +241,8 @@
   },
   "expectCourseLines": {
     "INFO 6904": [
-      "counts 1 of 4 credits toward regular courses; 3 not counted — over the 9-credit non-CSE cap (§4.2)"
+      "counts 1 of 4 credits toward regular courses",
+      "3 of 4 credits not counted — over the 9-credit non-CSE cap (§4.2)"
     ],
     "TELE 5908": [
       "not counted — over the 9-credit non-CSE cap (§4.2)"

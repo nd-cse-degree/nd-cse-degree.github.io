@@ -190,9 +190,10 @@ const CONTROL: Partial<Record<StepKey, (doc: Document, step: NextStep) => Elemen
   'standing.entry': (d) => d.querySelector('[data-key="standing.season"]'),
   // Ended-semester courses still In progress (blue-team review 2026-10-17,
   // U21): the Transcripts card's "Import again" when the step offers it (its
-  // link says so); otherwise the step's card. An inactive button (a preview
+  // link says so); otherwise the first such course's grade box (DGS
+  // 2026-12-22; app.ts gradeCell marks it). An inactive button (a preview
   // open, simulation mode) is not usable, so the card is ringed instead.
-  'grades.update': (d, step) => (step.href === '#transcripts' ? d.querySelector('[data-key="import.nd"]') : null),
+  'grades.update': (d, step) => d.querySelector(step.href === '#transcripts' ? '[data-key="import.nd"]' : '#coursework select[data-stale]'),
   // No fallback to "Set the exact semester" (blue-team review 2026-10-17, U4):
   // that button is optional, and the step never lists a "before" reading.
   'standing.check': (d) => d.querySelector('[data-key="standing.entry.confirm"]') ?? d.querySelector('[data-key="standing.bachelors.confirm"]'),

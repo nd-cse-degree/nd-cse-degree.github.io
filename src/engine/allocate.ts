@@ -21,7 +21,7 @@ import { ZERO_SUMS } from './status.ts';
 import { isEarlyStartCourse } from './early-start.ts';
 import { transferRecordedFor } from './transfer-recorded.ts';
 import { addDaysIso, addYearsIso, compareIso, compareTerm, endOfTerm, normalizeEntryTerm, semesterNumber, shiftTermYears, startOfTerm, termIndex, termLabel, termOfDate } from './term.ts';
-import type { Attestations, CourseEntry, Grade, NdPosting, Program, Student, Term } from './types.ts';
+import type { Attestations, CourseEntry, Grade, MarkedLine, NdPosting, Program, Student, Term } from './types.ts';
 import { ndPostingOf, oneSchool, pairedBlockRows, sameTransferCourse, transferTwinKey } from './nd-posting.ts';
 import { countWord, isCovidCohort } from './requirements/context.ts';
 
@@ -456,6 +456,9 @@ export interface CourseAllocation {
   candidate?: true;
   explanation: string; // the per-course line shown to the student
   mark: CourseMark;
+  /** The credits a cap refused of a course it admitted in part — a ✕ line of
+   * their own (DGS 2026-12-22); `explanation` holds only what counts. */
+  also?: MarkedLine[];
   /** What the course does for the Ph.D. qualifier (§4.4.1), when that is a
    * separate fact from the credit (DGS 2026-09-27): its own line, its own
    * mark. Absent on the MSCSE tab and on a line that is only about the
@@ -4389,7 +4392,7 @@ const markForTier = (tier: Tier): CourseMark =>
  * alone (an undergraduate course that never claimed credit) stays as it was,
  * and so does the 2026-09-11 rule that a "not counted" credit line is never
  * green — the qualifier line is where the green goes. */
-function buildExplanation(...args: Parameters<typeof buildExplanationText>): { explanation: string; mark: CourseMark; qualifier?: { mark: CourseMark; text: string } } {
+function buildExplanation(...args: Parameters<typeof buildExplanationText>): Pick<CourseAllocation, 'explanation' | 'mark' | 'also' | 'qualifier'> {
   const r = buildExplanationText(...args);
   const m = /; ((?:the same review can confirm|satisfies|may still satisfy) [^;]*core-knowledge requirement[^;]*)/.exec(r.explanation);
   if (!m) return r;
@@ -4398,7 +4401,7 @@ function buildExplanation(...args: Parameters<typeof buildExplanationText>): { e
   const clause = m[1]!;
   const qualifierMark: CourseMark = /^satisfies/.test(clause) ? 'counts' : 'pending';
   const mark: CourseMark = /^not counted yet/.test(text) ? 'pending' : /^not counted/.test(text) ? 'excluded' : r.mark;
-  return { explanation: text, mark, qualifier: { mark: qualifierMark, text: clause } };
+  return { ...r, explanation: text, mark, qualifier: { mark: qualifierMark, text: clause } };
 }
 
 /** What a transfer course's line says of its printed mark: a letter the DGS's
@@ -4440,7 +4443,7 @@ function buildExplanationText(
   /** Why the spilled credits are not regular-course credit ("over the
    * 9-credit non-CSE cap (§4.2)"). */
   spillReason?: string,
-): { explanation: string; mark: CourseMark } {
+): Pick<CourseAllocation, 'explanation' | 'mark' | 'also'> {
   const parts: string[] = [];
   if (capLimitMissing && spilled === 0) return { explanation: excludedReason ?? 'cannot be counted yet — a cap is missing from the rules sheet', mark: 'pending' };
   const poolName =
@@ -4452,6 +4455,9 @@ function buildExplanationText(
           ? 'the research seminar requirement'
           : 'the total-credit requirement only';
   const total = cc.effectiveCredits ?? cc.entry.credits;
+  // What a cap refused beside what it let count: a ✕ line of its own (DGS
+  // 2026-12-22) — not on a §5.2 candidate, which no cap has refused yet (2026-09-06).
+  const refused = counted + spilled > 0 && excluded > 0 ? { also: [{ mark: 'excluded' as const, text: `${formatCredits(excluded)} of ${formatCredits(total)} credits not counted — ${excludedReason ?? ''}` }] } : {};
   if (transferCandidate) {
     // Every unreviewed graduate course from a prior program is a CANDIDATE
     // for transfer credit until the DGS rules (DGS 2026-09-06: only
@@ -4536,12 +4542,10 @@ function buildExplanationText(
   if (spilled > 0) {
     mark = markForTier(cc.tier);
     const how = counted > 0 ? `${lead} ${formatCredits(counted)} of ${formatCredits(total)} credits toward ${poolName} and ${formatCredits(spilled)} toward the total-credit requirement only${tail}` : `${lead} toward the total-credit requirement only (${formatCredits(spilled)} cr)${tail}`;
-    // A part the course's other caps refused as well (#3).
-    const refused = excluded > 0 ? `; ${formatCredits(excluded)} not counted — ${excludedReason ?? ''}` : '';
-    parts.push(`${how} — ${spillReason ?? 'beyond the non-CSE allowance'} — the allowance limits regular-course credit, not the total${refused}`);
+    parts.push(`${how} — ${spillReason ?? 'beyond the non-CSE allowance'} — the allowance limits regular-course credit, not the total`);
     const spilledMark = markSentence(cc);
     if (spilledMark !== undefined) parts.push(spilledMark);
-    return { explanation: parts.join('; '), mark };
+    return { explanation: parts.join('; '), mark, ...refused };
   }
   if (counted > 0 && excluded > 0) {
     mark = markForTier(cc.tier);
@@ -4549,9 +4553,7 @@ function buildExplanationText(
     // "will count"); only the definite lead is "counts", and the rewrite that
     // used to sit here hit exactly that one, so a passed course partly over a
     // cap read "count 1 of 4 credits toward regular courses" (2026-09-09).
-    parts.push(
-      `${lead} ${formatCredits(counted)} of ${formatCredits(total)} credits toward ${poolName}${tail}; ${formatCredits(excluded)} not counted — ${excludedReason ?? ''}`,
-    );
+    parts.push(`${lead} ${formatCredits(counted)} of ${formatCredits(total)} credits toward ${poolName}${tail}`);
     // The part that counts still has to be sent: the approved note stays, as
     // on a whole course (credit-transfer review 2026-10-28, #54).
     if (cc.approvedNote) parts.push(cc.approvedNote);
@@ -4696,5 +4698,5 @@ function buildExplanationText(
   // on its line, not in the hold's reason: the review request already carries
   // that reason once, as a staff check (audit.ts; verification, transfer-2).
   if (cc.approvalPending && cc.postedNonRegular) parts.push(`not a regular course — its title reads as research, independent study or a seminar (${fourkCap?.section ?? '§4.2'})`);
-  return { explanation: parts.join('; '), mark };
+  return { explanation: parts.join('; '), mark, ...refused };
 }

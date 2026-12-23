@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit, REQUIREMENT_IDS } from '../src/engine/audit.ts';
+import { courseCellLines } from '../src/engine/course-lines.ts';
 import { coursesNeedingDgsReview } from '../src/engine/review.ts';
 import { actionItems } from '../src/ui/advisor-summary.ts';
 import { allScenarios, buildRules } from './helpers.ts';
@@ -83,7 +84,7 @@ describe('scenarios', () => {
         const lines = report.courseLines.filter((l) => l.courseId === courseId && (title === undefined || (l.entryIndex !== undefined && sc.student.courses[l.entryIndex]?.title === title)));
         assert.ok(lines.length > 0, `no course line for ${key}`);
         // The credit line and, since 2026-09-27, the qualifier line together.
-        const whole = (l: (typeof lines)[number]): string => `${l.text}${l.qualifier ? ` ${l.qualifier.text}` : ''}`;
+        const whole = (l: (typeof lines)[number]): string => courseCellLines(l).map((x) => x.text).join(' ');
         const hit = lines.some((l) => subs.every((s) => whole(l).includes(s)));
         assert.ok(
           hit,

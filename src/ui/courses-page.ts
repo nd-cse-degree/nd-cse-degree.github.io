@@ -105,7 +105,9 @@ function sortHidden(f: Filters, someRowPending: boolean): boolean {
 const HIDDEN_COLUMNS: Record<View, number[]> = {
   all: [],
   mscse: [5, 6, 7], // Ph.D. credit, core knowledge, specialization
-  phd: [4, 6, 7], // MSCSE credit, core knowledge, specialization
+  // The two qualifier columns stay (DGS 2026-12-22): they are the Ph.D.'s own, and
+  // the self-check's tab opens a Ph.D. student's list in this view.
+  phd: [4], // MSCSE credit
   // The intro above the cards says degree credit is "answered in the table
   // below", so the qualifier view must not be the one place it is hidden
   // (review R-17, 2026-09-18). Only the type and the planning hint go.
@@ -431,6 +433,22 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   const countsClass = (c: Counts | undefined): string => (c ? COUNTS_CLASS[c] : 'undecided');
   /** The Yes / No / With … approval pill, wherever a credit verdict is shown. */
   const countsPill = (c: Counts | undefined): HTMLElement => el('span', { class: `pill ${countsClass(c)}` }, countsLabel(c));
+  /** The credits that every CSE course below the 60000 level shares, in the sheet's own
+   * number (§3.2: “Up to six (6) credits at the 40000 level may count …”; §4.2: “Up to
+   * six (6) credits from CSE 4xxxx may count …”) — for a course that counts inside it
+   * only, at the levels the engine counts there: a 50000-level course never counts
+   * toward the MSCSE, whatever its cell says (§3.6.1; DGS 2026-10-03). Its Yes looked
+   * like a 60000-level course's (DGS 2026-12-22; 51 rows). */
+  const sharedCap = (r: RuleCourse, program: 'mscse' | 'phd'): string | undefined => {
+    if (isNonCse(r) || !(r.level === 4 || (r.level === 5 && program === 'phd')) || !counts(r, program)) return undefined;
+    const credits = rules.parameters.number(program === 'mscse' ? 'ms_4xxxx_credits_max' : 'phd_4xxxx_cse_credits_max');
+    return credits === undefined ? undefined : `${credits}-credit cap`;
+  };
+  /** A course's answer for one degree: the pill, and the shared cap beside it. */
+  const verdict = (r: RuleCourse, program: 'mscse' | 'phd'): (HTMLElement | string)[] => {
+    const cap = sharedCap(r, program);
+    return [countsPill(program === 'mscse' ? r.countsTowardMscse : r.countsTowardPhd), ...(cap ? [' ', el('span', { class: 'cap-note' }, cap)] : [])];
+  };
   /** A row's cells carry two labels for the phone's rows (DGS 2026-12-22): `data-label`
    * is the column's own name, `data-short` the word printed before the value there.
    * The type is printed on a phone only when it is not "Regular course" — nearly
@@ -597,13 +615,26 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     ),
   );
 
-  function visibleRows(): RuleCourse[] {
+  /** The rows to list — and whether they are retired courses, listed because a
+   * search found no current one (DGS 2026-12-22: 203 of the sheet's 331 rows are
+   * retired, so “blockchain” answered “0 of 128 courses shown” about a course the
+   * sheet rules on). An answer to that search and nothing more: the tick box and
+   * the address stay as the reader left them, and the next search starts among
+   * the current courses again. */
+  function foundRows(): { list: RuleCourse[]; retiredInstead: boolean } {
+    const list = visibleRows(filters.includeRetired);
+    if (list.length > 0 || filters.includeRetired || filters.query.trim() === '') return { list, retiredInstead: false };
+    const retired = visibleRows(true);
+    return { list: retired, retiredInstead: retired.length > 0 };
+  }
+
+  function visibleRows(includeRetired: boolean): RuleCourse[] {
     // Every word of the query must be found somewhere in the row — "60641
     // operating", "operating graduate" (U26); the whole query used to have to
     // be one contiguous substring of the number or of the title.
     const words = filters.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const list = rows.filter((r) => {
-      if (!filters.includeRetired && !r.active) return false;
+      if (!includeRetired && !r.active) return false;
       if (filters.confirmedOnly && !r.dgsReviewed) return false;
       if (filters.program !== 'all' && !counts(r, filters.program)) return false;
       if (filters.core && r.coreArea !== filters.core) return false;
@@ -952,8 +983,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
                 ),
                 el('td', { class: 'cell-title', 'data-label': 'Title' }, r.title, ...rowNotes(r, term)),
                 el('td', { class: typeClass(r), 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
-                el('td', { class: 'cell-verdict', 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, countsPill(r.countsTowardMscse)),
-                el('td', { class: 'cell-verdict', 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, countsPill(r.countsTowardPhd)),
+                el('td', { class: 'cell-verdict', 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, ...verdict(r, 'mscse')),
+                el('td', { class: 'cell-verdict', 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, ...verdict(r, 'phd')),
                 el('td', { class: r.coreArea ? '' : 'muted', 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, coreLabel(r)),
                 el('td', { class: categoryClass(r), 'data-label': 'Specialization (§4.4.2)', 'data-short': 'Specialization' }, categoryLabel(r)),
               ),
@@ -1188,8 +1219,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       el('h4', {}, r.courseId, r.active ? '' : el('span', { class: 'pill retired' }, 'Retired')),
       el('p', { class: 'pop-title' }, r.title),
       popRow('Type', TYPE_LABEL[r.courseType]),
-      popRow('MSCSE degree credit', countsPill(r.countsTowardMscse)),
-      popRow('Ph.D. degree credit', countsPill(r.countsTowardPhd)),
+      popRow('MSCSE degree credit', el('span', {}, ...verdict(r, 'mscse'))),
+      popRow('Ph.D. degree credit', el('span', {}, ...verdict(r, 'phd'))),
       popRow('Core knowledge (§4.4.1)', coreLabel(r)),
       popRow('Specialization (§4.4.2)', categoryLabel(r)),
       popRow('Typically offered', offeredLabel(r)),
@@ -1398,6 +1429,11 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         // and the bar is rebuilt so both controls read the same.
         if ((filters.view === 'mscse' || filters.view === 'phd') && filters.program !== 'all' && filters.program !== filters.view) {
           filters.view = filters.program;
+          // …and a sort on a column that view hides goes, as the view picker has it (RT-320).
+          if (sortHidden(filters, someRowPending)) {
+            filters.sort = DEFAULTS.sort;
+            filters.desc = DEFAULTS.desc;
+          }
           rebuildFilterBar();
           refreshTable();
           focusFilter('filter.program');
@@ -1775,8 +1811,9 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         el('strong', {}, 'No course here matches these filters. '),
         // What the search looks at, kept true to the code (U26): the number,
         // the title's words, the core-knowledge area and the specialization.
-        ...(filters.query.trim() ? ['Check the spelling of “', filters.query.trim(), '” first — the search matches a course number, a word in the title, or a qualifier area. '] : []),
-        ...(!filters.includeRetired ? ['Retired courses are hidden until “Include retired courses” is ticked. '] : []),
+        // …and it has looked among the retired courses too (foundRows).
+        ...(filters.query.trim() ? ['Check the spelling of “', filters.query.trim(), '” first — the search matches a course number, a word in the title, or a qualifier area. Retired courses were searched too. '] : []),
+        ...(!filters.includeRetired && !filters.query.trim() ? ['Retired courses are hidden until “Include retired courses” is ticked. '] : []),
         'If the course is not on this page at all, the DGS has not ruled on it yet; that is not the same as “does not count”, and the degree self-check tool prepares the review request that asks for a ruling.',
       ),
     );
@@ -1788,8 +1825,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       el('th', { scope: 'row', class: colClass(hidden, 1, 'course-id') }, r.courseId, r.active ? '' : el('span', { class: 'pill retired' }, 'Retired')),
       el('td', { class: colClass(hidden, 2, 'cell-title') }, r.title, ...rowNotes(r)),
       el('td', { class: colClass(hidden, 3, typeClass(r)), 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
-      el('td', { class: colClass(hidden, 4, 'cell-verdict'), 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, countsPill(r.countsTowardMscse)),
-      el('td', { class: colClass(hidden, 5, 'cell-verdict'), 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, countsPill(r.countsTowardPhd)),
+      el('td', { class: colClass(hidden, 4, 'cell-verdict'), 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, ...verdict(r, 'mscse')),
+      el('td', { class: colClass(hidden, 5, 'cell-verdict'), 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, ...verdict(r, 'phd')),
       el('td', { class: colClass(hidden, 6, r.coreArea ? '' : 'muted'), 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, coreLabel(r)),
       el('td', { class: colClass(hidden, 7, categoryClass(r)), 'data-label': 'Specialization (§4.4.2)', 'data-short': 'Specialization' }, categoryLabel(r)),
       el('td', { class: colClass(hidden, 8, r.typicallyOffered ? 'cell-offered' : 'muted'), 'data-label': 'Typically offered', 'data-short': 'Offered' }, offeredLabel(r)),
@@ -1807,7 +1844,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   };
 
   /** "18 of 176 courses shown." plus what is filtering them. */
-  const countLineText = (list: RuleCourse[]): string => {
+  const countLineText = (list: RuleCourse[], retiredInstead: boolean): string => {
     const shown = rows.filter((r) => filters.includeRetired || r.active).length;
     // The view label keeps its case ("M.S. (MSCSE)", "Ph.D." — lower-casing it
     // read "m.s. (mscse)", found live 2026-09-06); its first letter is lowered
@@ -1833,11 +1870,12 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     // The same for the filter list: "counts toward the Ph.D." ends in one
     // already ("…the Ph.D..", red-team RT-206).
     const filterList = active.join('; ');
-    return `${list.length} of ${shown} courses shown.${clearedFor ? ` Filters cleared to show ${clearedFor}.` : ''}${active.length > 0 ? ` Filters: ${filterList}${filterList.endsWith('.') ? '' : '.'}` : ''}${viewSentence}`;
+    const found = retiredInstead ? `No current course matches, but ${list.length === 1 ? 'a retired course does' : `${list.length} retired courses do`}.` : `${list.length} of ${shown} courses shown.`;
+    return `${found}${clearedFor ? ` Filters cleared to show ${clearedFor}.` : ''}${active.length > 0 ? ` Filters: ${filterList}${filterList.endsWith('.') ? '' : '.'}` : ''}${viewSentence}`;
   };
 
   function table(): HTMLElement {
-    const all = visibleRows();
+    const { list: all, retiredInstead } = foundRows();
     const list = all.filter((r) => !isNonCse(r));
     const others = all.filter(isNonCse);
     const hidden = new Set(HIDDEN_COLUMNS[filters.view]);
@@ -1862,7 +1900,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     const body = el('tbody', {});
     if (all.length === 0) body.append(emptyRow());
     for (const r of list) body.append(courseRow(r, hidden));
-    countText = countLineText(all);
+    countText = countLineText(all, retiredInstead);
     countLine.textContent = countText;
     const scroller = (tbl: HTMLElement, label: string) =>
       // The scroll wrapper is keyboard-focusable and named, so a keyboard
@@ -1917,6 +1955,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     // Each pill and the words it defines travel together when the line wraps
     // (trim review P-24, 2026-09-18) — the separators are unchanged.
     const entry = (...parts: (string | Node)[]) => el('span', { class: 'legend-entry' }, ...parts);
+    const someCapped = rows.some((r) => sharedCap(r, 'mscse') ?? sharedCap(r, 'phd'));
     const key = el(
       'p',
       { class: 'legend-key muted small' },
@@ -1928,7 +1967,9 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         el('span', { class: `pill ${COUNTS_CLASS.adgs_approval}` }, COUNTS_LABEL.adgs_approval),
         ' counts once the advisor and the named reviewer approve it · ',
       ),
-      entry(el('span', { class: 'pill no' }, 'No'), ' does not count'),
+      entry(el('span', { class: 'pill no' }, 'No'), ' does not count', someCapped ? ' · ' : ''),
+      // What stands beside a below-60000 course's answer (sharedCap), while a row has it.
+      ...(someCapped ? [entry(el('strong', {}, belowSixtyCap(rules)), ': all CSE courses below 60000 share it')] : []),
       // "Not yet decided" only while some row carries a blank verdict (U31),
       // as the Pending half below has been gated since P-18: the key is the
       // first thing above the table, and it promised a grey pill no row had.

@@ -160,9 +160,14 @@ export interface CourseEntry {
    * rows saved before 2026-10-11 (`fromNdTranscript` still marks an older
    * Notre Dame import). The engine never reads it. */
   imported?: { transcript: 'nd' | 'bachelors' | 'masters' | 'phd'; on: string; app: string };
-  /** What the student changed in the import preview before adding the row:
-   * the fields where the row added differs from what the reader read. */
+  /** What the student changed of what the reader read: the fields corrected in
+   * the import preview before adding the row, and the grade set in the course
+   * table afterwards (DGS 2026-12-22, src/ui/course-grade.ts). */
   changedOnImport?: ImportedField[];
+  /** An imported row whose grade the student set in the course table: the grade
+   * the transcript gave. The table shows it beside the student's, and setting it
+   * back takes both marks away. The engine never reads it. */
+  gradeRead?: Grade;
   /** Added by hand with "Add a course" (DGS 2026-10-11, item 6). */
   typedByStudent?: true;
 }
@@ -883,6 +888,12 @@ export interface RequirementResult {
   completingCourses?: string[];
 }
 
+/** One line of a course's cell, and the mark that is true of all of it. */
+export interface MarkedLine {
+  mark: CourseMark;
+  text: string;
+}
+
 export interface CourseLine {
   courseId: string;
   /** The course's title as entered, for its name in a list when it has no
@@ -925,9 +936,14 @@ export interface CourseLine {
    * (earns nothing). "Taken", "in progress" and "pending approval" were one
    * amber mark until the DGS asked for them to be told apart. */
   mark: CourseMark;
+  /** The credits a cap refused of a course it admitted in part: a ✕ line under
+   * `text`, which holds only what counts (DGS 2026-12-22). */
+  also?: MarkedLine[];
   /** The course's second line — what it does for the Ph.D. qualifier
-   * (§4.4.1) — with its own mark (DGS 2026-09-27). */
-  qualifier?: { mark: CourseMark; text: string };
+   * (§4.4.1) — with its own mark (DGS 2026-09-27). `also` holds what it does
+   * under another mark (DGS 2026-12-22): a course that counts for a core area
+   * and not for a specialization said both beside one green tick. */
+  qualifier?: MarkedLine & { also?: MarkedLine[] };
   /** The sheet decides this course case by case, so the DGS's approval for
    * this student is recorded on the course (DGS 2026-09-27): the row shows
    * the tick box, `approved` says whether it is ticked. */

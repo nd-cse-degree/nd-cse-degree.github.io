@@ -327,7 +327,7 @@ async function checkOpeningNotes(s, baseUrl) {
   record.milestones = { ...record.milestones, msCandidacyApplied: '2029-02-31', advisorIdentified: '0002-03-09', defensePassed: '2029-02-31' };
   const first = record.courses[0].courseId;
   await s.open(baseUrl);
-  await s.evalJs(`localStorage.clear(); localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(record))})`);
+  await s.evalJs(`sessionStorage.clear(); localStorage.clear(); localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(record))})`); // a new visit, so the notice opens
   await s.send('Page.navigate', { url: baseUrl });
   await s.waitFor(`document.querySelector('.masthead h1') || document.querySelector('.load-card.failed')`, 60000);
   if (await s.evalJs(`!!document.querySelector('.load-card.failed')`)) {
@@ -473,7 +473,7 @@ async function checkRefusedTermYears(s, baseUrl) {
 }
 
 /** The opening notice focuses the first thing still to answer (red-team
- * RT-227, 2026-12-10): the acknowledgement, unticked on every visit — not the
+ * RT-227, 2026-12-10): the acknowledgement, unticked at each opening — not the
  * first radio, which for a returning MSCSE student was the unchosen Ph.D.,
  * one Space from changing the degree. Space then ticks it and Enter
  * continues with the degree on file. */
@@ -481,7 +481,7 @@ async function checkNoticeFocus(s, baseUrl) {
   const openNotice = async (record) => {
     await s.send('Page.navigate', { url: baseUrl });
     await s.waitFor(`document.querySelector('.masthead h1') || document.querySelector('.load-card.failed')`);
-    await s.evalJs(`localStorage.clear(); ${record ? `localStorage.setItem('cse-degree-audit/v1/student', ${JSON.stringify(JSON.stringify(record))});` : ''}`);
+    await s.evalJs(`sessionStorage.clear(); localStorage.clear(); ${record ? `localStorage.setItem('cse-degree-audit/v1/student', ${JSON.stringify(JSON.stringify(record))});` : ''}`);
     await s.send('Page.navigate', { url: baseUrl });
     await s.waitFor(`document.querySelector('.masthead h1') || document.querySelector('.load-card.failed')`);
     if (await s.evalJs(`!!document.querySelector('.load-card.failed')`)) {
@@ -746,8 +746,9 @@ async function checkFirstScreen(s, baseUrl) {
   // at the DGS's request; the skip link still jumps straight to the inputs.
   // The Auto · Light · Dark switch (night mode, DGS 2026-10-04) is one more —
   // one tab stop, an ARIA radio group, so 12. "Simulate a future semester"
-  // in the tools row (simulation mode, DGS 2026-10-09) makes it 13.
-  if (first.firstEntryIndex < 0 || first.firstEntryIndex > 13) {
+  // in the tools row (simulation mode, DGS 2026-10-09) makes it 13, and the
+  // University's mark, a link to nd.edu by its rules (DGS 2026-12-22), 14.
+  if (first.firstEntryIndex < 0 || first.firstEntryIndex > 14) {
     throw new Error('a data-entry control must come early in the tab order, not 20th: ' + first.firstEntryIndex);
   }
   if (first.contactInMasthead || !first.contactAtEnd) throw new Error('the who-to-contact card belongs at the end: ' + JSON.stringify(first));

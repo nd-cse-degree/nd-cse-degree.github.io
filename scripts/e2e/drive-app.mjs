@@ -498,7 +498,7 @@ async function checkRefusalsAcrossSimulation(s, baseUrl) {
   record.milestones = { ...record.milestones, advisorIdentified: '2026-02-30' };
   const term = { season: 'fall', year: new Date().getFullYear() + 1 };
   await s.open(baseUrl);
-  await s.evalJs(`localStorage.clear(); localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(record))}); localStorage.setItem('${SIM}', ${JSON.stringify(JSON.stringify({ term, student: exampleRecord('mscse') }))})`);
+  await s.evalJs(`sessionStorage.clear(); localStorage.clear(); localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(record))}); localStorage.setItem('${SIM}', ${JSON.stringify(JSON.stringify({ term, student: exampleRecord('mscse') }))})`);
   await s.open(baseUrl);
   await s.waitFor(`document.querySelector('.simulation-banner')`);
   const GPA = 'A cumulative GPA must be between 0.00 and 4.00 \u2014 4.60 was not loaded. Check the figure on your transcript and enter it again.';
@@ -712,7 +712,7 @@ async function checkPrototypeNamedCourse(s, baseUrl) {
   const record = exampleRecord('mscse');
   record.courses.push({ courseId: 'constructor', title: 'Invented Course', credits: 3, term: record.courses[0].term, grade: 'A', origin: 'nd' });
   await s.open(baseUrl);
-  await s.evalJs(`localStorage.clear(); localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(record))})`);
+  await s.evalJs(`sessionStorage.clear(); localStorage.clear(); localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(record))})`); // a new visit, so the notice opens
   await s.send('Page.navigate', { url: baseUrl });
   await s.waitFor(`document.querySelector('.masthead h1') || document.querySelector('.load-card.failed')`, 60000);
   if (await s.evalJs(`!!document.querySelector('.load-card.failed')`)) {
@@ -1095,6 +1095,63 @@ async function checkTransferWaitsForFirstSemester(s, baseUrl) {
     await s.send('Fetch.disable');
   }
   await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl);
+}
+
+/** The opening notice once a visit (DGS 2026-12-22: “in the same visit, ask only
+ * once”): not at the way to the course rules and back by the tabs, nor at a reload;
+ * again after Reset, in a new visit (a tab's own storage gone) and on another day.
+ * A page reopened in simulation mode does not repeat its note within the visit. */
+async function checkNoticeOncePerVisit(s, baseUrl) {
+  const NOTICE = 'cse-degree-audit/v1/notice-seen';
+  const loaded = async () => {
+    await s.waitFor(`!window.__leaving && (document.querySelector('.masthead h1') || document.querySelector('.load-card.failed'))`, 60000);
+    if (await s.evalJs(`!!document.querySelector('.load-card.failed')`)) {
+      await s.evalJs(`document.querySelector('.load-card.failed button.use-saved').click()`);
+      await s.waitFor(`document.querySelector('.masthead h1')`);
+    }
+    await s.settle(200);
+  };
+  const go = async (script) => {
+    await s.evalJs(`window.__leaving = true; ${script}`);
+    await loaded();
+  };
+  const notice = () => s.evalJs(`!!document.querySelector('dialog.consent[open]')`);
+  const state = () => s.evalJs(`JSON.stringify({ notice: !!document.querySelector('dialog.consent[open]'), hidden: document.documentElement.classList.contains('opening-dialog'), courses: document.querySelectorAll('table.courses .cid').length, top: window.scrollY, note: document.querySelector('[data-key="openingNotes.card"]')?.textContent ?? '' })`).then(JSON.parse);
+  await s.evalJs(`sessionStorage.clear(); localStorage.clear()`);
+  await s.open(baseUrl);
+  await loadExampleRecord(s, 'phd');
+  const kept = await s.evalJs(`sessionStorage.getItem('${NOTICE}')`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(kept ?? '')) throw new Error('Continue keeps the day, and only the day: ' + kept);
+  await go(`document.querySelector('.site-nav a').click()`);
+  if (!(await s.evalJs(`!!document.querySelector('.courses-page')`))) throw new Error('the tab leads to the course rules');
+  await go(`document.querySelector('.site-nav a').click()`);
+  const back = await state();
+  if (back.notice || back.hidden || back.courses < 5 || back.top !== 0) throw new Error('coming back by the tab must show the record, not the notice again: ' + JSON.stringify(back));
+  await go(`location.reload()`);
+  if (await notice()) throw new Error('a reload is the same visit');
+  // In simulation mode: its note is said when a visit opens in the mode, not at each return.
+  await s.evalJs(`document.querySelector('[data-key="tools.simulate"]').click()`);
+  await s.waitFor(`document.querySelector('.simulation-banner')`);
+  await go(`location.reload()`);
+  const planned = await state();
+  if (planned.notice || planned.note !== '' || !(await s.evalJs(`!!document.querySelector('.simulation-banner')`))) throw new Error('a reload in simulation mode stays in it and says nothing twice: ' + JSON.stringify(planned));
+  await go(`sessionStorage.clear(); location.reload()`);
+  if (!(await notice())) throw new Error('a new visit asks again');
+  await s.open(baseUrl);
+  if (!(await state()).note.includes('Simulation mode is still on')) throw new Error('a visit that opens in simulation mode says so once');
+  await go(`sessionStorage.setItem('${NOTICE}', '2026-01-01'); location.reload()`);
+  if (!(await notice())) throw new Error('another day asks again');
+  await s.evalJs(`localStorage.removeItem('cse-degree-audit/v1/simulation')`);
+  await s.open(baseUrl);
+  // Reset: the next person starts from the notice, also after a reload.
+  await s.evalJs(`(() => { window.confirm = () => true; document.querySelector('[data-key="tools.reset"]').click(); })()`);
+  await s.waitFor(`document.querySelector('dialog.consent[open]')`);
+  if ((await s.evalJs(`sessionStorage.getItem('${NOTICE}')`)) !== null) throw new Error('Reset must forget that the notice was answered');
+  await go(`location.reload()`);
+  if (!(await notice())) throw new Error('after Reset the notice stays until it is answered');
+  console.log('  the opening notice: once a visit — not back from the course rules nor at a reload; again after Reset, in a new visit and on another day');
+  await s.evalJs(`sessionStorage.clear(); localStorage.clear()`);
   await s.open(baseUrl);
 }
 
@@ -1602,6 +1659,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await checkSavedCopyOnMscse(s, baseUrl);
   await checkStorageRefused(s, baseUrl);
   await checkResetClearsSimulation(s, baseUrl);
+  await checkNoticeOncePerVisit(s, baseUrl);
   await checkAllMetRequest(s, baseUrl);
   await checkAllMetPhd(s, baseUrl);
   await checkThreeGradAdminRequests(s, baseUrl);
@@ -1631,6 +1689,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   console.log('  first load:', JSON.stringify(firstLoad));
   if (firstLoad.undo || !firstLoad.toasts.some((t) => /^File loaded — saved [A-Z][a-z]+ \d{1,2}, \d{4} \(8 courses\)\.$/.test(t))) throw new Error('loading over an empty record must say when the file was saved, with no Undo: ' + JSON.stringify(firstLoad));
   await checkBand(s, 'app');
+  await checkMark(s, 'app');
   await checkDockedBoxes(s);
   // Toasts keep clear of the floating boxes (blue-team review 2026-10-17,
   // U16): at desk width the stack sits LEFT of the boxes — the load toast's
@@ -2520,6 +2579,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   // Courses still "In progress" after their semester ended (blue-team review
   // 2026-10-17, U21). Reset follows, so the record this loads is not kept.
   await checkStaleGrades(s);
+  await checkGradeInTable(s);
 
   // The program is chosen in the opening dialog; Reset brings it back (DGS
   // 2026-09-22). Reset empties the record; the MSCSE record below is then
@@ -2775,6 +2835,7 @@ async function checkAppAnchorRelay(s, baseUrl) {
   const sent = JSON.parse(
     await s.evalJs(`(async () => {
       localStorage.setItem('cse-degree-audit/v1/student', ${JSON.stringify(JSON.stringify(record))});
+      sessionStorage.clear(); // a new visit: this frame shares the tab's
       window.__posted = [];
       const original = window.postMessage;
       window.postMessage = function (msg, origin) { window.__posted.push({ type: msg && msg.type, origin, msg }); };
@@ -2862,6 +2923,47 @@ async function checkStaleGrades(s) {
   console.log('  courses still In progress after their semester ended: one warning, one step — ' + want);
 }
 
+/** “Set each course's grade under Coursework” can be done there (DGS 2026-12-22):
+ * the grade is a choice in the course's row. With the record of checkStaleGrades on
+ * screen: setting both grades finishes the step, the keyboard stays on the box, and
+ * a grade an import read is kept beside the student's until it is set back. */
+async function checkGradeInTable(s) {
+  const rowOf = (id) => s.evalJs(`[...document.querySelectorAll('table.courses .cid')].find((e) => e.textContent === '${id}').closest('tr').querySelector('.grade-select').dataset.key`);
+  const set = async (key, grade, byKey = false) => {
+    await s.evalJs(`(() => { const g = document.querySelector('[data-key="${key}"]'); g.focus(); ${byKey ? "g.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true }));" : ''} g.value = '${grade}'; g.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await s.settle(300);
+  };
+  const read = (key) => s.evalJs(`JSON.stringify((() => {
+    const g = document.querySelector('[data-key="${key}"]');
+    const c = JSON.parse(localStorage.getItem('cse-degree-audit/v1/student')).courses[Number('${key}'.split('.')[1])];
+    return { shown: g.value, label: g.getAttribute('aria-label'), under: g.parentElement.querySelector('.grade-read')?.textContent ?? null, focus: document.activeElement === g, elsewhere: document.activeElement?.dataset?.key ?? null, grade: c.grade, read: c.gradeRead ?? null, changed: c.changedOnImport ?? null, step: !!document.querySelector('li[data-step="grades.update"]') };
+  })())`).then(JSON.parse);
+  const [a, b] = [await rowOf('CSE 60770'), await rowOf('CSE 60876')];
+  if (!(await read(a)).step) throw new Error('the check needs the step that asks for the grades');
+  await set(a, 'A-');
+  const first = await read(a);
+  if (!first.step || !first.focus || first.shown !== 'A-' || first.grade !== 'A-' || !/^Grade for CSE 60770 \(Fall \d{4}\)$/.test(first.label)) throw new Error('one grade of two set: the box keeps the choice and the focus: ' + JSON.stringify(first));
+  await set(b, 'B', true);
+  const done = await read(b);
+  if (done.step || !done.focus || done.grade !== 'B') throw new Error('the last grade, set by keys, finishes the step and keeps the focus: ' + JSON.stringify(done));
+  if (done.read !== 'IP' || JSON.stringify(done.changed) !== '["grade"]' || done.under !== 'Transcript: In progress') throw new Error('a changed transcript grade says what the transcript reads: ' + JSON.stringify(done));
+  await s.shotElement('grade-in-table', '#coursework');
+  await s.setViewport({ width: 390, height: 844, mobile: true, settleMs: 250 });
+  const phone = JSON.parse(await s.evalJs(`JSON.stringify((() => { const row = document.querySelector('[data-key="${b}"]').closest('tr'); const mid = (e) => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }; const g = row.querySelector('.grade-select'); return { term: mid(row.querySelector('abbr.term')), grade: mid(g), tall: Math.round(g.getBoundingClientRect().height), font: parseFloat(getComputedStyle(g).fontSize), over: document.documentElement.scrollWidth - innerWidth }; })())`));
+  await s.setViewport({ width: 1400, height: 1900, settleMs: 250 });
+  if (Math.abs(phone.term - phone.grade) > 14 || phone.font < 16 || phone.tall < 36 || phone.over > 0) throw new Error('on a phone the grade stands on the line of the term and the credits, in a box a finger can hit and letters iOS does not zoom to: ' + JSON.stringify(phone));
+  await set(a, 'IP');
+  await set(b, 'IP');
+  const back = await read(b);
+  if (back.under !== null || back.read !== null || back.changed !== null || !back.step) throw new Error('set back to the transcript’s grade, nothing is left of the change: ' + JSON.stringify(back));
+  // Chosen with the mouse, the last grade goes on to the next step, as every finished step does (DGS 2026-10-17).
+  await set(a, 'A-');
+  await set(b, 'B');
+  const on = await read(b);
+  if (on.step || on.focus || on.elsewhere === null) throw new Error('the last grade set, the page goes on to the next step: ' + JSON.stringify(on));
+  console.log(`  the grade is set in its row: “Transcript: In progress” stands under it until it is set back; the last one finishes the step and goes on to ${on.elsewhere}, unless it was set by keys; one line on a phone`);
+}
+
 // What a grade looks like in the file's text — the detector of
 // tests/results-page.test.ts, said independently of the rules that remove one.
 const GRADE_TOKEN_SRC = String.raw`(?<![\w§.+\-–’'])(A-|B\+|B-|C\+|C-|B|C|D|F|S|U|W|V)(?![\w+\-’'])`;
@@ -2917,7 +3019,7 @@ async function checkResultsPage(s) {
         folds: document.querySelectorAll('#report details').length,
         rows: document.querySelectorAll('#coursework table.courses tr').length,
         gradeCells: document.querySelectorAll('#coursework table.courses td[data-label="Grade"]').length,
-        grades: [...document.querySelectorAll('#coursework table.courses td[data-label="Grade"]')].map((td) => td.textContent.trim()),
+        grades: [...document.querySelectorAll('#coursework table.courses td[data-label="Grade"]')].map((td) => (td.querySelector('select')?.selectedOptions[0]?.textContent ?? td.textContent).trim()), // the choice shown (DGS 2026-12-22)
         gpaShown: /Cumulative GPA 2\.80 is below the 3\.0 minimum/.test(document.querySelector('#report').textContent),
         foldTitle: fold?.closest('.req')?.querySelector('.req-title')?.textContent ?? '',
         label: button.textContent,
@@ -3760,6 +3862,7 @@ export async function driveCourses(s, baseUrl) {
   await checkHeadStart(s, 'course-rules page');
   await s.shot('courses-list');
   await checkBand(s, 'courses');
+  await checkMark(s, 'courses');
   await checkSheetLink(s, 'courses');
   const count = await s.evalJs(`document.querySelector('.count')?.textContent`);
   console.log('  course list:', count);
@@ -3965,11 +4068,13 @@ export async function driveCourses(s, baseUrl) {
     await s.waitFor(`document.querySelector('[data-key="filter.retired"]').checked && document.querySelectorAll('.all-courses table.course-rules tbody tr.retired').length > 0`, 4000).catch(() => {});
     const undecided = JSON.parse(await s.evalJs(`JSON.stringify({ key: !!document.querySelector('.legend-key .pill.undecided'), table: !!document.querySelector('.all-courses table.course-rules tbody .pill.undecided'), retiredRows: document.querySelectorAll('.all-courses table.course-rules tbody tr.retired').length, keyText: document.querySelector('.legend-key').textContent })`));
     if (undecided.key !== undecided.table) throw new Error('the key must show "Not yet decided" exactly when a row carries it: ' + JSON.stringify(undecided));
-    if (!/No does not count( · Not yet decided ask first)?( · Pending[^.]*)?\.$/.test(undecided.keyText)) throw new Error('the key line’s separators: ' + JSON.stringify(undecided.keyText));
+    if (!/No does not count( · \d+-credit cap: all CSE courses below 60000 share it)?( · Not yet decided ask first)?( · Pending[^.]*)?\.$/.test(undecided.keyText)) throw new Error('the key line’s separators: ' + JSON.stringify(undecided.keyText));
     console.log(`  key line: "Not yet decided" ${undecided.key ? 'shown — a row carries it' : 'not shown — no row (retired included: ' + undecided.retiredRows + ') carries it'}`);
     await s.evalJs(`document.querySelector('[data-key="filter.clear"]').click()`);
     await s.waitFor(`document.querySelectorAll('.all-courses table.course-rules tbody tr:not(.note-row)').length > 10`);
   }
+
+  await checkListAnswers(s, baseUrl);
 
   // Embedded links (DGS 2026-09-16): with the host page named in the query
   // string, the cross-link goes there in the top window; without it, the
@@ -4580,6 +4685,83 @@ async function checkBand(s, page) {
   if (m.ground !== 'rgb(12, 35, 64)' || m.title !== 'rgb(255, 255, 255)' || m.titleFont !== 'Lora') throw new Error('the band must be Notre Dame navy with a white serif title: ' + JSON.stringify(m));
   if (!m.loaded.includes('Libre Franklin') || !m.loaded.includes('Lora')) throw new Error('the page must load its own two typefaces: ' + JSON.stringify(m.loaded));
   console.log(`  the band (${page}): edge to edge, "${m.here}" marked, "${m.other}" → ${m.href}; typefaces loaded: ${m.loaded.join(', ')}`);
+}
+
+/** Three things the course list said by halves (DGS 2026-12-22): the Ph.D. view, which
+ * the self-check's tab opens, keeps the qualifier's two columns; a search that finds
+ * no current course answers with the retired ones; and a CSE course below 60000 says
+ * beside its answer that it shares a credit cap. Read off the page's own rows, so any
+ * sheet will do. */
+async function checkListAnswers(s, baseUrl) {
+  const list = '.all-courses table.course-rules';
+  await s.open(new URL('courses.html?view=phd', baseUrl).href, list);
+  const heads = await s.evalJs(`[...document.querySelector('${list}').querySelectorAll('thead th')].filter((t) => t.getClientRects().length > 0).map((t) => t.querySelector('button').firstChild.textContent.trim()).join('|')`);
+  if (heads !== 'Course|Title|Type|Ph.D.|Core knowledge|Specialization|Typically offered') throw new Error('the Ph.D. view shows the Ph.D. columns, the qualifier among them: ' + heads);
+  await s.open(new URL('courses.html?retired=1', baseUrl).href, list);
+  const rows = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('${list} tbody tr')].map((r) => ({ id: r.querySelector('.course-id').firstChild.textContent, retired: r.classList.contains('retired'), answers: [...r.querySelectorAll('.cell-verdict')].map((c) => ({ pill: c.querySelector('.pill').textContent, cap: c.querySelector('.cap-note')?.textContent ?? null })) })))`));
+  // The MSCSE's answer first: CSE 4xxxx shares its cap; for the Ph.D. (§4.2) CSE 5xxxx does too.
+  const wrong = rows.filter((r) => r.answers.some((a, i) => ((i === 0 ? /^CSE 4/ : /^CSE [45]/).test(r.id) && !/^(No|Not yet decided)$/.test(a.pill)) !== /^\d+-credit cap$/.test(a.cap ?? '')));
+  const capped = rows.filter((r) => r.answers.some((a) => a.cap !== null)).length;
+  if (wrong.length > 0 || capped === 0) throw new Error('exactly the CSE courses below 60000 that can count name the cap they share: ' + JSON.stringify({ capped, wrong: wrong.slice(0, 3) }));
+  // The Program picker switches the view; a sort the new view hides goes with it (RT-320).
+  await s.open(new URL('courses.html?view=phd&sort=core', baseUrl).href, list);
+  await s.evalJs(`(() => { const p = document.querySelector('[data-key="filter.program"]'); p.value = 'mscse'; p.dispatchEvent(new Event('change')); })()`);
+  await s.settle(150);
+  const sorted = JSON.parse(await s.evalJs(`JSON.stringify({ view: document.querySelector('[data-key="filter.view"]').value, by: [...document.querySelector('${list}').querySelectorAll('thead th[aria-sort]:not([aria-sort="none"])')].map((t) => [t.textContent.trim().slice(0, 6), t.getClientRects().length > 0]) })`));
+  if (sorted.view !== 'mscse' || JSON.stringify(sorted.by) !== '[["Course",true]]') throw new Error('the MSCSE view cannot stay sorted by a column it hides: ' + JSON.stringify(sorted));
+  // A retired course by its number, from the search box at the top of the page.
+  const current = new Set(rows.filter((r) => !r.retired).map((r) => r.id));
+  const gone = rows.find((r) => r.retired && !current.has(r.id) && ![...current].some((id) => id.replace(' ', '').includes(r.id.replace(' ', ''))));
+  const find = async (words) => {
+    await s.evalJs(`(() => { const b = document.getElementById('bar-search'); b.value = ${JSON.stringify(words)}; b.form.requestSubmit ? b.form.requestSubmit() : b.form.querySelector('button').click(); })()`);
+    await s.settle(400); // the address follows a quarter-second later
+    return JSON.parse(await s.evalJs(`JSON.stringify({ count: document.querySelector('.count').textContent, ids: [...document.querySelectorAll('${list} tbody .course-id')].map((t) => t.firstChild.textContent), ticked: document.querySelector('[data-key="filter.retired"]').checked, address: location.search, text: document.querySelector('${list} .empty-row')?.textContent ?? '' })`));
+  };
+  await s.open(new URL('courses.html', baseUrl).href, list);
+  const old = await find(gone.id);
+  if (old.count !== `No current course matches, but a retired course does. Filters: search “${gone.id}”.` || old.ids.join() !== gone.id || old.ticked || /retired=/.test(old.address)) throw new Error(`a search for the retired ${gone.id} must show it, without ticking “Include retired courses”: ` + JSON.stringify(old));
+  const none = await find('zzzz');
+  if (!/^0 of \d+ courses shown\./.test(none.count) || !/Retired courses were searched too\./.test(none.text) || /Retired courses are hidden/.test(none.text)) throw new Error('a search that finds nothing says that the retired courses were searched too: ' + JSON.stringify(none));
+  const all = await find('');
+  if (all.ids.length < 10) throw new Error('an emptied search brings the whole list back: ' + all.count);
+  console.log(`  the Ph.D. view keeps the qualifier's columns; ${capped} courses name the cap they share; ${gone.id}, retired, is found by its number`);
+}
+
+/** The University's mark on the band (DGS 2026-12-22), by the University's own
+ * rules (onmessage.nd.edu, “Header and Favicon Requirements”): 200 px wide with a
+ * shield's width (38 px) clear to the left, above and below, from 768 px; under
+ * that its wordmark, centred in the first 50 px of the page and never nearer than
+ * 5 % to an edge; a link to the University. On paper its name is text. */
+async function checkMark(s, page) {
+  const seen = [];
+  for (const width of [1440, 961, 960, 768, 767, 390, 320]) {
+    await s.setViewport({ width, height: 900, mobile: width < 600, settleMs: 250 });
+    const m = JSON.parse(await s.evalJs(`(async () => {
+      window.scrollTo(0, 0);
+      const mark = document.querySelector('.masthead-band .nd-mark');
+      const r = mark.getBoundingClientRect();
+      const cs = getComputedStyle(mark);
+      const url = cs.backgroundImage.match(/url\\(["']?([^"')]+)["']?\\)/)?.[1] ?? '';
+      const got = await fetch(url);
+      const drawn = await new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = url; });
+      // The words nearest under it: the tabs' where they have a line of their own, else the title's.
+      const words = [...document.querySelectorAll('.site-nav a, .masthead h1')].map((e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }).filter((w) => w.top >= r.bottom);
+      return JSON.stringify({ file: url.split('/').pop().replace(/-[\\w-]{8}\\.svg$/, ''), served: got.ok && (got.headers.get('content-type') ?? '').startsWith('image/svg+xml'), drawn, size: cs.backgroundSize, box: [r.left, r.top, r.width, r.height].map(Math.round), gold: parseFloat(getComputedStyle(document.querySelector('.masthead-band')).borderTopWidth), under: Math.round(Math.min(...words.map((w) => w.top)) - r.bottom), href: mark.getAttribute('href'), target: mark.target, name: mark.textContent });
+    })()`));
+    const [left, top, w, h] = m.box;
+    const bar = left + w / 2;
+    const ok = width >= 768 ? m.file === 'nd-mark-white' && w === 200 && h === 47 && left >= 38 && top - m.gold >= 38 && m.under >= 38 : m.file === 'nd-wordmark-white' && top === m.gold && h === 50 && Math.abs(bar - width / 2) <= 8 && Math.abs(parseFloat(m.size) - Math.min(301, 0.9 * width)) <= 1;
+    if (!ok || !m.served || !m.drawn || m.href !== 'https://www.nd.edu/' || m.target !== '_blank' || m.name !== 'University of Notre Dame') throw new Error(`the University's mark at ${width} px (${page}): ` + JSON.stringify(m));
+    seen.push(`${width}: ${m.file} ${w}×${h}, ${m.under} px clear below`);
+  }
+  await s.setViewport({ width: 717, height: 1200, settleMs: 200 });
+  await s.send('Emulation.setEmulatedMedia', { media: 'print' });
+  await s.settle(200);
+  const paper = JSON.parse(await s.evalJs(`JSON.stringify((() => { const mark = document.querySelector('.masthead-band .nd-mark'); const n = mark.querySelector('.nd-mark-name').getBoundingClientRect(); const d = document.querySelector('.masthead-band .eyebrow-dept').getBoundingClientRect(); return { picture: getComputedStyle(mark).backgroundImage, name: [Math.round(n.width), Math.round(n.height)], overTheDepartment: n.bottom <= d.top + 1 }; })())`));
+  await s.send('Emulation.setEmulatedMedia', { media: '' });
+  await s.setViewport({ width: 1400, height: 1900, settleMs: 200 });
+  if (paper.picture !== 'none' || paper.name[0] < 100 || paper.name[1] < 8 || !paper.overTheDepartment) throw new Error("on paper the University's name must be text, not a white picture: " + JSON.stringify(paper));
+  console.log(`  the University's mark (${page}): ${seen.join('; ')}; text on paper`);
 }
 
 /** The floating boxes dock on the report column, edge to edge with it (DGS

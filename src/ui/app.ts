@@ -5,7 +5,7 @@ import { dayHasChanged, type NotreDameNow } from '../data/clock.ts';
 import { canonicalCourseId, resolveRuleRow } from '../data/assemble.ts';
 import { courseName, findExternalRule, hasNoCourseId, isNotreDameInstitution } from '../data/external.ts';
 import { CORE_TITLE_RE } from '../engine/core-title.ts';
-import { BS_SHARED_CREDITS_MAX, NON_DEGREE_CREDITS_MAX, asksWhichDegrees, classify, conferralWindow, firstSemesterComplete, mscseSeparation, ndUndergraduateCounting, overMaxTerms, priorNdUndergraduateCanCount, type ClassifiedCourse } from '../engine/allocate.ts';
+import { asksWhichDegrees, BS_SHARED_CREDITS_MAX, type ClassifiedCourse, classify, conferralWindow, firstSemesterComplete, mscseSeparation, ndUndergraduateCounting, NON_DEGREE_CREDITS_MAX, overMaxTerms, priorNdUndergraduateCanCount, staleInProgressTerms } from '../engine/allocate.ts';
 import { ndPostingOf } from '../engine/nd-posting.ts';
 import { fullTimeRecordsFrom, residencyToday, summerFullTimeFloor } from '../engine/requirements/residency.ts';
 import { compareTerm, fallSpringSemesters, normalizeEntryTerm, seasonName, semesterNumber, termIndex, termLabel, termOfDate, termShort } from '../engine/term.ts';
@@ -17,9 +17,10 @@ import { GRADES } from '../engine/grades.ts';
 import { formatCredits } from '../engine/credits.ts';
 import { transcriptGapSemesters, withdrawalQuestion, withdrawalSemesters } from './withdrawals.ts';
 import { uncoveredRegistrationGaps } from '../engine/registration-gaps.ts';
-import type { AuditReport, CourseEntry, CourseLine, MilestoneDateKey, MilestoneDeadline, Program, Season, Student, Term } from '../engine/types.ts';
+import type { AuditReport, CourseEntry, CourseLine, Grade, MilestoneDateKey, MilestoneDeadline, Program, Season, Student, Term } from '../engine/types.ts';
 import { deadlineText } from './milestone-deadline.ts';
 import { cardBrand } from './brand.ts';
+import { setGrade } from './course-grade.ts';
 import { el, inactiveButton, longRun, option, simulationSendNote } from './dom.ts';
 import {
   type Simulation,
@@ -70,6 +71,7 @@ import { applyBackground, backgroundQuestions, choiceRow, completeBackground, de
 import { draftForProgram, mergeReading } from './background-read.ts';
 import { DEGREE_SLOTS, importsBusy, ndTranscriptSkippable, priorTranscriptSection, resetPriorImports } from './external-upload.ts';
 import { statusMark } from './marks.ts';
+import { courseCellLines } from '../engine/course-lines.ts';
 import { type NdUploadArgs, ndPreviewOpen, ndTranscriptPreviewBlock, ndTranscriptUpload, resetNdImport } from './nd-upload.ts';
 import { forgetCachedOcrModel } from '../transcript/ocr-start.ts';
 import { abandonReads, busyNote, readingTranscript } from './reads-in-flight.ts';
@@ -114,11 +116,14 @@ import {
   emptyStudent,
   exampleRowsRemovedNote,
   exportFile,
+  forgetNotice,
   isIsoDate,
   loadLocal,
   loadedRecordToast,
+  noticeSeen,
   parseSavedFile,
   recordHoldsEntries,
+  rememberNotice,
   saveLocal,
   setAsideRecord,
   storageWorks,
@@ -281,9 +286,10 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     applyRefusals(recordRefused, loadRefusals);
     recordNotesUnsaid = loadRefusals.map((r) => r.message);
   }
-  // Department-approval gate (DGS request, 2026-09-03): shown on EVERY visit
+  // Department-approval gate (DGS request, 2026-09-03): shown at every visit
   // until the student clicks Continue — the tool is under testing and not yet
-  // approved by the department. Nothing is stored about the click.
+  // approved by the department. Once a visit since 2026-12-22 (DGS; noticeSeen,
+  // state.ts): it came up again at every return from the course rules.
   // A native <dialog> shown with showModal() (usability review 2026-09-05,
   // item 3): focus moves into it, Tab stays inside, the page behind is inert,
   // Escape never closes it (DGS 2026-09-23; the handlers below), and focus
@@ -488,6 +494,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         throw err;
       }
     } else if (notes.length > 0) render();
+    rememberNotice(today.iso);
     if (consentDialog.open) consentDialog.close();
     consentDialog.remove();
     returnFocusTo();
@@ -558,7 +565,11 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   };
   // Prefilled from the ACTIVE record — the simulation's when the page opens in
   // the mode (D11), the saved record otherwise.
-  openOpeningDialog(simulation?.student ?? saved);
+  // Not asked again in the same visit (DGS 2026-12-22) while there is a record
+  // that answers everything the notice asks: its degree and earlier degrees.
+  const returning = simulation?.student ?? saved;
+  const askedThisVisit = returning !== undefined && completeBackground(returning.background, returning.program) !== undefined && noticeSeen(today.iso);
+  if (!askedThisVisit) openOpeningDialog(returning);
 
   // Established on the loading card (DGS 2026-09-07): the date at Notre Dame,
   // from the server this page came from when it answers, and read in Notre
@@ -3243,15 +3254,13 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       // red = earns nothing. A shape per colour, and a spoken word, so the
       // meaning does not rest on colour alone (WCAG 1.4.1).
       const countsCell = el('td', { class: `counts cell-note${line?.mark === 'counts' && !showFeeds ? ' feeds-hidden' : ''}`, 'data-keep-dgs': '' });
-      if (line?.qualifier) {
-        // Credit and qualifier on two labelled lines, each with its own mark
-        // (DGS 2026-09-27): the handbook keeps the two apart, so one course
-        // is routinely ✕ for credit and ✓ or ● for §4.4.1.
-        countsCell.append(
-          el('div', { class: 'credit-line' }, statusMark(line.mark), el('span', { class: 'line-label' }, 'Credit: '), line.text),
-          el('div', { class: 'qualifier-line' }, statusMark(line.qualifier.mark), el('span', { class: 'line-label' }, 'Qualifier: '), line.qualifier.text),
-        );
-      } else if (line) countsCell.append(statusMark(line.mark), line.text);
+      // Credit and qualifier on labelled lines (DGS 2026-09-27): the handbook
+      // keeps the two apart, so one course is routinely ✕ for credit and ✓ or ●
+      // for §4.4.1. One mark to a line (DGS 2026-12-22): what does not count
+      // has a ✕ line of its own under what does.
+      const cellLines = line ? courseCellLines(line) : [];
+      if (cellLines.length === 1) countsCell.append(statusMark(cellLines[0]!.mark), cellLines[0]!.text);
+      else for (const x of cellLines) countsCell.append(el('div', { class: x.of === 'Credit' ? 'credit-line' : 'qualifier-line' }, statusMark(x.mark), line?.qualifier ? el('span', { class: 'line-label' }, `${x.of}: `) : null, x.text));
       // One course routinely serves several requirements, and the sentence
       // above names only the credit pool (DGS request 2026-09-08). List the
       // rest, each linking to its card, and say which are still conditional.
@@ -3517,8 +3526,9 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
             : []),
         ),
         // Transfer credit the Notre Dame record shows as accepted prints hours
-        // only: no grade, not "in progress" (P3-import-1, 2026-10-05).
-        el('td', { class: 'cell-meta', 'data-label': 'Grade' }, c.grade === 'IP' && ndPostingOf(c) !== undefined ? '—' : gradeLabel(c.grade)),
+        // only: no grade, not "in progress" (P3-import-1, 2026-10-05). The
+        // record's own row of it stays text; the other university's row can be set.
+        el('td', { class: 'cell-meta cell-grade', 'data-label': 'Grade' }, ...(c.fromNdTranscript === true && ndPostingOf(c) !== undefined ? [c.grade === 'IP' ? '—' : gradeLabel(c.grade)] : gradeCell(c, index))),
         countsCell,
         el('td', { class: 'cell-remove' }, removeButton),
       );
@@ -3528,6 +3538,33 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // the whole column (usability review 2026-09-05, item 1); the wrapper is
     // focusable so a keyboard user can scroll it (WCAG 2.1.1).
     return el('div', { class: 'table-scroll plain', tabindex: '0', role: 'region', 'aria-label': `${entries[0]?.c.institution ?? 'ND'} course table (scrolls sideways on narrow screens)` }, table);
+  }
+
+  /** A course's grade, set in its row (DGS 2026-12-22; course-grade.ts) — and, on
+   * a row read from a transcript whose grade the student set, what it read.
+   * Setting the last grade a semester was missing finishes that step and goes on
+   * to the next one; an F that takes another question off the page finishes
+   * nothing. A closed box changes at each key, so a choice made by keys keeps the
+   * focus: the next key would act on the next step's button. */
+  function gradeCell(c: CourseEntry, index: number): HTMLElement[] {
+    let byKey = false;
+    const sel = el('select', {
+      class: 'grade-select',
+      'data-key': `course.${index}.grade`,
+      'aria-label': `Grade for ${courseName(c)} (${termLabel(c.term)})`,
+      // Its semester has ended: the step that asks for the grade leads here (next-step.ts).
+      ...(staleInProgressTerms([c], todayIso()).length > 0 ? { 'data-stale': '' } : {}),
+      onkeydown: () => {
+        byKey = true;
+      },
+      onchange: (e) => update((s) => setGrade(s.courses[index]!, (e.target as HTMLSelectElement).value as Grade), byKey ? { quiet: true } : { canFinish: ['step:grades.update'] }),
+    });
+    // A grade this page does not know (a hand-edited file) stays what the row says.
+    if (!GRADES.includes(c.grade)) sel.append(option(c.grade, c.grade, true));
+    // Credit on the Notre Dame record has no grade there, and is not in progress.
+    for (const g of GRADES) sel.append(option(g, g === 'IP' && ndPostingOf(c) !== undefined ? '—' : gradeLabel(g), g === c.grade));
+    // The mark as printed, where the DGS's table or the student read a letter from it.
+    return [sel, ...(c.gradeRead !== undefined ? [el('div', { class: 'grade-read' }, `Transcript: ${c.transcriptMark ?? gradeLabel(c.gradeRead)}`)] : [])];
   }
 
   // ---------- milestones + attestations ----------
@@ -4639,6 +4676,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     resetNdImport();
     student = emptyStudent(ndYear);
     clearLocal();
+    forgetNotice();
     forgetCachedOcrModel(); // the text reader's model an earlier build kept in this browser (red-team RT-294)
     // …and any simulation copy of it this page is not showing — one it cannot
     // read, or one another tab made — which the next visit would open with
@@ -4675,7 +4713,15 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   }
   // Reopened in simulation mode (the student left the page in it): said
   // beyond the banner — a returning student may not expect it.
-  if (simulation) heldNotes.push({ text: `Simulation mode is still on — this page is pretending it is ${termLabel(simulation.term)}. Exit it to see your record.`, simulation: true });
+  // Not at each return within one visit, which the banner alone reminds.
+  if (simulation && !askedThisVisit) heldNotes.push({ text: `Simulation mode is still on — this page is pretending it is ${termLabel(simulation.term)}. Exit it to see your record.`, simulation: true });
+  // With no notice to wait for, what is left to say is said now.
+  if (askedThisVisit && heldNotes.length > 0) {
+    openingNotes = heldNotes;
+    heldNotes = [];
+    render();
+    window.setTimeout(() => void (srStatus.textContent = openingNotesSaid(openingNotes)), 0);
+  }
 }
 
 /** One line of the note the page opens with (red-team RT-180); `simulation`

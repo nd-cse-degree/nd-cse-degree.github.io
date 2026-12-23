@@ -3,6 +3,7 @@
 // the regular-course credits, the nine at Notre Dame, a §4.4.1 core area and a
 // §4.4.2 specialization group — but the course's line named only its credit
 // pool. `audit()` now indexes the requirement rows the other way round.
+import { courseCellLines } from '../src/engine/course-lines.ts';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
@@ -205,5 +206,39 @@ describe('a Met specialization row’s courses count toward it on their lines', 
       }
     }
     assert.ok(checked > 0);
+  });
+});
+
+// DGS 2026-12-22 (review of the new design, item 5): “… core knowledge (§4.4.1) ·
+// specialization course (§4.4.2): not counted — B- is below the B floor” stood
+// beside one green tick. Each part has the mark that is true of it.
+describe('the qualifier’s parts each have their own mark', () => {
+  const rules = buildRules();
+  const fall = (year: number) => ({ season: 'fall' as const, year });
+  const lineOf = (grade: 'B-' | 'B' | 'IP') =>
+    audit(phdStudent({ entryTerm: fall(2026), courses: [nd('CSE 60111', { term: fall(2026), grade })] }), rules, '2027-02-01').courseLines[0]!.qualifier;
+  it('a grade below the floor: the core area counts, the specialization does not', () => {
+    assert.deepEqual(lineOf('B-'), {
+      mark: 'counts',
+      text: 'Algorithms core knowledge (§4.4.1)',
+      also: [{ mark: 'excluded', text: 'specialization course (§4.4.2): not counted — B- is below the B floor' }],
+    });
+  });
+  it('a grade that serves both, and a course in progress, keep one line', () => {
+    assert.deepEqual(lineOf('B'), { mark: 'counts', text: 'Algorithms core knowledge (§4.4.1) · specialization course (§4.4.2)' });
+    assert.deepEqual(lineOf('IP'), { mark: 'in_progress', text: 'Algorithms core knowledge (§4.4.1) · specialization course (§4.4.2)' });
+  });
+  it('in every scenario no line under a tick says “not counted” or “in progress”', () => {
+    let several = 0;
+    for (const sc of allScenarios()) {
+      for (const l of audit(sc.student, buildRules(sc.rules.patch), sc.today).courseLines) {
+        const parts = l.qualifier ? [l.qualifier, ...(l.qualifier.also ?? [])] : [];
+        if (parts.length > 1) several++;
+        for (const q of parts) if (q.mark === 'counts') assert.doesNotMatch(q.text, /not counted|in progress/, `${sc.name}, ${l.courseId}: ${q.text}`);
+        for (const x of courseCellLines(l)) if (x.mark !== 'excluded') assert.doesNotMatch(x.text, /not counted(?! yet)/, `${sc.name}, ${l.courseId}: ${x.text}`);
+        assert.equal(new Set(parts.map((q) => q.mark)).size, parts.length, `${sc.name}, ${l.courseId}: one line per mark`);
+      }
+    }
+    assert.ok(several > 0, 'the scenarios hold a course with two lines');
   });
 });

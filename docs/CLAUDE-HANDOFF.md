@@ -458,7 +458,7 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
 - **One skeleton for the three emails** (2026-09-28, night; DGS: "Do all with these"). email-html.ts holds `STUDENT_LINE` / `studentLineHtml()` (the name-netID-NDID placeholder — the app stores none of these), `FILL_IN_STEP` (the copy dialog's first step in all three) and `ACTION_HEADING`; every builder prints subject · salutation · student line · intro · standing (+ `history.earlier`) · numbered actions · Thank you · markers · evidence. `src/ui/program-history.ts` `programHistory(student)` → `{compact, earlier}` for the subjects and standing lines: the current program and entry term, a transfer from the MSCSE with `background.transferredTerm` (NEW record field, asked as a follow-up in background.ts when `nd-mscse-transfer` is chosen — data-keys `<prefix>.transferred.season/year`; validated in state.ts; optional), an MSCSE / B.S. held at Notre Dame spanned from the prior coursework's terms and the award (`ndMasters.term`, `ndDegrees`, `bachelorsAwarded` unless only "before"). engine/review.ts `ReviewAsk` (`needsRow`, `replyNeeded`, `decide[]`) rides on every `PendingDgsReview` and drives the DGS request's A/B action list and its "Please decide" column (`buildCombinedReviewRequest` takes `history` and each course's `ask`; a caller without `ask` still works). grad-admin-request.ts: `items.actions` (the numbered list), `items.courses` (`countedCourses()` — ONE table, report order, term order), `StandingTable.lines` (`whyFor`-voiced "Evidence:/Progress:" lines; no filler tables). advisor-summary.ts: actions first (`todo.advisor` numbered), `nextDeadline`, `MY STANDING…`, stacked `htmlRow`, the core collapse (`coreCollapsed`, id `phd.qualifier.core`), `meterWord` for allowances, and `approvalItems(course, reason, program)` — the per-reader wording for the approvals row's items (the "send the review request" voice bug). tests/program-history.test.ts, review-pending (ReviewAsk), external-rules, grad-admin-request, advisor-summary; drive-app.mjs checks the transfer question and the subject.
 - **One style for both emails** (2026-09-28; DGS: "Use the same style as in the texts for Grad Admin to format the text summary copied for advisor"). email-html.ts holds `StandingColor`, `BADGE_STYLE` (the page's pill colours, inline), `htmlBadge(word, color)`, `htmlDeadline(text, alert, block)` (a paragraph box, or an inline box for a table cell) and `textDeadline(text, alert)` ("!! DEADLINE NEXT SEMESTER: …"); report.ts holds `standingColor(r)` and `deadlineAlert(r)` (null = nothing to print; 'this' | 'next' | 'passed' | undefined). advisor-summary.ts `tagFor` = `{statusWord, standingColor}` and `deadlineOf` = `{text, alert}`; its `COLORS`/`STATUS_TAG` are gone. Change a colour or a lead word in email-html.ts and both emails follow; tests/advisor-summary.test.ts and tests/grad-admin-request.test.ts pin both. `scripts/dev/ga-sample.mts` prints both emails for a scenario file (for the example record until 2026-10-17).
 - **The Grad Admin request's standing list** (2026-09-28; DGS — out of the Grad Admin's emails since 2026-12-19, each of which carries its own evidence only; `standingTable` / `requirementTables` still build the rows). `processingItems().standing` (every scored row but Approvals and the transfer row, sorted red → green → blue → amber → grey, "Not started" before "Cannot evaluate") and `.tally`; `gradAdminRequest` prints them after the processable sections with inline-styled badges (`BADGE` map = the page's pill colours) and a `htmlDeadline` / `textDeadline` line — highlighted for `alert: 'this' | 'next' | 'passed'`, plain otherwise, omitted when done. `met` is still there for the card's count; the button's activation rule is unchanged. `scripts/dev/ga-sample.mts` prints a scenario's request for a given day.
-- **Qualifier line for in-program courses** (2026-09-28; DGS). `qualifierFromFeeds()` in audit.ts builds `CourseLine.qualifier` from the rows a course feeds (`phd.qualifier.core.*`, `phd.qualifier.categories`) when the classifier gave none — green if any feed is `now`, blue for an in-progress course, amber otherwise — so a Notre Dame course's core and specialization roles are on its line and not only in the folded link row.
+- **Qualifier line for in-program courses** (2026-09-28; DGS). `qualifierFromFeeds()` in audit.ts builds `CourseLine.qualifier` from the rows a course feeds (`phd.qualifier.core.*`, `phd.qualifier.categories`) when the classifier gave none — green if any feed is `now`, blue for an in-progress course, amber otherwise — so a Notre Dame course's core and specialization roles are on its line and not only in the folded link row. One mark to a line since 2026-12-22 (DGS): the roles are grouped by their own mark, the first group in `qualifier`, the others in `qualifier.also`; the credits a cap refuses of a course it admits in part are `CourseLine.also`, a ✕ line under the credit line. `courseCellLines()` (src/engine/course-lines.ts) is the one list of a cell's lines — the table draws it and the tests that sweep every word read it; `part` still carries the numbers for the Grad Admin request. A line that is not ✕ never says “not counted” (tests/course-counts.test.ts).
 - **The DGS's approval is on the course** (2026-09-27; DGS, clarity proposal 4g — his own model, quoted in DECISIONS). Four standings: not in the sheet (provisional, `approvalPending` starts `not in the course rules yet — send the review request so the DGS can enter it`; NO tick settles it — the 2026-09-11 non-CSE exception is gone), `yes` (counts outright; a transfer course gets `ClassifiedCourse.approvedNote` instead of `approvalPending`, and `approvedForAll` makes its tier definite), `no`, and `dgs_approval`/`adgs_approval` (case by case: `decidedCaseByCase(c, program)` in allocate.ts; the tick is `CourseEntry.dgsApproved`, read by `approvalStatus(counts, approved)`, `priorNdShape(…, approved)` and the transfer branch's `attested = needsApproval(transferable) && c.dgsApproved`). audit.ts sets `CourseLine.approvable/approved`; app.ts draws the box in the coursework cell (`course.${index}.approved`); the three record-level boxes left the milestones card and `state.ts migrateApprovalBoxes` maps a ticked old box onto every course it covered, then clears it (the `Attestations` fields stay for loading). review.ts: the tick on the course closes a case-by-case transfer; the reasons name the kind. shared.ts approvals row: `pending` also includes courses the review request still asks about (a `yes` transfer with an unrecorded core area), with `reasonOf()`. grad-admin-request.ts: `approvedForMe(c)`. next-steps.ts takes `review: {unlisted, caseByCase}`. Tests: engine-units, external-rules, review-pending, grad-admin-request rewritten to the model; 13 scenarios migrated; drive-transcript.mjs checks no tick is offered on an unlisted course.
 - **Next steps under the dial** (2026-09-27; DGS approved clarity proposal 1). `src/ui/next-steps.ts` is DOM-free: `courseworkSentence(report)` counts the course lines' marks (a refused line contributes its own reason, cut at the first semicolon; more than three refused, ids only), `nextSteps({report, student, reviewCount, processingCount})` returns the record-level steps with fragment links (`#standing`, `#dgs-review`, `#milestones`, `#grad-admin`, ids on those cards in app.ts), `nearestDeadline(report)` the empty-state chip. app.ts computes them once per render (after `classify`) and hands them to `renderReport(report, untouched, next)` / `renderSummary(report, next)`; report.ts keeps them in module-level `currentNext` so `dial()` draws the sentence (`.subline.coursework-line`) and `attentionList()` renders “Next steps (N)”: the `ol.next-steps` first, then the rows, filtered by action (an unmet row with `progress` leaves unless its deadline is near or passed; a row a step `covers` — the advisor row, the transfer and approvals rows — is not listed twice), or the “Nothing to do right now” state. `tests/next-steps.test.ts`.
 - **Unscored parts, allowances as meters, the transfer pill** (2026-09-27; DGS answers to clarity proposal 4, and 5). `RequirementResult.unscored` (the five qualifier children — pills kept, out of `isScored` in audit.ts, `scoredRows` and the attention list in report.ts) and `RequirementResult.allowance` (set by every `capRow` in context.ts, with `progress {have: used, need: limit}`; report.ts draws `allowanceMeter()` in the pill's place; group `ALLOWANCES` in phd.ts / mscse.ts; the fold summary appends “plus N allowances”). The transfer row sets `statusLabel: 'Waiting for the DGS'` on needs_dgs_review and leads its parts with the unreviewed courses; tests/conditional-satisfaction.test.ts lists the five labels a row may carry. The MSCSE advisor row carries a `deadline` (start of the entry term); `msAlongTheWayRow` sets `statusLabel: 'Not started'` unless `priorMs === 'completed'`; the umbrella's first part is computed from its children; the 24-credit row's allowance sentence is an `extraDetail`. app.ts `mscseClockSentence()` gates the whose-semester sentence on `background.graduate === 'nd-mscse-transfer' || ndMasters`. The §3.5 note's typed 6 stays in the code by the DGS's ruling (the Graduate School's number) — do not turn it into a Parameters key; the qualifier's group count already reads `category_distinct_groups_required`.
@@ -956,7 +956,7 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   "Taken as" rule runs only when the transcript states NO level (`prefillLevelsByTerm` returns
   early when any row has `levelSource: 'transcript'` — the transcript's own markers decide,
   unlabelled rows keep the slot's level); the opening notice keeps asking on every visit (no
-  30-day memory — don't add one); the §4.5 examination is "Oral Candidacy Exam (OCE)" in every
+  30-day memory — don't add one; a visit is one browser tab on one day since 2026-12-22); the §4.5 examination is "Oral Candidacy Exam (OCE)" in every
   string of our own — `CANDIDACY` group label and row title in phd.ts, its details and the
   along-the-way MSCSE row, the milestones `dateField`, the glossary entry in report.ts, the
   standing-card deadline note in app.ts, the advisor summary's to-dos — while the handbook
@@ -1500,8 +1500,12 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   and that what is in alpha is the TOOL's application of them. Don't reintroduce wording that
   hedges on the rules themselves, or that makes the Grad Admin a co-decider.
 - **Approval gate + detail philosophy + along-the-way gate** (2026-09-03, DGS): `.consent-overlay`
-  in `startApp()` shows on EVERY visit until Agree (not stored; cdp.mjs `open()` auto-dismisses it
-  in e2e). Detail philosophy: MET rows explain how, unsatisfied rows show only progress (rules
+  in `startApp()` shows at every visit until Continue (session-common.mjs `open()` answers it in e2e).
+  Since 2026-12-22 (DGS: “in the same visit, ask only once”) Continue is remembered for the visit — one
+  browser tab on one Notre Dame day: `noticeSeen` / `rememberNotice` / `forgetNotice` in state.ts keep the
+  day alone in `sessionStorage`. It is asked again whenever the record cannot answer what the notice asks
+  (`completeBackground`), after Reset, and where storage is refused. A driver that wants the notice back
+  clears `sessionStorage` first (`checkNoticeOncePerVisit`). Detail philosophy: MET rows explain how, unsatisfied rows show only progress (rules
   live behind the § chips). `msAlongTheWayRow` needs candidacy passed AND
   `ms_regular_credits_min` regular credits at ND (`alloc.ndRegular.definite`; scenario
   phd-ms-along-the-way). Unreviewed undergrad courses whose titles match `CORE_TITLE_RE` in
@@ -2866,16 +2870,24 @@ are dates only”).
 
 ## The design (DGS 2026-12-22) — the look, and where each part lives
 
-DECISIONS 2026-12-22 (three rows) says what was decided; this is how it is built.
+DECISIONS 2026-12-22 (four rows) says what was decided; this is how it is built.
 
 - **The band** is `.masthead-band` inside `header.masthead` on both pages: `mastheadTop(page, program)`
-  (src/ui/page-frame.ts) draws its first line — the department (`brandLockup()`, src/ui/brand.ts), the two
-  pages as tabs (`nav.site-nav`; the page you are on is a `span` with `aria-current`, so it adds no tab
+  (src/ui/page-frame.ts) draws its first line — the University's mark and the department (`brandLockup()`,
+  src/ui/brand.ts), the two pages as tabs (`nav.site-nav`; the page you are on is a `span` with `aria-current`, so it adds no tab
   stop) and the theme switch — and `.masthead-body` holds the title, the introduction and the contacts.
   It runs edge to edge by a negative margin over `#app`'s gutter, never `100vw`, which counts the scroll
   bar. In a frame (`html.embed`) it is only a wrapper: no ground, no name, no tabs. On paper it is dark
   text on white, because browsers drop backgrounds. `cardBrand(tool)` repeats the name at the head of the
   loading card and the opening dialog.
+- **The University's mark** is two of its own files, byte for byte (`src/images/`, `tests/brand-mark.test.ts`):
+  the white academic mark, and under 768 px the white wordmark, in the first 50 px of the page. Its rules
+  (onmessage.nd.edu, “Header and Favicon Requirements” and “Academic Mark”) fix the size, 200 px, and a clear
+  space of a shield's width, 38 px, which is where the band's paddings and margins come from: `checkMark`
+  measures them at seven widths, so a band made lower fails. Never recolour, crop, redraw or animate it. It is
+  drawn as a CSS background so that a redraw of the page never makes it blink; the University's name is text
+  in the same element, which paper and forced colours show instead (white on white otherwise). The text and
+  the cards under the band start 40 px in, like the white bar's own.
 - **The white bar on its lower edge** is `.masthead-tools` on the self-check (program, tools) and
   `.page-bar` on the course list (`pageBar()` in courses-page.ts: links to `#qualifier`, `#schedule`,
   `#all-courses`, and the search). The bar's search clears the row filters, keeps the view and the sort,
@@ -2921,7 +2933,7 @@ DECISIONS 2026-12-22 (three rows) says what was decided; this is how it is built
 - **Phone rows of the course list** are the same table: each `tr` is a wrapping flex row, `data-short` is the
   short name printed before a value (`data-label` stays the column's own), `.is-regular` hides the usual type.
   On paper they are tables again.
-- **Checks:** `checkBand` (and `checkContactWhilePrinting`: its words are dark on paper), `checkDockedBoxes`,
+- **Checks:** `checkBand`, `checkMark` (and `checkContactWhilePrinting`: its words are dark on paper), `checkDockedBoxes`,
   `checkCardStripes` (the marks' colours) and the bar's search in drive-app.mjs; the status word's place on a phone in drive-a11y.mjs. A visual change is judged in all
   three engines: Firefox and Safari keep an input at its default 20 letters unless its width is set
   (`.bar-find input`), which pushed a 320 px page sideways while Chrome passed.
@@ -3012,7 +3024,12 @@ DECISIONS 2026-12-22 (three rows) says what was decided; this is how it is built
   rows cannot be edited in its preview), external-upload.ts `courseEntryOf(r, p, university,
   imported?)` (the preview row's `read` is snapshotted when the preview is built, after the
   app's own level prefill; `changedFields` compares with canonical course ids), app.ts's
-  Add-a-course form. state.ts drops a malformed mark. `src/ui/provenance.ts` `sourceOf` /
+  Add-a-course form. Since 2026-12-22 (DGS) a grade is also set in the course table (`setGrade`,
+  src/ui/course-grade.ts): on a row read from a transcript it adds 'grade' to `changedOnImport` and keeps the
+  transcript's grade in `gradeRead`, both gone when it is set back; “Import again” replaces the row, so its
+  grade too (it is not one of `STUDENT_ANSWERS`). A change made with the mouse can finish the step
+  `grades.update` and moves on; one made by keys is `quiet`, or the next key would act on the next step's
+  button. state.ts drops a malformed mark. `src/ui/provenance.ts` `sourceOf` /
   `sourcesLine` word them; the engine never reads them. grad-admin-request.ts: `ProcessingTransfer.source`,
   `CountedCourse.source`, a Source column in both tables, “as I entered it” / “as I ticked”; the
   course table is one row per REGISTRATION (`StandingTable.courseEntries`, the k-th listing of an

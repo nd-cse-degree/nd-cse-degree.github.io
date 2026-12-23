@@ -68,7 +68,8 @@
   },
   "expectCourseLines": {
     "CSE 98900": [
-      "counts 4 of 6 credits toward the total-credit requirement only; 2 not counted — over the 10-credit summer-session maximum for Summer 2026 (Academic Code §3.8)"
+      "counts 4 of 6 credits toward the total-credit requirement only",
+      "2 of 6 credits not counted — over the 10-credit summer-session maximum for Summer 2026 (Academic Code §3.8)"
     ]
   }
 }

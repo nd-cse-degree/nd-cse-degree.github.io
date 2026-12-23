@@ -5,6 +5,7 @@ import type { SavedStamp } from './stamp.ts';
 import { canonicalCourseId } from '../data/assemble.ts';
 import { courseName, isNotreDameInstitution } from '../data/external.ts';
 import { formatDateLong } from '../data/rules-date.ts';
+import { GRADES } from '../engine/grades.ts';
 import { COURSE_CREDITS_RANGE, GPA_RANGE, PRINTED_CREDITS_RANGE, SEMESTER_COUNT_RANGE, inRange, isUsableYear, rangeRefusal } from '../engine/ranges.ts';
 import { IMPORTED_FIELDS, UNREAD_MILESTONE_KEYS, type CourseEntry, type Season, type Student, type Term } from '../engine/types.ts';
 import { plural } from './email-html.ts';
@@ -592,6 +593,7 @@ export function validateStudent(data: unknown, refusals: Refusal[] = [], cleanup
       const f = e['changedOnImport'];
       if (!Array.isArray(f) || !f.every((x) => (IMPORTED_FIELDS as readonly unknown[]).includes(x)) || f.length === 0) delete e['changedOnImport'];
     }
+    if (e['gradeRead'] !== undefined && (!(GRADES as readonly unknown[]).includes(e['gradeRead']) || e['gradeRead'] === e['grade'])) delete e['gradeRead']; // the transcript's grade beside the student's (2026-12-22)
     if (e['typedByStudent'] !== undefined && e['typedByStudent'] !== true) delete e['typedByStudent'];
     if (e['countedToward'] !== undefined && !COUNTED_TOWARD.includes(e['countedToward'] as string)) delete e['countedToward'];
     if (e['dgsApproved'] !== undefined && e['dgsApproved'] !== true) delete e['dgsApproved']; // the DGS's approval of this course (2026-09-27)
@@ -796,6 +798,41 @@ export function clearLocal(): void {
     localStorage.removeItem(LS_KEY);
   } catch {
     /* ignore */
+  }
+}
+
+/** “In the same visit, ask only once” (DGS 2026-12-22, of the opening notice, which
+ * had come up at every load since 2026-09-03 — so at every return from the course
+ * rules, a tab of the same site since the new design). A visit is one browser tab
+ * on one Notre Dame day: `sessionStorage` lives as long as its tab, reloads and the
+ * way to the other page and back included, and the day is what is stored in it — so
+ * a new tab, a tab reopened tomorrow, and a browser that stores nothing (Safari in a
+ * frame) ask again. Only the day is kept, nothing about the student or the answer. */
+const NOTICE_KEY = 'cse-degree-audit/v1/notice-seen';
+
+/** Was the opening notice answered in this tab today? */
+export function noticeSeen(todayIso: string): boolean {
+  try {
+    return sessionStorage.getItem(NOTICE_KEY) === todayIso;
+  } catch {
+    return false; // storage refused: ask, as before
+  }
+}
+
+export function rememberNotice(todayIso: string): void {
+  try {
+    sessionStorage.setItem(NOTICE_KEY, todayIso);
+  } catch {
+    /* asked again at the next load */
+  }
+}
+
+/** Reset: the next person starts from the notice. */
+export function forgetNotice(): void {
+  try {
+    sessionStorage.removeItem(NOTICE_KEY);
+  } catch {
+    /* nothing was kept */
   }
 }
 

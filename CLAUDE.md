@@ -119,8 +119,8 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
   handbook edition, build — and the saved file's stamp; `npm run reproduce -- <saved file>` re-runs
   one, 2026-10-11), `focus-keeper.ts` (focus restored by `data-key` across re-renders), `refusals.ts`
   (out-of-range numbers kept in their box), `form-helpers.ts`, `email-html.ts`
-  (what the three generated emails share), `brand.ts` (the department's name at the top of both pages, plain
-  text: no University logo until the department approves the tool, then an official file only — DGS
+  (what the three generated emails share), `brand.ts` (the University's mark and the department's name at
+  the top of both pages — the University's own files, unmodified, `src/images/`, placed by its rules; DGS
   2026-12-22). The look is cse.nd.edu's since 2026-12-22 (docs/CLAUDE-HANDOFF.md, "The design"); its two
   typefaces are served from `src/fonts/`, never from a font service. A second page,
   `courses.html` → `src/courses.ts` → `src/ui/courses-page.ts`, is the public course-rules list

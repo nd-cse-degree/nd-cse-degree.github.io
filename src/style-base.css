@@ -282,25 +282,29 @@ body {
    the page's own tools in a white bar that overlaps its lower edge. */
 .masthead { margin: 0 -20px 18px; } /* out over #app's gutter: never 100vw, which counts the scroll bar */
 #app > .banner { margin-top: 14px; } /* a banner prepended above the band (out of date, a new day, nothing stored) */
-.masthead-band { background: var(--band); color: var(--band-ink); border-top: 5px solid var(--gold); padding: 14px 20px 48px; }
-.masthead-top { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
-/* The University over the department, in the text face: its names are plain text
-   here, never its mark — a serif or spaced setting would imitate the wordmark
-   (onmessage.nd.edu; no logo until the department approves the tool). */
-.eyebrow { display: flex; flex-direction: column; line-height: 1.25; }
-.eyebrow-univ { color: var(--band-soft); font-size: 12px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; }
-.eyebrow-dept { color: var(--band-ink); font: 600 19px/1.25 var(--font); letter-spacing: -0.005em; }
+.masthead-band { background: var(--band); color: var(--band-ink); border-top: 5px solid var(--gold); padding: 38px 40px 48px; }
+.masthead-top { display: flex; align-items: center; gap: 8px 14px; }
+/* The University's mark, then a thin line and the department's name — the header of
+   the University's own web theme (webtheme.nd.edu, "Site Header"). The picture is
+   the University's file as it is (src/ui/brand.ts): 200 px wide, a shield's width
+   (38 px) clear above, below and to the left; on a phone its wordmark, centred in
+   the first 50 px of the page, never closer than 5 % to an edge. A background, so
+   that a redraw of the page never makes it blink. */
+.eyebrow { display: flex; align-items: center; min-width: 0; }
+.nd-mark { display: block; position: relative; flex: 0 0 200px; height: 47px; background: url('./images/nd-mark-white.svg') 0 0 / 200px auto no-repeat; }
+.nd-mark-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.eyebrow-dept { display: flex; align-items: center; min-width: 0; min-height: 47px; margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--band-line); color: var(--band-ink); font: 600 19px/1.25 var(--font); letter-spacing: -0.005em; text-wrap: balance; }
 .eyebrow-dot { display: none; }
-.site-nav { display: flex; gap: 4px; margin-left: auto; }
+.site-nav { display: flex; flex: 0 0 auto; gap: 4px; margin-left: auto; }
 .site-tab { color: var(--band-ink); font-size: 15px; font-weight: 500; text-decoration: none; padding: 7px 12px 5px; border-bottom: 3px solid transparent; }
 .masthead-band a.site-tab { color: var(--band-soft); }
 .masthead-band a.site-tab:hover { color: var(--band-ink); border-bottom-color: var(--band-line); }
 .site-tab[aria-current] { font-weight: 600; border-bottom-color: var(--band-gold); }
 @media (forced-colors: active) { .site-tab:not([aria-current]) { border-bottom-color: Canvas; } } /* the mode draws a transparent border: both tabs were "here" */
-.masthead-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 40%); column-gap: 40px; align-items: start; margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--band-line); }
+.masthead-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 40%); column-gap: 40px; align-items: start; margin-top: 40px; }
 .masthead-main { min-width: 0; }
 @media (max-width: 900px) { .masthead-body { grid-template-columns: minmax(0, 1fr); } }
-.theme-toggle { display: inline-flex; border: 1px solid var(--band-line); border-radius: 999px; padding: 2px; }
+.theme-toggle { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--band-line); border-radius: 999px; padding: 2px; }
 .theme-choice { border: 0; background: transparent; color: var(--band-soft); font: inherit; font-size: 12.5px; line-height: 1; padding: 6px 11px; min-height: 26px; border-radius: 999px; cursor: pointer; }
 .theme-choice:hover { color: var(--band-ink); }
 .theme-choice[aria-checked="true"] { background: var(--band-soft); color: var(--band-on-soft); font-weight: 600; }
@@ -415,9 +419,15 @@ button[disabled], button.inactive[aria-disabled="true"] { cursor: not-allowed; }
 @media print {
   .masthead { margin: 0 0 12px; }
   .masthead-band { background: none; color: #0c2340; padding: 0 0 8px; border-top: 0; border-bottom: 2px solid #0c2340; }
-  .masthead-body { border: 0; padding-top: 6px; margin-top: 0; }
+  .masthead-body { margin-top: 6px; }
   .masthead h1, .eyebrow-dept, .masthead-band a { color: #0c2340; }
-  .eyebrow-univ, .masthead .sub, .masthead .sub-note, .masthead .effective { color: #333; }
+  .masthead .sub, .masthead .sub-note, .masthead .effective { color: #333; }
+  /* No mark on paper, where it would make a self-check look like a record of the
+     University's: its name is text there, as it was before the mark (2026-12-22). */
+  .masthead-top, .eyebrow { display: block; }
+  .masthead-band .nd-mark { height: auto; background: none; color: #333; font-size: 12px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none; }
+  .nd-mark-name { position: static; width: auto; height: auto; clip: auto; }
+  .eyebrow-dept { display: block; min-height: 0; margin: 0; padding: 0; border: 0; }
 } /* the contacts in it: after their own rules, below */
 /* The self-check page on paper (the course-rules page and the contact card
    have their own print blocks further down, where source order matters). */
@@ -493,11 +503,14 @@ button[disabled], button.inactive[aria-disabled="true"] { cursor: not-allowed; }
   .masthead-band .contact-card .scope { color: #333; }
 }
 
-/* The navy head of the loading card and the opening dialog (brand.ts). */
-.card-brand { background: var(--band); margin: -18px -22px 16px; padding: 12px 22px 12px; border-radius: 6px 6px 0 0; }
-.card-brand .card-tool { margin: 7px 0 0; color: var(--band-soft); font-size: 14.5px; line-height: 1.35; }
+/* The navy head of the loading card and the opening dialog (brand.ts): the mark at
+   160 px, with its shield's width at that size (30 px) clear around it. */
+.card-brand { background: var(--band); margin: -18px -30px 16px; padding: 30px 30px 14px; border-radius: 6px 6px 0 0; }
+.card-brand .nd-mark { flex-basis: 160px; height: 38px; background-size: 160px auto; }
+.card-brand .eyebrow-dept { min-height: 38px; margin-left: 15px; padding-left: 15px; font-size: 17px; }
+.card-brand .card-tool { margin: 24px 0 0; color: var(--band-soft); font-size: 14.5px; line-height: 1.35; }
 /* loading card (src/ui/loading.ts) */
-.load-card { max-width: 560px; margin: 36px auto; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: 8px; padding: 18px 22px; }
+.load-card { max-width: 560px; margin: 36px auto; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: 8px; padding: 18px 30px; }
 .load-head { display: flex; gap: 12px; align-items: flex-start; }
 .load-head strong { display: block; font: 600 19px/1.35 var(--serif); color: var(--navy); }
 .load-sub { color: var(--muted); font-size: 13px; }
@@ -532,22 +545,44 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--line
 .summary-mobile, .sticky-score, .mobile-only, .filters .filter.mobile-only { display: none; }
 
 /* The band where it is narrow: the name and the switch share the first line, the
-   two pages' tabs take the next one, edge to edge. */
-@media (max-width: 800px) {
-  .masthead-top { gap: 6px 8px; }
-  .eyebrow { flex: 1 1 auto; min-width: 0; } /* on the switch's line while both fit; enlarged text takes a line of its own and wraps (red-team RT-235) */
-  .eyebrow-univ { font-size: 10.5px; }
-  .eyebrow-dept { font-size: 14.5px; }
+   pages' tabs take the next one, edge to edge. On a screen only: a sheet of paper is
+   as narrow as a tablet, and has its own rules above. */
+@media screen and (max-width: 960px) {
+  .masthead-top { flex-wrap: wrap; }
+  .eyebrow { flex: 1 1 0; min-width: min-content; } /* the name takes two lines before the switch leaves this one */
   .masthead-top .theme-toggle { order: 1; margin-left: auto; }
-  .site-nav { order: 2; flex: 1 0 100%; margin: 4px 0 0; border-bottom: 1px solid var(--band-line); }
+  .site-nav { order: 2; flex: 1 0 100%; margin: 22px 0 0; border-bottom: 1px solid var(--band-line); } /* its words a shield's width under the mark */
   .site-tab { flex: 1 1 0; text-align: center; padding: 9px 6px 7px; margin-bottom: -1px; }
-  .masthead-body { margin-top: 12px; padding-top: 0; border-top: 0; }
+  .masthead-body { margin-top: 18px; }
+}
+/* Under 768 px the University's rules replace its mark with the white wordmark, in
+   the first 50 px of the page; the department's name moves down to the switch's line. */
+@media screen and (max-width: 767px) {
+  .masthead-band { padding: 0 20px 48px; }
+  .masthead-top { gap: 6px 8px; }
+  .masthead-top .eyebrow { display: contents; }
+  .nd-mark { flex: 1 0 100%; height: 50px; background: url('./images/nd-wordmark-white.svg') 50% 50% / min(301px, 90vw) auto no-repeat; }
+  .masthead-top .eyebrow-dept { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; border: 0; font-size: 14.5px; } /* on the switch's line while both fit; enlarged text takes a line of its own and wraps (red-team RT-235) */
+  .site-nav { margin-top: 4px; }
+  .masthead-body { margin-top: 12px; }
+  .load-card { padding: 18px 22px; }
+  .card-brand { margin: -18px -22px 16px; padding: 0 22px 12px; }
+  .card-brand .eyebrow { display: block; }
+  .card-brand .nd-mark { height: 50px; background-size: min(301px, 100%) auto; }
+  .card-brand .eyebrow-dept { min-height: 0; margin: 0; padding: 0; border: 0; }
+  .card-brand .card-tool { margin-top: 4px; font-size: 13.5px; }
+}
+/* A high-contrast screen paints its own ground, where a white picture may be white
+   on white: the University's name shows as text instead. After the widths above. */
+@media (forced-colors: active) {
+  .nd-mark { flex-basis: auto; height: auto; background: none; }
+  .nd-mark-name { position: static; width: auto; height: auto; clip: auto; }
 }
 @media (max-width: 600px) {
   /* Phones. */
   #app { padding: 0 12px 48px; }
   .masthead { margin: 0 -12px 14px; }
-  .masthead-band { padding: 10px 12px 42px; }
+  .masthead-band { padding: 0 12px 42px; }
   .masthead-top .eyebrow-dept { font-size: 13.5px; }
   .theme-choice { padding: 6px; font-size: 11.5px; min-width: 30px; min-height: 34px; }
   .masthead h1 { font-size: 25px; }
@@ -568,7 +603,6 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--line
 @media (max-width: 389px) {
   /* The narrower phones (360 and 375 px): the name and the switch keep one line. */
   .masthead-top .eyebrow-dept { font-size: 12.75px; }
-  .masthead-top .eyebrow-univ { font-size: 10px; }
   .theme-choice { padding: 6px 4px; }
 }
 

@@ -235,11 +235,16 @@ table.course-rules tr:target td, table.course-rules tr:target th { background: v
 table.course-rules tr.retired td { color: var(--grey); }
 table.course-rules .course-id { font-weight: 700; white-space: nowrap; }
 table.course-rules .course-id .pill { margin-left: 6px; }
+/* “Retired” under the number: beside it, it widened the first column until a list
+   with retired courses pushed the page sideways between 1,100 and 1,160 px. Those
+   rows are three lines tall already. */
+@media not all and (max-width: 860px) { table.course-rules .retired .course-id .pill { display: table; border-collapse: separate; margin: 3px 0 0; } }
 /* The usual answer is quiet — a tick and the word, still green — so that No and
    the two approvals, filled, are what the eye stops at (DGS 2026-12-22, D6). */
 .courses-page .pill.yes { background: none; color: var(--ok); padding: 0; }
 .courses-page .pill.yes::before { content: ''; display: inline-block; width: 15px; height: 15px; margin: 0 5px -2.5px 0; border-radius: 50%; background: var(--ok) var(--i-check) center / 11px no-repeat; }
 .courses-page .pill.no { background: var(--bad-bg); color: var(--bad); }
+.cap-note { color: var(--muted); font-size: 12.5px; white-space: nowrap; } /* the credits every CSE course below 60000 shares, beside its answer (DGS 2026-12-22) */
 .courses-page .pill.approval { background: var(--sched-next-bg); color: var(--sched-next-ink); } /* DGS: blue — by day --info on its tint; at night the pair whose fill shows (2026-12-22) */
 /* Semesters have square corners, verdicts round ones: the two share their green
    and blue (DGS 2026-09-17). */
@@ -335,6 +340,10 @@ table.course-rules tr.deep-linked td, table.course-rules tr.deep-linked th { bac
   table.course-rules tbody td.cell-title { order: 1; flex: 1 1 calc(100% - 124px); min-width: 0; font-size: 15.5px; color: var(--ink); }
   table.course-rules tbody td.cell-verdict { order: 2; flex: 0 1 auto; min-width: 0; }
   table.course-rules tbody td.cell-verdict .pill { margin-left: 4px; white-space: normal; } /* wraps under enlarged text instead of running out of the list */
+  table.course-rules tbody tr.retired td.cell-title { flex-basis: 100%; } /* under its number and “Retired”: the two answers keep a line of their own */
+  /* Both answers with their caps on one line, from 390 px. */
+  .cap-note { font-size: 12px; }
+  table.course-rules tbody td.cell-verdict + td.cell-verdict { margin-left: -4px; }
   table.course-rules tbody td.cell-verdict::before { content: attr(data-short) ' '; font-weight: 600; color: var(--muted); }
   table.course-rules tbody td[data-label]:not(.cell-verdict):not(.cell-title) { order: 4; color: var(--muted); }
   table.course-rules tbody td[data-short]:not(.cell-verdict)::before { content: attr(data-short) ': '; }

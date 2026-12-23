@@ -1,15 +1,29 @@
-// The department's name as cse.nd.edu sets it — the University in small
-// capitals over the department (DGS 2026-12-22) — for the band at the top of
-// both pages and the head of the loading card and the opening dialog, so the
-// three read as one place.
+// The University's mark and the department's name (DGS 2026-12-22: “put in the
+// University's logo too”) — for the band at the top of both pages and the head
+// of the loading card and the opening dialog, so the three read as one place.
+//
+// The mark is the University's own file, unmodified: the academic mark in white,
+// which its rules allow on a dark ground without asking (the gold-and-white one
+// needs Notre Dame Creative's permission), and under 768 px its white wordmark
+// (https://onmessage.nd.edu/university-branding/website-requirements/minimum-web-standards/header-requirements/).
+// style-base.css draws them — 200 px wide, a shield's width clear above and
+// below. Never recolour, crop, redraw or animate one; a new file comes from the
+// University (docs/CLAUDE-HANDOFF.md, “The design”). The University's name is in
+// the page as text beside the picture: a screen reader reads it, and paper and a
+// high-contrast screen show it instead of a white picture on white.
 import { el } from './dom.ts';
 import { isEmbedded } from './embed.ts';
 
-export function brandLockup(): HTMLElement {
+const ND_URL = 'https://www.nd.edu/';
+
+/** The mark, then the department's name. On the band the mark links to the
+ * University, as its rules ask; on a card shown before the page it does not. */
+export function brandLockup({ linked }: { linked: boolean }): HTMLElement {
+  const name = el('span', { class: 'nd-mark-name' }, 'University of Notre Dame');
   return el(
     'div',
     { class: 'eyebrow' },
-    el('span', { class: 'eyebrow-univ' }, 'University of Notre Dame'),
+    linked ? el('a', { class: 'nd-mark', href: ND_URL, target: '_blank', rel: 'noopener noreferrer' }, name) : el('span', { class: 'nd-mark' }, name),
     el('span', { class: 'eyebrow-dot' }, ' · '),
     el('span', { class: 'eyebrow-dept' }, 'Computer Science and Engineering'),
   );
@@ -18,5 +32,5 @@ export function brandLockup(): HTMLElement {
 /** The navy head of a card shown before the page itself. None in a frame: the
  * host page carries the department's name there. */
 export function cardBrand(tool: string): HTMLElement | null {
-  return isEmbedded() ? null : el('div', { class: 'card-brand' }, brandLockup(), el('p', { class: 'card-tool' }, tool));
+  return isEmbedded() ? null : el('div', { class: 'card-brand' }, brandLockup({ linked: false }), el('p', { class: 'card-tool' }, tool));
 }

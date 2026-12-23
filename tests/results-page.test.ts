@@ -65,6 +65,7 @@ import { withoutGrades } from '../src/ui/results-page.ts';
 import { nextSteps } from '../src/ui/next-steps.ts';
 import { allScenarios, buildRules } from './helpers.ts';
 import { audit } from '../src/engine/audit.ts';
+import { courseCellLines } from '../src/engine/course-lines.ts';
 import type { AuditReport, DetailPart, Student, Term } from '../src/engine/types.ts';
 
 /** What a leak looks like, said independently of the rules that remove one. */
@@ -97,7 +98,7 @@ function pageTexts(r: AuditReport): string[] {
     out.push(q.title, ...(q.statusLabel ? [q.statusLabel] : []), ...(q.deadline?.label ? [q.deadline.label] : []));
     for (const p of q.shortDetailParts ?? q.detailParts ?? (q.detail ? [q.detail] : [])) out.push(...part(p));
   }
-  for (const l of r.courseLines) out.push(l.text, ...(l.qualifier ? [l.qualifier.text] : []));
+  for (const l of r.courseLines) out.push(...courseCellLines(l).map((x) => x.text));
   return out;
 }
 

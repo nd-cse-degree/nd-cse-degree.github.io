@@ -8,12 +8,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
-import type { CourseEntry, Student, Term } from '../src/engine/types.ts';
+import { courseCellLines } from '../src/engine/course-lines.ts';
+import type { CourseEntry, CourseLine, Student, Term } from '../src/engine/types.ts';
 import { buildRules } from './helpers.ts';
 import { phdStudent } from './helpers/student.ts';
 
 const t = (season: Term['season'], year: number): Term => ({ season, year });
 const nd = (id: string, term: Term, extra: Partial<CourseEntry> = {}): CourseEntry => ({ courseId: id, credits: 3, term, grade: 'A', origin: 'nd', ...extra });
+const whole = (l: CourseLine): string => courseCellLines(l).map((x) => x.text).join('; ');
 const YIELDED = /— the room went first to the courses your requirements still need/;
 // Twelve regular credits and both seminars in the first year, three research
 // credits in the spring; then Fall 2026: five regular courses (15) and three
@@ -38,23 +40,23 @@ describe('the research the MSCSE along the way still needs keeps the room', () =
     assert.equal(lines('CSE 98900')[0]!.mark, 'counts');
     // The last of the semester in the record's order (term, then course number) yields.
     assert.match(lines('CSE 60868')[0]!.text, /^not counted — over the 15-credit semester maximum for Fall 2026 \(Academic Code §3\.8\) — the room went first to the courses your requirements still need/);
-    assert.equal(r.courseLines.filter((l) => YIELDED.test(l.text)).length, 1);
+    assert.equal(r.courseLines.filter((l) => YIELDED.test(whole(l))).length, 1);
   });
   it('a student who does not want the MSCSE along the way: the research adds to the 60 alone, and the regular course keeps the room, as before', () => {
     const { r, lines } = run(student({ attestations: {} }));
     assert.match(lines('CSE 98900')[0]!.text, /^not counted — over the 15-credit semester maximum for Fall 2026 \(Academic Code §3\.8\)$/);
-    assert.ok(!r.courseLines.some((l) => YIELDED.test(l.text)));
+    assert.ok(!r.courseLines.some((l) => YIELDED.test(whole(l))));
   });
   it('the overload ticked: no maximum, nothing cut', () => {
     const { r } = run(student({ creditOverloadTerms: [t('fall', 2026)] }));
-    assert.ok(!r.courseLines.some((l) => /semester maximum/.test(l.text)));
+    assert.ok(!r.courseLines.some((l) => /semester maximum/.test(whole(l))));
   });
   it('the regular credits still short: no requirement is traded for another — the research waits, as before', () => {
     // Without the spring's two regular courses the Fall 2026 ones are all needed for the 24.
     const s = student({ courses: [...firstYear.filter((c) => c.courseId !== 'CSE 60876' && c.courseId !== 'CSE 60535'), ...fall2026] });
     const { r, lines } = run(s);
     assert.match(lines('CSE 98900')[0]!.text, /^not counted — over the 15-credit semester maximum for Fall 2026/);
-    assert.ok(!r.courseLines.some((l) => YIELDED.test(l.text)));
+    assert.ok(!r.courseLines.some((l) => YIELDED.test(whole(l))));
   });
 });
 
@@ -71,7 +73,7 @@ describe('the research seminars keep the room when the regular credits allow it'
     assert.equal([/CSE 63801: done/, /CSE 63802: done/].filter((re) => re.test(detail)).length, 1, detail);
     assert.match(detail, /was taken but not counted/);
     assert.equal(row('phd.credits.regular').status, 'met');
-    assert.equal(r.courseLines.filter((l) => YIELDED.test(l.text)).length, 1);
+    assert.equal(r.courseLines.filter((l) => YIELDED.test(whole(l))).length, 1);
   });
 });
 
@@ -89,7 +91,7 @@ describe('the MSCSE: the project keeps the room the 24 does not need', () => {
     const { r, lines } = run(s, rules);
     assert.equal(lines('CSE 68902')[0]!.mark, 'counts', lines('CSE 68902')[0]!.text);
     assert.match(lines('CSE 60868')[0]!.text, YIELDED);
-    assert.equal(r.courseLines.filter((l) => YIELDED.test(l.text)).length, 1);
+    assert.equal(r.courseLines.filter((l) => YIELDED.test(whole(l))).length, 1);
   });
 });
 
@@ -122,8 +124,8 @@ describe('the course a requirement needs takes the room first when no yield can 
       assert.match(row('phd.credits.regular').detail, /^29 credits/);
       assert.equal(lines('CSE 63801', fa25)[0]!.mark, 'counts');
       // The regular course last in the semester's order gives up the credit the seminar takes.
-      assert.match(lines('CSE 60641', fa25)[0]!.text, /^counts 2 of 3 credits toward regular courses; 1 not counted — over the 15-credit semester maximum for Fall 2025 \(Academic Code §3\.8\) — the room went first to the courses your requirements still need$/);
-      assert.ok(r.courseLines.every((l) => !/semester maximum/.test(l.text) || l.term?.season === 'fall' && l.term.year === 2025));
+      assert.match(whole(lines('CSE 60641', fa25)[0]!), /^counts 2 of 3 credits toward regular courses; 1 of 3 credits not counted — over the 15-credit semester maximum for Fall 2025 \(Academic Code §3\.8\) — the room went first to the courses your requirements still need;/);
+      assert.ok(r.courseLines.every((l) => !/semester maximum/.test(whole(l)) || l.term?.season === 'fall' && l.term.year === 2025));
     }
   });
   it('the MSCSE: a sixth regular course beside the thesis direction — the project still counts', () => {

@@ -61,7 +61,8 @@ html.opening-dialog #app { visibility: hidden; }
    Safari does not pass custom properties to it.) */
 dialog.consent-overlay { max-width: min(560px, calc(100vw - 32px)); width: 100%; margin: 36px auto auto; }
 dialog.consent-overlay::backdrop { background: var(--bg); }
-dialog.consent-overlay .consent-box { max-width: none; border: 1px solid var(--line); border-top: 4px solid var(--gold); box-shadow: none; padding: 18px 22px; }
+dialog.consent-overlay .consent-box { max-width: none; border: 1px solid var(--line); border-top: 4px solid var(--gold); box-shadow: none; padding: 18px 30px; }
+@media (max-width: 767px) { dialog.consent-overlay .consent-box { padding: 18px 22px; } } /* the head's sides follow it: .card-brand in style-base.css */
 dialog.consent-overlay .consent-box h2 { font-size: 24px; }
 dialog.consent-overlay .consent-box > .btn, dialog.consent-overlay .consent-actions > .btn { margin-left: 0; }
 /* Safari does not focus a radio on a mouse click, so focus rests on the dialog
@@ -191,7 +192,7 @@ table.courses .counts select[data-key$='.countedToward'] { width: 100%; max-widt
    Quiet enough not to compete with it, and each name links to its card. */
 .counts-toward { margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--muted); }
 .counts-toward-label { font-weight: 600; }
-table.courses .qualifier-line { margin-top: 3px; }
+table.courses .qualifier-line, table.courses .credit-line + .credit-line { margin-top: 3px; }
 table.courses .line-label { font-weight: 600; }
 .counts-toward.later { color: var(--warn); }
 .group-hint { margin-top: 4px; font-size: 14px; line-height: 1.4; color: var(--warn); }
@@ -333,6 +334,12 @@ table.courses .ctitle { color: var(--muted); font-size: 15px; }
    changes. Safari before 15.4 ignores `anywhere` and keeps the old layout. */
 table.courses .long-run { white-space: normal; overflow-wrap: anywhere; }
 table.courses .counts { color: var(--muted); font-size: 14px; }
+/* The grade is set in its row (DGS 2026-12-22): a small box, its width in % so that its
+   longest choice does not hold the table wider than its card. The transcript's own grade
+   stands under a changed one. */
+table.courses .grade-select { width: 100%; min-width: 104px; max-width: 112px; min-height: 28px; padding: 2px 4px; background: transparent; font-size: 14.5px; }
+@media (max-width: 1240px) { @media not all and (max-width: 900px) { table.courses .grade-select { min-width: 64px; } } } /* two columns side by side in a narrow window: “In progress” may be cut */
+table.courses .grade-read { margin-top: 4px; color: var(--muted); font-size: 13px; }
 #coursework > .table-scroll table.courses .counts { width: 46%; } /* the verdicts' column; a preview's notes take what is left */
 table.courses tr.dropped .cid { text-decoration: line-through; color: var(--grey); }
 /* Per-course status marks (2026-09-06; four states since 2026-09-13): green ✓ counts,
@@ -999,6 +1006,8 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
   table.courses.stack td.cell-title { order: 2; flex: 0 0 100%; }
   table.courses.stack td.cell-meta { order: 3; font-size: 14px; }
   table.courses.stack td.cell-meta::before { content: attr(data-label) ': '; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
+  table.courses.stack td.cell-grade::before { content: none; } /* a letter in a box after the term and the credits says what it is, on one line with them */
+  table.courses .grade-select { height: 38px; font-size: 16px; } /* 16 px: iOS does not zoom to it */
   table.courses.stack td.cell-note { order: 4; flex: 0 0 100%; max-width: none; }
   table.courses.stack td.cell-note:empty { display: none; }
   table.courses.stack td.cell-scan { order: 5; flex: 0 0 100%; min-width: 0; }

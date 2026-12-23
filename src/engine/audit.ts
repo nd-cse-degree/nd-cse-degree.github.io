@@ -10,7 +10,7 @@ import { specialTracks } from './tracks.ts';
 import { decisionWording, decisionWordingDeep } from './decider.ts';
 import { beforeProgramStart } from './early-start.ts';
 import { normalizeEntryTerm, termIndex, termLabel, compareTerm, termOfDate, semesterSeq, startOfTerm } from './term.ts';
-import type { AuditReport, CourseEntry, GlossaryNumbers, Grade, RequirementResult, Student, Term, TermGpa } from './types.ts';
+import type { AuditReport, CourseEntry, CourseLine, GlossaryNumbers, Grade, MarkedLine, RequirementResult, Student, Term, TermGpa } from './types.ts';
 import { awaitsGraduateSchool, countWord, isCovidCohort, priorRulesQualifierHeld, type Ctx } from './requirements/context.ts';
 import { uncoveredRegistrationGaps } from './registration-gaps.ts';
 import { fullTimeTermRecords, graduateLevelFlag, sameTermDuplicate } from './requirements/residency.ts';
@@ -859,7 +859,7 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
   // counts in progress toward §4.4.2, while its credits still count once, on
   // the earlier attempt (red-team RT-029; DGS 2026-12-11, Q4 option 1).
   const specializationRetakes = student.program === 'phd' ? specializationRetakesInProgress(ctx) : new Map<CourseEntry, CourseEntry>();
-  const qualifierFromFeeds = (p: (typeof alloc.perCourse)[number], counts: { id: string; long: string; when: 'now' | 'later' }[]): { mark: CourseMark; text: string } | undefined => {
+  const qualifierFromFeeds = (p: (typeof alloc.perCourse)[number], counts: { id: string; long: string; when: 'now' | 'later' }[]): CourseLine['qualifier'] => {
     const roles = counts.filter((x) => x.id.startsWith('phd.qualifier.core.') || x.id === 'phd.qualifier.categories');
     const grade = p.course.entry.grade;
     const inAGroup = (p.course.rule?.categoryGroups ?? []).some((g) => groupCodes.has(g));
@@ -867,13 +867,25 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
       student.program === 'phd' && inAGroup && !roles.some((x) => x.id === 'phd.qualifier.categories') && categoryFloor !== undefined && isPassed(grade) && !isInProgress(grade) && !meetsGradeFloor(grade, categoryFloor as Grade);
     const replaces = specializationRetakes.get(p.course.entry);
     if (roles.length === 0 && !belowFloor && replaces === undefined) return undefined;
-    const parts = [
-      ...roles.map((x) => (x.id === 'phd.qualifier.categories' ? 'specialization course (§4.4.2)' : `${x.long.replace(/^Core knowledge:\s*/, '')} core knowledge (§4.4.1)`)),
-      ...(belowFloor ? [`specialization course (§4.4.2): not counted — ${grade} is below the ${categoryFloor} floor`] : []),
-      ...(replaces !== undefined ? [`specialization course (§4.4.2): in progress — counts with a ${categoryFloor} or higher, replacing the ${termLabel(replaces.term)} grade`] : []),
-    ];
-    const mark: CourseMark = roles.some((x) => x.when === 'now') ? 'counts' : replaces !== undefined ? 'in_progress' : roles.length === 0 ? 'excluded' : p.mark === 'in_progress' ? 'in_progress' : 'pending';
-    return { mark, text: parts.join(' · ') };
+    // A line per mark (DGS 2026-12-22): one tick stood for the whole sentence, so
+    // “… core knowledge (§4.4.1) · specialization course (§4.4.2): not counted —
+    // B- is below the B floor” was green from end to end.
+    const lines: MarkedLine[] = [];
+    const say = (mark: CourseMark, text: string): void => {
+      const line = lines.find((l) => l.mark === mark);
+      if (line) line.text += ` · ${text}`;
+      else lines.push({ mark, text });
+    };
+    const later: CourseMark = replaces !== undefined || p.mark === 'in_progress' ? 'in_progress' : 'pending';
+    for (const when of ['now', 'later'] as const) {
+      for (const x of roles.filter((r) => r.when === when)) {
+        say(when === 'now' ? 'counts' : later, x.id === 'phd.qualifier.categories' ? 'specialization course (§4.4.2)' : `${x.long.replace(/^Core knowledge:\s*/, '')} core knowledge (§4.4.1)`);
+      }
+    }
+    if (replaces !== undefined) say('in_progress', `specialization course (§4.4.2): in progress — counts with a ${categoryFloor} or higher, replacing the ${termLabel(replaces.term)} grade`);
+    if (belowFloor) say('excluded', `specialization course (§4.4.2): not counted — ${grade} is below the ${categoryFloor} floor`);
+    const [first, ...also] = lines;
+    return { ...first!, ...(also.length > 0 ? { also } : {}) };
   };
   const entryIndex = new Map(student.courses.map((c, i) => [c, i]));
   // How many lines carry each number, and how many of them can count: a
@@ -935,7 +947,7 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
     const counts = [...own, ...byNumber]
       .sort((a, b) => (rowOrder.get(a.id) ?? 0) - (rowOrder.get(b.id) ?? 0))
       .map((x) => (notYet && x.when === 'now' && !passesCoreItself(x.id) && !countedBySpecialization(x.id) ? { ...x, when: 'later' as const } : x));
-    const qualifier = p.qualifier ?? qualifierFromFeeds(p, counts);
+    const qualifier: CourseLine['qualifier'] = p.qualifier ?? qualifierFromFeeds(p, counts);
     return {
       courseId: id,
       ...(p.course.entry.title ? { title: p.course.entry.title } : {}),
@@ -953,6 +965,7 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
       ),
       text: p.explanation,
       mark: p.mark,
+      ...(p.also ? { also: p.also } : {}),
       // Its only wait is the Graduate School's (RT-173).
       ...(p.mark === 'pending' && p.course.dualPlanOnly === true ? { planOnly: true as const } : {}),
       ...(qualifier ? { qualifier } : {}),
@@ -1105,7 +1118,7 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
     glossaryNumbers,
     program: p,
     requirements: rows.map((r) => decisionWordingDeep(p, r)),
-    courseLines: courseLines.map((l) => ({ ...l, text: decisionWording(p, l.text), ...(l.qualifier ? { qualifier: { ...l.qualifier, text: decisionWording(p, l.qualifier.text) } } : {}) })),
+    courseLines: courseLines.map((l) => ({ ...l, text: decisionWording(p, l.text), ...(l.also ? { also: decisionWordingDeep(p, l.also) } : {}), ...(l.qualifier ? { qualifier: decisionWordingDeep(p, l.qualifier) } : {}) })),
     summary,
     warnings: warnings.map((w) => decisionWording(p, w)),
     // The ended-semester IP groups behind one of those warnings, as data for

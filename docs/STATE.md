@@ -2,11 +2,18 @@
 
 Last updated: 2026-12-22
 
+2026-12-22, later (DGS, in Korean: “All five. And put in the University's logo too. And in the same visit, ask only once.”) — **the University's mark, five answers completed, one notice a visit.** DECISIONS 2026-12-22 (three rows).
+- **The mark:** the University's white academic mark at the left of the band, its white wordmark on phones, both official files as they are (`src/images/`), placed by the University's rules; on the loading card and the opening dialog too. Not on paper, in the Print file, in a frame or at the old address. The gold-and-white mark of cse.nd.edu needs Notre Dame Creative's permission first.
+- **The opening notice** comes up once per browser tab and day (`noticeSeen`, src/ui/state.ts), not at every return from the course rules; Reset brings it back.
+- **The course list:** its Ph.D. view keeps the two qualifier columns; a search with no current course shows the retired ones; a CSE course below 60000 names the credit cap it shares.
+- **The course table:** a grade is set in its row, and a changed transcript grade says so there and in the emails; each line has one mark, so what does not count has a ✕ line of its own.
+- **Unchanged:** every requirement's verdict (`tests/verdicts.json`), the rules sheet.
+- **Wording:** W-CL1064–W-CL1068 in docs/WORDING-REVIEW.md.
+
 2026-12-22 (DGS, in Korean: review both pages and change the design, easier to see, read and understand on computers and phones, with the atmosphere of Notre Dame CSE) — **both pages have a new design.** DECISIONS 2026-12-22 (three rows); how it is built: docs/CLAUDE-HANDOFF.md, “The design”.
 - **What a reader sees:** cse.nd.edu's navy band under a gold rule on both pages, with the department's name and a tab for each page; larger text in the department's two typefaces (in the app, characters under 14 px went from 86 % to 7 %); white cards without outlines; the score and credit bars on a navy panel; a status mark at the head of every requirement; a search box in the course list's first window (it was 4,600 px down); a course on a phone in about three lines instead of a card of nine.
 - **Unchanged:** the engine and every verdict, the emails, the saved file, the notices' words, the night palette, the sections' order.
 - **Fixed on the way:** a copy window whose clipboard write was refused opened at the end of the message; it opens at its first line.
-- **No University logo** until the department approves the tool; then an official file goes into `brandLockup()` (src/ui/brand.ts).
 - **Reviewed twice.** Five viewpoints on the old design, seven fresh ones on the new, which redid the same tasks in both; what they found broken or slower was fixed before the push.
 - **Also fixed on the way:** the app's links to the courses that count open at the list, not at the top of the page; the schedule tables keep their headings in view; the ring shows what is overdue as a red band of its own (the met band turned red until now); “Conditionally met” and “With DGS approval” have a visible fill at night; an active request button is filled, like the one action of any other card; a short message stays longer when it has more words (what an import read is 35); on a phone the score's panel leads to the contacts, and the bar's “Simulation” to its Exit.
 - **Tests:** tests/typefaces.test.ts (new); the browser drivers check the band, on screen and on paper, the docked boxes, that they never cover one another on a phone, the course table's width on a tablet, the marks' colours, the policies fold's place, the simulation label's contrast and the new search with its way back. Chrome no longer stops drawing when the Mac's display sleeps (two runs stood still until it woke).

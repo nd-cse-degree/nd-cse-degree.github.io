@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
+import { courseCellLines } from '../src/engine/course-lines.ts';
 import { coursesNeedingDgsReview } from '../src/engine/review.ts';
 import type { CourseEntry, Student } from '../src/engine/types.ts';
 import { candidacySemestersPhrase, candidacyShiftClause, timeLimitYearsWord } from '../src/ui/sheet-numbers.ts';
@@ -72,7 +73,7 @@ describe('sentences follow the Parameters tab as the titles do (red-team RT-141)
       for (const q of r.requirements) texts.push([q.id, q.detail], [q.id, q.title], [q.id, q.deadline?.label ?? '']);
       for (const w of r.warnings) texts.push(['warning', w]);
       for (const f of r.reviewFlags ?? []) texts.push(['review request', f]);
-      for (const l of r.courseLines) texts.push(['course line', `${l.text} ${l.qualifier?.text ?? ''}`]);
+      for (const l of r.courseLines) texts.push(['course line', courseCellLines(l).map((x) => x.text).join(' ')]);
       for (const p of coursesNeedingDgsReview(sc.student as Student, rules, sc.today)) texts.push(['review request', `${p.reason} ${(p.ask?.decide ?? []).join(' | ')}`]);
       for (const [where, text] of texts) for (const o of offending(where, text)) found.add(`${o}  [${sc.name}]`);
     }

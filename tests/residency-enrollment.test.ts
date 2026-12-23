@@ -55,7 +55,7 @@ describe('a semester’s credits are capped at Academic Code §3.8’s maximum (
   it('a summer session is capped at 10 credits of any course', () => {
     const s = phdStudent({ courses: [ndCourse('CSE 98900', { term: { season: 'summer', year: 2027 }, credits: 12, grade: 'S' })] });
     const r = audit(s, rules, '2027-09-01');
-    assert.match(lineOf(r, 'CSE 98900').text, /over the 10-credit summer-session maximum for Summer 2027 \(Academic Code §3\.8\)/);
+    assert.match(lineOf(r, 'CSE 98900').also![0]!.text, /^2 of 12 credits not counted — over the 10-credit summer-session maximum for Summer 2027 \(Academic Code §3\.8\)/);
     assert.ok(r.warnings.some((x) => /^Summer 2027: 12 credits of courses are entered — the Graduate School allows at most 10 in the summer session/.test(x)), r.warnings.join('\n'));
   });
 
