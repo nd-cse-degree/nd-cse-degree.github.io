@@ -2989,11 +2989,13 @@ async function checkGradeInTable(s) {
   const tabbed = JSON.parse(await s.evalJs(`JSON.stringify({ box: document.querySelector('[data-key="${b}"]').value, focus: document.activeElement?.dataset?.key ?? document.activeElement?.tagName, saved: JSON.parse(localStorage.getItem('cse-degree-audit/v1/student')).courses[Number('${b}'.split('.')[1])].grade })`));
   if (tabbed.box !== 'C-' || tabbed.saved !== 'C-' || tabbed.focus === b || tabbed.focus === 'BODY') throw new Error('Tab after a typed grade saves it and goes on: ' + JSON.stringify(tabbed));
   await set(b, 'IP');
-  // “In progress” is read in full in every two-column window, and the table stays in its card.
-  for (const width of [901, 1024, 1240]) {
+  // “In progress” is read in full at every width, and the table stays in its card. What the
+  // words and the browser's own arrow need is the width of the same box without limits: a
+  // guess at the arrow passed a box that read “In progre” (review 2026-12-22).
+  for (const width of [390, 768, 901, 1024, 1240, 1400]) {
     await s.setViewport({ width, height: 900, settleMs: 250 });
-    const wide = JSON.parse(await s.evalJs(`JSON.stringify((() => { const g = document.querySelector('[data-key="${b}"]'); const cs = getComputedStyle(g); const pen = document.createElement('canvas').getContext('2d'); pen.font = cs.font || (cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily); const t = g.closest('table'); return { words: Math.ceil(pen.measureText(g.selectedOptions[0].textContent).width), box: g.clientWidth, sideways: t.parentElement.scrollWidth - t.parentElement.clientWidth }; })())`));
-    if (wide.box < wide.words + 8 || wide.sideways > 0) throw new Error(`at ${width} px the grade must be read in full: ` + JSON.stringify(wide));
+    const wide = JSON.parse(await s.evalJs(`JSON.stringify((() => { const g = document.querySelector('[data-key="${b}"]'); const free = g.cloneNode(false); free.removeAttribute('data-key'); const only = document.createElement('option'); only.textContent = g.selectedOptions[0].textContent; free.append(only); free.style.cssText = 'position: absolute; visibility: hidden; width: auto; min-width: 0; max-width: none'; g.parentElement.append(free); const needs = free.getBoundingClientRect().width; free.remove(); const t = g.closest('table'); return { needs, box: g.getBoundingClientRect().width, sideways: t.parentElement.scrollWidth - t.parentElement.clientWidth }; })())`));
+    if (wide.box + 1 < wide.needs || wide.sideways > 0) throw new Error(`at ${width} px the grade must be read in full: ` + JSON.stringify(wide));
   }
   await s.setViewport({ width: 1400, height: 1900, settleMs: 250 });
   const back = await read(b);

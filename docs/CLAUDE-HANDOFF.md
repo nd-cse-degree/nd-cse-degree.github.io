@@ -2911,6 +2911,9 @@ are dates only”).
 - **“Non-ND courses” has two shapes:** a closed `<details>` for each university, and, while a search is on, one table of
   what it finds (`foundTable`, a `tbody` for each university). As sections, sixteen answers were sixteen tables with
   the same five headings.
+- **A table's box is a keyboard stop only while it scrolls** (`reachScrollers`): 25 open universities were 25 stops on
+  tables that never scroll. On a phone a row's answers start a line of their own (`tr::after` in style-courses.css),
+  whatever the number and the title leave.
 - **Checks:** `checkThreeLists` in drive-app.mjs; both new pages in drive-a11y.mjs, every university open, and the
   search's table.
 

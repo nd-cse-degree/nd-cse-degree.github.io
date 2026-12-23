@@ -306,7 +306,7 @@ body {
 @media (forced-colors: active) { .site-tab:not([aria-current]) { border-bottom-color: Canvas; } } /* the mode draws a transparent border: both tabs were "here" */
 .masthead-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 40%); column-gap: 40px; align-items: start; margin-top: 40px; }
 .masthead-main { min-width: 0; }
-@media (max-width: 900px) { .masthead-body { grid-template-columns: minmax(0, 1fr); row-gap: 14px; } } /* paper too */
+@media (max-width: 900px) { .masthead-body { grid-template-columns: minmax(0, 1fr); } .masthead-body .contact-card { margin-top: 14px; } } /* on paper, and at 900 px exactly, the contacts stand under the introduction */
 .theme-toggle { display: inline-flex; flex: 0 0 auto; border: 1px solid var(--band-line); border-radius: 999px; padding: 2px; }
 .theme-choice { border: 0; background: transparent; color: var(--band-soft); font: inherit; font-size: 12.5px; line-height: 1; padding: 6px 11px; min-height: 26px; border-radius: 999px; cursor: pointer; }
 .theme-choice:hover { color: var(--band-ink); }

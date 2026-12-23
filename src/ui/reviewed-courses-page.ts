@@ -46,6 +46,20 @@ interface ListBody {
 const breakable = (title: string): (Node | string)[] =>
   title.split(/([/&:]+)/).flatMap((part, i, parts) => (i % 2 === 1 && /^\S/.test(parts[i + 1] ?? '') ? [part, el('wbr')] : [part]));
 
+/** A table wider than its box scrolls inside it — enlarged text in a narrow window — and
+ * then the keyboard must reach the box (WCAG 2.1.1). Only then: as a stop at every open
+ * university, 25 stops led to tables that never scroll (review 2026-12-22). */
+function reachScrollers(host: HTMLElement): void {
+  for (const box of host.querySelectorAll<HTMLElement>('.table-scroll')) {
+    const scrolls = box.scrollWidth > box.clientWidth && box.clientWidth > 0 && getComputedStyle(box).overflowX !== 'visible';
+    const said: Record<string, string> = { tabindex: '0', role: 'region', 'aria-label': `${box.querySelector('caption')?.textContent ?? 'Courses'} (scrolls sideways)` };
+    for (const [k, v] of Object.entries(said)) {
+      if (scrolls) box.setAttribute(k, v);
+      else box.removeAttribute(k);
+    }
+  }
+}
+
 const heading = (label: string, sub = ''): HTMLElement => el('th', { scope: 'col' }, label, sub ? el('span', { class: 'th-sub' }, sub) : '');
 const selfCheck = (): HTMLElement => el('a', siblingAnchorAttrs('self-check', window.location.search, isEmbedded()), 'degree self-check tool');
 
@@ -73,6 +87,7 @@ function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, list: 
     labelCitationsIn(host);
     tabs.show(query);
     clearHere.classList.toggle('hidden', words.length === 0);
+    reachScrollers(host);
     notifyEmbedHeight();
     // The search is in the address, as on the first list, so it can be sent (item 29,
     // 2026-09-05): on a timer, since Safari's engine refuses more than about 100
@@ -190,6 +205,7 @@ function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, list: 
     frame.footer(),
   );
   draw();
+  whileShown(window, 'resize', () => reachScrollers(host));
   labelCitationsIn(root); // "CSE §3.2": which document each section is from (DGS 2026-10-03)
   if (isEmbedded()) {
     startAnchorScrollRelay(root);
@@ -366,6 +382,7 @@ export function renderNonNdPage(root: HTMLElement, rules: Rules, today: NotreDam
       if (box.open) opened.add(u.key);
       else opened.delete(u.key);
       nameOpenAll();
+      reachScrollers(box);
       notifyEmbedHeight();
     });
     onScreen.push({ key: u.key, box });

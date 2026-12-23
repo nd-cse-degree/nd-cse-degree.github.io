@@ -21,7 +21,7 @@ Last updated: 2026-12-22
 - **The course table:** a grade is set in its row, and a changed transcript grade says so there and in the emails; each line has one mark, so what does not count has a ✕ line of its own.
 - **Unchanged:** every requirement's verdict (`tests/verdicts.json`), the rules sheet.
 - **Wording:** W-CL1064–W-CL1068 in docs/WORDING-REVIEW.md.
-- **Corrected an hour later (a fresh review):** Safari's engine and Firefox left the mark's 200 px out of the band's first line and broke the department's name on three lines; and between 901 and 1240 px the grade box cut “In progress”. `checkMark` now counts the name's lines in every engine.
+- **Corrected an hour later (a fresh review):** Safari's engine and Firefox left the mark's 200 px out of the band's first line and broke the department's name on three lines; and between 901 and 1240 px the grade box cut “In progress” (Safari's engine cut its last letter at every width). `checkMark` now counts the name's lines and checkGradeInTable the room the words need, in every engine.
   And a grade typed with keys was saved wrong: the page redrew the list at the first letter, so “B-” became B+. A choice made by keys now waits for a pause of 0.9 s or for the box to be left (`chosenByKeys`, src/ui/app.ts); checkGradeInTable types it with real keys.
 
 2026-12-22 (DGS, in Korean: review both pages and change the design, easier to see, read and understand on computers and phones, with the atmosphere of Notre Dame CSE) — **both pages have a new design.** DECISIONS 2026-12-22 (three rows); how it is built: docs/CLAUDE-HANDOFF.md, “The design”.
