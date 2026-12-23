@@ -16,6 +16,7 @@ import { examCopies } from './ocr-exam.ts';
 import { memoRowTerm, readMarksMemo } from './marks-memo.ts';
 import type { LineGeometry } from './ocr-lines.ts';
 import { MONTHS, dateOnLine } from './parse.ts';
+import { type RowsRead, withSignedFigures, withoutSigns } from './raised-signs.ts';
 
 export interface ExternalCourseCandidate {
   /** The course number as printed — `''` when `codeMissing`. */
@@ -2539,6 +2540,25 @@ export interface ExternalParseOptions {
 
 export function parseExternalTranscript(lines: string[], confidences?: number[], options: ExternalParseOptions = {}): ExternalParseResult {
   if (confidences) ({ lines, confidences } = examCopies(lines, confidences));
+  const lineOf = new Map<ExternalCourseCandidate, number>();
+  const asPrinted = readLines(lines, confidences, options, lineOf);
+  // A figure with a raised sign ("87.5*", "87°") is no figure to the reader below. A record
+  // that has one is read once more without its signs, for the rows that lost it (raised-signs.ts).
+  const unsigned = lines.map(withoutSigns);
+  if (unsigned.every((u) => u.signed.length === 0)) return asPrinted;
+  const secondLineOf = new Map<ExternalCourseCandidate, number>();
+  const second = readLines(unsigned.map((u) => u.line), confidences, options, secondLineOf);
+  const rows: RowsRead = { courses: asPrinted.courses, lineOf };
+  const signed = new Map(unsigned.flatMap((u, i) => (u.signed.length > 0 ? [[i, u.signed] as const] : [])));
+  const courses = withSignedFigures(rows, { courses: second.courses, lineOf: secondLineOf }, lines, signed, asPrinted.copyRowsDropped !== undefined);
+  const read = asPrinted.courses.length === 0 && second.courses.length > 0 ? second : asPrinted;
+  if (courses.length === read.courses.length || !read.printedTotals) return { ...read, courses };
+  // The totals point at rows by number; with a row added they are matched by their term.
+  return { ...read, courses, printedTotals: read.printedTotals.map(({ rows: _, ...total }) => total) };
+}
+
+/** One reading of the lines. `lineOf` is given the line each row was read from. */
+function readLines(lines: string[], confidences: number[] | undefined, options: ExternalParseOptions, lineOf: Map<ExternalCourseCandidate, number>): ExternalParseResult {
   const allText = lines.join('\n');
   if (allText.replace(/\s+/g, '').length < 200) {
     return { hasTextLayer: false, looksLikeNotreDame: false, courses: [] };
@@ -4057,6 +4077,8 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
    * `secondCopyRows`. Keyed on the row, so the passes that drop rows need
    * not keep it in step. */
   const rowLineOf = new Map<ExternalCourseCandidate, number>();
+  /** The line the row loop stands at, for the rows without a course number (`lineOf`). */
+  let lineNow = 0;
   const readPrintedTotals = (flat: string): void => {
     if (transferBlock !== undefined) return;
     const n = (s: string): number => Number(s.replace(',', '.'));
@@ -4653,6 +4675,7 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
   /** Push one code-less course row. */
   const pushCodeless = (row: Omit<ExternalCourseCandidate, 'courseId' | 'codeMissing'>, level: Level | undefined): void => {
     courses.push({ courseId: '', codeMissing: true, ...row });
+    lineOf.set(courses[courses.length - 1]!, lineNow);
     rowLevels.push(level ?? blockLevel);
     rowBlocks.push(termBlock);
   };
@@ -6006,6 +6029,7 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
     rowLevels.push(rowLevel ?? blockLevel);
     rowBlocks.push(termBlock);
     rowLineOf.set(courses[courses.length - 1]!, rowLine);
+    lineOf.set(courses[courses.length - 1]!, rowLine);
     if (usedContinuation) lineIndex += 1; // the continuation line is consumed
     // A title printed on the row's own line, with the row's credits there too,
     // goes on in the lines below it (wrapped titles, 2026-12-04) — and may go
@@ -6043,6 +6067,7 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
   // are the total the preview checks the rows against.
   const memo = readMarksMemo(lines, options.geometry);
   for (const r of memo?.rows ?? []) {
+    lineNow = r.line;
     const term = memoRowTerm(r, memo!.admissionYear);
     const grade = r.letter !== undefined ? mapGrade(r.letter, legend) : undefined;
     const confidence = confidences?.[r.line];
@@ -6072,6 +6097,7 @@ export function parseExternalTranscript(lines: string[], confidences?: number[],
   }
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
     const line = lines[lineIndex]!;
+    lineNow = lineIndex;
     trackTermAndTransfer(line);
     if (termLineHere) termHeadings.set(lineIndex, { year: currentYear, season: currentSeason });
     if (namedStarts.has(lineIndex)) transferBlock = 'named';

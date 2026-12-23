@@ -125,13 +125,17 @@ function endsBefore(a: GradeBand, b: GradeBand): boolean {
   return a.belowHigh ? a.high <= b.low : a.high < b.low;
 }
 
+/** The signs a transcript raises beside a figure — a resit's or a footnote's
+ * star or dagger, a repeat's "#" or "@" — and the degree sign a scan reads for
+ * one. The transcript reader keeps the sign beside the mark the student sees. */
+export const RAISED_SIGNS = '*#@†‡°º';
+
 /** The number a printed mark carries — "87", "87.5", "87%", "14,5", the 16 of
  * "16/20", the 61 of "61 CR" (a band printed beside it) — or undefined when the
- * result is not a mark ("PAS", "WDN", "Very Good"). */
+ * result is not a mark ("PAS", "WDN", "Very Good"). A single raised sign right
+ * after it ("87*", "87.5°", "61† CR") is ignored (DGS 2026-12-20). */
 export function markNumber(mark: string): number | undefined {
-  // The transcript reader retains a raised resit sign (and its OCR
-  // look-alikes). Ignore it only on a standalone number during lookup.
-  const m = new RegExp(String.raw`^\s*(${NUMBER})(?:[*°†]|\s*(?:%|\/\s*\d{1,3})?(?:\s+[A-Za-z]{1,3})?)\s*$`).exec(mark);
+  const m = new RegExp(String.raw`^\s*(${NUMBER})(?:\s*(?:%|\/\s*\d{1,3}))?[${RAISED_SIGNS}]?(?:\s+[A-Za-z]{1,3})?\s*$`).exec(mark);
   return m ? toNumber(m[1]!) : undefined;
 }
 
