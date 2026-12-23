@@ -2954,6 +2954,27 @@ async function checkGradeInTable(s) {
   if (Math.abs(phone.term - phone.grade) > 14 || phone.font < 16 || phone.tall < 36 || phone.over > 0) throw new Error('on a phone the grade stands on the line of the term and the credits, in a box a finger can hit and letters iOS does not zoom to: ' + JSON.stringify(phone));
   await set(a, 'IP');
   await set(b, 'IP');
+  // Typed with real keys, “B-” is B-: drawn at the first letter, the page lost the
+  // second one with the old list, and saved B+ (review 2026-12-22). Drawn after a
+  // pause with the focus still on the box, or at once when Tab leaves it.
+  const typeGrade = async (key, letters) => {
+    await s.evalJs(`document.querySelector('[data-key="${key}"]').focus()`);
+    for (const [k, code, vk] of letters) {
+      await s.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, text: k.length === 1 ? k : undefined, windowsVirtualKeyCode: vk });
+      await s.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk });
+      await s.settle(120);
+    }
+  };
+  const MINUS = ['-', 'Minus', 189];
+  await typeGrade(b, [['b', 'KeyB', 66], MINUS]);
+  await s.settle(1300);
+  const typedGrade = JSON.parse(await s.evalJs(`JSON.stringify({ box: document.querySelector('[data-key="${b}"]').value, focus: document.activeElement?.dataset?.key ?? null, saved: JSON.parse(localStorage.getItem('cse-degree-audit/v1/student')).courses[Number('${b}'.split('.')[1])].grade })`));
+  if (typedGrade.box !== 'B-' || typedGrade.saved !== 'B-' || typedGrade.focus !== b) throw new Error('a grade typed with keys is the grade saved: ' + JSON.stringify(typedGrade));
+  await typeGrade(b, [['c', 'KeyC', 67], MINUS, ['Tab', 'Tab', 9]]);
+  await s.settle(300);
+  const tabbed = JSON.parse(await s.evalJs(`JSON.stringify({ box: document.querySelector('[data-key="${b}"]').value, focus: document.activeElement?.dataset?.key ?? document.activeElement?.tagName, saved: JSON.parse(localStorage.getItem('cse-degree-audit/v1/student')).courses[Number('${b}'.split('.')[1])].grade })`));
+  if (tabbed.box !== 'C-' || tabbed.saved !== 'C-' || tabbed.focus === b || tabbed.focus === 'BODY') throw new Error('Tab after a typed grade saves it and goes on: ' + JSON.stringify(tabbed));
+  await set(b, 'IP');
   // “In progress” is read in full in every two-column window, and the table stays in its card.
   for (const width of [901, 1024, 1240]) {
     await s.setViewport({ width, height: 900, settleMs: 250 });

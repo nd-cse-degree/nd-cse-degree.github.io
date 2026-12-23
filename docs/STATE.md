@@ -10,6 +10,7 @@ Last updated: 2026-12-22
 - **Unchanged:** every requirement's verdict (`tests/verdicts.json`), the rules sheet.
 - **Wording:** W-CL1064–W-CL1068 in docs/WORDING-REVIEW.md.
 - **Corrected an hour later (a fresh review):** Safari's engine and Firefox left the mark's 200 px out of the band's first line and broke the department's name on three lines; and between 901 and 1240 px the grade box cut “In progress”. `checkMark` now counts the name's lines in every engine.
+  And a grade typed with keys was saved wrong: the page redrew the list at the first letter, so “B-” became B+. A choice made by keys now waits for a pause of 0.9 s or for the box to be left (`chosenByKeys`, src/ui/app.ts); checkGradeInTable types it with real keys.
 
 2026-12-22 (DGS, in Korean: review both pages and change the design, easier to see, read and understand on computers and phones, with the atmosphere of Notre Dame CSE) — **both pages have a new design.** DECISIONS 2026-12-22 (three rows); how it is built: docs/CLAUDE-HANDOFF.md, “The design”.
 - **What a reader sees:** cse.nd.edu's navy band under a gold rule on both pages, with the department's name and a tab for each page; larger text in the department's two typefaces (in the app, characters under 14 px went from 86 % to 7 %); white cards without outlines; the score and credit bars on a navy panel; a status mark at the head of every requirement; a search box in the course list's first window (it was 4,600 px down); a course on a phone in about three lines instead of a card of nine.

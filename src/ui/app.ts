@@ -778,7 +778,8 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   let pointerDown = false;
   let heldForPointer = false;
   let heldTimer: number | undefined;
-  /** A date typed part by part waits for its box to be left (RT-130). */
+  /** A date typed part by part waits for its box to be left (RT-130); so does a
+   * choice made by keys, for a pause at most (`chosenByKeys`). */
   let waitingForBlur = false;
   /** A step check that fired before its change was drawn. */
   let parkedCheck: StepCheck | undefined;
@@ -896,6 +897,34 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     return typed && t !== document.activeElement;
   };
 
+  // A closed list takes letters, and fires change at each one: “B”, then “B-”.
+  // Drawn at the first, the page put a new list in the old one's place, and the
+  // browser's memory of the letters went with the old one: “B-” was saved as B+,
+  // “su” as Spring, in every browser (review 2026-12-22). A choice made by keys is
+  // drawn when the keys pause — the browsers forget the letters after a second —
+  // or when the list is left.
+  const KEYS_PAUSE_MS = 900;
+  let keyed: { list: HTMLSelectElement; at: number } | undefined;
+  let keysTimer: number | undefined;
+  document.addEventListener('keydown', (e) => void (keyed = e.target instanceof HTMLSelectElement ? { list: e.target, at: e.timeStamp } : undefined), true);
+  document.addEventListener('pointerdown', () => void (keyed = undefined), true);
+  const chosenByKeys = (): boolean => {
+    const e = window.event;
+    return e !== undefined && e.isTrusted && e.type === 'change' && keyed !== undefined && e.target === keyed.list && e.timeStamp - keyed.at < KEYS_PAUSE_MS;
+  };
+  const drawKeyed = (now: boolean): void => {
+    if (keysTimer === undefined) return;
+    window.clearTimeout(keysTimer);
+    keysTimer = undefined;
+    if (!waitingForBlur) return; // drawn meanwhile, with another change
+    if (now) draw();
+    else scheduleRender();
+  };
+  document.addEventListener('focusout', (e) => {
+    if (e.target instanceof HTMLSelectElement) drawKeyed(false);
+  }, true);
+  window.addEventListener('pagehide', () => drawKeyed(true)); // drawn, and so saved
+
   /** The student's own change: drawn, then saved (RT-156). A change that
    * finishes a step — the page no longer asks for something it asked for —
    * highlights the next one (DGS 2026-10-17, next-step.ts): measured once
@@ -942,6 +971,12 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     mutate(student);
     if (opts.deferRender) {
       waitingForBlur = true;
+      return;
+    }
+    if (chosenByKeys()) {
+      waitingForBlur = true;
+      window.clearTimeout(keysTimer);
+      keysTimer = window.setTimeout(() => drawKeyed(false), KEYS_PAUSE_MS);
       return;
     }
     if (committedOnTheWayOut()) {
