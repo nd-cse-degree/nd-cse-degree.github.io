@@ -6,8 +6,9 @@ import { describe, it } from 'node:test';
 import { rulesFromCsvTexts } from '../src/data/assemble.ts';
 import { serializeCsv } from '../src/data/csv.ts';
 import { classify } from '../src/engine/allocate.ts';
+import { audit } from '../src/engine/audit.ts';
 import type { CourseEntry, Student } from '../src/engine/types.ts';
-import { LISTS, LIST_ORDER, capNote, coreAreaOf, cseUndecided, found, isCseNumber, listCounter, listOfPath, ndCourses, outsideBelow60000, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from '../src/ui/course-lists.ts';
+import { LISTS, LIST_ORDER, beyondOutsideCap, capNote, coreAreaOf, cseUndecided, found, isCseNumber, listCounter, listOfPath, ndCourses, outsideBelow60000, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from '../src/ui/course-lists.ts';
 import { buildRules, fixtureCsvTexts } from './helpers.ts';
 
 const term = { season: 'fall' as const, year: 2026 };
@@ -83,6 +84,21 @@ describe('the pages say of a course what the self-check does with it', () => {
       assert.equal(sharedCap(r, program), engine, what);
       assert.equal(capNote(rules, sharedCap(r, program), program) !== undefined, engine !== undefined, what);
     }
+  });
+  it('more than nine credits from outside CSE count only toward the Ph.D.’s total, as the key of ND non-CSE courses says (DGS 2026-12-23)', () => {
+    const ids = [1, 2, 3, 4, 5].map((n) => `EE 6000${n}`);
+    const rules = ndRules(ids.map((course_id) => ({ course_id, level: '6', counts_toward_mscse: 'yes', counts_toward_phd: 'yes' })));
+    const have = (program: 'mscse' | 'phd'): unknown[] => {
+      const courses = ids.map((courseId) => ({ courseId, credits: 3, term, grade: 'A', origin: 'nd' }) as CourseEntry);
+      const { requirements } = audit({ ...student(program, courses[0]!, 'none'), courses }, rules, '2028-12-23');
+      return ['total', 'regular'].map((what) => requirements.find((r) => r.id === `${program === 'mscse' ? 'ms' : 'phd'}.credits.${what}`)?.progress).map((p) => p && [p.have, p.need]);
+    };
+    assert.deepEqual(have('phd'), [[15, 60], [9, 24]]);
+    assert.deepEqual(have('mscse'), [[9, 30], [9, 24]]);
+    assert.equal(beyondOutsideCap(rules), 'beyond nine, they count only toward the Ph.D.’s 60 credits');
+    const withNumbers = (n: Record<string, number | undefined>) => ({ parameters: { number: (key: string) => (key in n ? n[key] : rules.parameters.number(key)) } }) as unknown as typeof rules;
+    assert.equal(beyondOutsideCap(withNumbers({ ms_noncse_credits_max: 6 })), 'beyond it, they count only toward the Ph.D.’s 60 credits');
+    assert.equal(beyondOutsideCap(withNumbers({ phd_total_credits_min: undefined })), undefined);
   });
   it('other universities’ courses: by the list of codes, the DGS’s box, and without a number', () => {
     const cells = (answer: string, box: string): Record<string, string> => ({ satisfies_core_area: 'none', transferable_PhD: answer, transferable_MSCSE: answer, 'is_cse override': box });

@@ -41,7 +41,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openSession } from './cdp.mjs';
+import { isConnectionLost, openSession } from './cdp.mjs';
 import { driveA11y } from './drive-a11y.mjs';
 import { driveApp, driveCourses } from './drive-app.mjs';
 import { driveOldAddress } from './drive-old-address.mjs';
@@ -329,19 +329,28 @@ try {
     ['old address', (s) => driveOldAddress(s, baseUrl)], // the page that hands over a record (2026-12-21)
   ].filter(([name]) => !only || name.includes(only))) {
     console.log(`\n▶ ${name}`);
-    const started = Date.now();
-    const session = await openSessionFor();
-    try {
-      await fn(session);
-      // A page's own policy refused something the driver did (red-team RT-225).
-      const refused = session.cspRefusals?.() ?? [];
-      if (refused.length) throw new Error(`the page's Content-Security-Policy refused ${refused.length} thing(s): ${refused.slice(0, 3).join(' | ')}`);
-      console.log(`✔ ${name} (${seconds(started)} s)`);
-    } catch (err) {
-      failed = true;
-      console.error(`✖ ${name}:`, err instanceof Error ? err.message : err);
-    } finally {
-      await session.close();
+    for (let again = false, tries = 1; tries === 1 || again; tries++) {
+      again = false;
+      const started = Date.now();
+      const session = await openSessionFor();
+      try {
+        // Nothing of the try that was cut off stays in the browser.
+        if (tries > 1) await session.send('Storage.clearDataForOrigin', { origin: new URL(baseUrl).origin, storageTypes: 'all' });
+        await fn(session);
+        // A page's own policy refused something the driver did (red-team RT-225).
+        const refused = session.cspRefusals?.() ?? [];
+        if (refused.length) throw new Error(`the page's Content-Security-Policy refused ${refused.length} thing(s): ${refused.slice(0, 3).join(' | ')}`);
+        console.log(`✔ ${name} (${seconds(started)} s)`);
+      } catch (err) {
+        again = isConnectionLost(err) && tries < 4;
+        if (again) console.log(`↻ ${name}: Chrome closed the connection, as it does when the Mac goes to sleep — once more from the start`);
+        else {
+          failed = true;
+          console.error(`✖ ${name}:`, err instanceof Error ? err.message : err);
+        }
+      } finally {
+        await session.close();
+      }
     }
   }
 } catch (err) {

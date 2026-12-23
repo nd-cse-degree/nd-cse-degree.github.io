@@ -52,3 +52,20 @@ export function formatCreditsShortOf(n: number, limit: number): string {
   const s = formatCredits(n);
   return n < limit - 1e-6 && Number(s) >= limit ? formatCredits(Math.floor(n * 100) / 100) : s;
 }
+
+/** "Four" for 4 — a title that spells its number (§4.3's residency). Digits
+ * past ten. */
+export function titleCountWord(n: number | undefined, handbook: number): string {
+  const v = n ?? handbook;
+  const words = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  return Number.isInteger(v) && v >= 0 && v <= 10 ? words[v]! : formatCredits(v);
+}
+
+/** "four" for 4 — a sentence's number, spelled as titleCountWord spells a
+ * title's (red-team RT-141): the value the row reads, so a Parameters edit
+ * reaches the notes, warnings and review requests that repeat the number, as
+ * P4-data-5 made it reach the titles; the handbook's own number with the key
+ * missing, as the titles do. */
+export function countWord(n: number | undefined, handbook: number): string {
+  return titleCountWord(n, handbook).toLowerCase();
+}

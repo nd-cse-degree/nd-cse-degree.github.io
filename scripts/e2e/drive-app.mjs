@@ -4925,7 +4925,8 @@ async function checkAnswerMarks(s, baseUrl) {
         document.querySelector('.overview:not(.schedule-overview) a.ov-item')?.dispatchEvent(new Event('mouseenter'));
         const row = [...document.querySelectorAll('#course-pop .pop-row')].find((r) => /^Core knowledge/.test(text(r)));
         const card = row && (row.querySelector('.pop-value')?.querySelector(PILL) ? '' : 'no mark: ') + text(row.querySelector('.pop-value') ?? row);
-        return { looks: Object.fromEntries(Object.entries(looks).map(([k, v]) => [k, [...v]])), core, card };
+        const key = text(document.querySelector('.legend-key'));
+        return { looks: Object.fromEntries(Object.entries(looks).map(([k, v]) => [k, [...v]])), core, card, key };
       })())`),
     );
   };
@@ -4936,8 +4937,12 @@ async function checkAnswerMarks(s, baseUrl) {
     ['courses-non-nd.html', '.universities', /^(Yes \S.*|No|Not yet decided ?The DGS needs more information from students\.)$/, ['Yes', 'No', 'With ADGS approval']],
   ]) {
     for (const width of [1400, 390]) {
-      const { looks, core: cells, card } = await read(page, ready, width);
+      const { looks, core: cells, card, key } = await read(page, ready, width);
       const where = `${page} at ${width} px`;
+      // What the credits over the nine count toward stands in the key of Notre Dame's
+      // courses only: another university's do not transfer beyond it (DGS 2026-12-23).
+      const beyond = /all courses from outside CSE share it; beyond [a-z]+, they count only toward the Ph\.D\.’s \d+ credits\.$/.test(key);
+      if (beyond !== (page === 'courses-non-cse.html') || (!beyond && /beyond/.test(key))) throw new Error(`${where}: the key says what credits over the cap count toward, on ND non-CSE courses alone: ` + key);
       for (const a of answers) if (!looks[a]) throw new Error(`${where}: no “${a}” on the list`);
       for (const [a, found] of Object.entries(looks)) if (found.join() !== `${ANSWERS[a]?.join(' | ')} | ${SHAPE}`) throw new Error(`${where}: “${a}” is a round mark and the words, like the other answers: ` + JSON.stringify(found));
       const odd = cells.filter((c) => !core.test(c));

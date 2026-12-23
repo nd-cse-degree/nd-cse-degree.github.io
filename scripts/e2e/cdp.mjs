@@ -9,6 +9,9 @@ import { sessionHelpers, settleIn } from './session-common.mjs';
 
 const HEADED = process.env.E2E_HEADED === '1';
 
+const CONNECTION_LOST = 'the browser closed the connection';
+export const isConnectionLost = (err) => err instanceof Error && err.message.includes(CONNECTION_LOST);
+
 export async function openSession(debugPort, outDir) {
   const target = await (
     await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })
@@ -37,21 +40,22 @@ export async function openSession(debugPort, outDir) {
     handlers.get(method).add(fn);
     return () => handlers.get(method).delete(fn);
   };
-  // A command that is never answered ends the run with its name. Chrome has left one
-  // unanswered as the Mac's display went off, and the run stood still for good
-  // (2026-12-22; 2026-12-23, to the second). No command of ours takes five minutes.
+  // Chrome closes its sockets, this one too, when the Mac goes back to sleep, and every
+  // notification wakes a sleeping Mac for thirty seconds. The commands in hand were then
+  // never answered and the run stood still for good (2026-12-22 and 23; `pmset -g log`
+  // has the second). They fail now, and run.mjs starts that driver again.
+  let lost = false;
+  ws.onclose = () => {
+    lost = true;
+    for (const answer of pending.values()) answer({ error: CONNECTION_LOST });
+    pending.clear();
+  };
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
+      const answer = (m) => (m.error ? reject(new Error(`${method}: ${JSON.stringify(m.error)}`)) : resolve(m.result));
+      if (lost) return answer({ error: CONNECTION_LOST });
       const mid = ++id;
-      const unanswered = setTimeout(() => {
-        pending.delete(mid);
-        reject(new Error(`${method}: no answer from the browser in five minutes — run it again`));
-      }, 300000);
-      pending.set(mid, (m) => {
-        clearTimeout(unanswered);
-        if (m.error) reject(new Error(`${method}: ${JSON.stringify(m.error)}`));
-        else resolve(m.result);
-      });
+      pending.set(mid, answer);
       ws.send(JSON.stringify({ id: mid, method, params }));
     });
 

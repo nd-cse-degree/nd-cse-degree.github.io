@@ -1,6 +1,7 @@
 // Shared context handed to every requirement builder, plus small helpers used
 // across the §3 and §4 modules.
 import { creditsPhrase, formatCredits, formatCreditsShortOf } from '../credits.ts';
+export { countWord, titleCountWord } from '../credits.ts';
 import { courseName, hasNoCourseId, isNotreDameInstitution } from '../../data/external.ts';
 import { readParameter } from '../../data/params.ts';
 import type { Parameters, Rules } from '../../data/types.ts';
@@ -633,23 +634,6 @@ export function gpaMinText(n: number): string {
  * the row itself then reads Cannot evaluate. */
 export function titleCount(n: number | undefined, handbook: number): string {
   return formatCredits(n ?? handbook);
-}
-
-/** "Four" for 4 — a title that spells its number (§4.3's residency). Digits
- * past ten. */
-export function titleCountWord(n: number | undefined, handbook: number): string {
-  const v = n ?? handbook;
-  const words = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-  return Number.isInteger(v) && v >= 0 && v <= 10 ? words[v]! : formatCredits(v);
-}
-
-/** "four" for 4 — a sentence's number, spelled as titleCountWord spells a
- * title's (red-team RT-141): the value the row reads, so a Parameters edit
- * reaches the notes, warnings and review requests that repeat the number, as
- * P4-data-5 made it reach the titles; the handbook's own number with the key
- * missing, as the titles do. */
-export function countWord(n: number | undefined, handbook: number): string {
-  return titleCountWord(n, handbook).toLowerCase();
 }
 
 /** "eighth" for 8; "11th" past ten (red-team RT-141). */

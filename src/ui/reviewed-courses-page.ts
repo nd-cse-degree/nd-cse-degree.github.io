@@ -14,7 +14,7 @@ import { termOfDate } from '../engine/term.ts';
 import { labelCitationsIn } from './citations.ts';
 import { applyContactOverrides } from './contacts.ts';
 import { type GoToList, OFFERED_LABEL, TYPE_LABEL, coreAnswer, countsPill, courseFrame, landOnHash, listHref, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, whileShown } from './course-frame.ts';
-import { type CourseList, type UniversityCourses, LISTS, capCredits, capNote, coreAreaOf, cseUndecided, found, isCseNumber, listCounter, ndCourses, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from './course-lists.ts';
+import { type CourseList, type UniversityCourses, LISTS, beyondOutsideCap, capCredits, capNote, coreAreaOf, cseUndecided, found, isCseNumber, listCounter, ndCourses, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from './course-lists.ts';
 import { clear, el } from './dom.ts';
 import { isEmbedded, notifyEmbedHeight, startAnchorScrollRelay } from './embed.ts';
 import { siblingAnchorAttrs } from './sibling-links.ts';
@@ -216,11 +216,11 @@ function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, list: 
 }
 
 /** The nine credits that courses from outside CSE share, as the key names them: one
- * number, or each degree's when they differ. */
-function outsideCapKey(rules: Rules): [string, string] {
+ * number, or each degree's when they differ. `beyond`: what more of them count toward. */
+function outsideCapKey(rules: Rules, beyond?: string): [string, string] {
   const [ms, phd] = [capCredits(rules, 'outside-cse', 'mscse'), capCredits(rules, 'outside-cse', 'phd')];
   const label = ms === undefined || phd === undefined ? 'Credit cap' : ms === phd ? `${ms}-credit cap` : `Credit cap (${phd} credits for the Ph.D., ${ms} for the MSCSE)`;
-  return [label, 'all courses from outside CSE share it'];
+  return [label, `all courses from outside CSE share it${beyond ? `; ${beyond}` : ''}`];
 }
 /** How many credits transfer in all: no row says it, and a plain Yes beside one with a
  * cap read as without limit (review 2026-12-22). §5.2: “A student transferring from an
@@ -266,7 +266,7 @@ export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDa
     note: ['A course at the 60000 level or higher that is not here has not been reviewed yet; that is not the same as “does not count”. Enter it in the ', selfCheck(), ', which prepares the review request. Below the 60000 level, a course from outside CSE earns no credit toward either degree (§3.2, §4.2).'],
     answers: new Set(rows.flatMap((r) => [r.countsTowardMscse, r.countsTowardPhd])),
     words: { yes: 'counts', approval: 'counts once the advisor and the named reviewer approve it', no: 'does not count' },
-    limits: rows.some((r) => cap(r, 'mscse') ?? cap(r, 'phd')) ? [outsideCapKey(rules)] : [],
+    limits: rows.some((r) => cap(r, 'mscse') ?? cap(r, 'phd')) ? [outsideCapKey(rules, beyondOutsideCap(rules))] : [],
     guide: [
       ['Type', 'only regular courses count toward the regular-course credits (§3.2, §4.2); a seminar or an independent study counts toward the degree total instead.'],
       ['MSCSE, Ph.D.', 'whether the course’s credit counts toward that degree.'],

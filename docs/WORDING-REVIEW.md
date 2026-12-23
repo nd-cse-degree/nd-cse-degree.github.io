@@ -1185,3 +1185,4 @@ The FERPA sentence stays.
 | W-CL1084 | Non-ND courses, in small text under “Not yet decided” in the Core knowledge column (DGS 2026-12-23: “Make it short”). | The DGS needs more information from students. |
 | W-CL1085 | The three course lists, the Core knowledge column: an answer before the area, as in the credit columns (DGS 2026-12-23). The column guide of Non-ND courses (W-CL1076) says “No” where it said “A dash means no area.” | Yes Algorithms · No · Not yet decided · “No” means it satisfies none. |
 | W-CL1086 | Non-ND courses, the first words of the key (was “Key:”): “Yes” and “No” in the Core knowledge column answer another question. | Key to the transfer credit: |
+| W-CL1087 | ND non-CSE courses, the key’s entry on the credit cap (DGS 2026-12-23: “add it”). | 9-credit cap: all courses from outside CSE share it; beyond nine, they count only toward the Ph.D.’s 60 credits. |

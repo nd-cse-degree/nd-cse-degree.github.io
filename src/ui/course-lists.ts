@@ -8,6 +8,7 @@
 import { resolveRuleRow } from '../data/assemble.ts';
 import { hasNoCourseId, isCseCourse, isNotreDameInstitution, normalizeUniversity } from '../data/external.ts';
 import type { ExternalRule, RuleCourse, Rules } from '../data/types.ts';
+import { countWord } from '../engine/credits.ts'; // never from the engine's requirements: these pages load none of it
 import type { Term } from '../engine/types.ts';
 
 export type CourseList = 'cse' | 'non-cse' | 'non-nd';
@@ -105,6 +106,17 @@ export const capCredits = (rules: Pick<Rules, 'parameters'>, cap: SharedCap, pro
 export function capNote(rules: Pick<Rules, 'parameters'>, cap: SharedCap | undefined, program: Program): string | undefined {
   const credits = cap && capCredits(rules, cap, program);
   return credits === undefined ? undefined : `${credits}-credit cap`;
+}
+
+/** What the credits beyond that nine count toward, for courses taken at Notre Dame (DGS
+ * 2026-12-23): the Ph.D.'s “sixty (60) credits of courses and research” (§4.2) and not its
+ * regular-course credits — the nine “may be used to satisfy the course requirement”
+ * (§4.2; DGS 2026-09-12) — and nothing for the MSCSE, whose nine “count toward both” of its
+ * totals (§3.2; DGS 2026-10-03). The sheet's numbers; without one of them, no sentence. */
+export function beyondOutsideCap(rules: Pick<Rules, 'parameters'>): string | undefined {
+  const [ms, phd, total] = [capCredits(rules, 'outside-cse', 'mscse'), capCredits(rules, 'outside-cse', 'phd'), rules.parameters.number('phd_total_credits_min')];
+  if (ms === undefined || phd === undefined || total === undefined) return undefined;
+  return `beyond ${ms === phd ? countWord(phd, 9) : 'it'}, they count only toward the Ph.D.’s ${total} credits`;
 }
 
 export interface UniversityCourses {

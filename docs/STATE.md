@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-23
 
+2026-12-23, afternoon (DGS: “add it”) — **the key of ND non-CSE courses says what credits over the nine count toward:** “beyond nine, they count only toward the Ph.D.’s 60 credits”. DECISIONS 2026-12-23, afternoon; W-CL1087. The rule itself is as it was, and a test now holds the sentence to the engine.
+
 2026-12-23, afternoon (DGS: “Fix both”, the other half) — **the transcript import reads marks with a raised sign:** “87°”, “87.5*”, “87 †” in a row with a course number no longer join the title, and the credits are no longer taken for the mark. DECISIONS 2026-12-23; how it works: docs/CLAUDE-HANDOFF.md, “Signs raised after a figure”.
 - **Measured against the reader before it:** on the pinned layouts, with a sign put after each mark in turn, 970 of 996 signed marks read right (634 before), 15 are left for the student and 11 read wrong (287 before). On 90,000 invented tables, 38,123 read better and 22 worse (a title that ends in a signed number, with a dash for the credits). Of 22,887 invented mixed records that read wholly right before, one reads worse. The 1,438 inputs recorded from the test suite read the same.
 - **Reviewed by three readers in turn;** the first version, which took the signs off every line, was given up.
@@ -18,7 +20,7 @@ Last updated: 2026-12-23
 - **The marks:** a green tick and Yes, a red cross and No, an amber question mark and “Not yet decided”; the two approvals stay filled. In the tables, the schedule tables, the course card and the key.
 - **Core knowledge:** Yes and the area, or No, where it was the area’s name or a dash. Another university’s course that is not decided says why under it: “The DGS needs more information from students.” Two rows today: Western Ontario COMPSCI 3340B and Xi’an Jiaotong “Computer Organization”.
 - **Also mended,** found by a fresh reviewer: the long answers and the approvals take a second line in the narrow columns instead of being cut off or running into the next; the grey of retired rows is dark enough on their stripe (it was 4.4:1); the list’s search and filters are no longer printed; the key’s full stop stands by its word.
-- **The browser tests:** `checkAnswerMarks` holds all of this (tried against eight pages broken on purpose). `waitFor` survives a page that is being replaced, and a command Chrome never answers ends the run after five minutes (several runs of 2026-12-22 and 23 stood still instead, one of them from the second the Mac’s display went off).
+- **The browser tests:** `checkAnswerMarks` holds all of this (tried against eight pages broken on purpose). `waitFor` survives a page that is being replaced, and a part of the tests that loses Chrome starts again (Chrome closes the tests' connection when the Mac goes back to sleep, thirty seconds after each notification that wakes it; several runs of 2026-12-22 and 23 stood still for that).
 - **The DGS’s question, answered from the engine, nothing changed:** may courses beyond the nine credits from outside CSE still count toward the Ph.D.’s 60? Taken at Notre Dame, yes, toward the 60 and not toward the 24. Transferred, no: what is over the nine is not transferred (DGS 2026-10-27). For the MSCSE they count toward neither the 30 nor the 24 (§3.2).
 
 2026-12-23, later (DGS: “Update the Changelog tab”) — **the sheet's Changelog tab is up to date again: nine rows added.**

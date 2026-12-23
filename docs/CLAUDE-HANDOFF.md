@@ -2882,8 +2882,10 @@ are dates only”).
 
 - **What a row answers** is in `src/ui/course-lists.ts` too: `ndCourses` gives the answers the self-check gives
   (a cell cannot admit what the handbook refuses: `asAnswered`), `sharedCap` and `sharedCapExternal` the credit cap
-  beside an answer. `tests/course-lists.test.ts` compares both with `classify()` over every level, type and answer;
-  a change to the caps or the level floors in allocate.ts fails there until the pages follow.
+  beside an answer, and `beyondOutsideCap` what the key says of credits over the nine. `tests/course-lists.test.ts`
+  compares them with `classify()` and `audit()` over every level, type and answer; a change to the caps or the level
+  floors in allocate.ts fails there until the pages follow. Import nothing from `src/engine/requirements/` or
+  allocate.ts into these pages: one helper taken from there made their script 100 KB larger.
 - **Which course is on which page:** `src/ui/course-lists.ts`, no DOM. Notre Dame's by their own number
   (`isCseNumber`), never by the Parameters list `cse_subject_codes`, which is about other universities' codes;
   the others are the ExternalCourses tab's ruled rows by university (`universityCourses`). The one search over
