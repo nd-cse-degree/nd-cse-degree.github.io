@@ -191,10 +191,6 @@ const cleanup = () => {
   firefoxBrowser?.removeProfile();
 };
 process.on('exit', cleanup);
-// Chrome runs have stood still from the moment the Mac's display went off, a command
-// Chrome had in hand never answered (2026-12-22; 2026-12-23, to the second). The display
-// is not turned on for the tests, but if it is on, or comes on, it stays on until they end.
-if (process.platform === 'darwin') children.push(spawn('caffeinate', ['-d', '-w', String(process.pid)], { stdio: 'ignore' }));
 // Ctrl-C, and a timeout wrapper ending the run (timeout(1) sends SIGTERM, a
 // `perl -e 'alarm …'` wrapper SIGALRM): leave through process.exit so the
 // cleanup above runs and no browser or preview server is left behind.

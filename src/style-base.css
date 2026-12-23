@@ -135,8 +135,6 @@
   --sched-next-ink: var(--info);
   --combined-bg: #eef4fb;
   --combined-line: #b9cfe8;
-  --adgs-bg: #efe8f8;
-  --adgs-ink: #5b2d8e;
   --quote-ink: #55606e;
   --neutral-bg: #f3f5f8;
   --neutral-bg-2: #eef0f3;
@@ -251,8 +249,6 @@ html { color-scheme: light; }
     --due-bg: #4a2b12;
     --due-ink: #ffb27a;
     --due-line: #e0863a;
-    --adgs-bg: #2c2240;
-    --adgs-ink: #d0b8f2;
     --done: #2f9e55;
     --failed: #d0782e;
   }

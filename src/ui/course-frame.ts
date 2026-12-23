@@ -26,8 +26,8 @@ export const COUNTS_LABEL: Record<Counts, string> = {
   dgs_approval: 'With DGS approval',
   adgs_approval: 'With ADGS approval', // the sheet names the reviewer per course (2026-09-12)
 };
-// The two reviewers get two colours (DGS 2026-09-16): blue for the DGS, purple for the ADGS.
-export const COUNTS_CLASS: Record<Counts, string> = { yes: 'yes', no: 'no', dgs_approval: 'approval', adgs_approval: 'approval-adgs' };
+// Both reviewers look alike (DGS 2026-12-23; until then blue for the DGS, purple for the ADGS): the words name them.
+export const COUNTS_CLASS: Record<Counts, string> = { yes: 'yes', no: 'no', dgs_approval: 'approval', adgs_approval: 'approval' };
 
 export const TYPE_LABEL: Record<CourseType, string> = {
   regular: 'Regular course',

@@ -4168,7 +4168,7 @@ export async function driveCourses(s, baseUrl) {
     // The review of 2026-09-18, in the browser. Each of these was a defect the
     // page shipped with: the key promising a marker no course carries (R-8),
     // retired courses missing from the cards the engine still counts them for
-    // (B-3), the ADGS pill in the DGS colour inside the column guide (B-13),
+    // (B-3), the ADGS's approval drawn otherwise in the column guide than in the tables (B-13),
     // the rule-version note written and never shown (B-1), and blanks sorting
     // to the top when a column is reversed (B-8).
     const rv = JSON.parse(await s.evalJs(`JSON.stringify((() => {
@@ -4201,7 +4201,7 @@ export async function driveCourses(s, baseUrl) {
     // is assigned when a retired course is.
     if (rv.retiredInCards > 0) throw new Error('a retired course is listed in a qualifying-examination card — the DGS asked for current courses only');
     if (/No course assigned yet/.test(rv.cardText)) throw new Error('an empty qualifier card must not say "No course assigned yet" — a retired course may be assigned');
-    if (rv.adgsInLegend.some((x) => /pill approval(?!-adgs)/.test(x))) throw new Error('the ADGS pill in the column guide is painted with the DGS class: ' + JSON.stringify(rv.adgsInLegend));
+    if (rv.adgsInLegend.length === 0 || rv.adgsInLegend.some((x) => !/=pill approval$/.test(x))) throw new Error('the column guide draws the ADGS’s approval as the tables do: ' + JSON.stringify(rv.adgsInLegend));
     if (rv.starMarks > 0) throw new Error('the unexplained " *" marker is back in the qualifier cards: ' + JSON.stringify(rv.starContext));
     if (rv.citeCursor === 'pointer') throw new Error('the § citations on this page are labels, not buttons — they must not offer a hand cursor');
     console.log('  review 2026-09-18: key ' + JSON.stringify(rv.keyText.slice(0, 64)) + '; retired in cards ' + rv.retiredInCards + ' (must be 0); ADGS pill ' + JSON.stringify(rv.adgsInLegend));
@@ -4889,18 +4889,21 @@ async function checkThreeLists(s, baseUrl) {
   console.log(`  three pages of course rules: ${first.counts.join(' + ')} courses; a tab changes the list in place, at its own address, and Back returns; "${word}" and ${ids[0]} are found from any of them; ${universities.length} universities`);
 }
 
-/** Yes, No and "Not yet decided" are one style, a round mark and the word without a box
- * (DGS 2026-12-23: "Let no follow the style of yes"), and the core-knowledge column
- * answers in it too: Yes and the area, No, or — another university's course the DGS has
- * not ruled on — not yet decided, with the reason under it. */
+/** Every answer is one style, a round mark and its words without a box (DGS 2026-12-23:
+ * "Let no follow the style of yes"; the approvals with the amber question mark), and the
+ * core-knowledge column answers in it too: Yes and the area, No, or — another university's
+ * course the DGS has not ruled on — not yet decided, with the reason under it. */
 async function checkAnswerMarks(s, baseUrl) {
-  // What each answer is by day: its word, the word's colour, the mark's, and the mark's drawing.
+  // What each answer is by day: its class, the words' colour, the mark's, and the mark's drawing.
+  const AMBER = ['rgb(142, 81, 8)', 'rgb(187, 116, 16)', 'M6.9 7.2'];
   const ANSWERS = {
-    yes: ['Yes', 'rgb(16, 105, 63)', 'rgb(16, 105, 63)', 'M4.8 10.6'],
-    no: ['No', 'rgb(168, 30, 20)', 'rgb(168, 30, 20)', 'M6 6l8 8'],
-    undecided: ['Not yet decided', 'rgb(142, 81, 8)', 'rgb(187, 116, 16)', 'M6.9 7.2'],
+    Yes: ['yes', 'rgb(16, 105, 63)', 'rgb(16, 105, 63)', 'M4.8 10.6'],
+    No: ['no', 'rgb(168, 30, 20)', 'rgb(168, 30, 20)', 'M6 6l8 8'],
+    'Not yet decided': ['undecided', ...AMBER],
+    'With DGS approval': ['approval', ...AMBER],
+    'With ADGS approval': ['approval', ...AMBER],
   };
-  const SHAPE = 'rgba(0, 0, 0, 0) | 0px | 600 | 15px | 15px | 50%';
+  const SHAPE = 'rgba(0, 0, 0, 0) | 600 | 15px | 15px | 50%';
   // Only the answers' own cells (data-short): the DGS-reviewed column's "Confirmed" shares a class.
   const read = async (page, ready, width) => {
     await s.setViewport({ width, height: 900, mobile: width < 600 });
@@ -4910,12 +4913,12 @@ async function checkAnswerMarks(s, baseUrl) {
     return JSON.parse(
       await s.evalJs(`JSON.stringify((() => {
         const text = (e) => e.textContent.replace(/\\s+/g, ' ').trim();
-        const PILL = '.pill.yes, .pill.no, .pill.undecided';
+        const PILL = '.pill.yes, .pill.no, .pill.undecided, .pill.approval';
         const looks = {};
         for (const cell of document.querySelectorAll('.course-rules tbody td[data-short]')) for (const p of cell.querySelectorAll(PILL)) {
           const [box, mark] = [getComputedStyle(p), getComputedStyle(p, '::before')];
           const drawing = ['M4.8 10.6', 'M6 6l8 8', 'M6.9 7.2'].find((d) => mark.backgroundImage.includes(d)) ?? 'no drawing';
-          (looks[p.classList[1]] ??= new Set()).add([text(p), box.color, mark.backgroundColor, drawing, box.backgroundColor, box.paddingLeft, box.fontWeight, mark.width, mark.height, mark.borderTopLeftRadius].join(' | '));
+          (looks[text(p)] ??= new Set()).add([p.classList[1], box.color, mark.backgroundColor, drawing, box.backgroundColor, box.fontWeight, mark.width, mark.height, mark.borderTopLeftRadius].join(' | '));
         }
         const core = [...document.querySelectorAll('.course-rules tbody td[data-short="Core"]')].map((td) => (td.firstElementChild?.matches(PILL) && getComputedStyle(td).display !== 'none' ? '' : 'no mark: ') + text(td));
         // The card a pointer opens on a course of the qualifier's lists.
@@ -4928,15 +4931,15 @@ async function checkAnswerMarks(s, baseUrl) {
   };
   const seen = [];
   for (const [page, ready, core, answers] of [
-    ['courses.html', '.all-courses table.course-rules', /^(Yes \S.*|No)$/, ['yes', 'no']],
+    ['courses.html', '.all-courses table.course-rules', /^(Yes \S.*|No)$/, ['Yes', 'No', 'With DGS approval', 'With ADGS approval']],
     ['courses-non-cse.html', '.reviewed table.course-rules', /^(Yes \S.*|No)$/, []],
-    ['courses-non-nd.html', '.universities', /^(Yes \S.*|No|Not yet decided ?The DGS needs more information from students\.)$/, ['yes', 'no']],
+    ['courses-non-nd.html', '.universities', /^(Yes \S.*|No|Not yet decided ?The DGS needs more information from students\.)$/, ['Yes', 'No', 'With ADGS approval']],
   ]) {
     for (const width of [1400, 390]) {
       const { looks, core: cells, card } = await read(page, ready, width);
       const where = `${page} at ${width} px`;
-      for (const a of answers) if (!looks[a]) throw new Error(`${where}: no “${ANSWERS[a][0]}” on the list`);
-      for (const [a, found] of Object.entries(looks)) if (found.join() !== `${ANSWERS[a].join(' | ')} | ${SHAPE}`) throw new Error(`${where}: “${ANSWERS[a][0]}” is a round mark and the word, like the other answers: ` + JSON.stringify(found));
+      for (const a of answers) if (!looks[a]) throw new Error(`${where}: no “${a}” on the list`);
+      for (const [a, found] of Object.entries(looks)) if (found.join() !== `${ANSWERS[a]?.join(' | ')} | ${SHAPE}`) throw new Error(`${where}: “${a}” is a round mark and the words, like the other answers: ` + JSON.stringify(found));
       const odd = cells.filter((c) => !core.test(c));
       if (odd.length > 0) throw new Error(`${where}: the core-knowledge column answers yes and the area, no, or not yet decided, each with its mark: ` + JSON.stringify(odd.slice(0, 5)));
       if (page === 'courses.html' && !/^(Yes \S.*|No)$/.test(card ?? '')) throw new Error(`${where}: the course card answers core knowledge as the table does: ` + JSON.stringify(card));
@@ -4953,7 +4956,7 @@ async function checkAnswerMarks(s, baseUrl) {
     if (out.length > 0) throw new Error(`courses-non-nd.html at ${width} px: an answer runs out of its column: ` + JSON.stringify([...new Set(out)]));
   }
   await s.setViewport({ width: 1400, height: 900 });
-  console.log(`  answers: Yes, No and “Not yet decided” in one style, on a phone and in the course card too; core knowledge — ${seen.join('; ')}`);
+  console.log(`  answers: Yes, No, the approvals and “Not yet decided” in one style, on a phone and in the course card too; core knowledge — ${seen.join('; ')}`);
 }
 
 /** A list lets the one before go (DGS 2026-12-22; as red-team RT-166 for the

@@ -37,12 +37,21 @@ export async function openSession(debugPort, outDir) {
     handlers.get(method).add(fn);
     return () => handlers.get(method).delete(fn);
   };
+  // A command that is never answered ends the run with its name. Chrome has left one
+  // unanswered as the Mac's display went off, and the run stood still for good
+  // (2026-12-22; 2026-12-23, to the second). No command of ours takes five minutes.
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
       const mid = ++id;
-      pending.set(mid, (m) =>
-        m.error ? reject(new Error(`${method}: ${JSON.stringify(m.error)}`)) : resolve(m.result),
-      );
+      const unanswered = setTimeout(() => {
+        pending.delete(mid);
+        reject(new Error(`${method}: no answer from the browser in five minutes — run it again`));
+      }, 300000);
+      pending.set(mid, (m) => {
+        clearTimeout(unanswered);
+        if (m.error) reject(new Error(`${method}: ${JSON.stringify(m.error)}`));
+        else resolve(m.result);
+      });
       ws.send(JSON.stringify({ id: mid, method, params }));
     });
 

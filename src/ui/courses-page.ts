@@ -1757,10 +1757,6 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
           el('strong', {}, 'Type'),
           'only regular courses count toward the regular-course credits (§3.2, §4.2). Seminar, research, independent-study and project credits count toward the degree total instead. Some are required in their own right: the M.S. project or thesis credits (§3.2) and the first-year research seminars (§4.2).',
         ),
-        // Two reviewers, two colours (DGS 2026-09-16) — and the ADGS pill here
-        // was painted in the DGS blue until 2026-09-18 (review B-13), so the
-        // one place that explains the colours was the one place they did not
-        // hold. Both come from COUNTS_CLASS now, which cannot drift again.
         li(
           el('span', {}, el('span', { class: `pill ${COUNTS_CLASS.dgs_approval}` }, COUNTS_LABEL.dgs_approval), ' / ', el('span', { class: `pill ${COUNTS_CLASS.adgs_approval}` }, COUNTS_LABEL.adgs_approval)),
           `counts once the advisor and the named reviewer both approve it. The sheet names the reviewer course by course (for example CSE courses below 60000, which share one ${belowSixtyCap(rules)} however many are approved).`,
