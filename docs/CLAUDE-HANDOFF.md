@@ -1264,7 +1264,8 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   `.bar i.done`), deadline chips `.chip.deadline.d-<state>` (no lead word since P-50). The dial SVG
   is `aria-hidden`. `diagnosticsCard(issues)` (page-frame.ts) renders only when an ERROR exists. `.print-header` is a
   print-only first line in `<main>`. courses-page.ts: `Filters.view` (`all|mscse|phd|qualifier`,
-  `VIEW_LABEL`, `HIDDEN_COLUMNS` = 1-based column positions hidden per view, applied as
+  `VIEW_LABEL`, `HIDDEN_COLUMNS` = 1-based column positions hidden per view — the Ph.D.'s hides the MSCSE column
+  alone since 2026-12-22, the qualifier being the Ph.D.'s —, applied as
   `.col-hidden` on header and body cells after the table is built), `filtersFromUrl()` /
   `filtersToUrl()` (query parameters q, program, core, category, type, retired, confirmed, sort,
   desc, view; unknown values ignored; `history.replaceState` after every `refreshTable()`), the
@@ -1385,6 +1386,10 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   typed change until the box is left or Enter (RT-130/131) — Chrome fires the change while the
   caret moves between the box's parts with NO focused element (`document.activeElement` is
   <body>), so the box tracks its own focus/blur; Safari's engine fires change only on leaving.
+  A list chosen from by keys (`chosenByKeys`) waits the same way, for a pause of 0.9 s at most: a closed
+  `<select>` fires change at each letter, and drawn at the first one the page lost the browser's memory of
+  the letters with the old element — “B-” was saved as B+ (review 2026-12-22, `checkGradeInTable`). A
+  scripted change is drawn at once, so only real keys (`Input.dispatchKeyEvent`) test it.
   A step check that fires before its change is drawn is parked (`parkedCheck`) and run by `draw()`.
   Two tabs on one record (RT-158): the page keeps what it last read or wrote under the record's
   two keys (`knownRecord`, `knownSimulation`); every write asks `mayWrite()` first — `persist()`,
@@ -1413,13 +1418,15 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   page-level privacy banner sits right under the beta notice); real-ND-transcript testing is
   still worth doing (by a human, locally — FERPA: a student's transcript goes into no AI tool that is not FERPA-approved;
   the DGS's Notre Dame Claude account is, since 2026-12-04).
-- **Public course-rules page** (`courses.html`, 2026-09-01, DGS request): `src/ui/courses-page.ts`
-  renders the Courses tab for students — overview cards per §4.4.1 core area and §4.4.2 category,
+- **Public course-rules page** (`courses.html`, 2026-09-01, DGS request; the first of three since 2026-12-22,
+  see “The three pages of course rules”): `src/ui/courses-page.ts`
+  renders the Courses tab's CSE rows for students — overview cards per §4.4.1 core area and §4.4.2 category,
   then a filterable/sortable table (id, title, type, counts toward MSCSE/Ph.D., core area,
   category, typically offered, DGS reviewed). It uses the SAME loader (`loadLiveRules` via
   `loadRulesWithCard`) and shows, per
   course, the row in effect this term (`resolveRuleRow` with `termOfDate(today)`); retired rows are
-  hidden unless the visitor ticks "Include retired courses". `dgs_reviewed` is now parsed into
+  hidden unless the visitor ticks "Include retired courses" — or a search matches no current course: `foundRows()`
+  then shows the retired ones it does match and says so (DGS 2026-12-22). `dgs_reviewed` is now parsed into
   `RuleCourse.dgsReviewed` for this page only — the engine still ignores it. E2E suite
   "course rules list" screenshots it and checks a filter. Add columns here, never new policy.
   Since 2026-09-16 it also has an EMBED MODE (`?embed=1`) — see the embed bullet below.
@@ -2867,6 +2874,45 @@ are dates only”).
   policy and the network-free source); e2e `drive-old-address.mjs` serves the folder on a second port, so
   the browser keeps the two storages apart, and walks a record, a simulation, an unreadable record, the
   frame, a phone and the deletion, in every engine.
+
+## The three pages of course rules (DGS 2026-12-22)
+
+“ND CSE courses” (`courses.html`), “ND non-CSE courses” (`courses-non-cse.html`), “Non-ND courses”
+(`courses-non-nd.html`): three files, three addresses, one script (`src/courses.ts`).
+
+- **What a row answers** is in `src/ui/course-lists.ts` too: `ndCourses` gives the answers the self-check gives
+  (a cell cannot admit what the handbook refuses: `asAnswered`), `sharedCap` and `sharedCapExternal` the credit cap
+  beside an answer. `tests/course-lists.test.ts` compares both with `classify()` over every level, type and answer;
+  a change to the caps or the level floors in allocate.ts fails there until the pages follow.
+- **Which course is on which page:** `src/ui/course-lists.ts`, no DOM. Notre Dame's by their own number
+  (`isCseNumber`), never by the Parameters list `cse_subject_codes`, which is about other universities' codes;
+  the others are the ExternalCourses tab's ruled rows by university (`universityCourses`). The one search over
+  the three is there too: `searchableNd`, `searchableExternal`, `found`, and `listCounter`, which gives the tabs
+  their numbers. It must find what the lists themselves find, so they use the same functions. A word of up to
+  three letters is found only where a word begins (“uc” is in “Introduction”); names are compared folded, as
+  `normalizeUniversity` folds them, so a comma, a hyphen or a curly apostrophe makes no difference; and a
+  university is found by its initials (“UIUC”, “UC San Diego”), not by “UMass”.
+- **What the three share:** `src/ui/course-frame.ts` — the codes in words, the band, the tabs (`listTabs`), “Also
+  found” (`showAlsoFound`), what an empty search says (`nothingFound`), the notices, the contacts, the footer. `courses-page.ts` draws the first page,
+  `reviewed-courses-page.ts` the other two (`renderList` is their common body).
+- **A tab does not load the page again:** `go` in courses.ts puts the other list's address in the history and
+  draws it into a new box; the tab stays a real link, for a new tab or where history is refused. `popstate`
+  draws the list the address names. Whatever a list leaves running must check that it is still on screen (the
+  two address timers do). A listener on the window, the document or a media query goes through `whileShown`
+  (course-frame.ts), which `leaveList` takes off: bare ones held every list drawn before, 40,000 elements after
+  twelve changes of tab (`checkListsLetGo`).
+- **The tabs' place:** `.list-tabs` stands on the white bar's upper edge, so the band of these three pages is
+  44 px taller (`.courses-page .masthead-band`); on a phone the word “courses” is for screen readers only.
+- **Never on the page:** the ExternalCourses tab's `notes`, `decided_on`, bare box and row order
+  (tests/course-lists.test.ts reads the source for the first three). A university's name is printed as it stands
+  in the sheet (DGS 2026-10-07).
+- **In a frame** the tabs are the only way between the lists, so they show there too, keep `embed=1`, and change
+  the list inside the frame.
+- **“Non-ND courses” has two shapes:** a closed `<details>` for each university, and, while a search is on, one table of
+  what it finds (`foundTable`, a `tbody` for each university). As sections, sixteen answers were sixteen tables with
+  the same five headings.
+- **Checks:** `checkThreeLists` in drive-app.mjs; both new pages in drive-a11y.mjs, every university open, and the
+  search's table.
 
 ## The design (DGS 2026-12-22) — the look, and where each part lives
 

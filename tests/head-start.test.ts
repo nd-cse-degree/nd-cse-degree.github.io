@@ -57,7 +57,7 @@ describe('the rules start downloading from the page’s <head> (src/data/head-st
   });
 
   it('both pages carry the line the build replaces, inside <head>, after the charset', () => {
-    for (const page of ['index.html', 'courses.html']) {
+    for (const page of ['index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html']) {
       const html = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
       const at = html.indexOf(HEAD_START_MARK);
       assert.ok(at > html.indexOf('<meta charset') && at < html.indexOf('</head>'), page);

@@ -16,7 +16,13 @@ cited on every line. It is a self-check, not an official audit.
   — which courses count toward each degree, their core area and specialization category, when
   they are typically offered, and whether the DGS has confirmed the row. Generated live from the
   same sheet; safe to link from cse.nd.edu and to send to students, and embeddable in an ND
-  WordPress page with `?embed=1` (see below).
+  WordPress page with `?embed=1` (see below). Since December 2026 it is the first of three pages, with a
+  tab for each: **ND CSE courses** (this address),
+  **ND non-CSE courses** (https://nd-cse-degree.github.io/courses-non-cse.html, the Courses tab's rows whose
+  number does not start with CSE) and **Non-ND courses**
+  (https://nd-cse-degree.github.io/courses-non-nd.html, the ExternalCourses tab by university). A row you add
+  to the sheet appears on its page by itself — but not an ExternalCourses row with none of its three answers
+  filled, nor one of Notre Dame itself. The ExternalCourses `notes` and `decided_on` are never shown.
 - **Rules sheet (the DGS edits this):** Google Sheet **CSE-Degree-Checking-Rules** (renamed from CSE-Degree-Audit-Rules on 2026-09-05) —
   https://docs.google.com/spreadsheets/d/1C8zYQvLN3gsOpjQHR1RMKdekB1VC_nv9rwSJ_RQCxVA/edit
   — in the **CSE Department Adminstration: Graduate Programs** shared drive (moved there on
@@ -372,7 +378,7 @@ repository.
 3. Type the course you added into the course table (it autocompletes
    when `active` = `yes`), and read the report as a student would. Open `courses.html` too — the
    public course-rules list should show your row with the right core area, category, and
-   Confirmed/Pending mark.
+   Confirmed/Pending mark (a course of another department or university: under that page's other two tabs).
 4. If the page cannot load the rules, a card explains why and suggests reloading; a visitor can
    also choose to continue with the app's saved copy (a banner then says so). If the card says
    the spreadsheet is not published, check in the sheet that **File → Share → Publish to web**
@@ -658,7 +664,7 @@ sites.nd.edu/csedept, see E7.)
 ### E4. On phones
 
 At a phone width the course table becomes one card per course, so the embedded page is very
-long — around 27 000 px at a phone width (measured 2026-12-10; about 64 000 px if a reader
+long — around 17 000 px at a phone width (measured 2026-12-22; about 54 000 px if a reader
 ticks “Include retired courses”) — and it becomes part of your page's scroll. If that
 bothers you, hide the frame on small screens and show a link instead. This is CSS only, which
 *is* allowed on the page: **Appearance → Customize → Additional CSS** — on a site where that panel is
@@ -809,7 +815,7 @@ and no note changes a requirement.
 
 `src/engine/` — rule engine, one pure function per requirement with the handbook sentence quoted
 above it · `src/data/` — sheet fetch, parse, validate · `src/ui/` — the pages (`app.ts` the
-self-check tool, `courses-page.ts` the public course-rules list served as `courses.html`) ·
+self-check tool, `courses-page.ts` and `reviewed-courses-page.ts` the three public pages of course rules) ·
 `src/style-*.css` and `src/fonts/` — the look (cse.nd.edu's, December 2026) and its two typefaces · `src/transcript/` —
 in-browser PDF parsing · `tests/scenarios/*.json` — one student case per file, the safety net ·
 `data/sheet-urls.json` — the published-CSV links plus the sheet's own link shown on the pages (edit only if the sheet is re-published or replaced) ·
@@ -869,7 +875,8 @@ tooling (details in `MAINTENANCE.md`).
    (`contact_dgs_name` … `contact_grad_admin_email`; the footer, the feedback notes and the
    error-report address all read from them) — Track A, no code. `src/ui/contacts.ts` is only the
    fallback used when a row is missing. Two lines HTML cannot read from the sheet: the `<noscript>`
-   blocks of `index.html` and `courses.html` name the DGS's address (2026-10-22) — change them too.
+   blocks of `index.html` and `courses.html` name the DGS's address (2026-10-22) — change them too
+   (the two newer pages name the role only).
 4. **Walk through one live edit together:** change a Parameters value, wait five minutes, watch the
    app pick it up, change it back, log both in the Changelog.
 5. **Point them at this file.** Everything else follows from it.

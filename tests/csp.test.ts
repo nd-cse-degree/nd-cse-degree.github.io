@@ -43,7 +43,7 @@ describe('the Content-Security-Policy the build writes', () => {
   });
 
   it('is in both pages’ <head>, right after the charset, before any script', () => {
-    for (const file of ['index.html', 'courses.html']) {
+    for (const file of ['index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html']) {
       const html = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
       const tag = CSP_META_PATTERN.exec(html);
       assert.ok(tag && tag[1] === CSP_PLACEHOLDER, `${file} has no ${TAG}`);

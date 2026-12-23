@@ -122,11 +122,13 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
   (what the three generated emails share), `brand.ts` (the University's mark and the department's name at
   the top of both pages — the University's own files, unmodified, `src/images/`, placed by its rules; DGS
   2026-12-22). The look is cse.nd.edu's since 2026-12-22 (docs/CLAUDE-HANDOFF.md, "The design"); its two
-  typefaces are served from `src/fonts/`, never from a font service. A second page,
-  `courses.html` → `src/courses.ts` → `src/ui/courses-page.ts`, is the public course-rules list
-  (read-only view of the Courses tab; no student data); both pages are built by Vite from
-  `vite.config.ts` `rollupOptions.input`. `src/ui/embed.ts` is the `?embed=1` mode both pages
-  share — the page trimmed to sit in an ND WordPress iframe, and (courses.html only) the
+  typefaces are served from `src/fonts/`, never from a font service. The public course rules are three
+  pages with one script, `src/courses.ts` (DGS 2026-12-22; read-only, no student data): `courses.html`
+  (ND CSE courses, `src/ui/courses-page.ts`), `courses-non-cse.html` and `courses-non-nd.html` (the other
+  departments' and other universities' courses the DGS has reviewed, `src/ui/reviewed-courses-page.ts`);
+  `src/ui/course-lists.ts` says which course is on which and has their one search. All pages are built by
+  Vite from `vite.config.ts` `rollupOptions.input`. `src/ui/embed.ts` is the `?embed=1` mode the pages
+  share — the page trimmed to sit in an ND WordPress iframe, and (the course rules only) the
   height it broadcasts to the parent so the frame resizes; the allowlist of parent origins lives
   there and nowhere else, and the page never listens for an incoming message.
 - `src/transcript/` — ND unofficial-transcript PDF → text → courses, all in-browser

@@ -127,6 +127,33 @@ export async function driveA11y(s, baseUrl) {
   await checkPhone(s, 'courses', `document.querySelectorAll('.all-courses table.course-rules tbody tr').length > 10`, 390);
   await checkPhone(s, 'courses', `document.querySelectorAll('.all-courses table.course-rules tbody tr').length > 10`, 820);
   await checkWide(s, 'courses', `document.querySelectorAll('.all-courses table.course-rules tbody tr').length > 10`);
+  // The other two lists (DGS 2026-12-22), every university open, so that its rows are
+  // measured; and what a search finds among the universities, one table of them all.
+  for (const [file, name, ready] of [
+    ['courses-non-cse.html?', 'courses-non-cse', `document.querySelectorAll('.reviewed table.course-rules tbody tr').length > 0`],
+    ['courses-non-nd.html?', 'courses-non-nd', `document.querySelectorAll('.university').length > 0`],
+    ['courses-non-nd.html?q=university&', 'courses-non-nd-found', `document.querySelectorAll('.university-row').length > 1`],
+  ]) {
+    await s.setViewport({ width: 1400, height: 1900 });
+    const openAll = async () => {
+      await s.waitFor(ready);
+      if (name === 'courses-non-nd') await s.evalJs(`(() => { const b = document.querySelector('[data-key="universities.open"]'); if (b.textContent === 'Open all') b.click(); })()`);
+      await s.settle(150);
+    };
+    await s.open(new URL(file, baseUrl).href, '.list-tab');
+    await openAll();
+    await checkNamesHoldLabels(s, `${name} page`);
+    await checkWordsKeptWhole(s, `${name} page`, name, [1000, 390, 320]);
+    await checkAxe(s, `${name} page`);
+    await checkNightMode(s, name, `${name} page`);
+    for (const width of [320, 390, 820, 1000]) await checkPhone(s, `${name}-${width}`, ready, width);
+    await checkWide(s, name, ready);
+    await s.setViewport({ width: 1400, height: 1900 });
+    await s.open(new URL(`${file}embed=1`, baseUrl).href, '.list-tab');
+    await openAll();
+    await checkAxe(s, `${name} page, embed mode`);
+    for (const width of [360, 700, 1100]) await checkPhone(s, `${name}-embed-${width}`, ready, width);
+  }
   await checkTabletTap(s, baseUrl);
   // Embed mode (?embed=1, DGS 2026-09-16) at the three widths a WordPress
   // content column actually takes: a phone, a laptop, and the widest the

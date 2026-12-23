@@ -162,7 +162,7 @@ function newestMtime(path) {
 // Build when dist/ is missing, when E2E_BUILD=1, or when anything the build
 // reads is newer than the last build — otherwise the run tests a stale page.
 const distIndex = join(root, 'dist', 'index.html');
-const buildInputs = ['src', 'index.html', 'courses.html', 'public', join('data', 'snapshot.json')].map((p) => join(root, p)).filter(existsSync);
+const buildInputs = ['src', 'index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html', 'public', join('data', 'snapshot.json')].map((p) => join(root, p)).filter(existsSync);
 const buildReason = !existsSync(distIndex)
   ? 'dist/ missing'
   : process.env.E2E_BUILD === '1'

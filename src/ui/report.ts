@@ -693,7 +693,7 @@ export function contribSummary(contrib: readonly Contribution[], need?: number):
  * so an unmet row can point at exactly the courses that would satisfy it. */
 function courseListLink(r: RequirementResult): HTMLElement | undefined {
   let href: string | undefined;
-  let label = 'See the courses that count →';
+  let label = 'See the CSE courses that count →'; // the page it opens lists CSE's; the other lists are a tab away (DGS 2026-12-22)
   const core = /^phd\.qualifier\.core\.(.+)$/.exec(r.id);
   if (core) {
     href = `./courses.html?core=${encodeURIComponent(core[1]!)}&view=qualifier#all-courses`;

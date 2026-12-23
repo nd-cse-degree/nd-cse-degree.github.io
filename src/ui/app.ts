@@ -296,10 +296,19 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   // returns to the page when it closes — the ARIA dialog pattern, which the
   // old overlay div did not follow.
   // "I understand — continue" rather than "Agree" (usability review 2026-09-05,
-  // item 9): the notice is informational, not a consent; nothing is stored.
+  // item 9): the notice is informational, not a consent; only the day it was
+  // answered is kept, for the visit.
   // The dialog is built by a function (2026-09-22) so that Reset can show it
   // again for the emptied record: program and earlier degrees are chosen
   // there and nowhere else.
+  /** A new record starts at its Notre Dame transcript (DGS 2026-10-17: after
+   * the notice, "New record only"): the "Start here" row is highlighted, and
+   * focus goes to its Import. A returning student's page stays at the top. Also
+   * when the page opens without the notice, so that the highlight is still there
+   * after a look at the course rules (DGS 2026-11-05: “keep blinking until
+   * students perform that step”). */
+  const startAtImport = (): void =>
+    showNextStep(stillToDo(askedFor, skipsOf(student)).has('import.nd') ? targetOf(document, 'import.nd', stepsShown, student.program) : undefined, nextStepNote, student);
   const openOpeningDialog = (prefill: Student | undefined): void => {
   // "Continue" (DGS 2026-09-29): the acknowledgement is a tick box INSIDE the
   // notice it acknowledges — "I understand — continue" at the foot of the
@@ -311,7 +320,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   // so an MSCSE student who missed the segmented control at the top read
   // seventeen Ph.D. checks (dissertation readers, the OCE, the eight-year
   // limit) and a footer saying 0 of 17 met. This dialog is already a forced
-  // interaction on every visit; asking here removes the whole failure class.
+  // interaction at every visit; asking here removes the whole failure class.
   // A returning student's answer is pre-selected, so it stays one click.
   // Option rows like the questions below them (DGS 2026-09-29): a bold head
   // and the handbook chapter as the lighter line.
@@ -498,10 +507,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     if (consentDialog.open) consentDialog.close();
     consentDialog.remove();
     returnFocusTo();
-    // A new record starts at its Notre Dame transcript (DGS 2026-10-17: after
-    // the notice, "New record only"): the "Start here" row is highlighted, and
-    // focus goes to its Import. A returning student's page stays at the top.
-    showNextStep(stillToDo(askedFor, skipsOf(student)).has('import.nd') ? targetOf(document, 'import.nd', stepsShown, student.program) : undefined, nextStepNote, student);
+    startAtImport();
     if (notes.length > 0) window.setTimeout(() => void (srStatus.textContent = openingNotesSaid(notes)), 0);
   };
   agreeButton.addEventListener('click', closeConsent);
@@ -778,7 +784,8 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   let pointerDown = false;
   let heldForPointer = false;
   let heldTimer: number | undefined;
-  /** A date typed part by part waits for its box to be left (RT-130). */
+  /** A date typed part by part waits for its box to be left (RT-130); so does a
+   * choice made by keys, for a pause at most (`chosenByKeys`). */
   let waitingForBlur = false;
   /** A step check that fired before its change was drawn. */
   let parkedCheck: StepCheck | undefined;
@@ -896,6 +903,34 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     return typed && t !== document.activeElement;
   };
 
+  // A closed list takes letters, and fires change at each one: “B”, then “B-”.
+  // Drawn at the first, the page put a new list in the old one's place, and the
+  // browser's memory of the letters went with the old one: “B-” was saved as B+,
+  // “su” as Spring, in every browser (review 2026-12-22). A choice made by keys is
+  // drawn when the keys pause — the browsers forget the letters after a second —
+  // or when the list is left.
+  const KEYS_PAUSE_MS = 900;
+  let keyed: { list: HTMLSelectElement; at: number } | undefined;
+  let keysTimer: number | undefined;
+  document.addEventListener('keydown', (e) => void (keyed = e.target instanceof HTMLSelectElement ? { list: e.target, at: e.timeStamp } : undefined), true);
+  document.addEventListener('pointerdown', () => void (keyed = undefined), true);
+  const chosenByKeys = (): boolean => {
+    const e = window.event;
+    return e !== undefined && e.isTrusted && e.type === 'change' && keyed !== undefined && e.target === keyed.list && e.timeStamp - keyed.at < KEYS_PAUSE_MS;
+  };
+  const drawKeyed = (now: boolean): void => {
+    if (keysTimer === undefined) return;
+    window.clearTimeout(keysTimer);
+    keysTimer = undefined;
+    if (!waitingForBlur) return; // drawn meanwhile, with another change
+    if (now) draw();
+    else scheduleRender();
+  };
+  document.addEventListener('focusout', (e) => {
+    if (e.target instanceof HTMLSelectElement) drawKeyed(false);
+  }, true);
+  window.addEventListener('pagehide', () => drawKeyed(true)); // drawn, and so saved
+
   /** The student's own change: drawn, then saved (RT-156). A change that
    * finishes a step — the page no longer asks for something it asked for —
    * highlights the next one (DGS 2026-10-17, next-step.ts): measured once
@@ -942,6 +977,12 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     mutate(student);
     if (opts.deferRender) {
       waitingForBlur = true;
+      return;
+    }
+    if (chosenByKeys()) {
+      waitingForBlur = true;
+      window.clearTimeout(keysTimer);
+      keysTimer = window.setTimeout(() => drawKeyed(false), KEYS_PAUSE_MS);
       return;
     }
     if (committedOnTheWayOut()) {
@@ -3528,7 +3569,10 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         // Transfer credit the Notre Dame record shows as accepted prints hours
         // only: no grade, not "in progress" (P3-import-1, 2026-10-05). The
         // record's own row of it stays text; the other university's row can be set.
-        el('td', { class: 'cell-meta cell-grade', 'data-label': 'Grade' }, ...(c.fromNdTranscript === true && ndPostingOf(c) !== undefined ? [c.grade === 'IP' ? '—' : gradeLabel(c.grade)] : gradeCell(c, index))),
+        // Posted on the Notre Dame record: a word, under its label on a phone too.
+        c.fromNdTranscript === true && ndPostingOf(c) !== undefined
+          ? el('td', { class: 'cell-meta', 'data-label': 'Grade' }, c.grade === 'IP' ? '—' : gradeLabel(c.grade))
+          : el('td', { class: 'cell-meta cell-grade', 'data-label': 'Grade' }, ...gradeCell(c, index)),
         countsCell,
         el('td', { class: 'cell-remove' }, removeButton),
       );
@@ -4722,6 +4766,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     render();
     window.setTimeout(() => void (srStatus.textContent = openingNotesSaid(openingNotes)), 0);
   }
+  if (askedThisVisit) startAtImport();
 }
 
 /** One line of the note the page opens with (red-team RT-180); `simulation`

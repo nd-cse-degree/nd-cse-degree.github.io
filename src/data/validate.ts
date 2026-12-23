@@ -117,6 +117,19 @@ export function validateCourses(
       });
     }
 
+    // §3.2 and §4.2 count a course “taken from a department other than CSE” only “at
+    // the 60000 level or higher”: the engine refuses one below, and the public page
+    // says No, whatever the cells say (DGS 2026-12-22, the page of such courses).
+    if ((c.level === 4 || c.level === 5) && !/^CSE\b/i.test(c.courseId) && (c.countsTowardMscse !== undefined && c.countsTowardMscse !== 'no' || c.countsTowardPhd !== undefined && c.countsTowardPhd !== 'no')) {
+      issues.push({
+        severity: 'warning',
+        tab: 'Courses',
+        row: c.sheetRow,
+        column: 'counts_toward_mscse / counts_toward_phd',
+        message: `Courses row ${c.sheetRow} (${c.courseId}): a course from outside CSE at level ${c.level}, but a counts_toward cell is not 'no'. Courses from outside CSE count only at the 60000 level or higher (§3.2, §4.2), so the app counts it toward nothing — set both cells to 'no'.`,
+      });
+    }
+
     // Semantic sniff: a research/seminar-titled course typed 'regular' would
     // count toward the 24 regular credits (§3.2/§4.2) — almost certainly a
     // sheet mistake (the live sheet has several such rows).

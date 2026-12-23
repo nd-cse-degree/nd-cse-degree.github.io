@@ -1,0 +1,188 @@
+// The three pages of course rules (DGS 2026-12-22): which course is on which, in
+// what order, and one search over the three. Invented rows only.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { rulesFromCsvTexts } from '../src/data/assemble.ts';
+import { serializeCsv } from '../src/data/csv.ts';
+import { classify } from '../src/engine/allocate.ts';
+import type { CourseEntry, Student } from '../src/engine/types.ts';
+import { LISTS, LIST_ORDER, capNote, cseUndecided, found, isCseNumber, listCounter, listOfPath, ndCourses, outsideBelow60000, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from '../src/ui/course-lists.ts';
+import { buildRules, fixtureCsvTexts } from './helpers.ts';
+
+const term = { season: 'fall' as const, year: 2026 };
+const row = (university: string, course_id: string, course_title: string, cells: Record<string, string> = {}): Record<string, string> => ({ university, course_id, course_title, satisfies_core_area: 'none', transferable_PhD: 'yes', transferable_MSCSE: 'adgs_approval', ...cells });
+
+/** Rules whose Courses tab holds these rows only. */
+const ndRules = (rows: Record<string, string>[]): ReturnType<typeof buildRules> => {
+  const texts = fixtureCsvTexts();
+  const cols = texts.courses.split('\n')[0]!.split(',');
+  const usual: Record<string, string> = { title: 'Example Course', credit_min: '3', credit_max: '3', credits_default: '3', course_type: 'regular', active: 'yes', dgs_reviewed: 'yes' };
+  return rulesFromCsvTexts({ ...texts, courses: serializeCsv([cols, ...rows.map((r) => cols.map((c) => r[c] ?? usual[c] ?? ''))]) }, { source: 'snapshot', syncedAt: '2026-08-31T00:00:00Z' });
+};
+
+describe('which course is on which page', () => {
+  it('every Notre Dame course is on exactly one of the first two', () => {
+    const rules = buildRules();
+    const all = ndCourses(rules, term);
+    assert.equal(all.length, rules.courses.size);
+    const count = listCounter(rules, term)('');
+    assert.equal(count.cse! + count['non-cse']!, all.filter((r) => r.active).length);
+    for (const id of ['CSE 60641', 'cse 60641']) assert.ok(isCseNumber(id));
+    for (const id of ['CSEG 60641', 'EE 60641', 'ACMS 60880']) assert.ok(!isCseNumber(id), id);
+  });
+  it('a course of Notre Dame and a row nobody has decided stay off the third', () => {
+    const rules = buildRules({
+      external: [
+        row('Example Harbour University', 'CS 200', 'Decided'),
+        row('UNIVERSITY OF NOTRE DAME', 'EE 60001', 'An earlier Notre Dame program'),
+        row('Example Harbour University', 'CS 300', 'Pasted, not decided', { satisfies_core_area: '', transferable_PhD: '', transferable_MSCSE: '' }),
+      ],
+    });
+    assert.deepEqual(universityCourses(rules.external).map((u) => [u.university, u.rows.map((r) => r.title)]), [['Example Harbour University', ['Decided']]]);
+  });
+  it('universities by their folded names, printed as the sheet has them; courses by number, those without one last', () => {
+    const rules = buildRules({
+      external: [
+        row('The University of Example Bay', 'CS 1010', 'B'),
+        row('EXAMPLE COLLEGE OFFICIAL DOCUMENT', 'CS 9', 'Late'),
+        row('EXAMPLE COLLEGE OFFICIAL DOCUMENT', 'N/A', 'No number'),
+        row('EXAMPLE COLLEGE OFFICIAL DOCUMENT', 'CS 10', 'Two'),
+        row('EXAMPLE COLLEGE OFFICIAL DOCUMENT', 'CS 10', 'One'),
+      ],
+    });
+    assert.deepEqual(universityCourses(rules.external).map((u) => [u.university, universityAnchor(u.key), u.rows.map((r) => `${r.courseId} ${r.title}`)]), [
+      ['EXAMPLE COLLEGE OFFICIAL DOCUMENT', 'example-college-official-document', ['CS 9 Late', 'CS 10 One', 'CS 10 Two', 'N/A No number']],
+      ['The University of Example Bay', 'university-of-example-bay', ['CS 1010 B']],
+    ]);
+  });
+});
+
+// The pages print a row's answers and the allowance beside them from course-lists.ts; the
+// self-check counts by classify(). A seminar from outside CSE stood on the page without the
+// nine credits the MSCSE counts it in (review 2026-12-22).
+describe('the pages say of a course what the self-check does with it', () => {
+  const ANSWERS = ['yes', 'no', 'dgs_approval', 'adgs_approval', ''];
+  const TYPES = ['regular', 'seminar', 'research', 'independent', 'project'];
+  const student = (program: 'mscse' | 'phd', course: CourseEntry, priorMs: Student['priorMs']): Student => ({ program, entryTerm: { season: 'fall', year: 2025 }, priorMs, courses: [course], milestones: {}, attestations: {} }) as Student;
+  it('Notre Dame’s courses: every level, type and answer, in CSE and outside it', () => {
+    const rows: Record<string, string>[] = [];
+    for (const dept of ['CSE', 'EE']) for (const level of [3, 4, 5, 6, 7]) for (const [t, course_type] of TYPES.entries()) for (const [a, answer] of ANSWERS.entries()) {
+      rows.push({ course_id: `${dept} ${level}09${t}${a}`, level: String(level), course_type, counts_toward_mscse: answer, counts_toward_phd: answer });
+    }
+    const rules = ndRules(rows);
+    const listed = ndCourses(rules, term);
+    assert.equal(listed.length, rows.length);
+    for (const r of listed) for (const program of ['mscse', 'phd'] as const) {
+      const c = classify(student(program, { courseId: r.courseId, title: r.title, credits: 3, term, grade: 'A', origin: 'nd' }, 'none'), rules, '2026-12-22').classified[0]!;
+      const answer = program === 'mscse' ? r.countsTowardMscse : r.countsTowardPhd;
+      const what = `${r.courseId} ${r.courseType} “${answer}” ${program}`;
+      assert.equal(answer === 'no', c.ineligibleReason !== undefined, `${what}: ${c.ineligibleReason}`);
+      if (answer === undefined || answer === 'no') continue;
+      const engine = c.caps.includes('fourk') ? 'below-60000' : c.caps.includes('noncse') ? 'outside-cse' : undefined;
+      assert.equal(sharedCap(r, program), engine, what);
+      assert.equal(capNote(rules, sharedCap(r, program), program) !== undefined, engine !== undefined, what);
+    }
+  });
+  it('other universities’ courses: by the list of codes, the DGS’s box, and without a number', () => {
+    const cells = (answer: string, box: string): Record<string, string> => ({ satisfies_core_area: 'none', transferable_PhD: answer, transferable_MSCSE: answer, 'is_cse override': box });
+    const external = ['yes', 'no', 'dgs_approval', 'adgs_approval'].flatMap((answer) => [
+      row('Example Harbour University', 'CS 600', `In CSE ${answer}`, cells(answer, 'FALSE')),
+      row('Example Harbour University', 'MATH 600', `Outside ${answer}`, cells(answer, 'FALSE')),
+      row('Example Harbour University', 'MATH 601', `Outside, but ticked ${answer}`, cells(answer, 'TRUE')),
+      row('Example Harbour University', 'N/A', `No number ${answer}`, cells(answer, 'FALSE')),
+    ]);
+    const rules = buildRules({ external });
+    const codes = rules.parameters.codeList('cse_subject_codes');
+    const listed = universityCourses(rules.external).flatMap((u) => u.rows);
+    assert.equal(listed.length, external.length);
+    let held = 0;
+    for (const r of listed) for (const program of ['mscse', 'phd'] as const) {
+      const c = classify(student(program, { courseId: r.courseId, title: r.title, credits: 3, term: { season: 'spring', year: 2024 }, grade: 'A', origin: 'transfer', institution: r.university, degreeLevel: 'masters' } as CourseEntry, 'completed'), rules, '2026-12-22').classified[0]!;
+      const answer = program === 'mscse' ? r.transferableMscse : r.transferablePhd;
+      const what = `${r.title} ${program}`;
+      assert.equal(answer === 'no', c.ineligibleReason !== undefined, `${what}: ${c.ineligibleReason}`);
+      if (answer === 'no') continue;
+      assert.equal(sharedCapExternal(r, program, codes), c.caps.includes('noncse') ? 'outside-cse' : undefined, what);
+      assert.equal(cseUndecided(r, codes), c.cseUnknown === true, what);
+      held += Number(c.cseUnknown === true);
+    }
+    assert.equal(held, 6, 'the three rows without a number that may transfer, for each degree');
+  });
+});
+
+describe('one search over the three lists', () => {
+  const rules = buildRules({ external: [row('Universidade de Pará do Exemplo', 'INF-7', 'Operating Systems'), row('Example College', 'CS 598', 'Advanced Topics', { satisfies_core_area: 'os' })] });
+  const nd = ndCourses(rules, term);
+  const hits = (query: string): string[] => nd.filter((r) => found(wordsOf(query), searchableNd(r, rules))).map((r) => r.courseId);
+  const outside = (query: string): string[] => universityCourses(rules.external).flatMap((u) => u.rows).filter((r) => found(wordsOf(query), searchableExternal(r, rules))).map((r) => r.courseId);
+  it('a number in any spelling, words in any order, an area by name or code', () => {
+    for (const q of ['CSE60641', 'cse 60641', 'CSE-60641', '60641 operating']) assert.deepEqual(hits(q), ['CSE 60641'], q);
+    assert.deepEqual(outside('inf7'), ['INF-7']);
+    assert.deepEqual(outside('operating'), ['CS 598', 'INF-7'], 'by title, and by the core area it satisfies');
+    assert.deepEqual(outside('para systems'), ['INF-7'], 'the university’s name without its accent');
+  });
+  it('a university by the ways its name is written: punctuation, “at”, “&”, initials', () => {
+    const rules = buildRules({
+      external: [
+        row('University of Example Harbour-Bay', 'BIO 1', 'Introduction to Statistical Optics'),
+        row('University of Example Harbour-Bay', 'CS 2', 'Compilers'),
+        row("QU'EN INSTITUTE OF LANTERNS AND TIDES", 'CS 3', 'Programming in C++ & C'),
+      ],
+    });
+    const all = universityCourses(rules.external).flatMap((u) => u.rows);
+    const ids = (query: string): string[] => all.filter((r) => found(wordsOf(query), searchableExternal(r, rules))).map((r) => r.courseId).sort();
+    const bay = ['BIO 1', 'CS 2'];
+    for (const q of ['University of Example at Harbour-Bay', 'university of example, harbour bay', 'UEHB', 'UE Harbour', 'the University of Example Harbour Bay']) assert.deepEqual(ids(q), bay, q);
+    for (const q of ['Qu’en Institute', "qu'en", 'Institute of Lanterns & Tides', 'QIL', 'C++']) assert.deepEqual(ids(q), q === 'QIL' ? [] : ['CS 3'], q);
+    assert.deepEqual(ids('QEILT'), ['CS 3'], 'the initials of its name’s words');
+    // Letters inside other words are no match for a short word: “uc” is in “Introduction”.
+    for (const q of ['uc harbour', 'at', 'tics']) assert.deepEqual(ids(q), q === 'tics' ? ['BIO 1'] : [], q);
+    assert.deepEqual(wordsOf('Science & the Technology'), ['science', 'technology']);
+    assert.deepEqual(wordsOf('&'), ['&']);
+  });
+  it('another department’s number below 60000 is known without a review', () => {
+    assert.equal(outsideBelow60000(' math 40210 '), 'MATH 40210');
+    assert.equal(outsideBelow60000('EE-50001'), 'EE 50001');
+    for (const q of ['MATH 60210', 'CSE 40113', 'CS 5800', 'MATH 402', '40210', 'machine learning']) assert.equal(outsideBelow60000(q), undefined, q);
+  });
+  it('the tabs count what each list holds or a search finds', () => {
+    const count = listCounter(rules, term);
+    assert.equal(count('')['non-nd'], 2);
+    assert.equal(count('college')['non-nd'], 1);
+    assert.deepEqual(count('zzzz'), { cse: 0, 'non-cse': 0, 'non-nd': 0 });
+    // Retired courses count when no current one is found, as the list shows them.
+    const retired = nd.find((r) => !r.active && isCseNumber(r.courseId) && nd.filter((x) => found(wordsOf(r.courseId), searchableNd(x, rules))).length === 1);
+    if (retired) assert.equal(count(retired.courseId).cse, 1);
+  });
+  it('a retired course of another department is listed, and counted', () => {
+    const count = listCounter(ndRules([{ course_id: 'EE 60001' }, { course_id: 'EE 60002', active: 'no' }, { course_id: 'CSE 60001' }, { course_id: 'CSE 60002', active: 'no' }]), term);
+    assert.deepEqual([count('').cse, count('')['non-cse']], [1, 2]);
+    assert.deepEqual([count('example').cse, count('example')['non-cse']], [1, 2]);
+  });
+  it('a tab of the sheet that did not load is no zero', () => {
+    assert.equal(listCounter({ ...rules, tabsNotLoaded: ['external'] }, term)('')['non-nd'], undefined);
+  });
+});
+
+describe('the pages’ addresses', () => {
+  it('each list has a file, and its address names it, with “.html” or without', () => {
+    for (const list of LIST_ORDER) {
+      const html = readFileSync(new URL(`../${LISTS[list].file}`, import.meta.url), 'utf8');
+      assert.match(html, new RegExp(`<title>${LISTS[list].name} — CSE Graduate Course Rules</title>`));
+      assert.ok(html.includes('src="./src/courses.ts"'));
+      assert.equal(listOfPath(`/some/folder/${LISTS[list].file}`), list);
+      assert.equal(listOfPath(`/${LISTS[list].file.replace('.html', '')}`), list);
+    }
+    assert.equal(listOfPath('/'), 'cse');
+  });
+  it('the build makes every page', () => {
+    const config = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8');
+    for (const list of LIST_ORDER) assert.ok(config.includes(`'${LISTS[list].file}'`), LISTS[list].file);
+  });
+});
+
+it('the two new pages print no working note, date or bare box of the ExternalCourses tab', () => {
+  const page = readFileSync(new URL('../src/ui/reviewed-courses-page.ts', import.meta.url), 'utf8').replace(/^\s*(\/\/|\*|\/\*).*$/gm, '');
+  assert.doesNotMatch(page, /\.notes\b|\.decidedOn\b|\.isCse\b|\.sheetRow\b/);
+});

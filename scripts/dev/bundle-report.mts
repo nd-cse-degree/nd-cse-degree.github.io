@@ -59,7 +59,7 @@ for (const f of files) console.log(`  ${kb(f.bytes)}  ${kb(f.gzip)} gz  ${f.name
 // the worker) and the on-demand JSON files are not in it — they are fetched
 // only when a student uses that feature.
 const byName = new Map(files.map((f) => [f.name, f]));
-for (const page of ['index.html', 'courses.html']) {
+for (const page of ['index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html']) {
   const html = readFileSync(join(dist, page), 'utf8');
   const named = new Set<string>();
   for (const m of html.matchAll(/(?:src|href)="[^"]*assets\/([^"]+)"/g)) named.add(m[1]!);

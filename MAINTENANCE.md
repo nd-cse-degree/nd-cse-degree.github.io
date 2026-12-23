@@ -372,7 +372,7 @@ last edit (see "Sync" below).
 - **Tests**: `npm test` (one JSON scenario per student case in `tests/scenarios/`
   plus engine/loader/transcript units). `npm run build` type-checks and bundles. Both must pass
   before merging anything; `npm run e2e` additionally drives the built app in headless Chrome
-  (screenshots land in `.e2e-out/`, including the public course-rules page `courses.html`) — run
+  (screenshots land in `.e2e-out/`, including the three public pages of course rules) — run
   it for UI-visible changes. Since 2026-09-05 the e2e run also gates accessibility: axe-core
   (a devDependency used only by the e2e harness) must report zero WCAG 2.x A/AA violations on
   both pages, the opening notice must behave as a modal dialog, keyboard focus must survive a

@@ -110,9 +110,9 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
-    // Two pages: the audit tool (index.html) and the public course-rules list
-    // (courses.html). Both share src/data/ and src/ui/; courses.html holds no
-    // student data at all.
-    rollupOptions: { input: { index: 'index.html', courses: 'courses.html' } },
+    // The audit tool (index.html) and the public course rules, a page for each of
+    // their three lists (DGS 2026-12-22), which share one script (src/courses.ts).
+    // All share src/data/ and src/ui/; the lists hold no student data at all.
+    rollupOptions: { input: { index: 'index.html', courses: 'courses.html', 'courses-non-cse': 'courses-non-cse.html', 'courses-non-nd': 'courses-non-nd.html' } },
   },
 });

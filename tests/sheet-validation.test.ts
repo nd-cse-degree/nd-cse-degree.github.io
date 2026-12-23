@@ -170,6 +170,21 @@ describe('sheet validation', () => {
     assert.ok(mk('yes').issues.some((i) => i.severity === 'warning' && /CSE 59999\): a 50000-level CSE course, but counts_toward_mscse is 'yes'\. §3\.6\.1/.test(i.message)));
     assert.ok(!mk('no').issues.some((i) => /CSE 59999\): a 50000-level CSE course/.test(i.message)));
   });
+  // §3.2/§4.2 admit a course from outside CSE only at 60000 and above; the engine refuses one
+  // below, and “ND non-CSE courses” says No, whatever the cells say (2026-12-22).
+  it('a course from outside CSE below 60000 with a yes draws a warning', () => {
+    const texts = fixtureCsvTexts();
+    const cols = texts.courses.split('\n')[0]!.split(',');
+    const mk = (id: string, level: string, mscse: string, phd: string) => {
+      const cells = cols.map((c) => ({ course_id: id, title: 'Outside test', level, credit_min: '3', credit_max: '3', credits_default: '3', course_type: 'regular', counts_toward_mscse: mscse, counts_toward_phd: phd } as Record<string, string>)[c] ?? '');
+      return rulesFromCsvTexts({ ...texts, courses: `${texts.courses.trimEnd()}\n${cells.join(',')}\n` }, meta).issues.filter((i) => i.message.includes('a course from outside CSE at level'));
+    };
+    assert.equal(mk('EE 40999', '4', 'no', 'yes').length, 1);
+    assert.equal(mk('EE 50999', '5', 'adgs_approval', 'no')[0]?.severity, 'warning');
+    assert.equal(mk('EE 40999', '4', 'no', 'no').length, 0);
+    assert.equal(mk('EE 60999', '6', 'yes', 'yes').length, 0);
+    assert.equal(mk('CSE 40999', '4', 'yes', 'yes').length, 0);
+  });
   it('unknown enum value → row skipped with a plain-English message', () => {
     const texts = fixtureCsvTexts();
     const courses = texts.courses.replace(

@@ -10,6 +10,7 @@
 // what the line says; the letter that counts stays the stored one (DECISIONS
 // 2026-12-05: a stored letter is never re-read through the table).
 import type { ClassifiedCourse } from '../engine/allocate.ts';
+import type { CourseEntry } from '../engine/types.ts';
 
 export function requestGradeCell(c: Pick<ClassifiedCourse, 'entry' | 'scaleGrade'>): string {
   const { grade, transcriptMark: mark, origin } = c.entry;
@@ -19,4 +20,13 @@ export function requestGradeCell(c: Pick<ClassifiedCourse, 'entry' | 'scaleGrade
   // The table reads the mark as the stored letter: nothing to check.
   if (c.scaleGrade === grade) return grade;
   return `${grade} (my reading of the mark “${mark}”; the grade table reads it as ${c.scaleGrade})`;
+}
+
+/** `cell`, and that the student changed the grade after the import, with what the
+ * transcript reads (course-grade.ts) — for the review request, which has no column for a
+ * course's source as the credit transfer request has (review 2026-12-22). */
+export function changedGrade(c: Pick<CourseEntry, 'grade' | 'gradeRead' | 'changedOnImport'>, cell: string): string {
+  if (cell !== c.grade || c.changedOnImport?.includes('grade') !== true) return cell;
+  const read = c.gradeRead === 'IP' ? 'In progress' : c.gradeRead;
+  return `${cell} (changed by me${read !== undefined ? `; the transcript reads ${read}` : ''})`;
 }

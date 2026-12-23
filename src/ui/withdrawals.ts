@@ -18,6 +18,9 @@ export interface WithdrawalSemester {
   /** 'W': every course withdrawn. 'F': every course failed — softer, since
    * that can also be failed courses. */
   kind: 'W' | 'F';
+  /** The student entered one of these courses, or set its grade in the course table: it
+   * is the record that shows the semester so, not the transcript (review 2026-12-22). */
+  byStudent?: true;
 }
 
 /** The falls and springs, from the entry term on, in which every Notre Dame
@@ -40,7 +43,7 @@ export function withdrawalSemesters(student: Student): WithdrawalSemester[] | un
   for (const [seq, rows] of [...bySeq].sort((a, b) => a[0] - b[0])) {
     if (seq >= last) continue; // not returned yet: no question until a later semester shows the return
     const kind = rows.every((c) => isWithdrawn(c.grade)) ? 'W' : rows.every((c) => c.grade === 'F') ? 'F' : undefined;
-    if (kind) out.push({ term: rows[0]!.term, kind });
+    if (kind) out.push({ term: rows[0]!.term, kind, ...(rows.every((c) => c.fromNdTranscript === true && !c.changedOnImport?.includes('grade')) ? {} : { byStudent: true as const }) });
   }
   return out;
 }
@@ -51,9 +54,10 @@ export function withdrawalQuestion(found: readonly WithdrawalSemester[], label: 
   const join = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
   const w = list('W');
   const f = list('F');
+  const source = (kind: 'W' | 'F'): string => (found.some((x) => x.kind === kind && x.byStudent) ? 'record' : 'transcript');
   return [
-    ...(w.length > 0 ? [`Your transcript shows every course withdrawn in ${join(w)} — did you withdraw from the University and return?`] : []),
-    ...(f.length > 0 ? [`Your transcript shows an F in every course in ${join(f)} — if you left the University without the Separation form, did you return?`] : []),
+    ...(w.length > 0 ? [`Your ${source('W')} shows every course withdrawn in ${join(w)} — did you withdraw from the University and return?`] : []),
+    ...(f.length > 0 ? [`Your ${source('F')} shows an F in every course in ${join(f)} — if you left the University without the Separation form, did you return?`] : []),
   ].join(' ');
 }
 

@@ -68,8 +68,9 @@ in `scripts/e2e/session-common.mjs`; change the page's start-up flow there, once
 each in a fresh tab, in this order:
 
 - `drive-app.mjs` — initial Ph.D. report, a mid-degree record loaded as a saved file (`example-record.mjs`; "Load example" was removed on 2026-10-17), the § chip's handbook quote, the M.S.
-  tab, the rules-spreadsheet links; `driveCourses` (same file) — the public course-rules page:
-  filters, that no Notes column, button or legend entry is shown, filters in the URL.
+  tab, the rules-spreadsheet links; `driveCourses` (same file) — the public course-rules pages:
+  filters, that no Notes column, button or legend entry is shown, filters in the URL, and
+  (`checkThreeLists`) the three lists, their tabs and the one search over them.
 - `drive-transcript.mjs` — uploads `tests/fixtures/other-transcript.pdf` (must be REJECTED with
   the "Only ND's unofficial transcript…" message), then `tests/fixtures/nd-transcript.pdf`
   (a combined B.S.+Ph.D. record: entry term, prior coursework, GPA), then the previous-transcript

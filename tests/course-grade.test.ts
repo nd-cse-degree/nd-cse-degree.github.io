@@ -6,6 +6,8 @@ import { describe, it } from 'node:test';
 import type { CourseEntry } from '../src/engine/types.ts';
 import { setGrade } from '../src/ui/course-grade.ts';
 import { sourceOf } from '../src/ui/provenance.ts';
+import { changedGrade, requestGradeCell } from '../src/ui/transfer-grade.ts';
+import { withdrawalQuestion, withdrawalSemesters } from '../src/ui/withdrawals.ts';
 import { validateStudent } from '../src/ui/state.ts';
 import { ndCourse, phdStudent } from './helpers/student.ts';
 
@@ -34,6 +36,25 @@ describe('a grade set in the course table', () => {
     const p = imported({ grade: 'B', changedOnImport: ['grade'] });
     setGrade(p, 'A');
     assert.deepEqual([p.changedOnImport, p.gradeRead], [['grade'], undefined]);
+  });
+  it('is no longer the transcript’s where the DGS reads it, nor where the page asks about it', () => {
+    const c = imported({ grade: 'C' });
+    const cell = (): string => changedGrade(c, requestGradeCell({ entry: c }));
+    assert.equal(cell(), 'C');
+    setGrade(c, 'A');
+    assert.equal(cell(), 'A (changed by me; the transcript reads C)');
+    setGrade(c, 'C');
+    assert.equal(cell(), 'C');
+    const preview = imported({ grade: 'B', changedOnImport: ['grade'] });
+    assert.equal(changedGrade(preview, 'B'), 'B (changed by me)', 'what the reader read was not kept');
+    // A semester withdrawn or failed by grades the student set: the record shows it, not the transcript.
+    const student = phdStudent({ entryTerm: { season: 'fall', year: 2025 }, courses: [imported({ courseId: 'CSE 60111', term: { season: 'spring', year: 2026 }, grade: 'A' }), imported({ courseId: 'CSE 60641', term: { season: 'fall', year: 2026 }, grade: 'A' })] });
+    const asks = (): string => withdrawalQuestion(withdrawalSemesters(student) ?? [], (t) => `${t.season} ${t.year}`);
+    assert.equal(asks(), '');
+    setGrade(student.courses[0]!, 'W');
+    assert.match(asks(), /^Your record shows every course withdrawn in spring 2026 — /);
+    student.courses[0] = { ...student.courses[0]!, changedOnImport: undefined, gradeRead: undefined };
+    assert.match(asks(), /^Your transcript shows every course withdrawn in spring 2026 — /);
   });
   it('on a row typed by the student, or saved before sources were recorded, is just the grade', () => {
     for (const extra of [{ typedByStudent: true as const }, {}]) {

@@ -2,6 +2,18 @@
 
 Last updated: 2026-12-22
 
+2026-12-22, evening (DGS, in Korean: three separate pages, “ND CSE courses”, “ND non-CSE courses” and “Non-ND courses”) — **the course rules are three pages.** DECISIONS 2026-12-22 (two rows); how they are built: docs/CLAUDE-HANDOFF.md, “The three pages of course rules”.
+- **Addresses:** https://nd-cse-degree.github.io/courses.html (as before), `/courses-non-cse.html`, `/courses-non-nd.html`; a tab for each, with its number of courses.
+- **One search over the three:** the tabs count what it finds in each list, and a line under the count leads there with the search. A university is found however its name is punctuated, and by its initials (“UIUC”, “UC San Diego”).
+- **A search that finds nothing answers:** which list has the course; that a course from outside CSE below 60000 never counts; or that nobody has asked about it yet.
+- **The other universities' rulings are readable for the first time:** number, title, the two transfer answers and the core-knowledge area, by university. Never the notes, the dates or the sheet's order.
+- **The sheet is as it was;** it needed no split.
+- **Also:** a new record keeps its highlighted first step after a look at the course rules (it was lost with “one notice a visit”).
+- **Waiting for the DGS:** nine University at Buffalo courses read “Not yet decided” for the Ph.D. (sheet rows 157–159 and 161–166), and the sheet check has flagged three rows that look undergraduate but may transfer.
+- **Reviewed before it shipped** by four fresh readers, each finding tried again by a second one: 34 findings, all mended. Two of them stood on the live pages already (next entry). In the emails, the review request now says when a grade was changed after the import.
+- **Tests:** tests/course-lists.test.ts (new) compares every answer and cap of the pages with the engine's; `checkThreeLists` and `checkListsLetGo` in scripts/e2e/drive-app.mjs; both pages, and a search's table, in the accessibility and phone checks.
+- **Wording:** W-CL1069–W-CL1083 in docs/WORDING-REVIEW.md.
+
 2026-12-22, later (DGS, in Korean: “All five. And put in the University's logo too. And in the same visit, ask only once.”) — **the University's mark, five answers completed, one notice a visit.** DECISIONS 2026-12-22 (three rows).
 - **The mark:** the University's white academic mark at the left of the band, its white wordmark on phones, both official files as they are (`src/images/`), placed by the University's rules; on the loading card and the opening dialog too. Not on paper, in the Print file, in a frame or at the old address. The gold-and-white mark of cse.nd.edu needs Notre Dame Creative's permission first.
 - **The opening notice** comes up once per browser tab and day (`noticeSeen`, src/ui/state.ts), not at every return from the course rules; Reset brings it back.

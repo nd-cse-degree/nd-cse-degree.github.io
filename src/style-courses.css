@@ -22,9 +22,26 @@
 .courses-page .cite { cursor: default; border-bottom: 0; }
 .courses-page .cite::after { content: none; }
 .courses-page h3 { margin: 0 0 8px; font-size: 16px; line-height: 1.35; color: var(--navy); }
+/* A tab for each of the three lists (DGS 2026-12-22; course-frame.ts listTabs), on the
+   upper edge of the white bar, whose ground the open one has. The band is tall enough
+   for them: 28 px of the bar over its edge, 44 of tabs, 20 of air. */
+.courses-page .masthead-band { padding-bottom: 92px; }
+.list-tabs { position: relative; display: flex; align-items: flex-end; gap: 4px; margin: -72px 20px 0; }
+.list-tab { box-sizing: border-box; display: block; min-height: 44px; padding: 10px 16px 9px; border-radius: 8px 8px 0 0; background: linear-gradient(var(--band-track), var(--band-track)) var(--band); /* its own ground: with enlarged text it is taller than the band behind it */ color: var(--band-ink); font-size: 16px; font-weight: 500; line-height: 1.5; text-decoration: none; }
+a.list-tab:hover { background: linear-gradient(var(--band-line), var(--band-line)) var(--band); }
+.list-tab[aria-current] { background: var(--card); color: var(--navy); font-weight: 600; }
+.list-tab:focus-visible { outline: 2px solid var(--band-gold); outline-offset: -4px; }
+.list-tab[aria-current]:focus-visible { outline: none; } /* it takes the focus when its list opens; its white ground says where you are */
+.tab-count { margin-left: 5px; font-size: 13.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.list-tab:not([aria-current]) .tab-count { color: var(--band-soft); }
+.list-tab[aria-current] .tab-count { color: var(--muted); }
+.list-tab.none-found:not([aria-current]) { color: var(--band-soft); }
+@media (forced-colors: active) { .list-tab { border: 1px solid ButtonText; } .list-tab[aria-current] { border-bottom: 3px solid Highlight; } }
 /* The white bar on the band's lower edge (DGS 2026-12-22): the page's three parts
    and a search box, in the first window at every width (courses-page.ts pageBar).
    The self-check page's tools bar has the same place and shape. */
+.list-tabs + .page-bar { margin-top: 0; border-radius: 0 0 6px 6px; }
+.page-bar.search-only .bar-find { flex: 1 1 100%; }
 .page-bar { position: relative; margin: -28px 20px 0; background: var(--card); border-radius: 6px; box-shadow: var(--shadow-bar); padding: 9px 10px 9px 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; }
 .page-nav { display: flex; flex-wrap: wrap; gap: 0 4px; }
 .page-link { color: var(--navy); font-weight: 600; text-decoration: none; padding: 8px 12px; border-radius: 6px; }
@@ -33,12 +50,30 @@
 .bar-find input { flex: 1 1 0; width: 0; min-width: 0; } /* width: 0 — Firefox and Safari hold a box at its default 20 letters, wider than a 320 px phone leaves it */
 .bar-find .btn { margin: 0; }
 @media (max-width: 600px) {
+  .courses-page .masthead-band { padding-bottom: 86px; }
+  .list-tabs { margin: -72px 12px 0; gap: 3px; }
+  .list-tab { flex: 1 1 0; min-width: 0; padding: 11px 3px 8px; text-align: center; font-size: 14px; }
+  .tab-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; } /* “ND CSE 120”: the three names on one line */
+  .tab-count { margin-left: 2px; font-size: 12.5px; }
   .page-bar { margin: -28px 12px 0; padding: 6px 8px 8px; }
   .page-nav { width: 100%; justify-content: space-between; }
   .page-link { padding: 10px 8px; font-size: 15px; }
-  .bar-find { flex: 1 1 100%; }
+  .bar-find { flex: 1 1 100%; flex-wrap: wrap; }
+  .bar-find input { flex-basis: 8em; } /* with enlarged text a line of its own, not four letters */
 }
-@media print { .page-bar { display: none; } }
+/* On paper the open list's name stays, as words; the frame has no band to stand on. */
+@media print {
+  .page-bar, a.list-tab, .tab-count { display: none; }
+  .courses-page .masthead-band { padding-bottom: 8px; }
+  .list-tabs { display: block; margin: 0 0 8px; }
+  .list-tab[aria-current] { min-height: 0; padding: 0; font-size: 16px; }
+}
+html.embed .list-tabs { margin: 0 0 10px; border-bottom: 1px solid var(--line); }
+html.embed .courses-page .masthead-band { padding-bottom: 0; }
+html.embed .list-tab { background: none; color: var(--link); border-bottom: 3px solid transparent; }
+html.embed .list-tab[aria-current] { color: var(--navy); border-bottom-color: var(--gold); border-radius: 0; }
+html.embed .list-tab .tab-count { color: var(--muted); }
+html.embed .list-tabs + .page-bar { margin: 0 0 12px; border-radius: 6px; }
 /* The search ends on the list, which takes the focus without a ring round 120 rows. */
 .all-courses:focus-visible { outline: none; }
 /* On a desk a search with one answer still brings the list to the window's top:
@@ -165,8 +200,7 @@ table.course-rules.schedule-table { min-width: 0; } /* the class alone loses to 
 /* Each pill stays with the words it defines when the line wraps (trim review
    P-24): at 390 px "With ADGS approval" ended one line and "counts once the
    advisor…" started the next. */
-.legend-key .legend-entry { display: inline-block; }
-.legend-key .legend-entry + .legend-entry { margin-left: 4px; }
+.legend-key .legend-entry { display: inline-block; margin-right: 4px; } /* not before it: an entry that starts a line starts at the edge */
 .legend-key .pill.yes { margin-left: 3px; }
 details.legend { margin: 4px 0 8px; }
 details.legend summary { cursor: pointer; font-weight: 600; color: var(--navy); }
@@ -181,8 +215,8 @@ table.course-rules tbody th { text-align: left; font-size: inherit; text-transfo
    The second rule is not optional: with the header pinned, a row reached by a
    #CSE-60641 link would land underneath it. */
 @media (min-width: 1100px) {
-  .courses-page .all-courses .table-scroll, .courses-page .schedule-overview .table-scroll { overflow: visible; } /* the schedule's headings stay in view too (2026-12-22) */
-  .courses-page .all-courses table.course-rules tbody tr { scroll-margin-top: 96px; }
+  .courses-page .all-courses .table-scroll, .courses-page .schedule-overview .table-scroll, .courses-page .table-host > .table-scroll { overflow: visible; } /* the schedule's headings stay in view too (2026-12-22) */
+  .courses-page .all-courses table.course-rules tbody tr, .courses-page .table-host table.course-rules tbody tr, table.by-university tbody { scroll-margin-top: 96px; }
 }
 .count { margin: 6px 0; scroll-margin-top: 10px; }
 .btn.clear-here { display: none; } /* a phone's (below): on a desk the bar above has the button in sight */
@@ -219,7 +253,10 @@ table.course-rules td.cell-type, table.course-rules td.cell-ineligible { color: 
 @media screen {
   @media not all and (max-width: 860px) {
   table.course-rules tbody tr:nth-child(even) > * { background: var(--neutral-bg); }
+  table.by-university tbody tr:nth-child(even) > * { background: none; } /* the first row is the university's name */
+  table.by-university tbody tr:nth-child(odd) > * { background: var(--neutral-bg); }
   table.course-rules tbody tr:hover > * { background: var(--navy-tint); }
+  table.by-university tbody tr.university-row > * { background: none; }
   }
 }
 table.course-rules tr:target td, table.course-rules tr:target th { background: var(--note-bg); } /* th too, as .deep-linked below: a striped course-id cell no longer breaks the highlight (U30) */
@@ -299,6 +336,12 @@ table.course-rules tr.deep-linked td, table.course-rules tr.deep-linked th { bac
   /* `tbody th` and the schedule tables' cells too: their own rules outrank a bare `th`. */
   table.course-rules th, table.course-rules td, table.course-rules tbody th, table.course-rules.schedule-table th, table.course-rules.schedule-table td { padding: 4px 5px; }
   table.course-rules .pill { white-space: normal; display: inline-block; border-radius: 8px; }
+  .count-row .btn { display: none; } /* “Clear search”, “Open all”: nothing to press on paper */
+  .university-row { break-after: avoid; }
+  .university > summary { display: none; } /* its name is the table's first heading here, on every sheet */
+  .university { padding-top: 14px; }
+  table.course-rules thead tr.paper-name { display: table-row; }
+  table.course-rules thead tr.paper-name th { border-bottom: 0; font-size: 14px; }
 }
 
 /* ---------- courses.html on phones and tablets in portrait: cards instead of the 980 px table ---------- */
@@ -337,19 +380,18 @@ table.course-rules tr.deep-linked td, table.course-rules tr.deep-linked th { bac
   table.course-rules tbody tr:target > *, table.course-rules tbody tr.deep-linked > * { background: none; }
   table.course-rules tbody th, table.course-rules tbody td { display: inline; border: 0; padding: 0; font-size: 14px; }
   table.course-rules tbody th.course-id { order: 0; flex: 0 0 auto; min-width: 90px; font-size: 15.5px; white-space: nowrap; }
-  table.course-rules tbody td.cell-title { order: 1; flex: 1 1 calc(100% - 124px); min-width: 0; font-size: 15.5px; color: var(--ink); }
+  table.course-rules tbody td.cell-title { order: 1; flex: 1 1 calc(100% - 160px); min-width: 0; font-size: 15.5px; color: var(--ink); }
   table.course-rules tbody td.cell-verdict { order: 2; flex: 0 1 auto; min-width: 0; }
   table.course-rules tbody td.cell-verdict .pill { margin-left: 4px; white-space: normal; } /* wraps under enlarged text instead of running out of the list */
   table.course-rules tbody tr.retired td.cell-title { flex-basis: 100%; } /* under its number and “Retired”: the two answers keep a line of their own */
   /* Both answers with their caps on one line, from 390 px. */
   .cap-note { font-size: 12px; }
-  table.course-rules tbody td.cell-verdict + td.cell-verdict { margin-left: -4px; }
+  table.course-rules tbody td.cell-verdict { margin-right: -4px; } /* on the first one's right, so that a second line starts at the edge */
   table.course-rules tbody td.cell-verdict::before { content: attr(data-short) ' '; font-weight: 600; color: var(--muted); }
   table.course-rules tbody td[data-label]:not(.cell-verdict):not(.cell-title) { order: 4; color: var(--muted); }
   table.course-rules tbody td[data-short]:not(.cell-verdict)::before { content: attr(data-short) ': '; }
   table.course-rules tbody td.cell-type.is-regular { display: none; }
   .courses-page .type-note { display: block; margin: 4px 0; }
-  .legend-key .legend-entry + .legend-entry { margin-left: 0; } /* each starts a line here, at the page's edge */
   /* A card does not print its empty fields (embed review 2026-09-19): "Core
      knowledge: —", "Specialization: —", "Typically offered: —" were three of
      the six lines on most cards, and the 321-course list measured 31,600 px in
@@ -360,10 +402,45 @@ table.course-rules tr.deep-linked td, table.course-rules tr.deep-linked th { bac
   .courses-page .count { margin: 10px 0 4px; }
   .btn.clear-here { display: inline-block; margin: 2px 0 10px; }
 }
-/* Non-CSE courses the DGS has reviewed sit under the CSE list (DGS 2026-09-21). */
-.non-cse { margin-top: 22px; }
-.non-cse h3 { margin: 0 0 4px; font-size: 16px; color: var(--navy); }
-.non-cse .non-cse-note { margin: 0 0 8px; }
+/* What a search finds on the other lists, under the count. */
+.also-line { margin: 0 0 8px; font-size: 14px; }
+.also-line:empty { display: none; }
+.also-line a { font-weight: 600; }
+/* ---------- “ND non-CSE courses” and “Non-ND courses” (reviewed-courses-page.ts) ---------- */
+.reviewed:focus-visible { outline: none; }
+.reviewed h2 { margin-bottom: 4px; }
+.reviewed-note { margin: 0 0 10px; }
+.count-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 14px 0 8px; }
+.count-row .count { margin: 0; }
+.count-row .btn { margin: 0; }
+.nothing-found { background: var(--card); border-radius: 8px; box-shadow: var(--shadow); padding: 14px 16px; margin: 0; }
+/* A university: its name and number of courses on one line, its courses behind it. */
+.universities { background: var(--card); border-radius: 8px; box-shadow: var(--shadow); overflow: hidden; }
+.university + .university { border-top: 1px solid var(--line); }
+.university > summary { padding: 12px 16px 12px 34px; cursor: pointer; }
+.university > summary:hover { background: var(--note-bg); }
+.university > summary:focus-visible { outline-offset: -3px; } /* inside: the box around them clips it (WCAG 2.4.7) */
+.university-name { font-weight: 600; color: var(--navy); overflow-wrap: anywhere; }
+.university-count { margin-left: 6px; color: var(--muted); font-size: 14px; font-weight: 400; white-space: nowrap; }
+.university[open] > summary { border-bottom: 1px solid var(--line); }
+.university > .table-scroll { border: 0; border-radius: 0; box-shadow: none; }
+.no-number { color: var(--muted); font-weight: 500; }
+.paper-name { display: none; }
+/* What a search finds is one table, a university's name before its courses. */
+table.by-university tbody tr.university-row > th { padding-top: 14px; font-size: 16px; }
+@media screen and (max-width: 860px) {
+  table.by-university tbody + tbody { margin-top: 12px; }
+  table.by-university tbody tr.university-row { display: block; padding: 12px 14px 10px; }
+  table.by-university tbody tr.university-row::before { content: none; }
+  table.by-university tbody tr.university-row > th { font-size: 16px; }
+}
+/* One set of column widths, so that the columns of two open universities line up. */
+@media not all and (max-width: 860px) {
+  .university table.course-rules, table.by-university { table-layout: fixed; }
+  .university col:nth-child(1), .university col:nth-child(5), .by-university col:nth-child(1), .by-university col:nth-child(5) { width: 15%; }
+  .university col:nth-child(3), .university col:nth-child(4), .by-university col:nth-child(3), .by-university col:nth-child(4) { width: 19%; }
+  .university table.course-rules .course-id, table.course-rules.by-university .course-id { white-space: normal; overflow-wrap: anywhere; }
+}
 
 /* The course card that follows the pointer on the course-rules page (DGS
    2026-09-09). `position: fixed` so the schedule tables' scroll region cannot
