@@ -44,6 +44,7 @@ import { prefillLevelsByTerm } from '../transcript/level-prefill.ts';
 import { absorbBlockRow, blockRowBack, blockRowFor, pairBlockRows } from './nd-posted.ts';
 import { isOcrDownloadError, ocrDownloadError } from '../transcript/ocr-start.ts';
 import { DEGREE_SLOTS, clearSlotError, type DegreeLevel, type ExternalCardArgs, failSlot, inSlot, ndRowLabel, slotLabelFor, transcriptsInSlot } from './external-rows.ts';
+import { previewStyles } from './preview-styles.ts';
 import { APP_UPDATED_MESSAGE, appWasReplaced } from './app-updated.ts';
 import { reclassifyNotreDameCourses } from './prior-nd.ts';
 import { unfinishedPriorLabel } from './program-history.ts';
@@ -1045,7 +1046,7 @@ function readNameFromLogo(data: ArrayBuffer, p: ExternalPreview, args: ExternalC
 export async function readPreviousTranscript(file: File, read: number, slot: { level: DegreeLevel }, args: ExternalCardArgs, show: () => void): Promise<void> {
   const { student, render } = args;
   const fail = (message: string): void => failSlot(slot.level, message, args);
-  const { pdfToLinesForImport } = await import('../transcript/pdf.ts'); // pdfjs loads lazily
+  const [{ pdfToLinesForImport }] = await Promise.all([import('../transcript/pdf.ts'), previewStyles()]); // pdfjs loads lazily, and the preview's stylesheet with it (2026-12-24)
   // Keep the original bytes: pdfjs consumes the buffer it is given, and a
   // scan goes on to OCR (the student deciding) with the same file.
   const buffer = await file.arrayBuffer();

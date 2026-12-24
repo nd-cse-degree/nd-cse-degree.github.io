@@ -316,9 +316,10 @@ last edit (see "Sync" below).
   chunk), run `npm run build && npm run bundle-report` and paste the two "first load" totals into the
   commit message — 2026-10-22, after the review's weight batches: self-check 709 KB / 213 KB gz,
   course-rules page 131 KB / 44 KB gz.
-- **Styles are three sheets** since 2026-10-22: `src/style-base.css` (both pages), `src/style-app.css`
-  (the self-check), `src/style-courses.css` (the course rules). Put a new rule where its page is; when
-  unsure, in base. The look is cse.nd.edu's since 2026-12-22: how it is put together is in
+- **Styles are four sheets**: since 2026-10-22 `src/style-base.css` (both pages), `src/style-app.css`
+  (the self-check), `src/style-courses.css` (the course rules); since 2026-12-24 `src/style-preview.css`
+  (what a transcript preview alone uses), which loads with the transcript readers at the click on Import
+  and comes last. Put a new rule where its page is; when unsure, in base. The look is cse.nd.edu's since 2026-12-22: how it is put together is in
   docs/CLAUDE-HANDOFF.md, “The design”. Its two typefaces are files of this repository (`src/fonts/`, each
   with its open licence beside it); to replace one, put the new `.woff2` and its licence there and change
   the `@font-face` rule at the top of `src/style-base.css` — never a link to a font service, which would

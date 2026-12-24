@@ -81,8 +81,9 @@ describe('night mode (src/ui/theme.ts)', () => {
   });
 
   it('every colour in the stylesheets outside :root and print is a token', () => {
-    // Three sheets since 2026-10-22 (W4): the shared base and one per page.
-    for (const file of ['style-base.css', 'style-app.css', 'style-courses.css']) {
+    // Three sheets since 2026-10-22 (W4): the shared base and one per page; the
+    // transcript previews have their own since 2026-12-24.
+    for (const file of ['style-base.css', 'style-app.css', 'style-preview.css', 'style-courses.css']) {
       const css = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
       // Strip the token definitions and the @media print blocks (paper stays light).
       let rest = css.replace(/:root\s*\{[^}]*\}/, '').replace(/:root\[data-theme="dark"\]\s*\{[^}]*\}/, '');

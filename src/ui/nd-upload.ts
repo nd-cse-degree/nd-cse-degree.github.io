@@ -33,6 +33,7 @@ import { endRead, readIsCurrent } from './reads-in-flight.ts';
 import { plural } from './words.ts';
 import { type NdImportSnapshot, type NdUploadArgs, putBackNdImport, retireNdRemovalUndo, takeNdImport } from './nd-row.ts';
 import { markPosted, pairBlockRows, postingOf, stripNdPostings } from './nd-posted.ts';
+import { previewStyles } from './preview-styles.ts';
 import { deriveNdMasters, derivePriorMs, hasPriorGraduateStudy, priorNdDegreeLevel, reclassifyNotreDameCourses } from './prior-nd.ts';
 
 /** The note of a transcript row the record already holds (a course the
@@ -125,8 +126,9 @@ export function closeNdPreview(): void {
  * `fail`, under the row. */
 export async function readNdTranscript(file: File, read: number, args: NdUploadArgs, fail: (message: string) => void, show: () => void): Promise<void> {
   // pdfjs and the Notre Dame transcript reader load lazily, together
-  // (the reader left the first download on 2026-10-26).
-  const [{ pdfToLines }, { parseTranscript, totalsMismatchesOf }] = await Promise.all([import('../transcript/pdf.ts'), import('../transcript/parse.ts')]);
+  // (the reader left the first download on 2026-10-26), and with them the
+  // preview's stylesheet (2026-12-24).
+  const [{ pdfToLines }, { parseTranscript, totalsMismatchesOf }] = await Promise.all([import('../transcript/pdf.ts'), import('../transcript/parse.ts'), previewStyles()]);
   const lines = await pdfToLines(await file.arrayBuffer());
   // Read: the imports are free again, and the outcome below — from here
   // to the preview nothing waits — is drawn only on the page it was read for.

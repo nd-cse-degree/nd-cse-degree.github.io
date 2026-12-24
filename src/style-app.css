@@ -1,9 +1,11 @@
 /* The SELF-CHECK page's own rules (W4 of the blue-team review, 2026-10-22), loaded
    after style-base.css by index.html only: the report column and its cards, the
-   dial, the transcripts, coursework and milestones cards, the previews, the
-   dialogs, the toasts, the floating boxes, the next-step ring, simulation mode.
-   A rule courses.html uses too belongs in style-base.css (its header has the
-   rule). Order and media blocks are as in the one style.css this came from. */
+   dial, the transcripts, coursework and milestones cards, the dialogs, the
+   toasts, the floating boxes, the next-step ring, simulation mode. A rule
+   courses.html uses too belongs in style-base.css (its header has the rule), one
+   that only a transcript preview uses in style-preview.css, which loads at the
+   click on Import. Order and media blocks are as in the one style.css this came
+   from. */
 /* The white bar on the band's lower edge (DGS 2026-12-22): the program's block,
    then the six tools in the DGS's order, all of them always shown. */
 .masthead-tools { position: relative; margin: -28px 20px 0; background: var(--card); border-radius: 6px; box-shadow: var(--shadow-bar); padding: 0 10px 0 0; display: flex; justify-content: space-between; align-items: stretch; gap: 0 16px; flex-wrap: wrap; }
@@ -163,10 +165,9 @@ html:not(.embed):not(.opening-dialog):has(> body > dialog.consent[open]) { scrol
 .copy-check .copy-plain > summary { cursor: pointer; font-size: 14px; font-weight: 500; color: var(--navy); min-height: 24px; }
 @media (max-width: 600px) { .copy-check .copy-preview, .copy-check .copy-message { height: 34vh; } .copy-check .copy-preview { font-size: 16px; } .copy-check .copy-message { padding: 0 8px 10px; } .copy-check .copy-plain > summary { padding: 8px 0 8px 18px; } }
 @media (max-width: 350px) { .copy-check .copy-box { padding-left: 10px; padding-right: 10px; } .copy-check .copy-message { padding: 0 6px 10px; } } /* a status beside a long word fits the narrowest phones */
-/* Phone tap targets (UI review, 2026-10-08): the preview's row boxes, the
-   course-feeds box, § chips and the Change link-buttons. */
+/* Phone tap targets (UI review, 2026-10-08): the course-feeds box, § chips and
+   the Change link-buttons (the previews' row boxes: style-preview.css). */
 @media (max-width: 600px) {
-  .transcript-preview .cell-check input[type=checkbox] { width: 24px; height: 24px; }
   input[data-key="courses.feeds"] { width: 20px; height: 20px; }
   button.chip-note, .btn.tiny.link { min-height: 32px; display: inline-flex; align-items: center; }
 }
@@ -279,8 +280,6 @@ fieldset.field.inline { margin: 0; }
 /* A persistent problem message next to its source (item 6). */
 .field-error, .import-error { color: var(--bad); background: var(--bad-bg); border: 1px solid var(--alert-line); border-left: 4px solid var(--bad); border-radius: 6px; padding: 6px 10px; margin: 6px 0; font-size: 14px; }
 .import-error { flex-basis: 100%; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.import-warnings { background: var(--note-bg); border: 1px solid var(--note-line-soft); color: var(--note-ink); border-radius: 6px; padding: 6px 10px; margin: 6px 0 10px; font-size: 14px; }
-.import-warnings ul { margin: 4px 0 0; padding-left: 18px; }
 .gpa-choice .hint { margin: 2px 0 6px; }
 .gpa-note { margin-top: -6px; }
 input[data-key='courses.gpa'] { width: 84px; } /* 3.888, as a transcript prints it */
@@ -604,9 +603,6 @@ details.policy-fold > .hint { margin-top: 2px; }
 .req .req-more .course-links .course-link { margin: 0; }
 /* "Does this look wrong? Tell the DGS" — last in the fold (DGS 2026-10-11, item 18). */
 .req .req-more .req-problem { margin: 6px 0 0; color: var(--muted); }
-/* The import's own totals check (DGS 2026-10-11, item 11): a term that does not add up. */
-tr.totals-doubt > td { background: var(--warn-tint); }
-.totals-doubt-note { display: block; color: var(--warn-ink); font-size: 13px; }
 .req .req-more .rule-quote { margin-top: 6px; }
 .rule-source { font-style: normal; font-weight: 600; }
 /* An uncommon case behind a selector (DGS 2026-10-03): one quiet line until opened. */
@@ -785,9 +781,6 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
 .transcript-upload { margin: 0 0 12px; }
 .transcript-upload .btn, .external-slot .btn { margin-left: 0; }
 .hint-inline { color: var(--muted); font-size: 14px; }
-.transcript-preview { border: 1px dashed var(--gold); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; background: var(--note-bg-soft); overflow-x: auto; position: relative; container-type: inline-size; } /* container-type: the editable preview lays itself out by ITS width (2026-09-06) */
-.transcript-preview h3 { margin: 0 0 6px; font-size: 14px; color: var(--navy); }
-.transcript-preview .save-buttons { margin-top: 10px; }
 
 /* privacy notes (FERPA) */
 .legal-privacy strong { color: var(--ink); }
@@ -832,63 +825,11 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
    wraps: a university's name with no space ran the line past the card (red-team RT-229).
    The label keeps its 140 px (.slot-label outranks these). */
 .external-slot > span, .external-slot .slot-line > span, .external-slot .slot-actions > span { min-width: 0; }
-.external-card .transcript-preview input, .external-card .transcript-preview select { padding: 4px 6px; font-size: 13px; max-width: 130px; }
-.external-card .transcript-preview .field input { width: 100%; max-width: 420px; } /* the university name in full (2026-09-06) */
-/* Eight columns must fit the inputs column at 1400px (2026-09-05, "Taken as" added): tight widths per field. */
-.external-card .transcript-preview input.course-id { width: 80px; }
-.external-card .transcript-preview td.cell-title { width: 100%; } /* the title takes the free width (item 13) */
-.external-card .transcript-preview input.course-title { width: 100%; min-width: 120px; max-width: none; }
-/* Fields the transcript supplied are shown, not edited (2026-09-06): the course number in bold like
-   the coursework table, the title in the running text colour, the university as a read-only input. */
-.external-card .transcript-preview .course-id.locked { font-weight: 700; }
-.external-card .transcript-preview .course-title.locked { color: var(--ink); }
-.external-card .transcript-preview input.locked { background: var(--locked-bg); color: var(--ink); cursor: default; }
-.external-card .transcript-preview input[type="number"][max="30"] { width: 46px; }
-.external-card .transcript-preview input[type="number"][max="2040"] { width: 66px; } /* 4 digits AND the spinner: at 58px the last digit sat under the arrows (DGS 2026-09-09) */
-.external-card .transcript-preview .bachelors-field input[type="number"] { width: 88px; } /* not in a table column, so it can breathe */
-.external-card .transcript-preview select { max-width: 74px; }
-.external-card .transcript-preview select.row-level { max-width: 118px; } /* Taken as: "UG student" / "Grad student" (DGS 2026-09-07) */
-/* The credit system is a sentence, not a table cell: the 74 px cap cut
-   "Semester hours — counted as printed" to "Semest" in every engine
-   (cross-browser review, 2026-10-10). */
-.external-card .transcript-preview .quarter-note select { max-width: 100%; }
-/* Nor is the bachelor's-degree season beside its year: "Summer" was cut at
-   every width, "Spring" on a phone (cross-browser review, 2026-10-10). */
-.external-card .transcript-preview .bachelors-field select { max-width: 100%; }
-/* Safari ignores a drop-down's vertical padding here too (see the add-a-course
-   form above): the preview's boxes are the 1.5 line + 2 × 4 px padding + 2 × 1 px
-   border. The one-line (compact) rows keep their small "Taken as" drop-down. */
-.external-card .transcript-preview select { height: calc(1.5em + 10px); }
-.external-card .transcript-preview tr.compact select { height: auto; }
-.external-card .transcript-preview table.courses td, .external-card .transcript-preview table.courses th { padding: 6px 3px; }
-.transcript-preview tr.prior-row .cid, .transcript-preview tr.prior-row input.course-id, .transcript-preview tr.prior-row .course-id.locked { color: var(--muted); } /* rows filed as prior coursework / unticked as irrelevant */
-.transcript-preview tr.blocked-row .cell-check, .transcript-preview tr.blocked-row .course-title.locked { cursor: help; } /* the row explains itself on hover (2026-09-06) */
-.transcript-preview tr.blocked-row input[type="checkbox"][disabled] { cursor: not-allowed; }
-.transcript-preview tr.blocked-row .course-title.locked { color: var(--muted); }
 .review-line { font-size: 14px; margin: 3px 0; color: var(--ink); }
 .review-line .cid { font-weight: 600; }
 
-/* opt-in OCR for scanned external transcripts (src/ui/external-upload.ts) */
-.ocr-optin { margin-top: 10px; background: var(--note-bg); border: 1px solid var(--note-line); color: var(--note-ink); border-radius: 8px; padding: 12px 14px; }
-.ocr-optin p { margin: 0 0 10px; }
-.ocr-banner { background: var(--note-bg); border: 1px solid var(--note-line); color: var(--note-ink); border-radius: 8px; padding: 8px 12px; margin: 6px 0 10px; font-size: 14px; }
-.ocr-progress { margin-top: 10px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
-tr.ocr-low td { background: var(--note-bg); }
-/* What the scan showed in a credits or grade cell the OCR numeric correction filled (Batch C answer (4),
-   DGS 2026-10-09): under the value, small, in the scan's own characters. */
-.transcript-preview .code-suggestion { display: block; margin-top: 3px; } /* a scan's corrected course number, offered (DGS 2026-10-12) */
-.transcript-preview .ocr-raw { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); white-space: nowrap; cursor: help; }
 /* A course's Notre Dame credits beside the printed ones (DGS 2026-12-05): "0.5 (3 ND)"; the pair never splits inside its brackets. */
 table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: help; }
-/* The scanned line beside an OCR preview row (Batch C answer (5), DGS 2026-10-09): the strip fills the
-   row's width and shrinks to fit it, so the whole line — credits and grade included — is in view at
-   phone width too (DGS 2026-10-10: "yes, shrink"; it used to stop at 60 % of its own pixels and scroll
-   sideways), on a thin rule in both themes (the scan paints its own paper). On a flagged row it is shown;
-   on the others it waits behind "show the scanned line". */
-.transcript-preview td.cell-scan { min-width: 0; }
-.transcript-preview .scan-strip { max-width: 100%; }
-.transcript-preview .scan-strip canvas { display: block; width: 100%; height: auto; margin-top: 4px; border: 1px solid var(--line); border-radius: 4px; }
-.transcript-preview details.scan-line > summary { font-size: 12px; color: var(--muted); cursor: pointer; width: max-content; }
 .jump-link { display: inline-block; margin-top: 8px; font-size: 14px; color: var(--navy); font-weight: 600; }
 .summary-mobile .jump-link { margin-top: 4px; }
 .summary-mobile .jump-link + .jump-link { margin-left: 20px; }
@@ -967,10 +908,6 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
   .ft-term { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; padding: 4px 0; margin-right: 0; }
   .ft-term input[type='checkbox'] { width: 20px; height: 20px; margin-top: 2px; flex: none; }
   .save-buttons .btn { flex: 1 1 auto; }
-  /* iOS Safari's 16 px floor (the `input, select, textarea` rule of style-base.css) for
-     the external preview's own boxes, which set 13 px above — after them, as it was
-     before the split of 2026-10-22 (W4), so the floor still wins. */
-  .external-card .transcript-preview input, .external-card .transcript-preview select { font-size: 16px; }
   .pair input { width: 96px; }
   .external-slot { display: block; }
   .external-slot .slot-label { display: block; margin-bottom: 4px; }
@@ -1015,7 +952,6 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
   table.courses.stack tr:first-child { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
   table.courses.stack tr::before { content: ''; order: 2; flex: 0 0 100%; height: 0; }
   table.courses.stack td { display: block; border: 0; padding: 0; }
-  table.courses.stack td.cell-check { order: 0; flex: 0 0 auto; }
   table.courses.stack td.cell-course { order: 0; flex: 1 1 0; min-width: 0; }
   table.courses.stack td.cell-remove { order: 1; flex: 0 0 auto; margin-left: auto; }
   table.courses.stack td.cell-title { order: 2; flex: 0 0 100%; }
@@ -1025,104 +961,7 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
   table.courses .grade-select { height: 38px; font-size: 16px; } /* 16 px: iOS does not zoom to it */
   table.courses.stack td.cell-note { order: 4; flex: 0 0 100%; max-width: none; }
   table.courses.stack td.cell-note:empty { display: none; }
-  table.courses.stack td.cell-scan { order: 5; flex: 0 0 100%; min-width: 0; }
   table.courses.stack .cid { white-space: normal; }
-  /* The editable preview (external transcripts): one small form per course. */
-  table.courses.stack.edit tr { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 8px 0; background: var(--card); }
-  table.courses.stack.edit tr.ocr-low { background: var(--note-bg); }
-  table.courses.stack.edit td.cell-meta { display: flex; flex-direction: column; gap: 2px; }
-  table.courses.stack.edit td.cell-meta::before { content: attr(data-label); }
-  table.courses.stack.edit td.cell-course::before, table.courses.stack.edit td.cell-title::before { content: attr(data-label); display: block; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
-  .external-card .transcript-preview table.courses.stack.edit input, .external-card .transcript-preview table.courses.stack.edit select { max-width: 100%; }
-  .external-card .transcript-preview table.courses.stack.edit input.course-id, .external-card .transcript-preview table.courses.stack.edit input.course-title { width: 100%; }
-  .external-card .transcript-preview table.courses.stack.edit .locked { display: block; }
-  .external-card .transcript-preview table.courses.stack.edit input[type="number"][max="30"] { width: 76px; }
-  .external-card .transcript-preview table.courses.stack.edit input[type="number"][max="2040"] { width: 88px; }
-  .external-card .transcript-preview table.courses.stack.edit select { max-width: none; }
-}
-
-/* The editable preview when the PREVIEW is narrower than its eight-column table needs (~860 px —
-   which is every layout of this page: the two-column desktop layout leaves the card ~670 px, and
-   the one-column layout below 900 px at most ~810 px): one small form per course, every field
-   visible, nothing to scroll sideways (DGS request 2026-09-06). Keyed on the container, not the
-   viewport, because the inputs column is what the table has to fit in — a host page that embeds
-   the app in a wider column gets the table back. */
-@container (max-width: 860px) {
-  .transcript-preview table.courses.stack.edit, .transcript-preview table.courses.stack.edit tbody { display: block; width: 100%; }
-  .transcript-preview table.courses.stack.edit tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 3px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 8px 0; background: var(--card); }
-  .transcript-preview table.courses.stack.edit tr:first-child { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
-  .transcript-preview table.courses.stack.edit tr.ocr-low { background: var(--note-bg); }
-  .transcript-preview table.courses.stack.edit tr::before { content: ''; order: 2; flex: 0 0 100%; height: 0; }
-  .transcript-preview table.courses.stack.edit td { display: block; border: 0; padding: 0; }
-  /* Line 1: tick, course id and title side by side (the title wraps to its
-     own line only when the card is too narrow); line 2: the small fields. */
-  .transcript-preview table.courses.stack.edit td.cell-check { order: 0; flex: 0 0 auto; }
-  .transcript-preview table.courses.stack.edit td.cell-course { order: 0; flex: 0 1 150px; min-width: 110px; }
-  .transcript-preview table.courses.stack.edit td.cell-title { order: 1; flex: 1 1 220px; min-width: 0; width: auto; }
-  .transcript-preview table.courses.stack.edit td.cell-meta { order: 3; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
-  .transcript-preview table.courses.stack.edit td.cell-scan { order: 5; flex: 0 0 100%; min-width: 0; }
-  .transcript-preview table.courses.stack.edit td.cell-meta::before { content: attr(data-label); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
-  .transcript-preview table.courses.stack.edit td.cell-course::before, .transcript-preview table.courses.stack.edit td.cell-title::before { content: attr(data-label); display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
-  .transcript-preview table.courses.stack.edit input, .transcript-preview table.courses.stack.edit select { max-width: 100%; }
-  .transcript-preview table.courses.stack.edit input.course-id, .transcript-preview table.courses.stack.edit input.course-title { width: 100%; }
-  .transcript-preview table.courses.stack.edit .locked { display: block; }
-  .transcript-preview table.courses.stack.edit input[type="number"][max="30"] { width: 76px; }
-  .transcript-preview table.courses.stack.edit input[type="number"][max="2040"] { width: 88px; }
-  .transcript-preview table.courses.stack.edit select { max-width: none; }
-  .transcript-preview table.courses.stack.edit .cid { white-space: normal; }
-  /* COMPACT rows — a text-layer import, where number, title, credits, grade
-     and term are locked (DGS request 2026-09-06, second pass): no field
-     labels. Wide enough (≥ 560 px): ONE line per course —
-     "☐ CS 25100  Data Structures and Algorithms   4 cr · A · Fall 2023 · [Undergraduate]"
-     (a long title wraps inside its own cell; the level dropdown explains itself
-     on hover). Narrower: two lines, the values on the second. Editable rows
-     (OCR, typed by hand) keep the labelled inputs above. */
-  .transcript-preview table.courses.stack.edit tr.compact { padding: 5px 10px; margin: 5px 0; row-gap: 1px; align-items: baseline; font-size: 14px; }
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-course::before, .transcript-preview table.courses.stack.edit tr.compact td.cell-title::before { content: none; }
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-course { flex: 0 0 auto; min-width: 0; }
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-title { flex: 1 1 160px; }
-  .transcript-preview table.courses.stack.edit tr.compact .locked { display: inline; }
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-meta { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin-top: 1px; white-space: nowrap; }
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-meta.locked-cell::before { content: none; }
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-meta.locked-cell::after { content: '·'; color: var(--muted); margin-left: 10px; }
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-meta.cell-empty { display: none; }
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-meta.locked-cell:has(+ td.cell-empty)::after { content: none; } /* no dangling "·" before the level dropdown wraps */
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-meta:not(.locked-cell)::before { font-size: 11px; }
-  .transcript-preview table.courses.stack.edit tr.compact td.level-cell select { padding: 3px 6px; font-size: 13px; }
-}
-/* One line per course when the preview is at least 560 px wide — the width the
-   decision of 2026-09-06 records. An 1100 px window leaves the preview 582 px
-   (two columns, the 400 px report column), a 1400 px window 642 px; the rule
-   shipped at 600 px until the Safari-engine check of 2026-09-06 found 1100 px
-   windows on two lines. Plain flexbox with fixed minimum widths for the small
-   columns — NOT grid/subgrid: Safari mis-rendered the subgrid version (cells
-   overlapping, the row overflowing the card; DGS screenshots 2026-09-06), while
-   this flex form is what Safari had rendered correctly. Typical values fit the
-   minimums, so the columns line up across rows; a rarer wide value (a long
-   course number) just pushes its own row's title a little. The title takes the
-   rest and wraps inside its cell when it is long. */
-@container (min-width: 560px) and (max-width: 860px) {
-  /* nowrap is safe only for a row of short locked values plus the level
-     dropdown; a row still asking for a value must be free to wrap (2026-09-07). */
-  .transcript-preview table.courses.stack.edit tr.compact:not(:has(input:not([type='checkbox']))) { flex-wrap: nowrap; column-gap: 10px; }
-  .transcript-preview table.courses.stack.edit tr.compact::before { content: none; }
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-course { flex: 0 0 auto; min-width: 96px; } /* "CS 25100" in bold */
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-title { flex: 1 1 0; min-width: 90px; }
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-meta { flex: 0 0 auto; margin-top: 0; }
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-meta.locked-cell::after { content: none; } /* aligned columns need no separators */
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-meta:nth-of-type(4) { min-width: 30px; } /* credits: "4 cr" */
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-meta:nth-of-type(5) { min-width: 22px; } /* grade */
-  .transcript-preview table.courses.stack.edit tr.compact td.cell-meta:nth-of-type(6) { min-width: 40px; } /* term: "SP24" (short form, DGS 2026-09-07) */
-  .transcript-preview table.courses.stack.edit tr.compact td.level-cell::before { content: none; }
-  .transcript-preview table.courses.stack.edit tr.compact td.level-cell select { padding: 2px 4px; font-size: 13px; width: 118px; } /* fixed, so the "Taken as" header below sits exactly over it */
-  /* One header, "Taken as", above the dropdown column (DGS 2026-09-07). The
-     header row comes back for text-layer previews (compact rows) with only that
-     cell visible; the other headers stay clipped for screen readers, as the
-     whole row did before. OCR and hand-typed rows label every field themselves. */
-  .transcript-preview table.courses.stack.edit:has(tr.compact) tr:first-child { position: static; width: auto; height: auto; margin: 6px 0 -2px; padding: 0 11px; overflow: visible; clip: auto; display: flex; flex-wrap: nowrap; justify-content: flex-end; border: 0; background: transparent; }
-  .transcript-preview table.courses.stack.edit:has(tr.compact) tr:first-child::before { content: none; }
-  .transcript-preview table.courses.stack.edit:has(tr.compact) tr:first-child th { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
-  .transcript-preview table.courses.stack.edit:has(tr.compact) tr:first-child th.level-head { position: static; width: 118px; height: auto; margin: 0; padding: 0 0 2px; overflow: visible; clip: auto; flex: 0 0 auto; box-sizing: border-box; text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border: 0; }
 }
 /* A content-height frame has no viewport of its own (DGS 2026-09-16, the
    self-check tool resizes its frame too): dialogs sit at a document position

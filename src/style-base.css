@@ -5,8 +5,9 @@
    then style-app.css; courses.html loads this sheet and then style-courses.css, so
    a rule here always comes earlier in the cascade than a page sheet's. Where a new
    rule goes: used by both pages, or unsure → here; the self-check page only →
-   style-app.css; the course-rules page only → style-courses.css. The rules keep
-   the order (and the media blocks) they had in the one style.css this replaced. */
+   style-app.css (only a transcript preview → style-preview.css); the course-rules
+   page only → style-courses.css. The rules keep the order (and the media blocks)
+   they had in the one style.css this replaced. */
 /* The look of cse.nd.edu (DGS 2026-12-22): its navy band under a gold rule, its
    sky-blue ground, Notre Dame's own palette (onmessage.nd.edu), and its two open
    typefaces — Libre Franklin for text, Lora for headings (cse.nd.edu's Sumana has
