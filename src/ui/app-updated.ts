@@ -71,23 +71,20 @@ export const APP_UPDATED_MESSAGE =
 // DGS 2026-11-22). After a deploy, or offline, the load failed unhandled and
 // the click did nothing at all. Now it says why, the same check deciding which
 // sentence (DGS 2026-12-05). The request buttons load their email's builder and
-// the copy window the same way since 2026-12-24.
+// the copy window the same way since 2026-12-24, when the page has not fetched them
+// before the click (idle.ts).
 
 /** What a button whose file could not load says: `replaced` from
  * `appWasReplaced`. Offline that check is false, so the other sentence asks
- * for the connection first rather than promise a reload fixes it. */
-export function clickLoadMessage(action: 'print' | 'summary' | 'request', replaced: boolean): string {
-  if (action === 'print')
-    return replaced
-      ? 'This page was updated since you opened it, so Print could not start. Reload the page — your record stays in this browser — and print again.'
-      : 'Print could not start — the page could not load a file it needs. Check your connection, then reload the page — your record stays in this browser.';
-  if (action === 'request')
-    return replaced
-      ? 'This page was updated since you opened it, so the email for this request could not be made. Reload the page — your record stays in this browser — and click the button again.'
-      : 'The email for this request could not be made — the page could not load a file it needs. Check your connection, then reload the page — your record stays in this browser.';
-  return replaced
-    ? 'This page was updated since you opened it, so the summary for your advisor could not be made. Reload the page — your record stays in this browser — and send it again.'
-    : 'The summary for your advisor could not be made — the page could not load a file it needs. Check your connection, then reload the page — your record stays in this browser.';
+ * for the connection first rather than promise a reload fixes it. `kept`: the
+ * browser stores the record; where it does not (RT-164) a reload would lose it,
+ * so the sentence asks for the file first (2026-12-24). */
+export function clickLoadMessage(action: 'print' | 'summary' | 'request', replaced: boolean, kept = true): string {
+  const failed = { print: 'Print could not start', summary: 'the summary for your advisor could not be made', request: 'the email for this request could not be made' }[action];
+  const again = { print: 'print again', summary: 'send it again', request: 'click the button again' }[action];
+  const why = replaced ? `This page was updated since you opened it, so ${failed}.` : `${failed.charAt(0).toUpperCase()}${failed.slice(1)} — the page could not load a file it needs.`;
+  if (!kept) return `${why} This browser is not saving your record: save it to a file before you reload the page.`;
+  return replaced ? `${why} Reload the page — your record stays in this browser — and ${again}.` : `${why} Check your connection, then reload the page — your record stays in this browser.`;
 }
 
 /** `load()`'s files, or undefined after `tell` was given the reason they could not load. */

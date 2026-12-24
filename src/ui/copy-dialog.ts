@@ -89,8 +89,9 @@ export interface CopyDialogOptions {
  * A browser without ClipboardItem (Firefox before 127 — its ESR 115 — and any
  * older engine) could copy only the plain text through the async API, and the
  * tables were lost (cross-browser review, 2026-10-10). There the legacy
- * command, which carries both flavours, is tried FIRST: before any `await`,
- * so it still runs inside the click that opened the dialog. */
+ * command, which carries both flavours, is tried FIRST: before any `await` of
+ * this function, so it runs as close to the click that opened the dialog as it
+ * can — inside it, where the page fetched this file beforehand (idle.ts). */
 export async function writeClipboard(built: { text: string; html: string }): Promise<void> {
   const asyncHtml = typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function';
   if (!asyncHtml && copyViaCommand(built)) return;
@@ -151,6 +152,8 @@ function copyViaCommand(built: { text: string; html: string }): boolean {
   return ok;
 }
 
+/** How the email app's placeholder ends when the dialog asks for the transcripts. */
+export const ATTACH_ALL_THEN = 'Then attach ALL your transcript PDFs — your current Notre Dame transcript and every earlier one — and send.';
 /** A mailto: link for the recipient (DGS request 2026-09-13): the default
  * email app opens with To, Cc and Subject filled in — and the message itself
  * when the address stays short enough for every client to take it whole.
@@ -159,9 +162,6 @@ function copyViaCommand(built: { text: string; html: string }): boolean {
  * one-line reminder that the full message is on the clipboard. With no
  * address on file (the advisor's, DGS 2026-09-15) the link still opens the
  * email app — subject and body filled, the To field left for the student. */
-export { MAILTO_BODY_LIMIT };
-/** How the email app's placeholder ends when the dialog asks for the transcripts. */
-export const ATTACH_ALL_THEN = 'Then attach ALL your transcript PDFs — your current Notre Dame transcript and every earlier one — and send.';
 export function mailtoHref(
   r: CopyRecipient,
   subject: string,

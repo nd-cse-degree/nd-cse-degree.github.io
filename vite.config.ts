@@ -164,6 +164,11 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
+    // The other course list's script is imported without a preload link: that script is
+    // also what its own page starts with, and in Safari's engine one error answer to the
+    // link left that page blank, reload after reload (2026-12-24). It needs nothing the
+    // page does not have already.
+    modulePreload: { resolveDependencies: (_file, deps, { hostId, hostType }) => (hostType === 'js' && /course-rules/.test(hostId) ? deps.filter((d) => !d.endsWith('.js')) : deps) },
     // The audit tool (index.html) and the public course rules, a page for each of
     // their three lists (DGS 2026-12-22): the first has src/courses.ts, the other two
     // src/courses-reviewed.ts (src/ui/course-rules.ts).

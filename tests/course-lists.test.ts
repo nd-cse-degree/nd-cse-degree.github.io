@@ -211,6 +211,9 @@ describe('the pages’ addresses', () => {
       assert.equal(listOfPath(`/${LISTS[list].file.replace('.html', '')}`), list);
     }
     assert.equal(listOfPath('/'), 'cse');
+    // As some hosts and some writers of links have it: another case, the hyphens escaped.
+    assert.equal(listOfPath('/Courses-Non-CSE.html'), 'non-cse');
+    assert.equal(listOfPath('/courses%2Dnon%2dnd.html'), 'non-nd');
   });
   it('the build makes every page', () => {
     const config = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8');

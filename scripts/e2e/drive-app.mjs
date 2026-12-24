@@ -620,7 +620,7 @@ async function checkNoteOnlyReviewRequest(s, baseUrl) {
   const attach = dlg.steps.find((t) => t.startsWith('Attach ALL your transcripts as PDFs')) ?? '';
   const ATTACHED = /Attached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\./;
   // Without tables, the message itself fills the draft while it fits the
-  // link (copy-dialog.ts MAILTO_BODY_LIMIT); a longer one — the opening says
+  // link (contacts.ts MAILTO_BODY_LIMIT); a longer one — the opening says
   // why and what happens next since 2026-12-19 — is pasted, and the
   // placeholder then asks for every transcript. Either way they are asked for.
   const filled = ATTACHED.test(dlg.mail);
@@ -1321,19 +1321,22 @@ async function checkStorageRefused(s, baseUrl) {
   console.log('  a browser that refuses to store the record: the note and heading say so, after a change, on entering the simulation and with site data blocked; a working write takes them away');
 }
 
-/** Print and "Send summary to advisor" load a file at the click (red-team
- * RT-161, 2026-12-10). After a deploy those files are gone, and offline none
+/** Print, "Send summary to advisor" and a request's button (2026-12-24) load a
+ * file at the click (red-team RT-161, 2026-12-10). After a deploy those files are gone, and offline none
  * loads: the click did nothing at all. Now a toast says why, with a Reload
  * button — "could not load a file it needs" when the page is still the
- * served one, "This page was updated" when a newer one replaced it. The two
+ * served one, "This page was updated" when a newer one replaced it. The
  * files are blocked through DevTools (Chrome and Opera only). */
 async function checkClickLoadFailure(s, baseUrl) {
   if (process.env.E2E_BROWSER && process.env.E2E_BROWSER !== 'chrome' && process.env.E2E_BROWSER !== 'opera') return;
   await s.open(baseUrl);
-  await loadExampleRecord(s, 'phd');
-  await s.evalJs(`window.__rejections = []; window.addEventListener('unhandledrejection', (e) => window.__rejections.push(String(e.reason)))`);
+  // …with a course that is in no course rules, so that the review request is ready to send.
+  // Blocked before the record is there: with a request to offer, the page fetches its files while idle.
   await s.send('Network.enable');
-  await s.send('Network.setBlockedURLs', { urls: ['*results-page-*', '*advisor-summary-*'] });
+  await s.send('Network.setBlockedURLs', { urls: ['*results-page-*', '*advisor-summary-*', '*request-emails-*'] });
+  await s.evalJs(`window.__rejections = []; window.addEventListener('unhandledrejection', (e) => window.__rejections.push(String(e.reason)))`);
+  const record = exampleRecord('phd');
+  await loadExampleRecord(s, 'phd', { ...record, courses: [...record.courses, { courseId: 'CSE 69999', title: 'A Course the Rules Do Not List', credits: 3, term: record.courses[0].term, grade: 'A', origin: 'nd' }] });
   const toastFor = async (lead) => {
     await s.waitFor(`[...document.querySelectorAll('.toast.has-action')].some((t) => t.textContent.startsWith(${JSON.stringify(lead)}))`);
     return s.evalJs(`(() => { const t = [...document.querySelectorAll('.toast.has-action')].find((t) => t.textContent.startsWith(${JSON.stringify(lead)})); return { text: t.firstChild.textContent.trim(), button: t.querySelector('.toast-action').textContent }; })()`);
@@ -1343,6 +1346,11 @@ async function checkClickLoadFailure(s, baseUrl) {
     const print = await toastFor('Print could not start');
     if (print.text !== 'Print could not start — the page could not load a file it needs. Check your connection, then reload the page — your record stays in this browser.' || print.button !== 'Reload the page') throw new Error('Print whose file cannot load says so (RT-161): ' + JSON.stringify(print));
     await s.shotElement('print-cannot-load', '.toast.has-action');
+    const requestKey = await s.evalJs(`document.querySelector('[data-key="review.copy"].primary, [data-key^="gradadmin."].primary')?.dataset.key ?? ''`);
+    if (requestKey === '') throw new Error('the example record has no request ready to send');
+    await s.evalJs(`document.querySelector('[data-key="${requestKey}"]').click()`);
+    const request = await toastFor('The email for this request');
+    if (request.text !== 'The email for this request could not be made — the page could not load a file it needs. Check your connection, then reload the page — your record stays in this browser.' || request.button !== 'Reload the page') throw new Error('a request whose files cannot load must say so with a reload: ' + JSON.stringify(request));
     // A newer version replaced the page: the page's own address now starts another script.
     await s.evalJs(`(() => {
       window.__e2eFetch = window.fetch;
@@ -1354,18 +1362,78 @@ async function checkClickLoadFailure(s, baseUrl) {
         return window.__e2eFetch.apply(this, arguments);
       };
     })()`);
+    await s.evalJs(`document.querySelector('[data-key="${requestKey}"]').click()`);
+    const requestLater = await toastFor('This page was updated since you opened it, so the email');
+    if (requestLater.text !== 'This page was updated since you opened it, so the email for this request could not be made. Reload the page — your record stays in this browser — and click the button again.' || requestLater.button !== 'Reload the page') throw new Error('a request after a new version must say the page was updated: ' + JSON.stringify(requestLater));
     await s.evalJs(`document.querySelector('[data-key="save.copy"]').click()`);
     const summary = await toastFor('This page was updated since you opened it, so the summary');
     if (summary.text !== 'This page was updated since you opened it, so the summary for your advisor could not be made. Reload the page — your record stays in this browser — and send it again.' || summary.button !== 'Reload the page') throw new Error('the summary whose file is gone after an update says so (RT-161): ' + JSON.stringify(summary));
     const rejections = await s.evalJs(`window.__rejections`);
     if (rejections.length > 0) throw new Error('a failed load at a click must be handled (RT-161): ' + rejections.join(' | '));
-    console.log('  Print and the advisor summary whose files cannot load: each says why, with Reload the page');
+    console.log('  Print, a request and the advisor summary whose files cannot load: each says why, with Reload the page');
   } finally {
     await s.send('Network.setBlockedURLs', { urls: [] });
     await s.evalJs(`(() => { if (window.__e2eFetch) { window.fetch = window.__e2eFetch; delete window.__e2eFetch; } })()`);
   }
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);
+}
+
+/** Runs `work` with the connection gone (through DevTools: Chrome and Opera only). */
+async function offline(s, work) {
+  const line = (gone) => s.send('Network.emulateNetworkConditions', { offline: gone, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await s.send('Network.enable');
+  await line(true);
+  try {
+    await work();
+  } finally {
+    await line(false);
+  }
+}
+/** Waits until the page has fetched a script whose name matches. */
+const fetched = (s, name) => s.waitFor(`performance.getEntriesByType('resource').some((e) => ${name}.test(e.name))`);
+
+/** A request's files do not come with the page since 2026-12-24 but while it is idle, once the
+ * record offers a request. So a person's own click still copies the email — some browsers allow
+ * that only during the click — and it needs no connection, as when the page brought them along. */
+async function checkRequestWithoutConnection(s, baseUrl) {
+  if (process.env.E2E_BROWSER && process.env.E2E_BROWSER !== 'chrome' && process.env.E2E_BROWSER !== 'opera') return;
+  await s.open(baseUrl);
+  const record = exampleRecord('phd');
+  await loadExampleRecord(s, 'phd', { ...record, courses: [...record.courses, { courseId: 'CSE 69999', title: 'A Course the Rules Do Not List', credits: 3, term: record.courses[0].term, grade: 'A', origin: 'nd' }] });
+  await fetched(s, '/request-emails-/');
+  await fetched(s, '/copy-dialog-/');
+  await offline(s, async () => {
+    await clickAt(s, '[data-key="review.copy"]');
+    await s.waitFor(`document.querySelector('dialog.copy-check')`);
+    const title = await s.evalJs(`document.querySelector('dialog.copy-check h2')?.textContent ?? ''`);
+    if (title !== 'Review request copied — check it before you send') throw new Error('a request clicked with the connection gone must open its email, copied: ' + title);
+    await s.evalJs(`document.querySelector('[data-key="copy.ok"]').click()`);
+    await s.waitFor(`!document.querySelector('dialog.copy-check')`);
+  });
+  console.log('  a request clicked with the connection gone: its email, copied by the click itself');
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl);
+}
+
+/** The other lists' code comes once a page of course rules is idle (2026-12-24): a tab then draws
+ * its list with the connection gone, as when each page brought all three lists. */
+async function checkTabsWithoutConnection(s, baseUrl) {
+  if (process.env.E2E_BROWSER && process.env.E2E_BROWSER !== 'chrome' && process.env.E2E_BROWSER !== 'opera') return;
+  for (const [file, other, tabs] of [
+    ['courses.html', '/\\/courses-reviewed-[^/]*\\.js$/', ['non-nd', 'non-cse', 'cse']],
+    ['courses-non-nd.html', '/\\/courses-(?!reviewed)[^/]*\\.js$/', ['cse', 'non-nd']],
+  ]) {
+    await s.open(new URL(file, baseUrl).href, '.list-tab');
+    await fetched(s, other);
+    await offline(s, async () => {
+      for (const list of tabs) {
+        await s.evalJs(`document.querySelector('[data-key="list.${list}"]').click()`);
+        await s.waitFor(`document.querySelector('.list-tab[aria-current]')?.dataset.key === 'list.here' && location.pathname.endsWith(${JSON.stringify({ cse: '/courses.html', 'non-cse': '/courses-non-cse.html', 'non-nd': '/courses-non-nd.html' }[list])}) && document.querySelector('table.course-rules')`);
+      }
+    });
+  }
+  console.log('  the course lists with the connection gone: every tab still draws its list, from either script’s page');
 }
 
 /** Part of the rules did not load (red-team RT-074, 2026-12-11): with the
@@ -1738,6 +1806,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await checkHeldMscseSuggestion(s, baseUrl);
   await checkUndoOrder(s, baseUrl);
   await checkClickLoadFailure(s, baseUrl);
+  await checkRequestWithoutConnection(s, baseUrl);
   await checkTabsNotLoaded(s, baseUrl);
   await checkOneTabRefused(s, baseUrl);
   await checkSavedCopyOnMscse(s, baseUrl);
@@ -3244,7 +3313,7 @@ async function checkResultsPage(s) {
     const band = document.querySelector('.results-band').getBoundingClientRect();
     return JSON.stringify({
       bg: getComputedStyle(document.body).backgroundColor, width: document.documentElement.scrollWidth, view: window.innerWidth, policies: [...document.querySelectorAll('details.req-more > summary')].length,
-      faces: [...document.fonts].map((f) => f.family.replace(/["']/g, '') + ' ' + f.status).filter((f) => !/ Wait /.test(f)).sort().join(', '), // the stand-ins (“… Wait”) are faces of the device
+      faces: [...document.fonts].map((f) => f.family.replace(/["']/g, '') + ' ' + f.status).filter((f) => !/ Wait |^Half Circle /.test(f)).sort().join(', '), // the stand-ins (“… Wait”) and the ◐ mark's (“Half Circle”) are faces of the device
       band: css('.results-band').backgroundColor, bandWide: band.left <= 0 && band.right >= document.documentElement.clientWidth && band.top === 0,
       title: css('.results-band h1').fontFamily.split(',')[0].replace(/["']/g, ''), text: getComputedStyle(document.body).fontFamily.split(',')[0].replace(/["']/g, ''),
       steps: document.querySelector('.attention h3') ? css('.attention h3').borderTopWidth + ' ' + css('.attention h3').backgroundColor : 'none',
@@ -4222,6 +4291,7 @@ export async function driveCourses(s, baseUrl) {
 
   await checkListAnswers(s, baseUrl);
   await checkThreeLists(s, baseUrl);
+  await checkTabsWithoutConnection(s, baseUrl);
   await checkListsLetGo(s, baseUrl);
   await checkAnswerMarks(s, baseUrl);
 

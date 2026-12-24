@@ -89,7 +89,8 @@ import { type RefusedValues, applyRefusals, earlyYearRefusal, longYearRefusal, n
 import { ownValue } from './own.ts';
 import { createToasts } from './toasts.ts';
 import type { ShownRecord } from './request-emails.ts'; // a type: the emails themselves load at a request's click (openRequest)
-import { advisorTransferList, requestItems, type RequestButton } from './request-items.ts';
+import { advisorTransferList, requestItems, reviewNotes, type RequestButton } from './request-items.ts';
+import { whenIdle } from './idle.ts';
 import { priorStudyLabel, programHistory } from './program-history.ts';
 import { ndUndergraduateClause, notFinishedSentence, totalCreditsWord, transferRuleText } from './coursework-text.ts';
 import { alongTheWayBox, applyCourseTick, examsTickOffered, mscseInterruptionTickOffered } from './page-decisions.ts';
@@ -725,8 +726,14 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
 
   /** What the page shows, set at every render: a request's email is built from
    * it when its button is clicked (openRequest, 2026-12-24) — the same report,
-   * record and classification the cards were drawn from. */
+   * record and classification the cards were drawn from. The advisor's summary
+   * and Print read it too. */
   let shown: ShownRecord | undefined;
+  /** A request's two files. Fetched while the page is idle, once per page, when
+   * the record first offers a request (below, in renderPage); its click finds
+   * them here, or asks for them then. */
+  const requestFiles = () => Promise.all([import('./request-emails.ts'), import('./copy-dialog.ts')]);
+  let requestFilesAsked = false;
 
   /** What the page asks the student for, read after every render, and the
    * Next steps list it was read with (next-step.ts) — what a change is
@@ -1307,6 +1314,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // were built here too until 2026-12-24; now each is built at its click.
     const gaRequest = requestItems(report, audited, rules, classified, todayIso());
     shown = { student: audited, rules, report, classified, pending, todayIso: todayIso(), stamp };
+    if (!requestFilesAsked && !simulation && (gaRequest.count > 0 || pending.length > 0 || reviewNotes(report).length > 0)) requestFilesAsked = whenIdle(requestFiles);
     // What the record calls for next (DGS 2026-09-27): read once here, drawn
     // under the dial, in the phone summary and as the numbered list.
     // The courses waiting for the STUDENT's answer, not the DGS (UI review,
@@ -1505,10 +1513,10 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       // one import path.
       el('button', { class: 'btn', 'data-key': 'tools.save', onclick: saveActiveToFile }, 'Save to a file'),
       el('button', { class: 'btn', 'data-key': 'tools.load', onclick: () => document.querySelector<HTMLInputElement>('[data-key="save.fileinput"]')?.click() }, 'Load a file'),
-      el('button', { class: 'btn', 'data-key': 'tools.print', title: PRINT_TITLE, onclick: () => void printResults(report) }, 'Print'),
+      el('button', { class: 'btn', 'data-key': 'tools.print', title: PRINT_TITLE, onclick: () => void printResults() }, 'Print'),
       // Before Reset (DGS 2026-09-22); it was at the end of the report from
       // the trim review (P-72) until then.
-      advisorSummaryButton(report),
+      advisorSummaryButton(),
       // Simulation mode (DGS 2026-10-09): the way in, between the advisor
       // summary and Reset; in the mode the same slot holds a second way out.
       simulation ? exitSimulationButton('tools.simulate.exit') : simulateButton('tools.simulate'),
@@ -1522,14 +1530,14 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     return { student, toast, inSimulation: simulation !== undefined, simulationChip, openRequest: (button) => void openRequest(button) };
   }
 
-  /** A request's button: its email's builder and the copy window load at this
-   * click, not with the page (DGS 2026-12-24; as the advisor summary's do since
-   * 2026-10-26). The email is built from what the page shows once they are here:
-   * a change made meanwhile, or by the click itself as it left a box, is drawn
-   * first, so the email and the page behind it cannot differ. */
+  /** A request's button: its email's builder and the copy window do not come
+   * with the page (DGS 2026-12-24; nor the advisor summary's since 2026-10-26)
+   * but once it is idle, or at this click. The email is built from what the
+   * page shows then: a change made meanwhile, or by the click itself as it left
+   * a box, is drawn first, so the email and the page behind it cannot differ. */
   async function openRequest(button: RequestButton): Promise<void> {
     if (refusedAsNewDay()) return; // RT-013
-    const loaded = await loadAtClick(() => Promise.all([import('./request-emails.ts'), import('./copy-dialog.ts')]), (replaced) => cannotLoad('request', replaced)); // RT-161
+    const loaded = await loadAtClick(requestFiles, (replaced) => cannotLoad('request', replaced)); // RT-161
     if (loaded === undefined) return;
     if (renderPending()) draw();
     if (simulation || shown === undefined) return; // no request leaves a plan (D7)
@@ -3612,7 +3620,8 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   // ---------- milestones + attestations ----------
 
   // askGradAdminCard lives in src/ui/request-cards.ts (blue-team review
-  // 2026-10-17, W11), called from render() with the request built there.
+  // 2026-10-17, W11), called from render() with what the record has for it
+  // (`requestItems`); its emails are built at the click (2026-12-24).
 
   /** An optional term as a semester and a year (2026-10-04: the semester of
    * graduation, the Graduate School's extension). The year box refuses an
@@ -4129,7 +4138,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     return compareTerm(b.transferredTerm, entry) > 0 ? termLabel(normalizeEntryTerm(b.transferredTerm).term) : undefined;
   }
 
-  function advisorSummaryButton(report: ReturnType<typeof audit>, key = 'save.copy'): HTMLElement {
+  function advisorSummaryButton(key = 'save.copy'): HTMLElement {
     // In simulation mode the summary is not sent (D7): inactive with its reason.
     if (simulation) return inactiveButton({ class: 'btn', 'data-key': key }, simulationSendNote('the summary to your advisor'), toast, 'Send summary to advisor');
     return el(
@@ -4144,17 +4153,22 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
           // and since 2026-12-24 the copy window with it.
           const loaded = await loadAtClick(() => Promise.all([import('./advisor-summary.ts'), import('./copy-dialog.ts')]), (replaced) => cannotLoad('summary', replaced)); // RT-161
           if (loaded === undefined) return;
+          // As a request's email is: a change the click itself made, as it left
+          // a box, is drawn first — the summary paired the new record with the
+          // results from before it, an overdue item missing (review 2026-12-24).
+          if (renderPending()) draw();
+          if (simulation || shown === undefined) return;
+          const { report, classified, pending } = shown;
           const [{ FILL_IN_STEP, advisorSummary, reviewForSummary, unofficialTranscriptNote }, { copyDialog }] = loaded;
           const advisors = [student.milestones.advisorName, student.milestones.advisorName2].filter((n): n is string => typeof n === 'string' && n !== ''); // text only (RT-181)
           // The credit transfer request's list (P3-emails-1), with the part
           // of a course that transfers when a cap cut the rest (DGS 2026-10-27).
-          // The render's own classification, read against today (credit-
-          // transfer review 2026-10-28, #53: a lapsed Incomplete was listed).
-          const { classified } = classify(student, rules, todayIso());
+          // Read with the render's own classification, dated (credit-transfer
+          // review 2026-10-28, #53: a lapsed Incomplete was listed).
           const toProcess = advisorTransferList(requestItems(report, student, rules, classified));
           // The review request's courses, as the review card and Next steps
           // list them (red-team RT-185).
-          const review = reviewForSummary(coursesNeedingDgsReviewFor(classified, student, rules.parameters), student, report);
+          const review = reviewForSummary(pending, student, report);
           const built = advisorSummary(report, {
             todayIso: todayIso(),
             entryTerm: termLabel(student.entryTerm),
@@ -4332,12 +4346,12 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         { class: 'save-buttons' },
         el('button', { class: 'btn primary', 'data-key': 'save.file', onclick: saveActiveToFile }, 'Save to a file'),
         el('button', { class: 'btn', 'data-key': 'save.load', onclick: () => (fileInput as HTMLInputElement).click() }, 'Load a file'),
-        el('button', { class: 'btn', 'data-key': 'save.print', title: PRINT_TITLE, onclick: () => void printResults(report) }, 'Print'),
+        el('button', { class: 'btn', 'data-key': 'save.print', title: PRINT_TITLE, onclick: () => void printResults() }, 'Print'),
         // Reset beside Print (DGS 2026-09-22) — the card whose sentence tells a
         // student on a shared machine to clear the record holds the button.
         // Also here (DGS 2026-09-23), with its own key so focus returns to
         // the right one of the two buttons.
-        advisorSummaryButton(report, 'save.summary'),
+        advisorSummaryButton('save.summary'),
         resetButton('save.reset'),
       ),
       fileInput,
@@ -4378,17 +4392,23 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   /** A file a button loads at its click could not load (red-team RT-161):
    * said, with a way to reload — a toast that stays a while, as an Undo does. */
   function cannotLoad(action: 'print' | 'summary' | 'request', replaced: boolean): void {
-    toastWithAction(clickLoadMessage(action, replaced), 'Reload the page', () => location.reload(), { ttlMs: 20000 });
+    // A browser that is not storing the record (RT-164) would lose it at a
+    // reload: the file first (review 2026-12-24).
+    if (storageFailed) toastWithAction(clickLoadMessage(action, replaced, false), 'Save to a file', saveActiveToFile, { ttlMs: 20000 });
+    else toastWithAction(clickLoadMessage(action, replaced), 'Reload the page', () => location.reload(), { ttlMs: 20000 });
   }
 
   /** "Print" (DGS 2026-11-22): the results as a web page, downloaded —
    * results-page.ts. Copied from the page as it is at the click, so the file
    * reads what the student sees; the date is the real one even in the mode
    * (D5), and a plan says it is one first (D10). */
-  async function printResults(report: AuditReport): Promise<void> {
+  async function printResults(): Promise<void> {
     if (refusedAsNewDay()) return; // RT-013
     const loaded = await loadAtClick(() => Promise.all([import('./results-page.ts'), import('./advisor-summary.ts')]), (replaced) => cannotLoad('print', replaced)); // RT-161
     if (loaded === undefined) return;
+    if (renderPending()) draw(); // the page as it stands, with a change the click itself made (review 2026-12-24)
+    if (shown === undefined) return;
+    const { report } = shown;
     const [{ downloadResultsPage, resultsFileName }, { standingSentence }] = loaded;
     const on = formatYmdLong(realTodayIso) ?? realTodayIso;
     const sources = sourcesLine(student);

@@ -22,9 +22,10 @@ export const LISTS: Record<CourseList, { name: string; file: string }> = {
 };
 export const LIST_ORDER: readonly CourseList[] = ['cse', 'non-cse', 'non-nd'];
 
-/** The list a page's address names — with or without “.html”, as hosts serve it. */
+/** The list a page's address names — with or without “.html”, as hosts serve it, in any
+ * case and with its hyphens escaped (`%2D`), as some write it. */
 export function listOfPath(pathname: string): CourseList {
-  const page = pathname.split('/').pop()!.replace(/\.html$/, '');
+  const page = pathname.split('/').pop()!.replace(/%2d/gi, '-').toLowerCase().replace(/\.html$/, '');
   return LIST_ORDER.find((l) => LISTS[l].file === `${page}.html`) ?? 'cse';
 }
 

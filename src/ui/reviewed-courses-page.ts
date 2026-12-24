@@ -14,7 +14,7 @@ import { termOfDate } from '../engine/term.ts';
 import { labelCitationsIn } from './citations.ts';
 import { applyContactOverrides } from './contacts.ts';
 import { type GoToList, OFFERED_LABEL, TYPE_LABEL, coreAnswer, countsPill, courseFrame, landOnHash, listHref, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, whileShown } from './course-frame.ts';
-import { type CourseList, type UniversityCourses, beyondOutsideCap, capCredits, capNote, coreAreaOf, cseUndecided, found, isCseNumber, listCounter, ndCourses, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from './course-lists.ts';
+import { type CourseList, type UniversityCourses, beyondOutsideCap, capCredits, capNote, coreAreaOf, cseUndecided, found, isCseNumber, listCounter, listOfPath, ndCourses, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from './course-lists.ts';
 import { clear, el } from './dom.ts';
 import { isEmbedded, notifyEmbedHeight, startAnchorScrollRelay } from './embed.ts';
 import { siblingAnchorAttrs } from './sibling-links.ts';
@@ -96,7 +96,7 @@ function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, list: 
     // rewrites in 10 seconds (review B-33, 2026-09-18).
     clearTimeout(urlTimer);
     urlTimer = setTimeout(() => {
-      if (!root.isConnected || !host.isConnected) return; // another list is on screen
+      if (!root.isConnected || !host.isConnected || listOfPath(window.location.pathname) !== list) return; // another list is on screen, or on its way there
       try {
         window.history.replaceState(null, '', `${listHref(list, query)}${window.location.hash}`);
       } catch {

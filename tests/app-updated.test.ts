@@ -67,5 +67,9 @@ describe('a file loaded at a click that cannot load', () => {
     assert.equal(clickLoadMessage('request', true), 'This page was updated since you opened it, so the email for this request could not be made. Reload the page — your record stays in this browser — and click the button again.');
     assert.equal(clickLoadMessage('request', false), 'The email for this request could not be made — the page could not load a file it needs. Check your connection, then reload the page — your record stays in this browser.');
   });
+  it('a browser that is not storing the record is asked for the file before a reload (2026-12-24)', () => {
+    assert.equal(clickLoadMessage('request', false, false), 'The email for this request could not be made — the page could not load a file it needs. This browser is not saving your record: save it to a file before you reload the page.');
+    for (const action of ['print', 'summary', 'request'] as const) for (const replaced of [true, false]) assert.doesNotMatch(clickLoadMessage(action, replaced, false), /stays in this browser/);
+  });
 });
 

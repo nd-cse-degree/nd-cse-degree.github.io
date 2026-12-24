@@ -39,6 +39,32 @@ const OCR_MODEL_KEPT = `new Promise((resolve) => {
   };
 })`;
 
+/** The connection drops while the student is choosing the file, so what the preview needs
+ * cannot load, and is back at the second try (2026-12-24). The first says it could not read
+ * the PDF; the second must preview it, with its own styles: Vite adds a stylesheet's <link>
+ * once and lets a later import() pass without it, and a kept refusal failed every import
+ * until the page was reloaded. Blocked through DevTools (Chrome and Opera only). */
+async function checkLostConnection(s, baseUrl, ndPdf) {
+  if (process.env.E2E_BROWSER && process.env.E2E_BROWSER !== 'chrome' && process.env.E2E_BROWSER !== 'opera') return;
+  await s.open(baseUrl, '.transcript-upload'); // no import yet: nothing of it is loaded
+  await s.send('Network.enable');
+  await s.send('Network.setBlockedURLs', { urls: ['*style-preview-*'] });
+  try {
+    await s.setFileInput('.transcript-upload input[type=file]', ndPdf);
+    await s.waitFor(`document.querySelector('.transcript-upload .import-error')`);
+    if (await s.evalJs(`!!document.querySelector('.transcript-preview')`)) throw new Error('a preview without its styles was drawn');
+  } finally {
+    await s.send('Network.setBlockedURLs', { urls: [] });
+  }
+  await s.setFileInput('.transcript-upload input[type=file]', ndPdf);
+  await s.waitFor(`document.querySelector('.transcript-preview') || document.querySelector('.transcript-upload .import-error') === null`);
+  await s.waitFor(`document.querySelector('.transcript-preview')`);
+  const border = await s.evalJs(`getComputedStyle(document.querySelector('.transcript-preview')).borderTopStyle`);
+  if (border !== 'dashed') throw new Error('the preview after a lost connection has no styles of its own: border ' + border);
+  await s.open(baseUrl, '.transcript-upload');
+  console.log('  an import tried again after a lost connection: the preview, with its styles');
+}
+
 export async function driveTranscript(s, baseUrl, pdfs) {
   const { nd: ndPdf, other: otherPdf, external: externalPdf, externalUnofficial: externalUnofficialPdf, scan: scanPdf, banner: bannerPdf, watermarked: watermarkedPdf, combined: combinedPdf, ndUg: ndUgPdf, uc: ucPdf, ndOfficial: ndOfficialPdf, noLines: noLinesPdf, ndUgInProgress: ndUgInProgressPdf, ndInsideNd: ndInsideNdPdf, codeless: codelessPdf, codelessAcademicYear: codelessAcademicYearPdf, logoName: logoNamePdf, outline: outlinePdf, totalsMismatch: totalsMismatchPdf, unreadCells: unreadCellsPdf, scanClean: scanCleanPdf, panelScan: panelScanPdf, panelScanSealed: panelScanSealedPdf, gridScan: gridScanPdf, columnPairScan: columnPairScanPdf, scannerLayer: scannerLayerPdf, ndParchmentNew: ndParchmentNewPdf } = pdfs;
   await s.open(baseUrl, '.transcript-upload');
@@ -63,6 +89,7 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   await s.evalJs(`document.querySelector('.transcript-upload .import-error button').click()`);
   await s.waitFor(`!document.querySelector('.transcript-upload .import-error')`);
   await checkUnreadablePdf(s, pdfs);
+  await checkLostConnection(s, baseUrl, ndPdf);
 
   // 2) ND transcript (COMBINED since 2026-09-05: a B.S. before the Ph.D.) →
   //    preview reads the entry term (Fall 2026, the first graduate-level term),

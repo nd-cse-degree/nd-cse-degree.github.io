@@ -5,18 +5,22 @@
 // plain click on it draws the other list in place and puts its address in the browser's
 // history, so Back, a reload and a copied address all work as between separate pages.
 //
-// Each page downloads the code of its own list (2026-12-24): src/courses.ts has the
+// Each page starts with the code of its own list (2026-12-24): src/courses.ts has the
 // first list's, src/courses-reviewed.ts the other two's, and each hands it to
-// `startCourseRules`. The first press on a tab whose list is not here fetches the other
-// script, which then only hands over its lists. When it cannot be fetched — no
-// connection, or the site was replaced since the page was opened — the link is followed
-// as any link is: that list's page starts afresh, so nothing has to be said, and it does
-// no harm that the browser remembers a failed import for the life of a page.
+// `startCourseRules`. The other script, which then only hands over its lists, is fetched
+// once the page's own list is drawn and the page is idle: from then on a tab waits for
+// nothing and needs no connection. A press before that fetches it at once. When it cannot
+// be fetched — no connection, or the site was replaced since the page was opened — the
+// link is followed as any link is: that list's page starts afresh, so nothing has to be
+// said, and it does no harm that the browser remembers a failed import for the life of a
+// page. (vite.config.ts keeps the script out of the build's preload links: in Safari's
+// engine one that failed left the page it starts blank, reload after reload.)
 import type { NotreDameNow } from '../data/clock.ts';
 import type { Rules } from '../data/types.ts';
 import { type GoToList, landOnHash, leaveList } from './course-frame.ts';
-import { type CourseList, LISTS, listOfPath } from './course-lists.ts';
+import { type CourseList, LISTS, LIST_ORDER, listOfPath } from './course-lists.ts';
 import { isEmbedded, markEmbedMode, notifyEmbedHeight, postScrollTo, startHeightBroadcast } from './embed.ts';
+import { whenIdle } from './idle.ts';
 import { loadRulesWithCard } from './loading.ts';
 import { startTheme } from './theme.ts';
 
@@ -124,5 +128,10 @@ function showLists(app: HTMLElement, rules: Rules, today: NotreDameNow): void {
   window.addEventListener('hashchange', () => {
     if (here !== 'cse') landOnHash();
   });
-  show(listOfPath(window.location.pathname));
+  const first = listOfPath(window.location.pathname);
+  // The page's own script has its list, unless a host serves the page at an address that names none.
+  const [mine = 'cse'] = LIST_ORDER.filter((list) => DRAW[list]);
+  if (DRAW[first]) show(first);
+  else void bring(first).then((came) => show(came ? first : mine));
+  whenIdle(() => Promise.all(LIST_ORDER.filter((list) => !DRAW[list]).map(bring)));
 }
