@@ -422,7 +422,7 @@ function pageSheets(doc: Document): ArrayLike<CssRuleLike>[] {
 const FACES_MS = 4000;
 
 /** The page's typefaces written into rules that need no file beside the page
- * (2026-12-23): 67 KB of WOFF2, read from this site again, like the page's
+ * (2026-12-23): 51 KB of WOFF2, read from this site again, like the page's
  * own script. Empty when they cannot be read. */
 async function embeddedFaces(doc: Document): Promise<string> {
   const found: { css: string; url: string }[] = [];

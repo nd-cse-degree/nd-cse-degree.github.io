@@ -21,7 +21,7 @@ import { termLabel } from '../src/engine/term.ts';
 import { actionItems } from '../src/ui/advisor-summary.ts';
 import { ATTACH_ALL_THEN } from '../src/ui/copy-dialog.ts';
 import { ALL_TRANSCRIPTS_ATTACHED, OFFICIAL_TRANSCRIPT_STEP, STUDENT_LINE, attachAllTranscriptsStep } from '../src/ui/email-html.ts';
-import { GRAD_ADMIN_REQUEST_KINDS, type GradAdminRequestKind } from '../src/ui/grad-admin-request.ts';
+import { GRAD_ADMIN_REQUEST_KINDS, type GradAdminRequestKind } from '../src/ui/request-items.ts';
 import { nextSteps } from '../src/ui/next-steps.ts';
 import { priorStudyLabel, programHistory } from '../src/ui/program-history.ts';
 import { buildCombinedReviewRequest, reviewRequestCourses } from '../src/ui/review-request.ts';

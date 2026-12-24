@@ -10,9 +10,9 @@
 // 2026-12-24 the requests' emails load at their buttons' click as well
 // (request-emails.ts), so this file is no longer in the first load.
 import type { DetailPart, RequirementResult } from '../engine/types.ts';
-// The page needs these three at every render (words.ts, 2026-12-24); given on for the messages' own files.
+// The page needs these at every render (words.ts, 2026-12-24); given on for the messages' own files.
 import { DONE_SEMINAR_RE, firstPerson } from './words.ts';
-export { DONE_SEMINAR_RE, firstPerson, msLimitPassedClause } from './words.ts';
+export { firstPerson, msLimitPassedClause } from './words.ts';
 
 // ---------- re-voicing the engine's details ----------
 

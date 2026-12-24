@@ -29,7 +29,7 @@ describe('the page’s typefaces', () => {
   it('ask Lora only for the one weight its file holds', () => {
     const lora = faces.find((f) => /font-family:\s*'Lora'/.test(f))!;
     assert.match(lora, /font-weight:\s*600;/);
-    const sheets = ['src/style-base.css', 'src/style-app.css', 'src/style-courses.css', 'src/ui/results-page.ts'].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
+    const sheets = ['src/style-base.css', 'src/style-app.css', 'src/style-preview.css', 'src/style-courses.css', 'src/ui/results-page.ts'].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
     const uses = sheets.flatMap((text) => [...text.matchAll(/[^;{]*var\(--serif\)/g)].map((m) => m[0].trim()));
     assert.ok(uses.length > 10, 'the headings');
     for (const use of uses) assert.match(use, /^font: 600 /, use);

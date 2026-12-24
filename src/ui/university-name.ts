@@ -3,7 +3,7 @@
 // universities the ExternalCourses tab already knows, and Title-Case whatever
 // is typed ("purdue university" → "Purdue University"; "UCLA" stays). Matching
 // against the DGS's rules ignores case, accents and punctuation anyway
-// (normalizeUniversity in src/data/external.ts), so the style is for the
+// (normalizeUniversity in src/data/names.ts), so the style is for the
 // student's eye and the coursework headings only. DOM-free.
 import { expandInstitutionAbbreviations, normalizeUniversity } from '../data/external.ts';
 import type { ExternalRule } from '../data/types.ts';

@@ -18,7 +18,7 @@
 // seven, the master's corpus six), `null` meaning "nothing read".
 //
 // Rows are aligned the way the app itself matches a course to a sheet row:
-// by `normalizeCourseId` (src/data/external.ts — case, spaces and punctuation
+// by `normalizeCourseId` (src/data/names.ts — case, spaces and punctuation
 // ignored) plus the year when BOTH sides have one, so a retake in another year
 // (two "COMP SCI 760" rows) pairs with its own year; then by id alone among
 // what is still unmatched (one side lost or mis-read the year). A CODE-LESS

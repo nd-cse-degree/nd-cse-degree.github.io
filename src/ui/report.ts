@@ -22,7 +22,7 @@ export interface NextInfo {
   sentence?: string;
   steps: NextStep[];
   nearest?: string;
-  /** How many requests to the Grad Admin are ready (`gradAdminRequests`): the
+  /** How many requests to the Grad Admin are ready (request-items.ts `count`): the
    * all-met line asks for one only then (red-team RT-040). */
   requestCount?: number;
 }

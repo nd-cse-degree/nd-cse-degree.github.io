@@ -7,7 +7,7 @@
 // the builders back into the first download.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { classify } from '../src/engine/allocate.ts';
 import { audit } from '../src/engine/audit.ts';
@@ -19,6 +19,7 @@ import { requestMessage, type ShownRecord } from '../src/ui/request-emails.ts';
 import { GRAD_ADMIN_REQUEST_KINDS, requestItems, reviewNotes } from '../src/ui/request-items.ts';
 import { checkedWithLine, resultStamp } from '../src/ui/stamp.ts';
 import { allScenarios, buildRules, type ScenarioFile } from './helpers.ts';
+import { ROOT, broughtBy, firstDownload } from './helpers/first-download.ts';
 
 /** What app.ts renderPage keeps of a render. */
 const shownOf = (sc: ScenarioFile): ShownRecord => {
@@ -67,36 +68,16 @@ describe('a request’s button and its email, over every scenario', () => {
 });
 
 describe('what loads at a click stays out of the first download', () => {
-  // The modules a page's script reaches without a click: every import that is
-  // not a type and not an `import()`. One of the files below among them is in
-  // every visitor's first load again (npm run bundle-report shows the size).
-  const src = join(import.meta.dirname, '..', 'src');
-  const staticImports = (file: string): string[] => {
-    const text = readFileSync(file, 'utf8');
-    const out: string[] = [];
-    for (const m of text.matchAll(/^(?:import|export)\s+(type\s+)?(?:([^'";]*?)\s+from\s+)?'(\.[^']+\.ts)';/gm)) {
-      const names = /^\{([\s\S]*)\}$/.exec((m[2] ?? '').trim())?.[1];
-      const typesOnly = m[1] !== undefined || (names !== undefined && names.split(',').map((n) => n.trim()).filter((n) => n !== '').every((n) => n.startsWith('type ')));
-      if (!typesOnly) out.push(join(dirname(file), m[3]!));
-    }
-    return out;
-  };
-  const reached = (entry: string): Map<string, string> => {
-    const from = new Map([[entry, '']]);
-    for (const file of from.keys()) for (const next of staticImports(file)) if (!from.has(next)) from.set(next, file);
-    return from;
-  };
-  const AT_A_CLICK = ['request-emails.ts', 'grad-admin-request.ts', 'review-request.ts', 'advisor-summary.ts', 'copy-dialog.ts', 'message-preview.ts', 'email-html.ts', 'email-why.ts', 'results-page.ts'];
+  // One of these files in the first download is in every visitor's again
+  // (npm run bundle-report shows the size).
+  const AT_A_CLICK = ['request-emails.ts', 'grad-admin-request.ts', 'review-request.ts', 'advisor-summary.ts', 'copy-dialog.ts', 'message-preview.ts', 'email-html.ts', 'email-why.ts', 'results-page.ts'].map((f) => `src/ui/${f}`);
   it('the self-check reaches none of the emails’ files, the copy window or Print’s file without a click', () => {
-    const from = reached(join(src, 'main.ts'));
-    assert.ok(from.has(join(src, 'ui', 'app.ts')) && from.has(join(src, 'ui', 'request-items.ts')) && from.has(join(src, 'ui', 'words.ts')), 'the walk follows the page’s own imports');
-    for (const name of AT_A_CLICK) {
-      const at = from.get(join(src, 'ui', name));
-      assert.equal(at === undefined ? undefined : relative(src, at), undefined, `src/ui/${name} is in the first download again, through this file: import what the page needs of it from words.ts, dialogs.ts or request-items.ts, or load it at the click`);
-    }
+    const from = firstDownload('src/main.ts');
+    assert.ok(['app', 'request-items', 'words'].every((f) => from.has(`src/ui/${f}.ts`)), 'the walk follows the page’s own imports');
+    assert.deepEqual(broughtBy(from, AT_A_CLICK), [], 'import what the page needs of it from words.ts, dialogs.ts or request-items.ts, or load it at the click');
   });
   it('…and app.ts loads them there', () => {
-    const app = readFileSync(join(src, 'ui', 'app.ts'), 'utf8');
+    const app = readFileSync(join(ROOT, 'src/ui/app.ts'), 'utf8');
     assert.match(app, /Promise\.all\(\[import\('\.\/request-emails\.ts'\), import\('\.\/copy-dialog\.ts'\)\]\)/);
     assert.match(app, /Promise\.all\(\[import\('\.\/advisor-summary\.ts'\), import\('\.\/copy-dialog\.ts'\)\]\)/);
   });

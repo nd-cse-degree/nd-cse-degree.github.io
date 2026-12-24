@@ -12,7 +12,7 @@
 import type { CourseEntry, Program } from '../engine/types.ts';
 // The words the page itself needs too are in words.ts, which the first load carries (2026-12-24); given on for the messages' own files.
 import { NEXT_LABEL, unofficialTranscriptSlots } from './words.ts';
-export { fullerTitle, NEXT_LABEL, plural, programShort, unofficialTranscriptSlots } from './words.ts';
+export { fullerTitle, plural, programShort } from './words.ts';
 
 /** The note the three generated emails carry when any imported external
  * transcript was marked UNOFFICIAL (DGS 2026-10-03, P1-transfer-eligibility-16),

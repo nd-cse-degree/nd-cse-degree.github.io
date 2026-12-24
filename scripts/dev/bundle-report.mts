@@ -27,7 +27,7 @@ const assets = join(dist, 'assets');
 const args = process.argv.slice(2);
 const topIndex = args.indexOf('--top');
 const top = topIndex >= 0 ? Number(args[topIndex + 1] ?? 12) : 12;
-const only = args.filter((a, i) => !a.startsWith('--') && i !== topIndex + 1);
+const only = args.filter((a, i) => !a.startsWith('--') && (topIndex < 0 || i !== topIndex + 1));
 
 if (!existsSync(join(dist, 'index.html')) || !existsSync(assets)) {
   console.error('dist/ is missing — run `npm run build` first.');

@@ -1,7 +1,7 @@
 // Opt-in OCR for scanned transcripts (DGS decision 2026-09-02): approximate,
 // ENGLISH-LANGUAGE TRANSCRIPTS ONLY, and entirely in the student's browser.
 // The worker, the WASM engine and the English model ship with the app
-// (public/ocr/, ~7 MB) and load only when a student explicitly chooses OCR —
+// (public/ocr/, ~6 MB) and load only when a student explicitly chooses OCR —
 // or, since DGS 2026-12-07, to read a university's name from the logo of a
 // transcript whose text names none (`ocrFirstPageTop`, the top of page 1
 // only) — same-origin asset fetches, so nothing about the student leaves the

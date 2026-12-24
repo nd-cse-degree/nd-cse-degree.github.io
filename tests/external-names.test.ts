@@ -6,7 +6,7 @@
 // DOCUMENT INFORMATION" included, header words and all. Before any change to
 // guessUniversity / stripRecordWords / watermarkName / awardingInstitution /
 // resolveCampus in src/transcript/external.ts, or to normalizeUniversity in
-// src/data/external.ts, this test must still pass: every name in the fixture
+// src/data/names.ts, this test must still pass: every name in the fixture
 // tab (tests/fixtures/rules/external.csv) and in the live sheet's snapshot
 // (data/snapshot.json, the ExternalCourses tab) read from a transcript that
 // prints it as its header comes back exactly as printed and finds the rows

@@ -3,7 +3,8 @@
 // every client (Outlook for Windows cuts a mailto: at about 2 000 characters).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { MAILTO_BODY_LIMIT, mailtoHref } from '../src/ui/copy-dialog.ts';
+import { MAILTO_BODY_LIMIT } from '../src/ui/contacts.ts';
+import { mailtoHref } from '../src/ui/copy-dialog.ts';
 
 describe('mailto: behind the copy dialog', () => {
   const dgs = { role: 'DGS', name: 'X', email: 'tjung@nd.edu' };

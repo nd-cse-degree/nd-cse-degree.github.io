@@ -9,7 +9,8 @@ import { transferKey, transferRecordedFor } from '../src/engine/transfer-recorde
 import type { CourseEntry, Student } from '../src/engine/types.ts';
 import { labelCitations } from '../src/ui/citations.ts';
 import { absorbBlockRow, pairBlockRows } from '../src/ui/nd-posted.ts';
-import { advisorTransferList, processingItems } from '../src/ui/grad-admin-request.ts';
+import { processingItems } from '../src/ui/grad-admin-request.ts';
+import { advisorTransferList } from '../src/ui/request-items.ts';
 import { allTables, gradAdminAll } from './helpers/grad-admin.ts';
 import { withoutCitations } from '../src/ui/citations.ts';
 import { nextSteps } from '../src/ui/next-steps.ts';

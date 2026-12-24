@@ -42,7 +42,8 @@ const DIRECTIVES: readonly string[] = [
   // module first so a refusal shows at once (src/transcript/ocr.ts).
   "script-src 'self' INLINE 'wasm-unsafe-eval'",
   // pdf.js's worker (own URL) and the OCR engine's worker (a blob: URL that
-  // loads public/ocr/worker.min.js). child-src: the same, for a browser older
+  // loads the engine and the worker of public/ocr/: src/transcript/ocr-worker.ts).
+  // child-src: the same, for a browser older
   // than worker-src and frame-src.
   "worker-src 'self' blob:",
   "child-src 'self' blob:",

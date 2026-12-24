@@ -2,7 +2,8 @@
 // covering the Notre Dame courses that still need a DGS decision and the
 // courses from other universities the ExternalCourses tab has not ruled on,
 // with paste-ready sheet rows below a DO-NOT-MODIFY line. Text only — no DOM;
-// the 'Ask the DGS to review' card (app.ts askDgsCard) copies what this builds.
+// the 'Ask the DGS to review' card (request-cards.ts askDgsCard) opens what this
+// builds, through request-emails.ts.
 //
 // Moved here VERBATIM from the tail of src/transcript/external.ts on
 // 2026-10-22 (blue-team review 2026-10-17, W3): the builder had been appended
@@ -194,7 +195,6 @@ export interface PendingReviewCourse extends ReviewRequestCourse {
 }
 
 // (One course's line on the card, reviewCardLine, is in request-items.ts since 2026-12-24.)
-export { reviewCardLine } from './request-items.ts';
 
 /** The review request's two course lists from the engine's pending decisions.
  * Notre Dame courses (program coursework and prior coursework) feed the

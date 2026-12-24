@@ -10,8 +10,9 @@
 import type { Rules } from '../../src/data/types.ts';
 import type { ClassifiedCourse } from '../../src/engine/allocate.ts';
 import type { AuditReport, Student } from '../../src/engine/types.ts';
-import { GRAD_ADMIN_REQUEST_KINDS, gradAdminRequests, requirementTables, type BuiltGradAdminRequest, type CountedCourse, type GradAdminRequestOptions, type GradAdminRequests, type StandingTable } from '../../src/ui/grad-admin-request.ts';
+import { gradAdminRequests, requirementTables, type BuiltGradAdminRequest, type CountedCourse, type GradAdminRequestOptions, type GradAdminRequests, type StandingTable } from '../../src/ui/grad-admin-request.ts';
 import { scoredRows } from '../../src/ui/report.ts';
+import { GRAD_ADMIN_REQUEST_KINDS } from '../../src/ui/request-items.ts';
 
 export interface GradAdminAll extends GradAdminRequests {
   list: BuiltGradAdminRequest[];

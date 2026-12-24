@@ -5,8 +5,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
-import { ADGS, DGS, deciderContact } from '../src/ui/contacts.ts';
-import { MAILTO_BODY_LIMIT } from '../src/ui/copy-dialog.ts';
+import { ADGS, DGS, MAILTO_BODY_LIMIT, deciderContact } from '../src/ui/contacts.ts';
 import { maskShape, transcriptProblemHref, type TranscriptProblem } from '../src/ui/reader-problem.ts';
 import { requirementProblemHref } from '../src/ui/report-problem.ts';
 import { cardWord, statusWord } from '../src/ui/report.ts';

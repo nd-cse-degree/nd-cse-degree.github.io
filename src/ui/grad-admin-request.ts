@@ -61,8 +61,7 @@ import { courseName, courseNameWithTitle } from '../data/external.ts';
 import { capFor, partClause, partReason, qualifierCourseComponents, recommendedBy, requestItems, transferAmount, type GradAdminRequestKind, type ProcessingTransfer, type RequestItems } from './request-items.ts';
 
 export { selfCheckFileName } from './state.ts';
-// What the page reads at every render is in request-items.ts (2026-12-24); given on for the tests and scripts.
-export { GRAD_ADMIN_REQUEST_KINDS, advisorTransferList, type GradAdminRequestKind } from './request-items.ts';
+// What the page reads at every render (`requestItems`, the kinds, the advisor's transfer list) is in request-items.ts (2026-12-24).
 
 /** Which milestone date a dated requirement row rests on. The rows for the
  * research component, the Oral Candidacy Exam, the admission to candidacy,
@@ -407,8 +406,9 @@ export interface BuiltGradAdminRequest {
   html: string;
 }
 
-/** What the card, Next steps and the advisor summary read: what is ready, and
- * the email built for each request that is. */
+/** What an email's builder gives request-emails.ts: what the record has, and
+ * the email of each request that is ready. The card, Next steps and the advisor
+ * summary read request-items.ts `requestItems`. */
 export interface GradAdminRequests {
   items: ProcessingItems;
   requests: Partial<Record<GradAdminRequestKind, BuiltGradAdminRequest>>;

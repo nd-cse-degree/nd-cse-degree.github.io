@@ -31,7 +31,8 @@ export function returnFocusTo(dataKey?: string): void {
 }
 
 /** A yes/no check before something the student probably did not mean — today
- * only the 0-credit course (DGS 2026-09-11: "show a warning message and
+ * the 0-credit course and leaving or restarting a simulation (DGS 2026-09-11,
+ * for the first: "show a warning message and
  * double-check with the students when they attempt to add 0-credit courses").
  * The same native <dialog> as the copy check: focus trapped, Escape cancels,
  * focus returns to the control that opened it. Resolves true only on the

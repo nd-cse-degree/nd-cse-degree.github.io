@@ -44,7 +44,8 @@ export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsRe
   const simulation = args.inSimulation; // the mode flag, under the name app.ts's state has, so the body below reads as it did there
   // Which courses need a DGS decision, and why, is the engine's call
   // (src/engine/review.ts, 2026-09-06 evening — with the test matrix that
-  // pins it); this card only lists them and builds the copy-ready request.
+  // pins it); this card only lists them, and its button opens the copy-ready
+  // request (request-emails.ts, loaded at the click).
   // The list comes from render(), computed once per render from the same
   // classification — dated — that the report and the Grad Admin request
   // read (blue-team review 2026-10-17, W6: the card's own classify() had no
@@ -198,8 +199,7 @@ export function askGradAdminCard(args: RequestCardArgs, items: RequestItems, rep
   // The credit transfer waits for the first semester (DGS 2026-12-20: "Credit
   // transfer can be requested after the student finish the first semester. Do
   // not enable the credit transfer request button until then."): the semester,
-  // and the day its button becomes active (grad-admin-request.ts
-  // `firstSemester`).
+  // and the day its button becomes active (request-items.ts `firstSemester`).
   const held = items.firstSemester;
   const opensOn = held !== undefined ? (formatYmdLong(held.opens) ?? held.opens) : '';
 

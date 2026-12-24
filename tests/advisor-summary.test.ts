@@ -658,7 +658,7 @@ describe('to-dos: the Grad Admin list (2026-09-06 evening)', () => {
       warnings: [], tracks: [],
     };
     // The transfer the credit transfer request carries (P3-emails-1,
-    // 2026-10-06): passed in, as the page passes processingItems(...).transfers.
+    // 2026-10-06): passed in, as the page passes advisorTransferList(requestItems(...)).
     // Each errand is its own request since 2026-12-19, and the to-dos name it.
     const todo = actionItems(r, { courses: ['CS 50300'], recorded: false, firstSemesterDone: true });
     assert.deepEqual(todo.gradAdmin, [

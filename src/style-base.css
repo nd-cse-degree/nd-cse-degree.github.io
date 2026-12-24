@@ -607,7 +607,7 @@ abbr.term { text-decoration: underline dotted; text-decoration-color: var(--line
   .btn { min-height: 40px; }
   .btn.tiny { min-height: 32px; }
   /* iOS Safari zooms the page when a focused control's text is smaller than 16 px.
-     (The external preview's own boxes are in style-app.css, where this floor must
+     (The external preview's own boxes are in style-preview.css, where this floor must
      follow their 13 px — the one rule the split of 2026-10-22 (W4) divided.) */
   input, select, textarea { font-size: 16px; }
   .table-scroll.plain { overflow: visible; }

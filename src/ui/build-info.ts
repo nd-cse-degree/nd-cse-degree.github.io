@@ -11,8 +11,9 @@
 // that only edited a document or saved the rules sheet's copy included. The
 // browser then had no use for its copies, and a page left open over such a
 // deploy could no longer load its transcript reader (src/ui/app-updated.ts).
-// Now a deploy renames only what changed; the page itself is asked for on every
-// visit anyway.
+// Now a deploy renames only what changed and the files that name it, and one that
+// changes no code renames nothing; the page itself is asked for on every visit
+// anyway.
 
 export interface AppBuild {
   /** Seven characters of the git commit, e.g. "fe64bda"; "dev" outside a build. */

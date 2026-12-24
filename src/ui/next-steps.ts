@@ -42,7 +42,7 @@ export interface NextStepsInput {
   review: { unlisted: number; caseByCase: number; /** Every course in it is earlier coursework (from before this program). */ earlierOnly?: boolean; /** How many of them the DGS's answer makes a transfer the credit transfer request submits (`decidesTransfer`). */ transfers?: number };
   /** Which requests to the Grad Admin the record has something for — one
    * button, one email and one step each since 2026-12-19
-   * (grad-admin-request.ts `ready`; until then one "processing request" and
+   * (request-items.ts `ready`; until then one "processing request" and
    * its item count). `transfer` is the number of courses still to submit —
    * not ticked as recorded; the closed-window question is asked only when
    * there is one (review of the fixes, 2026-10-29). Not given: none is ready. */

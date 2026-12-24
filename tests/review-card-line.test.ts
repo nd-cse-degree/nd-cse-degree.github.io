@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import type { PendingDgsReview } from '../src/engine/review.ts';
-import { reviewCardLine } from '../src/ui/review-request.ts';
+import { reviewCardLine } from '../src/ui/request-items.ts';
 
 const UNI = 'Example Lakeside University';
 /** A pending course, only the parts the line reads. */

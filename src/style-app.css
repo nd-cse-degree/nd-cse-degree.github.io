@@ -3,8 +3,8 @@
    dial, the transcripts, coursework and milestones cards, the dialogs, the
    toasts, the floating boxes, the next-step ring, simulation mode. A rule
    courses.html uses too belongs in style-base.css (its header has the rule), one
-   that only a transcript preview uses in style-preview.css, which loads at the
-   click on Import. Order and media blocks are as in the one style.css this came
+   that only a transcript preview uses in style-preview.css, which loads once a
+   file is chosen. Order and media blocks are as in the one style.css this came
    from. */
 /* The white bar on the band's lower edge (DGS 2026-12-22): the program's block,
    then the six tools in the DGS's order, all of them always shown. */
@@ -811,7 +811,7 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
 @keyframes next-step-pulse { from { outline-color: transparent; outline-offset: 14px; } to { outline-color: var(--info); outline-offset: 4px; } }
 @media (prefers-reduced-motion: reduce) { .next-step-ring { animation: none; } }
 
-/* external transcripts card (src/ui/external-upload.ts) */
+/* external transcripts card (src/ui/external-rows.ts) */
 .external-slot { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 14px 0 12px; border-bottom: 1px solid var(--line); font-size: 15px; }
 /* The name at the left, its button at the right, the hint under both (DGS
    2026-12-22); the dash between name and button is for text alone. */

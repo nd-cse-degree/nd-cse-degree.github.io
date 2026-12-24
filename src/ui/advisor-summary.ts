@@ -62,8 +62,8 @@ export interface AdvisorSummaryOptions {
   /** The unofficial-transcript warning (email-html.ts unofficialTranscriptNote;
    * DGS 2026-10-03), when any imported external transcript was unofficial. */
   unofficialNote?: string;
-  /** The transfers the credit transfer request carries (grad-admin-request.ts
-   * processingItems(...).transfers — policy review round 3, P3-emails-1): the
+  /** The transfers the credit transfer request carries (request-items.ts
+   * advisorTransferList(requestItems(...)) — policy review round 3, P3-emails-1): the
    * same list, so a course still waiting for the DGS never reaches the Grad
    * Admin (2026-09-08). Optional for older callers. */
   transfers?: AdvisorTransfers;

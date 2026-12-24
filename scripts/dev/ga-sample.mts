@@ -10,7 +10,8 @@ import { rulesFromCsvTexts, type CsvTexts } from '../../src/data/assemble.ts';
 import { audit } from '../../src/engine/audit.ts';
 import { termLabel } from '../../src/engine/term.ts';
 import { advisorSummary } from '../../src/ui/advisor-summary.ts';
-import { GRAD_ADMIN_REQUEST_KINDS, gradAdminRequests } from '../../src/ui/grad-admin-request.ts';
+import { gradAdminRequests } from '../../src/ui/grad-admin-request.ts';
+import { GRAD_ADMIN_REQUEST_KINDS } from '../../src/ui/request-items.ts';
 import { validateStudent } from '../../src/ui/state.ts';
 
 const file = process.argv[2] ?? 'tests/scenarios/clock-phd-qualifier-4-semesters-before.json';
