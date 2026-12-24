@@ -40,7 +40,7 @@ const OCR_MODEL_KEPT = `new Promise((resolve) => {
 })`;
 
 export async function driveTranscript(s, baseUrl, pdfs) {
-  const { nd: ndPdf, other: otherPdf, external: externalPdf, externalUnofficial: externalUnofficialPdf, scan: scanPdf, banner: bannerPdf, watermarked: watermarkedPdf, combined: combinedPdf, ndUg: ndUgPdf, uc: ucPdf, ndOfficial: ndOfficialPdf, noLines: noLinesPdf, ndUgInProgress: ndUgInProgressPdf, ndInsideNd: ndInsideNdPdf, codeless: codelessPdf, codelessAcademicYear: codelessAcademicYearPdf, logoName: logoNamePdf, outline: outlinePdf, totalsMismatch: totalsMismatchPdf, unreadCells: unreadCellsPdf, scanClean: scanCleanPdf, panelScan: panelScanPdf, panelScanSealed: panelScanSealedPdf, gridScan: gridScanPdf, scannerLayer: scannerLayerPdf, ndParchmentNew: ndParchmentNewPdf } = pdfs;
+  const { nd: ndPdf, other: otherPdf, external: externalPdf, externalUnofficial: externalUnofficialPdf, scan: scanPdf, banner: bannerPdf, watermarked: watermarkedPdf, combined: combinedPdf, ndUg: ndUgPdf, uc: ucPdf, ndOfficial: ndOfficialPdf, noLines: noLinesPdf, ndUgInProgress: ndUgInProgressPdf, ndInsideNd: ndInsideNdPdf, codeless: codelessPdf, codelessAcademicYear: codelessAcademicYearPdf, logoName: logoNamePdf, outline: outlinePdf, totalsMismatch: totalsMismatchPdf, unreadCells: unreadCellsPdf, scanClean: scanCleanPdf, panelScan: panelScanPdf, panelScanSealed: panelScanSealedPdf, gridScan: gridScanPdf, columnPairScan: columnPairScanPdf, scannerLayer: scannerLayerPdf, ndParchmentNew: ndParchmentNewPdf } = pdfs;
   await s.open(baseUrl, '.transcript-upload');
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl, '.transcript-upload');
@@ -1373,6 +1373,65 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     }
     if (read.university !== 'Example Polytechnic of Lanterns') throw new Error('the ruled-grid scan names its institution: ' + read.university);
     await s.shotElement('external-ocr-ruled-grid', '.external-card .transcript-preview');
+    await s.evalJs(`document.querySelector('[data-key="ext.preview.cancel"]').click()`);
+    await s.waitFor(`!document.querySelector('.external-card .transcript-preview')`);
+  }
+
+  // A scan of two equal tables side by side, ruled between their columns and
+  // not under their rows, small print on tinted paper (transcript sweep
+  // 2026-12-23; tests/fixtures/make-column-pair-scan-fixture.mjs): read as a
+  // page a row is strung across both tables and the rules are taken for
+  // letters; read cell by cell (src/transcript/ocr-columns.ts) each table's
+  // rows come back, their terms from the month and year of each exam.
+  {
+    await s.evalJs(`localStorage.clear()`);
+    await s.open(baseUrl, '.transcript-upload');
+    await s.setFileInput('.external-file-bachelors', columnPairScanPdf);
+    await s.waitFor(`document.querySelector('.ocr-optin')`);
+    await s.evalJs(`[...document.querySelectorAll('.ocr-optin button')].find(b => b.textContent === 'Try OCR (English only)').click()`);
+    await s.waitFor(`document.querySelector('.external-card .transcript-preview')`, 180000);
+    const read = JSON.parse(
+      await s.evalJs(`JSON.stringify({
+        university: document.querySelector('[data-key="ext.preview.university"]')?.value ?? '',
+        rows: [...document.querySelectorAll('.external-card .transcript-preview table tr')].slice(1).map((tr, i) => {
+          const cell = (k) => { const e = tr.querySelector('[data-key="ext.row.' + i + '.' + k + '"]'); return e ? (e.value ?? e.textContent ?? '') : ''; };
+          return ['id', 'title', 'credits', 'grade', 'season', 'year'].map(cell).join(' | ') + (tr.classList.contains('ocr-low') ? ' | ⚠' : '');
+        }),
+      })`),
+    );
+    const printed = [
+      'LN 6708 | PLAIN SPEECH I | 4 | A | fall | 2030',
+      'LN 6786 | LANTERN THEORY | 3 | B+ | fall | 2030',
+      'LN 6789 | HARBOUR METHODS | 4 | A | fall | 2030',
+      'LN 6765 | TIDAL STUDIES | 3 | B | fall | 2030',
+      'LN 6806 | PLAIN SPEECH II | 4 | A | spring | 2031',
+      'LN 6860 | ROPE AND KNOT DESIGN | 3 | A | spring | 2031',
+      'LN 6868 | BEACON WORKSHOP | 2 | A | spring | 2031',
+      'LN 6895 | STAR CHARTS | 3 | B+ | spring | 2031',
+      'LN 6903 | WEATHER ROUTING | 4 | B | fall | 2031',
+      'LN 6983 | PRINCIPLES OF SIGNAL FLAGS AND LAMPS | 3 | A | fall | 2031',
+      'LN 6959 | SHIP STABILITY | 3 | A | fall | 2031',
+      'LN 5608 | COASTAL MAPPING | 4 | A | spring | 2032',
+      'LN 5668 | NIGHT WATCH DRILL | 2 | B+ | spring | 2032',
+      'LN 5686 | ANCHOR MECHANICS | 3 | A | spring | 2032',
+      'LN 5802 | FOG AND VISIBILITY | 3 | B | fall | 2032',
+      'LN 5839 | LIGHT VESSELS | 4 | A | fall | 2032',
+      'LN 5895 | HARBOUR LAW | 3 | A | fall | 2032',
+      'LN 5963 | LIGHTHOUSE OPTICS | 3 | B+ | spring | 2033',
+      'LN 5958 | LANTERN PROJECT | 6 | A | spring | 2033',
+    ];
+    const missing = printed.filter((row) => !read.rows.some((r) => r === row || r === row + ' | ⚠'));
+    console.log('  two tables side by side:', JSON.stringify({ university: read.university, rows: read.rows.length, asPrinted: printed.length - missing.length, flagged: read.rows.filter((r) => r.endsWith('⚠')).length }));
+    // Every engine draws the page a little differently: a row or two may
+    // read otherwise — each of them flagged — and no more.
+    if (read.rows.length !== printed.length || missing.length > 2) throw new Error('the two tables must read cell by cell, a row for each course: ' + JSON.stringify({ missing, rows: read.rows }));
+    const unflagged = read.rows.filter((r) => !r.endsWith('⚠') && !printed.includes(r));
+    if (unflagged.length > 0) throw new Error('a row read otherwise than printed must be flagged: ' + JSON.stringify(unflagged));
+    if (!/^example university of lanterns$/i.test(read.university)) throw new Error('the scan of two tables names its university: ' + read.university);
+    // The courses outside the core areas are folded: shown, for the picture.
+    await s.evalJs(`[...document.querySelectorAll('.external-card .transcript-preview button')].find((b) => /^Show the \\d+ courses that were left out/.test(b.textContent)).click()`);
+    await s.waitFor(`document.querySelectorAll('.external-card .transcript-preview table tr:not([hidden])').length > 19`);
+    await s.shotElement('external-ocr-two-tables', '.external-card .transcript-preview');
     await s.evalJs(`document.querySelector('[data-key="ext.preview.cancel"]').click()`);
     await s.waitFor(`!document.querySelector('.external-card .transcript-preview')`);
   }

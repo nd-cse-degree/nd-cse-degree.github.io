@@ -741,3 +741,49 @@ keep the word's marks inside — with that guard it reads as before. The same gu
 letter and a digit left) refuses a heading's word and number read as the word alone. The runner mirrors the re-read
 (`rereadBlocks`; `--no-reread` reads without it).
 
+## Two equal tables side by side, ruled only between their columns (transcript sweep 2026-12-24)
+
+A scanned mark sheet of that layout read badly: the engine strung a row across both tables and took the
+column rules for letters. `ruledTables` does not find such a table, because it takes its rows from the
+rules under them. `columnTables` (src/transcript/ocr-columns.ts) finds the pair by its columns' equal
+widths and takes the rows from the print itself; `readColumnTables` then reads the titles row by row and
+every short cell alone, at several sizes, and settles look-alike characters (a 9 and an 8, a 6 and a G) by
+the average shape of their kind on the page. ocr.ts tries it only where no ruled grid was found and keeps
+it only when it finds courses (`readsCourses`); the runner mirrors it (`gridRead`).
+
+It was tried on twelve invented sheets of 19 rows, one typeface each (type of 15 to 19 px at 150 dpi, on
+tinted or white paper, with a watermark, a stamp and a slight turn). The reader before it had no row of any
+of them right. Rows wholly right, by browser:
+
+| typeface | Chrome | Safari's engine | Firefox |
+|---|---|---|---|
+| Arial | 18 | 18 | 18 |
+| Arial, bold, blurred | 19 | 19 | 19 |
+| Arial, bold | 19 | 19 | 19 |
+| Arial, in grey | 19 | 19 | 19 |
+| Arial Narrow | 19 | 18 | 18 |
+| Courier New, bold | 18 | 19 | 19 |
+| Georgia | 17 | 17 | 17 |
+| Helvetica, bold, small, with noise | 14 | 13 | 14 |
+| Tahoma | 18 | 18 | 18 |
+| Times New Roman | 19 | 19 | 19 |
+| Times New Roman, bold | 11 | 11 | 11 |
+| Verdana | 19 | 18 | 18 |
+
+Every wrong code, credit value, grade and term was flagged. One wrong title was not, on up to five of the
+sheets: a letter the engine misread with confidence (a "Q" for an "O"). Titles are not checked by shape.
+On the bold Times sheet the right-hand table's codes are misread and its eight rows are left out. A page
+takes some five to ten seconds longer than before. The committed sheet (`tests/fixtures/column-pair-scan-transcript.pdf`,
+Arial; `node tests/fixtures/make-column-pair-scan-fixture.mjs`) reads 19 of 19 in all three, and the e2e
+holds it to 17.
+
+**The same scan read twice.** Chrome draws a canvas with the graphics card or with the processor, by what
+the tab has drawn before, and the two differ by a shade: in a few rows a course number or a title read
+otherwise when another scan had been read before it in the tab. Since this sweep `pageContext`
+(src/transcript/ocr-canvas.ts) asks for the processor every time. Read both ways, every file in a browser of
+its own, the scans of the DGS's folder gave the same rows. Safari's engine is left as it was: it repeats its
+readings already, and asked for the processor it read one scan much worse. Firefox read every scan the same
+either way, and repeats its readings too.
+
+The pinned pages were not run for this change (`npm run ocr-bench` needs numpy and Pillow, which this Mac
+does not have).

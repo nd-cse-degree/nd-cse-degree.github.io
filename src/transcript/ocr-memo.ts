@@ -1,6 +1,7 @@
 // A marks memo has two side-by-side lists per year. Reading the column
 // alone keeps the serial number, security pattern and rules out of the
 // title. Never infer a course, semester, or grade from a column reading.
+import { pageContext } from './ocr-canvas.ts';
 import { lineGeometry, type OcrBox, type OcrLine } from './ocr-lines.ts';
 import { readMarksMemo } from './marks-memo.ts';
 
@@ -124,7 +125,7 @@ export function memoStrip(page: CanvasImageSource, canvas: HTMLCanvasElement, bo
   const sy = single ? 1 : 1.4;
   canvas.width = Math.round(w * scale) + 2 * pad;
   canvas.height = Math.round(h * sy) + 2 * pad;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = pageContext(canvas)!;
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(page, box.x0, box.y0, w, h, pad, pad, canvas.width - 2 * pad, canvas.height - 2 * pad);

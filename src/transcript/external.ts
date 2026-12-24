@@ -281,6 +281,11 @@ const BANNER_SOURCE_LINE_RE = /^\s*(?:FA|SP|SU|WI|AU)\s?\d{2}\s{2,}\S/;
 const BANNER_LEVEL_CREDIT_ROW_RE = /^\s*[A-Z]{2,5}\s+\d(?:--|XX)\s{2,}.*\d+[.,]\d{1,3}\s+[A-Z]{1,3}[+-]?\s*$/;
 const TRANSFER_TABLE_RE = /^\s*(?:term\s+)?course\s+transfer\s+course\b/i;
 const INSTITUTION_CREDIT_RE = /INSTITUTION(?:AL)?\s+CREDIT|UNIVERSITY OF NOTRE DAME CREDIT/i;
+/** The same heading under the institution's own name, in capitals ("EVERGREEN
+ * CREDIT:", CC15 2026-10-09; "EXAMPLE HARBOR UNIVERSITY CREDIT:", invented,
+ * 2026-12-23). Its last words are never part of the university's name. */
+const OWN_CREDIT_HEADING_RE = /^\s*(?!TRANSFER\b)[A-Z][A-Z'&.-]+(?:\s+[A-Z][A-Z'&.-]+){0,3}\s+CREDIT\s*:\s*$/;
+const CREDIT_HEADING_TAIL_RE = /\s+CREDIT\s*:\s*$/;
 // Lines that END a transfer-credit block when no "INSTITUTION CREDIT" line
 // does (DGS's synthetic set, 2026-09-20): "Beginning of Graduate Record",
 // "***** GRADUATE RECORD *****", "-- GRADUATE --", "Graduate Program of
@@ -832,7 +837,7 @@ type ColumnKind = 'code' | 'title' | 'credits' | 'ects' | 'attempted' | 'earned'
 const COLUMN_KIND_RES: readonly (readonly [ColumnKind, RegExp])[] = [
   ['serial', /^(?:s\.?\s*)?(?:no\.?|sl\.?\s*no\.?|sr\.?\s*no\.?|#|s\.?\s*n\.?)$/i],
   // "TM" (F6, 2026-10-09): McMaster's term-of-session ordinal column.
-  ['term', /^(?:term|tm|semester|session|period|periodo|período|date|year|academic\s*year|semester\s*ending\s*date|quarter|exam\s*(?:period|month|date)|date\s*of\s*exam(?:ination)?|month\s*&?\s*year|announced\s*on|declared\s*on|date\s*of\s*result|result\s*date|completed|month\/year|pr[üu]fungsdatum|datum|fecha|data|semestre|per[ií]odo\s*letivo)$/i],
+  ['term', /^(?:term|tm|semester|session|period|periodo|período|date|year|academic\s*year|semester\s*ending\s*date|quarter|exam\s*(?:period|month|date)|date\s*of\s*exam(?:ination)?|(?:month\s*(?:&|and|\/)?\s*)?year\s*(?:of\s*)?(?:passing|exam(?:ination)?)|month\s*(?:&|and|\/)?\s*year|announced\s*on|declared\s*on|date\s*of\s*result|result\s*date|completed|pr[üu]fungsdatum|datum|fecha|data|semestre|per[ií]odo\s*letivo)$/i],
   ['code', /^(?:course|subject|subj\.?|subject\s*code|course\s*(?:code|id|no\.?|number|num\.?|unit\s*code|listing)|subno|sub\.?\s*no\.?|subject\s*no\.?|code|kode(?:\s*\/\s*code)?|no\.?|number|cat\.?\s*no\.?|ref\.?|clave|código|codigo|course\s*unit|crs\.?(?:\s*no\.?)?|crse(?:\s*no\.?)?|dept\s*crs|modulnummer|modul-?nr\.?|modul\s*no\.?|kennung)$/i],
   ['title', /(?:title|name|description|nama|titre|denominaci|disciplina|asignatura|materia|curso|course\s*unit\s*name|subject\s*name|unit\s*of\s*study|modul(?!nummer|-?nr|\s*no)|module|lehrveranstaltung)/i],
   ['flag', /^(?:r|rpt|repeat(?:ed)?|h|flag|notes?|remarks?|type|course\s*type|(?:course\s*)?attributes?|category|status|exam\s*type|tipo(?:\s*de\s*examen)?|mode|comments?|excl\.?|incl\.?|situa[çc][aã]o|section|sec\.?|instructor|room|days|time|campus|component|delivery|part|option|classification\s*code|core\/elective|elective\/core|resit|pass\/fail|p\/f|honor\s*code|notation|code)$/i],
@@ -894,14 +899,23 @@ export function academicYearTermCell(cell: string): { first: number; semester: n
  * "Datum") a bare number is no term cell at all. */
 const TERM_NUMBER_HEADER_RE = /^(?:tm|term|semester|semestre|session|period|periodo|per[ií]odo(?:\s*letivo)?|year|academic\s*year|quarter)$/i;
 /** A header word over a column of EXAM dates (DGS 2026-12-07): "Exam Date",
- * "Exam Month", "Date of Exam(ination)", "Examination Date". Under it a cell
- * of a year and a month, "2031-06" (`EXAM_MONTH_CELL_RE`), is the month the
- * course was examined — the term that sat it, by the exam-month rule of
- * 2026-09-26 (`examMonthTerm`). */
-const EXAM_DATE_HEADER_RE = /^(?:exam(?:ination)?\s*(?:date|month)|date\s*of\s*exam(?:ination)?)$/i;
+ * "Exam Month", "Date of Exam(ination)", "Examination Date" — and, as Indian
+ * mark sheets print it, "Year of Passing", "Month and Year of Passing",
+ * "Month & Year" (transcript sweep 2026-12-23). Under it a cell of a month and
+ * a year (`examCellTerm`) is the month the course was examined — the term that
+ * sat it, by the exam-month rule of 2026-09-26 (`examMonthTerm`). "of" may be
+ * missing: a scanned header loses its two-letter words (readColumnHeader). */
+const EXAM_DATE_HEADER_RE = /^(?:exam(?:ination)?\s*(?:date|month)|date\s*of\s*exam(?:ination)?|(?:month\s*(?:&|and|\/)?\s*)?year\s*(?:of\s*)?(?:passing|exam(?:ination)?)|month\s*(?:&|and|\/)?\s*year)$/i;
 /** A year and a month, "2031-06" — or as a scan misreads the month, "2031-00",
  * "2031-061": the cell is still the exam date, its month unread. */
 const EXAM_MONTH_CELL_RE = /^((?:19|20)\d{2})[-./](\d{2,3})$/;
+/** A month's name and a year, "NOV 2030", "Nov-30", "April/May 2031", or its
+ * first letter alone, "N30" (transcript sweep 2026-12-23). */
+const EXAM_NAMED_CELL_RE = /^(?:([a-z]+)\.?\s*[/&-]\s*)?([a-z]+)\.?[\s,/-]*((?:19|20)?\d{2})$/i;
+const MONTH_WORDS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+/** The months a word can stand for: a name, a name cut short after three
+ * letters or more ("Sept"), or a first letter. */
+const monthsNamed = (word: string): number[] => (word.length === 2 ? [] : MONTH_WORDS.flatMap((m, i) => (m.startsWith(word.toLowerCase()) ? [i + 1] : [])));
 /** A scan's lone vertical stroke — a bar, a capital I, a small l, a bracket
  * or an exclamation mark — read where a thin digit was printed (DGS
  * 2026-12-07). Only ever a cell left unread, never a value. */
@@ -916,6 +930,36 @@ export function examMonthTerm(year: number, month: number): { year: number; seas
   if (!(month >= 1 && month <= 12)) return { year };
   if (month <= 2) return { year: year - 1, season: 'fall' };
   return month >= 11 ? { year, season: 'fall' } : { year, season: 'spring' };
+}
+
+/** The term an exam-date cell names, or undefined when it is no such cell. Of
+ * two months ("Nov/Dec 2030") the one beside the year counts. A first letter
+ * can be two or three months: April and August are the same term, so "A31" is
+ * the spring; January and June are not, so "J31" names the year alone. */
+function examCellTerm(cell: string): { year: number; season?: Season } | undefined {
+  const digits = EXAM_MONTH_CELL_RE.exec(cell);
+  if (digits) return examMonthTerm(Number(digits[1]), digits[2]!.length === 2 ? Number(digits[2]) : 0);
+  const named = EXAM_NAMED_CELL_RE.exec(cell);
+  if (!named || (named[1] !== undefined && monthsNamed(named[1]).length === 0)) return undefined;
+  const digitsOfYear = named[3]!;
+  const year = digitsOfYear.length === 4 ? Number(digitsOfYear) : Number(digitsOfYear) >= 70 ? 1900 + Number(digitsOfYear) : 2000 + Number(digitsOfYear);
+  const terms = monthsNamed(named[2]!).map((month) => examMonthTerm(year, month));
+  if (terms.length === 0) return undefined;
+  return terms.every((t) => t.year === terms[0]!.year && t.season === terms[0]!.season) ? terms[0] : { year };
+}
+
+/** A month's name and its year, two words of one exam-date cell ("NOV 2030"),
+ * joined again: apart, the name read as the grade (2026-12-23). */
+function joinExamDates(tokens: readonly string[]): string[] {
+  const joined: string[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const pair = `${tokens[i]} ${tokens[i + 1]}`;
+    if (/^[a-z]{3}/i.test(tokens[i]!) && /^(?:19|20)\d{2}$/.test(tokens[i + 1] ?? '') && examCellTerm(pair) !== undefined) {
+      joined.push(pair);
+      i += 1;
+    } else joined.push(tokens[i]!);
+  }
+  return joined;
 }
 
 /** The kinds of a header line, in column order — or undefined when the line
@@ -1062,7 +1106,10 @@ const OCR_HEADER_WORDS: readonly string[] = [
   // the level
   'level', 'career',
 ];
-const OCR_HEADER_WORD_SET = new Set(OCR_HEADER_WORDS);
+/** …and a word that names a column only among others ("Year of Passing",
+ * 2026-12-24): alone it may be the marks to pass, and stays unread. */
+const OCR_HEADER_PHRASE_WORDS: readonly string[] = ['passing'];
+const OCR_HEADER_WORD_SET = new Set([...OCR_HEADER_WORDS, ...OCR_HEADER_PHRASE_WORDS]);
 
 /** True when `a` becomes `b` by at most one inserted, deleted or substituted
  * character (Levenshtein distance ≤ 1) — the misread of a single glyph. */
@@ -1090,7 +1137,7 @@ export function ocrRepairHeaderCell(cell: string): string | undefined {
     const bare = word.replace(/[.:]+$/, '');
     const letters = bare.toLowerCase();
     if (letters.length < 4 || OCR_HEADER_WORD_SET.has(letters) || !/^\p{L}+$/u.test(letters)) return word;
-    const candidates = OCR_HEADER_WORDS.filter((w) => withinOneEdit(letters, w));
+    const candidates = [...OCR_HEADER_WORD_SET].filter((w) => withinOneEdit(letters, w));
     if (candidates.length === 0) return word;
     const kindsOf = (w: string) => JSON.stringify(cellKinds(w));
     if (candidates.some((w) => kindsOf(w) !== kindsOf(candidates[0]!))) return word;
@@ -1594,6 +1641,7 @@ function awardingInstitution(lines: string[]): string | undefined {
         .replace(/\s+degree\s*$/i, '')
         // "Campus: Indiana University Indianapolis" (IU's degree block, 2026-09-26).
         .replace(/^(?:campus|institution|university|school|awarded\s+by|awarding\s+institution|name\s+of\s+institution)\s*:\s*/i, '')
+        .replace(CREDIT_HEADING_TAIL_RE, '')
         .trim();
       // The block ends where the transfer-credit block begins (2026-09-20):
       // "Transferred from: University of Florida" names the other school.
@@ -2260,8 +2308,11 @@ function guessUniversity(lines: string[], weak: boolean): string | undefined {
         if (!re.test(cell)) continue;
         const k = parts.indexOf(cell);
         if (k >= 0 && (courseRowTitleCell(parts, k) || parts.slice(0, k).some((c) => PRIOR_SCHOOL_LABEL_CELL_RE.test(c) || PRIOR_SCHOOL_LABEL_LEAD_RE.test(c)))) continue;
-        if (UNIVERSITY_FIELD_CELL_RE.test(cell) || PRIOR_SCHOOL_LABEL_LEAD_RE.test(cell)) continue;
-        const name = stripRecordWords(cell);
+        // ("EXAMPLE HARBOR UNIVERSITY CREDIT:" ends in a colon and is no field:
+        // it heads the institution's own credit, 2026-12-23.)
+        const named = OWN_CREDIT_HEADING_RE.test(cell) ? cell.replace(CREDIT_HEADING_TAIL_RE, '') : cell;
+        if (UNIVERSITY_FIELD_CELL_RE.test(named) || PRIOR_SCHOOL_LABEL_LEAD_RE.test(named)) continue;
+        const name = stripRecordWords(named);
         // Stripping the record words can leave a generic remainder
         // ("University Registrar" → "University"), which names nobody.
         if (name !== '' && !GENERIC_ONLY_RE.test(name) && (re.test(name) || WEAK_RE.test(name))) return name;
@@ -3145,8 +3196,9 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
           academicYearTermCell(t) !== undefined ||
           // …or, under an exam-date header, the exam's year and month,
           // "2031-06" (DGS 2026-12-07) — a scan's misread month ("2031-00",
-          // "2031-061") still the cell, its year read alone (rowTermOf).
-          (header !== undefined && EXAM_DATE_HEADER_RE.test(header.replace(/\s*\(.*\)\s*$/, '')) && EXAM_MONTH_CELL_RE.test(t)) ||
+          // "2031-061") still the cell, its year read alone (rowTermOf) — or
+          // the month named, "NOV 2030" (2026-12-23).
+          (header !== undefined && EXAM_DATE_HEADER_RE.test(header.replace(/\s*\(.*\)\s*$/, '')) && examCellTerm(t) !== undefined) ||
           (header !== undefined && TERM_NUMBER_HEADER_RE.test(header.replace(/\s*\(.*\)\s*$/, '')) && /^\d{1,2}$/.test(t))
         );
       case 'flag':
@@ -3171,7 +3223,8 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
    * layout does not fit (the position-free scan then runs as before). */
   const scanWithMap = (rawTokens: string[], into: RowScan): { level?: Level; year?: number; season?: Season } | undefined => {
     if (!columnKinds) return undefined;
-    const tokens = joinGradePhrases(rawTokens);
+    const examDated = lastHeaderCells.some((c) => EXAM_DATE_HEADER_RE.test(c.replace(/\s*\(.*\)\s*$/, '')));
+    const tokens = examDated ? joinExamDates(joinGradePhrases(rawTokens)) : joinGradePhrases(rawTokens);
     const titleAt = columnKinds.indexOf('title');
     const codeAt = columnKinds.indexOf('code');
     // Only a level cell may sit between the code and the title (Banner
@@ -3559,20 +3612,23 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
   const documentYears = lines.flatMap((l) => [...l.replace(/\b(?:19|20)\d{4}\b/g, ' ').matchAll(/\b(19[5-9]\d|20[0-4]\d)\b/g)].map((m) => Number(m[1])));
   const yearSpan = documentYears.length > 0 ? { min: Math.min(...documentYears) - 1, max: Math.max(...documentYears) + 1 } : undefined;
   const plausibleYear = (y: number): boolean => yearSpan !== undefined && y >= yearSpan.min && y <= yearSpan.max;
+  // DTU's "E30" and "F31" are the autumn and the spring (efterår, forår), and
+  // an exam's "F31" is February. No month begins with an E, so a record that
+  // prints an "E30" cell prints both the Danish way.
+  const danishTerms = /(?:^|\s{2})E\d{2}(?=\s{2}|$)/m.test(allText);
   const rowTermOf = (cells: string[], ordinal = false, examMonth = false): { year?: number; season?: Season } => {
     let year: number | undefined;
     let season: Season | undefined;
     for (const c of cells) {
       const y = /^((?:19|20)\d{2})$/.exec(c);
       if (y) { year = Number(y[1]); continue; }
-      // An exam's year and month under an exam-date header (DGS 2026-12-07):
-      // the term that sat it (examMonthTerm) — read before the Uniandes
+      // An exam's month and year under an exam-date header (DGS 2026-12-07):
+      // the term that sat it (examCellTerm) — read before the Uniandes
       // "2019-10" below, which is a term code, not a month.
-      const exam = examMonth ? EXAM_MONTH_CELL_RE.exec(c) : null;
+      const exam = examMonth && !(danishTerms && /^F\d{2}$/.test(c)) ? examCellTerm(c) : undefined;
       if (exam) {
-        const t = examMonthTerm(Number(exam[1]), exam[2]!.length === 2 ? Number(exam[2]) : 0);
-        year = t.year;
-        if (t.season !== undefined) season = t.season;
+        year = exam.year;
+        if (exam.season !== undefined) season = exam.season;
         continue;
       }
       // "2023FA": the calendar year and the season's two letters; a winter
@@ -4057,10 +4113,10 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
     });
     return true;
   };
-  const OWN_CREDIT_HEADING_RE = /^\s*(?!TRANSFER\b)[A-Z][A-Z'&.-]+(?:\s+[A-Z][A-Z'&.-]+){0,3}\s+CREDIT\s*:\s*$/;
   /** The totals lines read in full (DGS 2026-10-11, item 11) — the shapes
    * whose figures are unambiguous: Banner's labelled term line, "Ehrs: 6.00
-   * GPA-Hrs: 6.00 QPts: 24.00 GPA: 4.00", under the term it closes, and its
+   * GPA-Hrs: 6.00 QPts: 24.00 GPA: 4.00" (one school prints no colons, and
+   * "Pts", 2026-12-23), under the term it closes, and its
    * "TOTAL INSTITUTION 25.00 21.00 78.03 3.72" (earned, GPA hours, quality
    * points, GPA) for the whole record. Nothing inside a transfer block (its
    * rows are not read as courses), nothing else on a guess. */
@@ -4079,12 +4135,15 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
   const rowLineOf = new Map<ExternalCourseCandidate, number>();
   /** The line the row loop stands at, for the rows without a course number (`lineOf`). */
   let lineNow = 0;
+  /** "Graduate   Ehrs: 29.000 …", under "TRANSCRIPT TOTALS": a whole level's,
+   * not those of the term above it (2026-12-24). */
+  const LEVEL_EHRS_RE = /\b(?:undergraduate|graduate|professional|law|doctoral|master'?s?)\s+Ehrs\b/i;
   const readPrintedTotals = (flat: string): void => {
     if (transferBlock !== undefined) return;
     const n = (s: string): number => Number(s.replace(',', '.'));
-    const banner = /\bEhrs:?\s*(\d+[.,]\d+)\s+GPA-?Hrs:?\s*(\d+[.,]\d+)\s+QPts:?\s*(\d+[.,]\d+)\s+GPA:?\s*(\d+[.,]\d+)/i.exec(flat);
+    const banner = /\bEhrs:?\s*(\d+[.,]\d+)\s+GPA-?Hrs:?\s*(\d+[.,]\d+)\s+Q?Pts:?\s*(\d+[.,]\d+)\s+GPA:?\s*(\d+[.,]\d+)/i.exec(flat);
     if (banner) {
-      if (!/\b(total|overall|cumulative)\b/i.test(flat) && currentSeason !== undefined && currentYear !== undefined) {
+      if (!/\b(total|overall|cumulative)\b/i.test(flat) && !LEVEL_EHRS_RE.test(flat) && currentSeason !== undefined && currentYear !== undefined) {
         printedTotals.push({ scope: 'term', term: { season: currentSeason, year: currentYear }, earned: n(banner[1]!), gpaHours: n(banner[2]!), gpa: n(banner[4]!), block: termBlock });
       }
       return;
@@ -5542,7 +5601,8 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
   // header ("Subj   Crs   Title   Crd   Grd   Pts").
   const bannerTotalsRecord = lines.some(
     (l) =>
-      /^\s*Ehrs\s*:/i.test(l) ||
+      // (with or without its colon, 2026-12-23)
+      /^\s*Ehrs\s*(?::|\d)/i.test(l) ||
       /^\s*term\s+gpa\b/i.test(l) ||
       /^\s*term\s+units\b.*\bterm\s+gpa\b/i.test(l) ||
       /\bterm\s+summary\s*:/i.test(l) ||

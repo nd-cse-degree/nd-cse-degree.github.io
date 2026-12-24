@@ -1,6 +1,15 @@
 # Where things stand (kept current by every session — read after CLAUDE.md and docs/CLAUDE-HANDOFF.md)
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
+
+2026-12-24 (DGS: “/transcript-sweep”) — **the transcript import reads three more layouts, and a scan reads the same every time.** DECISIONS 2026-12-24 (four rows); docs/OCR-BENCHMARK.md, last section; no new wording.
+- **A scan of two equal tables side by side**, ruled between their columns only, is read cell by cell (`ocr-columns.ts`), where most of its rows were lost before. What the reader is not sure of stays flagged.
+- **“Year of Passing” and “Month & Year” are the exam's month:** “NOV 2030” or “N30” names the term, by the DGS's exam-month rule. A first letter that fits two terms (“J31”) gives the year only.
+- **The totals check** also reads term totals printed without colons, and takes a D as anything from a D− to a D+, so it gives no false warning.
+- **Repeated readings:** in Chrome the same scan could read differently after another one in the same tab. It no longer does (`ocr-canvas.ts`). Safari's engine and Firefox already repeated theirs.
+- **Checked:** every file of the folder read before and after: only the new files read differently, and one verified record, whose rows are the same and whose totals are now read too. The transcript checks pass in Chrome, Safari's engine and Firefox.
+- **Not checked:** the pinned OCR pages; `npm run ocr-bench` needs numpy and Pillow, which this Mac does not have.
+- **Known and left:** Safari's engine and Firefox misread a few more cells of a scan than Chrome does; that was so before.
 
 2026-12-23, evening (DGS: “… For all process after OCE, the app is showing deadlines only. Did you update/simplify the ‘Print’ and advisor summary accordingly? Also, did you match the visual style of those with the current one of app? Double check and, if they are not updated, update them accordingly.”) — **both now follow the simplified, redesigned app.** DECISIONS 2026-12-23, evening; W-CL1088–W-CL1096.
 - **The check:** since 2026-12-19 both named the steps after the coursework as dates only, in all 329 test records. The summary still carried the policies the app folds away, and both still wore older looks.

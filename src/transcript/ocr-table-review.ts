@@ -1,6 +1,7 @@
 // A targeted second look at weak rows after the isolated-word pass. These
 // checks are shared by the browser and the OCR benchmark. Neighbours tell
 // us where to look. Only new readings of this row can supply a value.
+import { pageContext } from './ocr-canvas.ts';
 import { reviewPeriodCells } from './ocr-translation.ts';
 import { levelHeading, reviewLevels } from './ocr-level-table.ts';
 import { memoHeading, memoStrip, reviewMemo, type StripReader } from './ocr-memo.ts';
@@ -223,7 +224,7 @@ export function paintTableCrop(canvas: HTMLCanvasElement, page: CanvasImageSourc
   const pad = mode === 'panel' ? PANEL_PAD : 12;
   canvas.width = Math.round(w * scale) + 2 * pad;
   canvas.height = Math.round(h * (mode === true ? 1 : Math.max(1, scale))) + 2 * pad;
-  const ctx = canvas.getContext('2d');
+  const ctx = pageContext(canvas);
   if (!ctx) throw new Error('no canvas 2d context');
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);

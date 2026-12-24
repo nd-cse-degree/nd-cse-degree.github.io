@@ -268,3 +268,41 @@ describe('the preview’s note (W-CL713)', () => {
     assert.equal(copySkippedNote(19), '19 rows repeating courses read earlier in this transcript — a second copy of the record, such as its pages printed again in another language — were left out.');
   });
 });
+
+describe('a month and a year as the exam date (transcript sweep 2026-12-23)', () => {
+  // Indian mark sheets print it as "Year of Passing" or "Month & Year": a
+  // month's name, or its first letter alone, and the year.
+  const sheet = (header: string, dates: string[]) => [
+    'EXAMPLE LAKESIDE UNIVERSITY',
+    'STATEMENT OF COURSES AND GRADES',
+    `SEM   COURSE CODE   COURSE NAME   CREDITS   GRADE   ${header}`,
+    ...dates.map((date, i) => `${1 + (i >> 1)}   LN67${10 + i}   ${['LANTERN THEORY', 'HARBOUR METHODS I', 'TIDAL STUDIES', 'ROPE AND KNOT DESIGN', 'BEACON WORKSHOP', 'STAR CHARTS'][i]}   ${3 + (i % 2)}   ${['A', 'B+', 'B'][i % 3]}   ${date}`),
+  ];
+  const terms = (header: string, dates: string[], confidence?: number) => {
+    const lines = sheet(header, dates);
+    return parseExternalTranscript(lines, confidence === undefined ? undefined : lines.map(() => confidence)).courses.map((c) => `${c.title} ${c.credits} ${c.grade} ${c.season ?? ''} ${c.year ?? ''}`);
+  };
+  const FIRST = ['LANTERN THEORY 3 A fall 2030', 'HARBOUR METHODS I 4 B+ spring 2031', 'TIDAL STUDIES 3 B fall 2031', 'ROPE AND KNOT DESIGN 4 A spring 2032'];
+  it('reads the month’s first letter where every month it can be is one term', () => {
+    const dates = ['N30', 'A31', 'N31', 'M32'];
+    for (const confidence of [undefined, 88]) assert.deepEqual(terms('YEAR OF PASSING', dates, confidence), FIRST, String(confidence));
+  });
+  it('names the year alone for a letter that can be months of two terms', () => {
+    // January is the fall before; June and July are the spring.
+    assert.deepEqual(terms('YEAR OF PASSING', ['N30', 'J31', 'N31', 'M32'])[1], 'HARBOUR METHODS I 4 B+  2031');
+  });
+  it('reads a month’s name and its year as one cell, never the name as the grade', () => {
+    for (const header of ['YEAR OF PASSING', 'MONTH AND YEAR OF PASSING', 'MONTH & YEAR', 'EXAM DATE']) {
+      assert.deepEqual(terms(header, ['NOV 2030', 'APR 2031', 'Nov 2031', 'May 2032']), FIRST, header);
+      assert.deepEqual(terms(header, ['Nov-30', 'April-31', 'Nov-31', 'May-32']), FIRST, header);
+    }
+  });
+  it('counts the month beside the year where two are printed', () => {
+    assert.deepEqual(terms('MONTH & YEAR', ['NOV/DEC 2030', 'APR/MAY 2031', 'NOV/DEC 2031', 'APR/MAY 2032']), FIRST);
+  });
+  it('leaves Denmark’s “E30” and “F31”, its autumn and its spring, as they were', () => {
+    // An F alone is February in a record that names months by their letters.
+    assert.deepEqual(terms('EXAM DATE', ['E30', 'F31', 'E31', 'F32']), FIRST);
+    assert.deepEqual(terms('EXAM DATE', ['N30', 'F31', 'N31', 'M32'])[1], 'HARBOUR METHODS I 4 B+ fall 2030');
+  });
+});

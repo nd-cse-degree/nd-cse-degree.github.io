@@ -43,6 +43,13 @@ describe('the check', () => {
     assert.deepEqual(checkTotals([row(3, 'A'), row(3, 'F'), row(1, 'S')], [{ scope: 'term', term: fall23, earned: 4, gpaHours: 6, gpa: 2 }]), []);
   });
 
+  it('a D may be a printed D+ or D−, the app’s one grade for the three; another misread still shows', () => {
+    // (3.7 + 1.3 + 3) / 3, printed cut short.
+    assert.deepEqual(checkTotals([row(4, 'A-'), row(4, 'D'), row(4, 'B')], [{ scope: 'term', term: fall23, earned: 12, gpaHours: 12, gpa: 2.66 }]), []);
+    assert.equal(checkTotals([row(4, 'A-'), row(4, 'D'), row(4, 'B')], [{ scope: 'term', term: fall23, earned: 12, gpaHours: 12, gpa: 3.0 }]).length, 1);
+    assert.equal(checkTotals([row(4, 'A-'), row(4, 'C'), row(4, 'B')], [{ scope: 'term', term: fall23, earned: 12, gpaHours: 12, gpa: 2.66 }]).length, 1);
+  });
+
   it('a term still in progress, or a row whose grade is unread, is not judged', () => {
     assert.deepEqual(checkTotals([row(3, 'A'), row(3, 'IP')], [{ scope: 'term', term: fall23, earned: 3, gpaHours: 3, gpa: 4 }]), []);
     assert.deepEqual(checkTotals([row(3, 'A'), row(3, '')], [{ scope: 'term', term: fall23, earned: 9, gpaHours: 9, gpa: 4 }]), []);

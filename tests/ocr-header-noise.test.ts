@@ -38,6 +38,9 @@ describe('OCR header noise (plan step 2.5)', () => {
     assert.equal(ocrRepairHeaderCell('Gr4de'), undefined);
     assert.equal(ocrRepairHeaderCell('Instructions'), undefined); // two glyphs from "instructor"
     assert.equal(ocrRepairHeaderCell('Grade'), undefined); // nothing to repair
+    // "Passing" names the exam's date among other words, nothing alone (2026-12-24)
+    assert.equal(ocrRepairHeaderCell('Year of Passinc'), 'Year of passing');
+    assert.equal(ocrRepairHeaderCell('Passinc'), undefined);
   });
 
   it('a misread header word on a line that is evidently a header maps its column on a scan only', () => {

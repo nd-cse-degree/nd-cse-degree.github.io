@@ -108,6 +108,7 @@ import { pdfToPagePngsAt } from '../pdf-lines-node.mts';
 import { cleanScanImage, RULED_PAGE_MIN_RULES, withoutRuleMarks } from '../../../src/transcript/ocr-clean.ts';
 import { paintTableCrop, reviewPageTables, reviewTable, tableHeading } from '../../../src/transcript/ocr-table-review.ts';
 import { eraseCrossingRules, REREAD_PSM, rereadBox, rereadTasks, rereadWords, withRereadWords } from '../../../src/transcript/ocr-reread.ts';
+import { columnTables, paintPieces, PIECE_PSM, printOf, readColumnTables, readsCourses } from '../../../src/transcript/ocr-columns.ts';
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines } from '../../../src/transcript/ocr-grid.ts';
 import { linesFromBlocks as engineLinesFromBlocks, meanWordConfidence, OCR_CLEAN_PART_MARGIN, OCR_CLEAN_RETRY_BELOW, OCR_DARK_INK_RETRY_BELOW, OCR_ENGINE_PARAMETERS, OCR_LINE_CONFIDENCE, OCR_ORIENTATION_TRIAL_MARGIN, OCR_ORIENTATION_TRIAL_SKIP_ABOVE, OCR_TRIAL_TURNS, ocrKeepSpaces, ocrLineText, ocrPageLayout, ocrRegionsLayout, ocrRenderScale, ruledPanelRegions } from '../../../src/transcript/ocr-lines.ts';
 
@@ -472,6 +473,8 @@ async function rereadBlocks(worker, image, blocks, offset, options, context) {
 /** The app's cell-by-cell reading of a ruled grid (ocr.ts, src/transcript/
  * ocr-grid.ts; DGS 2026-12-09), in node: the tables found on the page
  * image, each crop turned black and white and read as ocr.ts reads it.
+ * Two equal tables ruled only between their columns are read as
+ * ocr-columns.ts reads them (transcript sweep 2026-12-23).
  * Undefined on a page with no such table, or none worth reading given the
  * page reading kept (`page`: its blocks and mean confidence). */
 export async function gridRead(worker, image, options = {}, page = undefined) {
@@ -480,7 +483,21 @@ export async function gridRead(worker, image, options = {}, page = undefined) {
   const canvas = createCanvas(img.width, img.height);
   const ctx = canvas.getContext('2d');
   ctx.drawImage(img, 0, 0);
-  const tables = ruledTables(ctx.getImageData(0, 0, img.width, img.height).data, img.width, img.height);
+  const pixels = ctx.getImageData(0, 0, img.width, img.height).data;
+  const tables = ruledTables(pixels, img.width, img.height);
+  if (tables.length === 0 && !(page?.lines ?? []).some(tableHeading)) {
+    // Two equal tables ruled only between their columns (ocr-columns.ts).
+    const print = printOf(pixels, img.width, img.height);
+    const pair = columnTables(pixels, img.width, img.height, print);
+    if (pair.length === 0) return undefined;
+    const c = createCanvas(1, 1);
+    const readings = await readColumnTables(pair, print, async (boxes, scale, as) => {
+      const texts = paintPieces(canvas, c, boxes, scale, print);
+      const { data } = await worker.recognize(c.toBuffer('image/png'), { ...options, tessedit_pageseg_mode: PIECE_PSM[as] }, { text: true, blocks: true });
+      return texts(data);
+    });
+    return readsCourses(readings) ? { tables: readings.map((r) => ({ box: r.table.box, lines: gridLines(r) })), score: Infinity } : undefined;
+  }
   if (tables.length === 0 || (page !== undefined && !gridWorthReading(tables, page.blocks, page.confidence))) return undefined;
   const crop = (box, scale, blackAndWhite = true, threshold = GRID_BLACK_BELOW) => {
     const w = box.x1 - box.x0;
@@ -585,7 +602,7 @@ export async function recognizePage(worker, image, config = BASELINE_CONFIG, { k
   // --no-grid (config.grid false) measures without it.
   if (config.grid !== false && border === 0) {
     const t2 = process.hrtime.bigint();
-    const grid = await gridRead(worker, input, options, { blocks: keptBlocks, confidence: out.meanConfidence });
+    const grid = await gridRead(worker, input, options, { blocks: keptBlocks, confidence: out.meanConfidence, lines: out.lines });
     out.seconds += Number(process.hrtime.bigint() - t2) / 1e9;
     if (grid !== undefined && grid.score > pageScore(keptBlocks, grid.tables.map((t) => t.box))) Object.assign(out, { lines: withGridLines(out.lines, grid.tables), grid: true });
   }

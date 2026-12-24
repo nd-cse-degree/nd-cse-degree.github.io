@@ -57,7 +57,7 @@ export interface GridRow {
 }
 
 /** A vertical rule: its straight pieces, top to bottom. */
-interface VerticalRule {
+export interface VerticalRule {
   pieces: { x: number; y0: number; y1: number }[];
   y0: number;
   y1: number;
@@ -97,7 +97,7 @@ function ruleEdges(rule: VerticalRule, y: number): { left: number; right: number
 }
 
 /** A rule's place across at height `y` (its middle there). */
-function ruleX(rule: VerticalRule, y: number): number {
+export function ruleX(rule: VerticalRule, y: number): number {
   const { left, right } = ruleEdges(rule, y);
   return (left + right) / 2;
 }
@@ -138,13 +138,24 @@ function unionLength(intervals: { a: number; b: number }[]): number {
   return total;
 }
 
-/** The ruled tables on a page (RGBA pixels), top to bottom, left to right —
- * none on a page that holds no such table. */
-export function ruledTables(rgba: ArrayLike<number>, width: number, height: number): RuledTable[] {
+/** A page's pixels dark enough to be part of a rule. */
+function darkPixels(rgba: ArrayLike<number>, width: number, height: number, darkerThan = RULE_DARKER_THAN): Uint8Array {
   const dark = new Uint8Array(width * height);
   for (let p = 0, i = 0; p < width * height; p++, i += 4) {
-    if (0.299 * rgba[i]! + 0.587 * rgba[i + 1]! + 0.114 * rgba[i + 2]! < RULE_DARKER_THAN) dark[p] = 1;
+    if (0.299 * rgba[i]! + 0.587 * rgba[i + 1]! + 0.114 * rgba[i + 2]! < darkerThan) dark[p] = 1;
   }
+  return dark;
+}
+
+/** The long vertical rules on a page (RGBA pixels), left to right
+ * (ocr-columns.ts finds tables ruled only between their columns by them).
+ * `paper` is how bright the page's paper is, 255 for white: a rule is dark
+ * against it. */
+export function longVerticalRules(rgba: ArrayLike<number>, width: number, height: number, paper = 255): VerticalRule[] {
+  return verticalRulesIn(darkPixels(rgba, width, height, (RULE_DARKER_THAN * paper) / 255), width, height);
+}
+
+function verticalRulesIn(dark: Uint8Array, width: number, height: number): VerticalRule[] {
   // Vertical pieces: long thin runs down a pixel column.
   const minV = Math.max(40, Math.round(height * PIECE_MIN_FRACTION));
   const vPieces: { x: number; y0: number; y1: number }[] = [];
@@ -183,6 +194,47 @@ export function ruledTables(rgba: ArrayLike<number>, width: number, height: numb
       else shortPieces.push({ x, y0: start, y1: y - 1 });
     }
   }
+  // Pieces into rules: a vertical rule's pieces lie within SAME_RULE_PX of
+  // each other across (a skewed rule steps one pixel column at a time).
+  vPieces.sort((a, b) => a.x - b.x || a.y0 - b.y0);
+  const vRules: VerticalRule[] = [];
+  for (const p of vPieces) {
+    const rule = vRules.find((r) => Math.abs(r.pieces[r.pieces.length - 1]!.x - p.x) <= SAME_RULE_PX && p.y0 <= r.y1 + height * 0.05 && p.y1 >= r.y0 - height * 0.05);
+    if (rule) {
+      rule.pieces.push(p);
+      rule.y0 = Math.min(rule.y0, p.y0);
+      rule.y1 = Math.max(rule.y1, p.y1);
+    } else vRules.push({ pieces: [p], y0: p.y0, y1: p.y1 });
+  }
+  // A rule goes on through a short piece in line with its end, a row's
+  // height away at most.
+  for (const rule of vRules) {
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const p of shortPieces) {
+        const above = p.y1 < rule.y0 && rule.y0 - p.y1 <= SHORT_PIECE_REACH_PX && Math.abs(p.x - ruleX(rule, rule.y0)) <= 3;
+        const below = p.y0 > rule.y1 && p.y0 - rule.y1 <= SHORT_PIECE_REACH_PX && Math.abs(p.x - ruleX(rule, rule.y1)) <= 3;
+        if (!above && !below) continue;
+        rule.pieces.push(p);
+        rule.y0 = Math.min(rule.y0, p.y0);
+        rule.y1 = Math.max(rule.y1, p.y1);
+        grew = true;
+      }
+    }
+  }
+  // A rule runs a tenth of the page at least, mostly unbroken (five rows of
+  // one line each are some 7 % of a page; a table's other tests follow).
+  return vRules
+    .filter((r) => r.y1 - r.y0 >= height * 0.1 && unionLength(r.pieces.map((p) => ({ a: p.y0, b: p.y1 + 1 }))) >= 0.6 * (r.y1 - r.y0))
+    .map((r) => ({ ...r, pieces: [...r.pieces].sort((a, b) => a.y0 - b.y0) }))
+    .sort((a, b) => ruleX(a, (a.y0 + a.y1) / 2) - ruleX(b, (b.y0 + b.y1) / 2));
+}
+
+/** The ruled tables on a page (RGBA pixels), top to bottom, left to right —
+ * none on a page that holds no such table. */
+export function ruledTables(rgba: ArrayLike<number>, width: number, height: number): RuledTable[] {
+  const dark = darkPixels(rgba, width, height);
+  const rules = verticalRulesIn(dark, width, height);
   // Horizontal pieces: long thin runs along a pixel row.
   const minH = Math.max(40, Math.round(width * PIECE_MIN_FRACTION));
   const hPieces: { y: number; x0: number; x1: number }[] = [];
@@ -214,40 +266,6 @@ export function ruledTables(rgba: ArrayLike<number>, width: number, height: numb
       if (thinnest <= RULE_MAX_THICKNESS) hPieces.push({ y, x0: start, x1: x - 1 });
     }
   }
-  // Pieces into rules: a vertical rule's pieces lie within SAME_RULE_PX of
-  // each other across (a skewed rule steps one pixel column at a time).
-  vPieces.sort((a, b) => a.x - b.x || a.y0 - b.y0);
-  const vRules: VerticalRule[] = [];
-  for (const p of vPieces) {
-    const rule = vRules.find((r) => Math.abs(r.pieces[r.pieces.length - 1]!.x - p.x) <= SAME_RULE_PX && p.y0 <= r.y1 + height * 0.05 && p.y1 >= r.y0 - height * 0.05);
-    if (rule) {
-      rule.pieces.push(p);
-      rule.y0 = Math.min(rule.y0, p.y0);
-      rule.y1 = Math.max(rule.y1, p.y1);
-    } else vRules.push({ pieces: [p], y0: p.y0, y1: p.y1 });
-  }
-  // A rule goes on through a short piece in line with its end, a row's
-  // height away at most.
-  for (const rule of vRules) {
-    for (let grew = true; grew; ) {
-      grew = false;
-      for (const p of shortPieces) {
-        const above = p.y1 < rule.y0 && rule.y0 - p.y1 <= SHORT_PIECE_REACH_PX && Math.abs(p.x - ruleX(rule, rule.y0)) <= 3;
-        const below = p.y0 > rule.y1 && p.y0 - rule.y1 <= SHORT_PIECE_REACH_PX && Math.abs(p.x - ruleX(rule, rule.y1)) <= 3;
-        if (!above && !below) continue;
-        rule.pieces.push(p);
-        rule.y0 = Math.min(rule.y0, p.y0);
-        rule.y1 = Math.max(rule.y1, p.y1);
-        grew = true;
-      }
-    }
-  }
-  // A rule runs a tenth of the page at least, mostly unbroken (five rows of
-  // one line each are some 7 % of a page; a table's other tests follow).
-  const rules = vRules
-    .filter((r) => r.y1 - r.y0 >= height * 0.1 && unionLength(r.pieces.map((p) => ({ a: p.y0, b: p.y1 + 1 }))) >= 0.6 * (r.y1 - r.y0))
-    .map((r) => ({ ...r, pieces: [...r.pieces].sort((a, b) => a.y0 - b.y0) }))
-    .sort((a, b) => ruleX(a, (a.y0 + a.y1) / 2) - ruleX(b, (b.y0 + b.y1) / 2));
   // Horizontal rules: pieces on one pixel row (or a few, a thick or skewed
   // rule) taken together.
   hPieces.sort((a, b) => a.y - b.y || a.x0 - b.x0);
@@ -355,7 +373,7 @@ export function titleColumnOf(table: RuledTable): number {
 }
 
 /** What a cell reads as, its rules' marks and stray edges taken off. */
-function cellText(raw: string): string {
+export function cellText(raw: string): string {
   return raw
     .replace(/\s+/g, ' ')
     .trim()

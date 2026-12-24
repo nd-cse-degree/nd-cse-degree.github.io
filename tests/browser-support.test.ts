@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { campusNamedAt, MULTI_CAMPUS_SYSTEMS } from '../src/transcript/campus.ts';
 import { looksLikeNotreDameTranscript, namesOtherNotreDame, withoutOtherNotreDames } from '../src/transcript/nd-markers.ts';
+import { pageContext } from '../src/transcript/ocr-canvas.ts';
 import { browserTooOldForPdfs } from '../src/ui/pdf-support.ts';
 
 const root = join(import.meta.dirname, '..');
@@ -105,6 +106,31 @@ describe('browser support: no regex lookbehind in src/', () => {
     assert.ok(found.some((i) => i.file === 'src/transcript/pdf.ts') && found.some((i) => i.file === 'src/transcript/ocr.ts'), JSON.stringify(found));
     const modern = found.filter((i) => !/^pdfjs-dist\/(?:legacy\/build|types)\//.test(i.spec));
     assert.deepEqual(modern, [], 'import pdfjs-dist/legacy/build/… instead');
+  });
+
+  it('the text reader draws every page through pageContext, so a scan reads the same whatever the tab read before it', () => {
+    // With the graphics card or without, a page differs by a shade here and
+    // there, and Chrome chooses by what the tab has drawn (2026-12-24).
+    const reader = sourceFiles(join(root, 'src/transcript')).filter((f) => /\/ocr[^/]*\.ts$/.test(f));
+    const own = reader.filter((f) => readFileSync(f, 'utf8').includes('.getContext(')).map((f) => f.slice(root.length + 1));
+    assert.deepEqual(own, ['src/transcript/ocr-canvas.ts']);
+  });
+
+  it('pageContext draws without the graphics card, but leaves Safari’s engine its own way of drawing', () => {
+    const asked = (agent: string) => {
+      let attributes: unknown = 'none asked';
+      const canvas = { getContext: (_: string, a?: unknown) => ((attributes = a), null) } as unknown as HTMLCanvasElement;
+      pageContext(canvas, agent);
+      return attributes;
+    };
+    const chrome = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+    const firefox = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:140.0) Gecko/20100101 Firefox/140.0';
+    for (const agent of [chrome, chrome + ' Edg/140.0.0.0', chrome.replace('Chrome', 'HeadlessChrome'), firefox]) assert.deepEqual(asked(agent), { willReadFrequently: true }, agent);
+    // There the processor enlarges print more coarsely and rows are lost; every
+    // browser on an iPhone or iPad has this engine.
+    const safari = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15';
+    const onPhone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.0.0 Mobile/15E148 Safari/604.1';
+    for (const agent of [safari, onPhone]) assert.equal(asked(agent), undefined, agent);
   });
 
   it('the old-browser probe says no in a browser that reads PDFs (Node here)', () => {

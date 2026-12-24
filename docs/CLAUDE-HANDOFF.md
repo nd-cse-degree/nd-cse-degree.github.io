@@ -37,6 +37,22 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   Keep the row flagged and leave the parser's grade-scale checks in place.
   `tests/scenarios/ocr-split-grade.test.ts` takes invented word boxes through the parser.
 
+- **Two equal tables side by side are read cell by cell** (`src/transcript/ocr-columns.ts`,
+  2026-12-24): rules between the columns, none under the rows. `ocr.ts` (`readColumnPair`) tries it
+  only where `ruledTables` found no grid, on no page with a second language or a `tableHeading`,
+  and keeps it only when `readsCourses` holds (a course number on five rows and two thirds of
+  them). The bench runs the same code (`gridRead` in `ocr-run.mjs`; `paintPieces` paints the cells
+  for both). Rows come from the print (`printedRows`), so never pass it a table ruled under its
+  rows. `byShape` settles look-alike characters by the average of their kind on the page; one whose
+  own readings disagree keeps `lowConfidence`. Do not raise a score to clear a flag.
+- **Every canvas of the text reader goes through `pageContext`** (`src/transcript/ocr-canvas.ts`,
+  2026-12-24). `willReadFrequently` keeps the drawing off the graphics card, which Chrome otherwise
+  turns to or not by what the tab drew before; the two differ by a shade, and the same scan read
+  differently after another one. Safari's engine (every browser on an iPhone or iPad) must NOT get
+  it: its processor enlarges print more coarsely, and rows are lost. After a change to how a canvas
+  is made or drawn, run the transcript e2e in all three engines. When comparing readings from
+  before that date, give each file a browser of its own.
+
 - **Every number box has a range and it is enforced** (src/engine/ranges.ts, 2026-09-18). The table is
   the single source for the form, `validateStudent()`, the transcript preview and the engine — add a
   number field and give it a range here, or it will be as decorative as the `min`/`max` attributes were
@@ -579,6 +595,9 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   line the browser's engine read at confidence 0. Do not loosen it to "same code twice" — research and seminar
   courses repeat one code every term, and retakes repeat codes in later terms. Under an exam-date header
   (`EXAM_DATE_HEADER_RE`) a year-month cell is read by `examMonthTerm` BEFORE the Uniandes "2019-10" term code.
+  Since 2026-12-24 the headers "Year of Passing" and "Month & Year" count too, and `examCellTerm` reads a month's
+  name ("NOV 2030") or first letter ("N30") — a letter whose months fall in two terms ("J31") gives the year alone;
+  `danishTerms` keeps DTU's E and F terms.
   The scan-only cell rules in `scanWithMap` (a stroke where the credits sit, letters in a last date cell) cost
   half a blank so the fit that keeps the mark in place wins; they never give a value, so `ocrCellCorrection`'s
   2026-10-10 limits (no bar, no lone stroke as 1) still hold. A word "Example…" on the line above a scan's header
@@ -3143,7 +3162,9 @@ DECISIONS 2026-12-22 (four rows) says what was decided; this is how it is built.
   PrintedTotals[])` — rows index-aligned with the reader's rows (a line's `rows` are indices; external.ts
   keeps a parallel `rowBlocks` with `rowLevels`, spliced together). parse.ts records six-figure lines
   (`recordTotals`) and exports `totalsMismatchesOf`; external.ts `readPrintedTotals` records Banner's
-  labelled term line and TOTAL INSTITUTION only. nd-upload.ts stores `totalsCheck` on the preview;
+  labelled term line (since 2026-12-24 also without colons and with "Pts"; a line that names a level,
+  `LEVEL_EHRS_RE`, is not the term's) and TOTAL INSTITUTION only. `gpaOf` gives a range: a D counts from
+  a D− to a D+, because the app has one grade for the three. nd-upload.ts stores `totalsCheck` on the preview;
   external-upload.ts computes `previewTotalsCheck(p)` at render from `allRows` (the same objects as
   the shown rows). Any new recorded shape needs the corpus guard to stay silent first.
 - **Reading fixes by impact** (2026-10-11, item 14): scripts/dev/audit-impact.mts (true vs read rows → two

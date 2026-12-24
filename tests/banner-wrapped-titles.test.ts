@@ -159,3 +159,60 @@ describe('a long wrapped title is cut between characters (RT-288)', () => {
   });
 });
 
+
+// A Banner record that prints its totals without colons and without the "Q"
+// ("Ehrs   6.00   GPA-Hrs   6.00 Pts   21.30 GPA   3.55"), and heads its own credit
+// with its name where Banner's default is "INSTITUTION CREDIT:" (DGS 2026-12-23).
+describe('a Banner record whose totals print no colons, its own credit under its name', () => {
+  const RECORD = [
+    'Record of: Sample   Student   Page: 1',
+    'Student Level: Graduate',
+    'Degree Awarded: Master of Arts 10-MAY-2031',
+    'Major: Lantern Studies',
+    'SUBJ NO   COURSE TITLE   CRDT   GRD PTS',
+    '--------------------------------------------------',
+    'EXAMPLE HARBOR UNIVERSITY CREDIT:',
+    'Fall 2029',
+    'School of Invented Crafts',
+    'Lantern Studies',
+    'LANT 5110   Principles Of Lantern   3.00 B+   9.90',
+    'Repair',
+    'LANT 5120   Glass Cutting   3.00 A-   11.10',
+    'Ehrs   6.00   GPA-Hrs   6.00 Pts   21.00 GPA   3.50',
+    'CUM   6.00   GPA-Hrs   6.00 Pts   21.00 GPA   3.50',
+    'Good Standing',
+    'Spring 2030',
+    'LANT 5130   Harbor Signals And Their   3.00 A   12.00',
+    'Upkeep',
+    'Ehrs   3.00   GPA-Hrs   3.00 Pts   12.00 GPA   4.00',
+    'CUM   9.00   GPA-Hrs   9.00 Pts   33.00 GPA   3.67',
+    'Good Standing',
+    '***************** TRANSCRIPT TOTALS *****************',
+    'Earned Hrs GPA Hrs   Points   GPA',
+    'TOTAL INSTITUTION   9.00   9.00   33.00   3.67',
+    'OVERALL   9.00   9.00   33.00   3.67',
+  ];
+  const r = parseExternalTranscript(RECORD);
+  it('a title goes on in the line under its row', () => {
+    assert.deepEqual(r.courses.map((c) => c.title), ['Principles Of Lantern Repair', 'Glass Cutting', 'Harbor Signals And Their Upkeep']);
+  });
+  it('the university is the heading’s name, without “CREDIT:”', () => {
+    assert.equal(r.university, 'EXAMPLE HARBOR UNIVERSITY');
+  });
+  it('…also with no degree printed above it, and after a transfer block', () => {
+    assert.equal(parseExternalTranscript(RECORD.filter((l) => !/^Degree/.test(l))).university, 'EXAMPLE HARBOR UNIVERSITY');
+    const at = RECORD.indexOf('EXAMPLE HARBOR UNIVERSITY CREDIT:');
+    const transferred = parseExternalTranscript([...RECORD.slice(0, at), 'TRANSFER CREDIT ACCEPTED BY INSTITUTION:', 'Fall 2027   Other Lakes University', 'LANT 1010   Wick Trimming   3.00 TR', ...RECORD.slice(at)].filter((l) => !/^Degree/.test(l)));
+    assert.equal(transferred.university, 'EXAMPLE HARBOR UNIVERSITY');
+    assert.equal(transferred.transferRowsSkipped, 1);
+    assert.equal(transferred.courses.length, 3);
+  });
+  it('each term’s printed totals are read, and add up', () => {
+    assert.deepEqual(r.printedTotals?.map((t) => [t.scope, t.term?.season, t.earned, t.gpa]), [['term', 'fall', 6, 3.5], ['term', 'spring', 3, 4], ['overall', undefined, 9, 3.67]]);
+    const rows = r.courses.map((c) => ({ term: { season: c.season!, year: c.year! }, credits: c.credits!, grade: c.grade! }));
+    assert.deepEqual(checkTotals(rows, r.printedTotals ?? []), []);
+  });
+  it('“CREDIT:” after words that name no university is no name', () => {
+    assert.equal(parseExternalTranscript(RECORD.map((l) => (l.endsWith('CREDIT:') ? 'RESIDENT CREDIT:' : l))).university, undefined);
+  });
+});

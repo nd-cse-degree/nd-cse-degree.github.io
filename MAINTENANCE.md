@@ -415,6 +415,8 @@ last edit (see "Sync" below).
   table too); since
   2026-12-09 a scan printed as one ruled grid (`grid-scan-transcript.pdf`, made by
   `node tests/fixtures/make-grid-scan-fixture.mjs`: read cell by cell, its rows come back under their terms);
+  since 2026-12-24 a scan of two equal tables side by side (`column-pair-scan-transcript.pdf`, made by
+  `node tests/fixtures/make-column-pair-scan-fixture.mjs`: read cell by cell too);
   since 2026-10-11 (item 13) also a clean scan
   (`external-transcript-scan-clean.pdf`: an unflagged row's strip drawn only when opened, a flagged
   row's ⚠ saying why) and a scanner's own

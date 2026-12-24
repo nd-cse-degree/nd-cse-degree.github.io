@@ -309,6 +309,7 @@ try {
       panelScan: 'panel-scan-transcript.pdf',
       panelScanSealed: 'panel-scan-sealed-transcript.pdf',
       gridScan: 'grid-scan-transcript.pdf',
+      columnPairScan: 'column-pair-scan-transcript.pdf',
       scannerLayer: 'scanner-layer-transcript.pdf',
       outline: 'course-outline.pdf',
       ndParchmentNew: 'nd-parchment-new-student-transcript.pdf',

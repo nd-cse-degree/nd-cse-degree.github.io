@@ -98,7 +98,9 @@ each in a fresh tab, in this order:
   `external-ocr-ruled-tables-sealed.png`), both made by
   `node tests/fixtures/make-panel-scan-fixture.mjs`; since 2026-12-09 `grid-scan-transcript.pdf` (one
   ruled grid, read cell by cell: its rows under their terms; `external-ocr-ruled-grid.png`), made by
-  `node tests/fixtures/make-grid-scan-fixture.mjs`.
+  `node tests/fixtures/make-grid-scan-fixture.mjs`; since 2026-12-24 `column-pair-scan-transcript.pdf`
+  (two equal tables side by side, no rules under their rows: 19 rows with their terms;
+  `external-ocr-two-tables.png`), made by `node tests/fixtures/make-column-pair-scan-fixture.mjs`.
   Since 2026-12-08 its last leg, `checkSeveralTranscripts`, puts two universities' transcripts in the
   Ph.D. row ("Another Ph.D. transcript?"), re-imports one (replaced, with Undo) and removes the
   other line by line (`several-transcripts-one.png`, `several-transcripts.png`, `phone-several-transcripts.png`).

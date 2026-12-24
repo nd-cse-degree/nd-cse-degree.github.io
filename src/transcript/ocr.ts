@@ -10,10 +10,12 @@
 // university only issues paper.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'; // the build pdf.ts uses, whose worker it configures
 import './pdf.ts'; // configures pdfjs's bundled worker (side effect)
+import { pageContext } from './ocr-canvas.ts';
 import { cleanScanImage, RULED_PAGE_MIN_RULES, withoutRuleMarks } from './ocr-clean.ts';
 import { meanWordConfidence, type OcrBox, OCR_CLEAN_PART_MARGIN, OCR_CLEAN_RETRY_BELOW, OCR_DARK_INK_RETRY_BELOW, OCR_ENGINE_PARAMETERS, OCR_ORIENTATION_TRIAL_MARGIN, OCR_ORIENTATION_TRIAL_SKIP_ABOVE, OCR_TARGET_DPI, OCR_TRIAL_TURNS, ocrPageLayout, ocrRegionsLayout, ocrRenderScale, ocrScaleReduced, paintedImageSizes, ruledPanelRegions, scanResolution, type ColumnHint, type OcrBlockLike, type OcrLine, type OcrRegion, startupProgress } from './ocr-lines.ts';
 import { forgetCachedOcrModel, ocrDownloadError, wasmSimdSupported } from './ocr-start.ts';
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines, type GridEngine, type RuledTable } from './ocr-grid.ts';
+import { columnTables, paintPieces, PIECE_PSM, printOf, readColumnTables, readsCourses } from './ocr-columns.ts';
 import type { OcrReducedPage } from './preview-layout.ts';
 import { stripPageSize } from './scan-strip.ts';
 import { needsTranslationReview, reviewedTranslation } from './ocr-translation.ts';
@@ -103,7 +105,7 @@ function keepPageCopy(source: HTMLCanvasElement): OcrPageImage | undefined {
   const canvas = document.createElement('canvas');
   canvas.width = size.width;
   canvas.height = size.height;
-  const ctx = canvas.getContext('2d');
+  const ctx = pageContext(canvas);
   if (!ctx) return undefined;
   ctx.drawImage(source, 0, 0, size.width, size.height);
   return { canvas, scale: size.scale };
@@ -205,7 +207,7 @@ export async function ocrFirstPageTop(data: ArrayBuffer): Promise<OcrLine[]> {
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height * LOGO_BAND); // the rest of the page falls outside it
-    const ctx = canvas.getContext('2d');
+    const ctx = pageContext(canvas);
     if (!ctx) throw new Error('no canvas 2d context');
     try {
       await page.render({ canvasContext: ctx, viewport }).promise;
@@ -227,7 +229,7 @@ type OcrWorker = Awaited<ReturnType<typeof startOcrWorker>>;
  * them is in the crop — and read as ocr-grid.ts says. The crops are released
  * as soon as they are read. */
 async function readRuledGrid(worker: OcrWorker, page: HTMLCanvasElement, tables: readonly RuledTable[], onCell: (done: number, total: number) => void): Promise<{ tables: { box: OcrBox; lines: OcrLine[] }[]; score: number }> {
-  const pageCtx = page.getContext('2d');
+  const pageCtx = pageContext(page);
   if (!pageCtx) throw new Error('no canvas 2d context');
   const crop = (box: OcrBox, scale: number, blackAndWhite: boolean, threshold = GRID_BLACK_BELOW): HTMLCanvasElement => {
     const w = box.x1 - box.x0;
@@ -235,7 +237,7 @@ async function readRuledGrid(worker: OcrWorker, page: HTMLCanvasElement, tables:
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(w * scale) + 2 * GRID_CELL_MARGIN;
     canvas.height = Math.round(h * scale) + 2 * GRID_CELL_MARGIN;
-    const c = canvas.getContext('2d');
+    const c = pageContext(canvas);
     if (!c) throw new Error('no canvas 2d context');
     c.fillStyle = '#fff';
     c.fillRect(0, 0, canvas.width, canvas.height);
@@ -288,6 +290,26 @@ async function readRuledGrid(worker: OcrWorker, page: HTMLCanvasElement, tables:
   return { tables: readings.map((r) => ({ box: r.table.box, lines: gridLines(r) })), score: gridScore(readings) };
 }
 
+/** A page's two equal tables side by side, ruled only between their columns,
+ * read cell by cell (ocr-columns.ts; transcript sweep 2026-12-23); undefined
+ * on a page without them, or where that reading finds no courses. */
+async function readColumnPair(worker: OcrWorker, page: HTMLCanvasElement, image: Uint8ClampedArray, onCell: (done: number, total: number) => void): Promise<Awaited<ReturnType<typeof readRuledGrid>> | undefined> {
+  const print = printOf(image, page.width, page.height);
+  const pair = columnTables(image, page.width, page.height, print);
+  if (pair.length === 0) return undefined;
+  const canvas = document.createElement('canvas');
+  try {
+    const readings = await readColumnTables(pair, print, async (boxes, scale, as) => {
+      const texts = paintPieces(page, canvas, boxes, scale, print);
+      const { data } = await worker.recognize(canvas, { tessedit_pageseg_mode: PIECE_PSM[as] } as Parameters<OcrWorker['recognize']>[1], { text: true, blocks: true });
+      return texts(data as Parameters<typeof texts>[0]);
+    }, onCell);
+    return readsCourses(readings) ? { tables: readings.map((r) => ({ box: r.table.box, lines: gridLines(r) })), score: gridScore(readings) } : undefined;
+  } finally {
+    releaseCanvas(canvas);
+  }
+}
+
 /** White round a re-read crop, in pixels. */
 const REREAD_PAD = 8;
 
@@ -309,8 +331,8 @@ async function rereadCrop(worker: OcrWorker, page: HTMLCanvasElement, box: OcrBo
   narrowed.width = nw + 2 * REREAD_PAD;
   narrowed.height = h + 2 * REREAD_PAD;
   try {
-    const sctx = source.getContext('2d');
-    const nctx = narrowed.getContext('2d');
+    const sctx = pageContext(source);
+    const nctx = pageContext(narrowed);
     if (!sctx || !nctx) throw new Error('no canvas 2d context');
     sctx.drawImage(page, crop.x0, crop.y0, w, h, 0, 0, w, h);
     const px = sctx.getImageData(0, 0, w, h);
@@ -340,7 +362,7 @@ async function rereadWeakWords(worker: OcrWorker, page: HTMLCanvasElement, block
     const { word } = task;
     if (task.kind === 'gap') {
       const { x0, y0, x1, y1 } = word.bbox;
-      const image = page.getContext('2d')?.getImageData(x0 + offset.x, y0 + offset.y, x1 - x0, y1 - y0);
+      const image = pageContext(page)?.getImageData(x0 + offset.x, y0 + offset.y, x1 - x0, y1 - y0);
       if (image && task.empty(image.data)) replace.set(word, []);
       continue;
     }
@@ -402,7 +424,7 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
           const part = document.createElement('canvas');
           part.width = region.x1 - region.x0;
           part.height = region.y1 - region.y0;
-          const partCtx = part.getContext('2d');
+          const partCtx = pageContext(part);
           if (!partCtx) throw new Error('no canvas 2d context');
           try {
             partCtx.drawImage(from, region.x0, region.y0, part.width, part.height, 0, 0, part.width, part.height);
@@ -420,7 +442,7 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
         const canvas = document.createElement('canvas');
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
-        const ctx = canvas.getContext('2d');
+        const ctx = pageContext(canvas);
         if (!ctx) throw new Error('no canvas 2d context');
         await page.render({ canvasContext: ctx, viewport }).promise;
         const regions = ruledPanelRegions(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
@@ -456,11 +478,11 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
       // lone stroke that is the cell's own; red-team RT-286).
       let ruledParts: OcrRegion[] = [];
       const readCleaned = async (options: { darkInkOnly?: true }): Promise<void> => {
-        const source = best.canvas.getContext('2d');
+        const source = pageContext(best.canvas);
         const copy = document.createElement('canvas');
         copy.width = best.width;
         copy.height = best.height;
-        const copyCtx = copy.getContext('2d');
+        const copyCtx = pageContext(copy);
         if (!source || !copyCtx) return;
         try {
           const image = source.getImageData(0, 0, best.width, best.height);
@@ -507,12 +529,18 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
       // when it reads more of the table, more surely, than the page reading
       // did there.
       let grid: Awaited<ReturnType<typeof readRuledGrid>> | undefined;
-      const pixels = 'parts' in best && best.parts !== undefined ? undefined : best.canvas.getContext('2d');
+      const pixels = 'parts' in best && best.parts !== undefined ? undefined : pageContext(best.canvas);
       if (pixels) {
-        const tables = ruledTables(pixels.getImageData(0, 0, best.width, best.height).data, best.width, best.height);
+        const image = pixels.getImageData(0, 0, best.width, best.height).data;
+        const onCell = (done: number, total: number) => onProgress({ label: `Reading page ${p} of ${pagesRead}`, percent: Math.round(((p - 1 + done / total) / pagesRead) * 100) });
+        const tables = ruledTables(image, best.width, best.height);
         if (gridWorthReading(tables, best.blocks, best.confidence)) {
-          grid = await readRuledGrid(worker, best.canvas, tables, (done, total) => onProgress({ label: `Reading page ${p} of ${pagesRead}`, percent: Math.round(((p - 1 + done / total) / pagesRead) * 100) }));
+          grid = await readRuledGrid(worker, best.canvas, tables, onCell);
           if (grid.score <= pageScore(best.blocks, grid.tables.map((t) => t.box))) grid = undefined;
+        } else if (tables.length === 0 && !mixed && !ocrPageLayout(best.blocks, best.width, best.height, scale, { hint }).lines.some(tableHeading)) {
+          // Two equal tables ruled only between their columns (ocr-columns.ts,
+          // 2026-12-23) — but for the layouts `reviewPageTables` below reads.
+          grid = await readColumnPair(worker, best.canvas, image, onCell);
         }
       }
       // Recheck weak words on the original page, except where the grid's

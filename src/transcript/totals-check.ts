@@ -20,6 +20,8 @@
 //   GPA — the quality points of the letter-graded rows over their hours, on
 //     the 4.0 scale (A 4, A− 3.667, B+ 3.333 …), within 0.01 of the printed
 //     figure; checked only where the line prints its GPA hours as more than 0.
+//     A D is worth a D+ to a D−: the app has one grade for the three
+//     (2026-12-24).
 // A line is matched against its scope's rows of its level, by each row's
 // registration — or by the level of the term the row sits in — or every row of
 // the scope (a graduate course taken in an undergraduate term is filed either
@@ -90,18 +92,22 @@ function earnedBy(r: CheckedRow): number {
   return EARNING.test(String(r.grade).toUpperCase()) ? r.credits : 0;
 }
 
-/** Quality points and GPA hours of letter-graded rows, on one scale. */
-function gpaOf(rows: readonly CheckedRow[], scale: Record<string, number>): { hours: number; points: number } {
+/** The GPA of letter-graded rows on one scale — as read, and the least and the
+ * most it can be with each D a D− or a D+. Undefined where no row counts. */
+function gpaOf(rows: readonly CheckedRow[], scale: Record<string, number>): { gpa: number; least: number; most: number } | undefined {
   let hours = 0;
-  let points = 0;
+  const points = { gpa: 0, least: 0, most: 0 };
   for (const r of rows) {
     if (r.transferBlock) continue;
-    const p = scale[String(r.grade).toUpperCase()];
+    const grade = String(r.grade).toUpperCase();
+    const p = scale[grade];
     if (p === undefined) continue;
     hours += r.credits;
-    points += p * r.credits;
+    points.gpa += p * r.credits;
+    points.least += (grade === 'D' ? scale['D-']! : p) * r.credits;
+    points.most += (grade === 'D' ? scale['D+']! : p) * r.credits;
   }
-  return { hours, points };
+  return hours > 0 ? { gpa: points.gpa / hours, least: points.least / hours, most: points.most / hours } : undefined;
 }
 
 const one = (n: number): string => (Number.isInteger(n * 10) ? n.toFixed(1) : String(+n.toFixed(3)));
@@ -139,10 +145,9 @@ export function checkTotals(aligned: readonly (CheckedRow | undefined)[], totals
       }
     }
     if (t.gpa !== undefined && t.gpaHours !== undefined && t.gpaHours > 0) {
-      const options = [ofLevel, ofTermLevel, all].flatMap((set) => SCALES.map((scale) => gpaOf(set, scale))).filter((g) => g.hours > 0);
-      const gpas = options.map((g) => g.points / g.hours);
-      if (gpas.length > 0 && !gpas.some((g) => Math.abs(g - t.gpa!) <= 0.01)) {
-        out.push({ scope: t.scope, term: t.term, level: t.level, kind: 'gpa', printed: t.gpa, read: gpas[0]!, message: `${where} a ${t.gpa.toFixed(2)} GPA; the grades read give ${gpas[0]!.toFixed(2)} — a grade may be misread.` });
+      const options = [ofLevel, ofTermLevel, all].flatMap((set) => SCALES.map((scale) => gpaOf(set, scale))).filter((g) => g !== undefined);
+      if (options.length > 0 && !options.some((g) => t.gpa! >= g.least - 0.01 && t.gpa! <= g.most + 0.01)) {
+        out.push({ scope: t.scope, term: t.term, level: t.level, kind: 'gpa', printed: t.gpa, read: options[0]!.gpa, message: `${where} a ${t.gpa.toFixed(2)} GPA; the grades read give ${options[0]!.gpa.toFixed(2)} — a grade may be misread.` });
       }
     }
   }
