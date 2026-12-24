@@ -96,7 +96,7 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
 ## Architecture (as built)
 - Vite + TypeScript, vanilla UI, zero runtime dependencies except two lazily-loaded ones:
   `pdfjs-dist` (transcript PDFs) and `tesseract.js` (opt-in OCR of scanned external
-  transcripts — self-hosted engine + English model in `public/ocr/`, ~7 MB, fetched
+  transcripts — self-hosted engine + English model in `public/ocr/`, ~6 MB, 4 MB as downloaded, fetched
   same-origin only when a student explicitly chooses OCR, or — for the university's name
   alone, read from the logo at the top of page 1 — when an external transcript's text names
   no university, DGS 2026-12-07).
@@ -114,20 +114,22 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
 - `src/ui/` — form, course table with sheet-driven autocomplete, transcript upload + preview,
   report. All user-entered text rendered via `textContent`, never innerHTML. `app.ts` is the
   render loop and the cards that read the mutable record; the pieces with a clean interface live
-  beside it (refactor 2026-09-20): `nd-upload.ts` (the Notre Dame transcript import and preview),
+  beside it (refactor 2026-09-20): `nd-row.ts` and `external-rows.ts` (the Transcripts card's rows), `nd-upload.ts` and
+  `external-upload.ts` (the reading, the preview and the Add, loaded at the Import click),
   `toasts.ts`, `stamp.ts` (the "Checked with" line every result carries — rules fingerprint,
   handbook edition, build — and the saved file's stamp; `npm run reproduce -- <saved file>` re-runs
   one, 2026-10-11), `focus-keeper.ts` (focus restored by `data-key` across re-renders), `refusals.ts`
   (out-of-range numbers kept in their box), `form-helpers.ts`, `email-html.ts`
-  (what the three generated emails share), `brand.ts` (the University's mark and the department's name at
+  (what the generated emails share; what the page itself reads of a request is in `request-items.ts`), `brand.ts` (the University's mark and the department's name at
   the top of both pages — the University's own files, unmodified, `src/images/`, placed by its rules; DGS
   2026-12-22). The look is cse.nd.edu's since 2026-12-22 (docs/CLAUDE-HANDOFF.md, "The design"); its two
   typefaces are served from `src/fonts/`, never from a font service. The public course rules are three
-  pages with one script, `src/courses.ts` (DGS 2026-12-22; read-only, no student data): `courses.html`
+  pages with two scripts, `src/courses.ts` for the first and `src/courses-reviewed.ts` for the other two,
+  over one controller, `src/ui/course-rules.ts` (DGS 2026-12-22, 2026-12-24; read-only, no student data): `courses.html`
   (ND CSE courses, `src/ui/courses-page.ts`), `courses-non-cse.html` and `courses-non-nd.html` (the other
   departments' and other universities' courses the DGS has reviewed, `src/ui/reviewed-courses-page.ts`);
   `src/ui/course-lists.ts` says which course is on which and has their one search. All pages are built by
-  Vite from `vite.config.ts` `rollupOptions.input`. `src/ui/embed.ts` is the `?embed=1` mode the pages
+  Vite from `vite.config.ts` `rollupOptions.input`. What comes with a page and what later: docs/CLAUDE-HANDOFF.md, “What loads when”. `src/ui/embed.ts` is the `?embed=1` mode the pages
   share — the page trimmed to sit in an ND WordPress iframe, and (the course rules only) the
   height it broadcasts to the parent so the frame resizes; the allowlist of parent origins lives
   there and nowhere else, and the page never listens for an incoming message.

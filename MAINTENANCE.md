@@ -230,7 +230,7 @@ below an old one takes effect; the diagnostics still warn so the older row can b
 2026-11-07 the course is the code AND the `course_title` (DGS: same code, different titles = different
 courses): a row decides only a course of its own title (case, spacing and punctuation aside), a
 blank title decides every course with the code, and two rows of one code under different titles both
-stand (`findExternalRule`, `normalizeCourseTitle` in src/data/external.ts).
+stand (`findExternalRule` in src/data/external.ts, `normalizeCourseTitle` in src/data/names.ts).
 
 One-time setup for the external-transcripts feature — DONE 2026-09-02: the **ExternalCourses**
 tab exists in the rules sheet (header row in `data/README.md`; sample rows in
@@ -313,12 +313,13 @@ last edit (see "Sync" below).
   every load and the snapshot only on the saved-copy button; the sync Action still commits only
   `data/snapshot.json`, and the dev server serves the same two paths (2026-10-22).
 - **Size**: after a change that could move a lot of code (a new dependency, a moved module, a lazy
-  chunk), run `npm run build && npm run bundle-report` and paste the two "first load" totals into the
-  commit message — 2026-10-22, after the review's weight batches: self-check 709 KB / 213 KB gz,
-  course-rules page 131 KB / 44 KB gz.
+  chunk), run `npm run build && npm run bundle-report` and paste the “first load” totals into the
+  commit message — 2026-12-24: self-check 676 KB / 204 KB gz, courses.html 185 / 61, the other two
+  course pages 165 / 54 (835 / 253 and 208 / 67 before that round). What comes with a page and what
+  later is a table in docs/CLAUDE-HANDOFF.md, “What loads when”.
 - **Styles are four sheets**: since 2026-10-22 `src/style-base.css` (both pages), `src/style-app.css`
   (the self-check), `src/style-courses.css` (the course rules); since 2026-12-24 `src/style-preview.css`
-  (what a transcript preview alone uses), which loads with the transcript readers at the click on Import
+  (what a transcript preview alone uses), which loads with the transcript readers once a file is chosen
   and comes last. Put a new rule where its page is; when unsure, in base. The look is cse.nd.edu's since 2026-12-22: how it is put together is in
   docs/CLAUDE-HANDOFF.md, “The design”. Its two typefaces are files of this repository (`src/fonts/`, each
   with its open licence beside it); to replace one, put the new `.woff2` and its licence there and change
@@ -365,11 +366,13 @@ last edit (see "Sync" below).
   live page (README § "Embedding these pages in a WordPress page"). GitHub Pages sends no
   `X-Frame-Options` or `frame-ancestors`, which is the only reason framing works at all; if a future
   host ever adds either header, every embed breaks at once and the fix is on the host, not here.
-  A deploy replaces every file, and the transcript readers load later from hashed file names, so a
-  page opened BEFORE a deploy cannot load them afterwards. Its next transcript import says “This page
-  was updated since you opened it” with a **Reload the page** button (`src/ui/app-updated.ts`, DGS
-  2026-12-05); reloading loses nothing — the record is saved in the browser. Before then the import
-  blamed the PDF (“a scanned image, or not a PDF?”). Testing a fresh deploy: reload the page first.
+  A deploy that changed the code gives the scripts new hashed names, so a page opened BEFORE it cannot
+  load afterwards what it loads at a click: a transcript import, the advisor summary, Print, or a
+  request's email that the page had not fetched yet. It then says “This page was updated since you
+  opened it” with a **Reload the page** button (`src/ui/app-updated.ts`, DGS 2026-12-05); reloading
+  loses nothing — the record is saved in the browser. Since 2026-12-24 a deploy that changed no code
+  (a document, the sheet's snapshot) renames nothing, and an open page goes on working. Before
+  2026-12-05 the import blamed the PDF (“a scanned image, or not a PDF?”). Testing a fresh deploy: reload the page first.
 - **Tests**: `npm test` (one JSON scenario per student case in `tests/scenarios/`
   plus engine/loader/transcript units). `npm run build` type-checks and bundles. Both must pass
   before merging anything; `npm run e2e` additionally drives the built app in headless Chrome
@@ -439,8 +442,9 @@ last edit (see "Sync" below).
   the rules' fingerprint (`src/data/fingerprint.ts` — eight hex characters from the five tabs'
   text, normalized as the rules' dating normalizes it), live or saved copy, the rules' date, the
   handbook edition (`src/ui/handbook-text.ts`) and the build (`vite.config.ts` writes the git
-  commit and its date into each page's `<head>`, `<meta name="app-build">`, never into a script, so a
-  deploy renames only the scripts that changed; tests and scripts read "dev"). One line,
+  commit and its date into each page's `<head>`, `<meta name="app-build">`, never into a script: a
+  deploy that changes no code renames none of them, and one that changes the self-check's code renames
+  its main script and those that load at a click, which name it; tests and scripts read "dev"). One line,
   `src/ui/stamp.ts`, on both footers, the print header, the three emails and the saved file —
   which also records the date checked and every row's verdict. `npm run reproduce -- <saved
   file>` walks `git log -- data/snapshot.json` for the matching fingerprint (also without an
@@ -460,14 +464,18 @@ last edit (see "Sync" below).
 - **Browsers** (cross-browser review, 2026-10-10). The pages are built for Vite's default floor —
   no `build.target` in `vite.config.ts`, so Safari 14, Chrome 87, Firefox 78 — and verified in
   Chrome, Safari's engine (WebKit) and Firefox; Edge, Opera, Brave and Samsung Internet are
-  Chromium, and every browser on an iPhone or iPad is Safari underneath. Two things the build
+  Chromium, and every browser on an iPhone or iPad is Safari underneath. Three things the build
   does NOT catch, so keep them out by hand:
   - **No regex lookbehind in `src/`.** esbuild cannot lower one for Safari before 16.4 and,
     instead of failing, rewrites it as `new RegExp("…")`, which throws there at run time. Two
     of them ran as the shared module loaded and left both pages BLANK on Safari 14–16.3
     (iOS 15 and 16.0–16.3 devices included) until 2026-10-10; `tests/browser-support.test.ts`
     fails on one now. Write the check out in code (see `otherNotreDameSpans` in
-    `src/transcript/nd-markers.ts`).
+    `src/data/other-notre-dames.ts`).
+  - **No private or static class member, no static block, and no spread argument after a `?.`
+    (`f?.(...list)`) in `src/`** (2026-12-24). The build keeps both as written (`PDF_READER_SYNTAX`
+    and `OPTIONAL_CHAINING` in `vite.config.ts`): the first leaves a page blank in Safari 14, the
+    second passes wrong arguments in Chrome 87 to 90. The same test fails on either.
   - **pdf.js is imported from its LEGACY build** (`pdfjs-dist/legacy/build/pdf.mjs` and its
     worker, in `src/transcript/pdf.ts` and `ocr.ts`). The modern build calls
     `Promise.withResolvers` unguarded, so every transcript import failed — blaming the file — on
@@ -476,8 +484,7 @@ last edit (see "Sync" below).
     WebAssembly SIMD, which those versions have). The same test pins every pdf.js import in
     `src/`. The build puts that build's own minified file in its place (`resolve.alias` in
     `vite.config.ts`) and keeps its private and static class members as they are
-    (`PDF_READER_SYNTAX` there); `src/` must hold none, or a page is blank in Safari 14, and the
-    same test says so. Below that floor a failed import says the browser is too old to read a PDF and to
+    (`PDF_READER_SYNTAX` there). Below that floor a failed import says the browser is too old to read a PDF and to
     update it or add the courses by hand (`src/ui/pdf-support.ts`), instead of blaming the file.
   Both pages carry their own Content-Security-Policy (red-team RT-225, 2026-12-11): a `<meta>` the
   build writes from `scripts/csp.ts` (the `contentSecurityPolicy()` plugin in `vite.config.ts`;
@@ -709,7 +716,7 @@ a second engine or a bigger model must clear with you first.
   after December 31, 2027 (`src/ui/moved-note.ts` — delete the file and its use then).
 
 - **`public/ocr/` holds the self-hosted OCR engine** (tesseract.js v7 worker, SIMD+LSTM WASM
-  core, English best_int model — ~7 MB committed on purpose): the app promises no external
+  core, English best_int model — ~6 MB committed on purpose, 4 MB as downloaded): the app promises no external
   network calls, so these may NEVER be swapped for CDN URLs. They load only when a student
   explicitly chooses OCR for a scanned external transcript (English-only, opt-in), and — since
   DGS 2026-12-07 — to read a university's name from the logo of an external transcript whose
