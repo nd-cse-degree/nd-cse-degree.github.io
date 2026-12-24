@@ -117,12 +117,13 @@ export function gpaRow(ctx: Ctx): RequirementResult {
     const other = gs.basis === 'transcript-graduate' ? gs.programGpa : gs.transcriptGpa;
     if (other !== undefined && inRange(other, GPA_RANGE) && other >= min !== gpa >= min) {
       status = 'needs_dgs_review';
-      parts.push({
-        note:
+      // The other figure is in this sentence only, so the advisor summary keeps
+      // it — up to the page's step, which is in its to-do lists.
+      const figures =
         gs.basis === 'transcript-graduate'
-          ? `Your transcript’s cumulative GPA includes an earlier graduate program at Notre Dame; this program’s courses alone average ${gpaText(other)}, on the other side of the minimum — the Academic Code reads one cumulative GPA (Academic Code §4.5), so confirm your standing with the DGS.`
-          : `This figure was computed from this program’s courses alone; your transcript’s cumulative GPA is ${gpaText(other)}, on the other side of the minimum, and the Academic Code reads that registrar’s figure (Academic Code §4.5) — confirm your standing with the DGS.`,
-      });
+          ? `Your transcript’s cumulative GPA includes an earlier graduate program at Notre Dame; this program’s courses alone average ${gpaText(other)}, on the other side of the minimum — the Academic Code reads one cumulative GPA (Academic Code §4.5)`
+          : `This figure was computed from this program’s courses alone; your transcript’s cumulative GPA is ${gpaText(other)}, on the other side of the minimum, and the Academic Code reads that registrar’s figure (Academic Code §4.5)`;
+      parts.push({ note: `${figures}${gs.basis === 'transcript-graduate' ? ', so' : ' —'} confirm your standing with the DGS.`, summary: figures });
     }
   }
   return {
@@ -317,13 +318,18 @@ export function advisorRow(ctx: Ctx): RequirementResult {
         : 'a dissertation director must be (§2.3; Academic Code §6.2.7)';
       if (ttt === 'unanswered') {
         status = 'cannot_evaluate';
-        parts.push({ note: `Answer under Milestones whether your ${ms ? 'thesis ' : ''}advisor is tenured or tenure-track CSE faculty — ${rule}` });
+        parts.push({
+          note: `Answer under Milestones whether your ${ms ? 'thesis ' : ''}advisor is tenured or tenure-track CSE faculty — ${rule}`,
+          summary: `Not answered yet: whether your ${ms ? 'thesis ' : ''}advisor is tenured or tenure-track CSE faculty (§2.3)`,
+        });
       } else if (ttt === 'no') {
         status = 'needs_dgs_review';
-        parts.push({ note: `Your ${ms ? 'thesis ' : ''}advisor is not (or you are not sure they are) tenured or tenure-track CSE faculty — ${rule}; ${advisorCasesRule(ms)} — this is in the review request; ask the DGS` });
+        const answer = `Your ${ms ? 'thesis ' : ''}advisor is not (or you are not sure they are) tenured or tenure-track CSE faculty — ${rule}`;
+        parts.push({ note: `${answer}; ${advisorCasesRule(ms)} — this is in the review request; ask the DGS`, summary: answer });
       } else if (nonTttCoAdvisor(ctx) !== undefined) {
         // RT-043 (c): Met stays; §2.3's written request and approval are said.
-        parts.push({ note: `${CO_ADVISOR_RULE('your')} — this is in the review request` });
+        // The written request is the advisor's own to send: their summary keeps it.
+        parts.push({ note: `${CO_ADVISOR_RULE('your')} — this is in the review request`, summary: CO_ADVISOR_RULE('your') });
       }
     }
   } else {
@@ -335,7 +341,7 @@ export function advisorRow(ctx: Ctx): RequirementResult {
     // may be subject to dismissal from the program"; DGS Handbook §3.17: "If
     // the student and the DGS are unable to find an adviser, the student may
     // be dismissed from the program." A note; the decision is the DGS's.
-    if (ms && ctx.today <= end) parts.push({ note: 'Identify a thesis or project advisor by the end of your first semester (§2.3)' });
+    if (ms && ctx.today <= end) parts.push({ note: 'Identify a thesis or project advisor by the end of your first semester (§2.3)', summary: 'No advisor entered yet' });
     else
       parts.push(
         'No advisor entered yet',
@@ -580,7 +586,12 @@ export function otherDegreeCapRow(ctx: Ctx, args: { id: string; group: string })
       `The courses you ticked as also counting toward your other degree: at most ${DUAL_DEGREE_SHARED_CREDITS_MAX} of their credits count here, and any beyond that count toward nothing for this degree. They still count as registrations toward each semester’s full-time status (Academic Code §3.5)`,
       ...(approved
         ? []
-        : ['They wait for the Graduate School’s approval of your dual-degree plan of study (DGS Handbook §2.9). Once it is approved, tick it under Approvals you already have']),
+        : [
+            {
+              note: 'They wait for the Graduate School’s approval of your dual-degree plan of study (DGS Handbook §2.9). Once it is approved, tick it under Approvals you already have',
+              summary: 'These courses wait for the Graduate School’s approval of your dual-degree plan of study (DGS Handbook §2.9)',
+            },
+          ]),
     ],
   });
 }

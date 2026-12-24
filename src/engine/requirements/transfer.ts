@@ -264,7 +264,25 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
       parts.push(`Transfer credit from ${programs.length} earlier graduate programs: ${programs.slice(0, -1).join(', ')} and ${programs[programs.length - 1]}`, {
         note: 'The Academic Code and §5.2 state a transfer allowance after a finished program and one after an unfinished one, but not how two programs’ allowances combine, so every course from them waits for the DGS (Academic Code §4.6); the review request asks',
       });
-    for (const c of held) parts.push(`Waiting for the DGS: ${courseName(c.entry)}`, { note: `${courseName(c.entry)}: ${upper(heldReason(c))}; the review request asks` });
+    // The summary says a reason once, after the last course it holds — "Each
+    // of …", since every reason is written for one course ("approved it in
+    // advance", "from one of your earlier graduate programs").
+    const eachOf = (names: readonly string[]): string => (names.length <= 1 ? names.join('') : `Each of ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+    const heldFor = new Map<string, string[]>();
+    for (const c of held) {
+      const names = heldFor.get(heldReason(c)) ?? [];
+      names.push(courseName(c.entry));
+      heldFor.set(heldReason(c), names);
+    }
+    const left = new Map([...heldFor].map(([reason, names]) => [reason, names.length]));
+    for (const c of held) {
+      const reason = heldReason(c);
+      left.set(reason, left.get(reason)! - 1);
+      parts.push(`Waiting for the DGS: ${courseName(c.entry)}`, {
+        note: `${courseName(c.entry)}: ${upper(reason)}; the review request asks`,
+        ...(left.get(reason) === 0 ? { summary: `${eachOf(heldFor.get(reason)!)}: ${upper(reason)}` } : {}),
+      });
+    }
     if (unreviewed.length > 0) {
       // The credits the meter counts — converted from quarter or trimester
       // hours, or the DGS's nd_credits — not the transcript's figure
@@ -280,7 +298,11 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
     // Credit still in progress elsewhere is not counted yet — it waits for its
     // final grade (credit-transfer review 2026-10-28, #19).
     const inProgress = ctx.alloc.transfer.in_progress;
-    parts.push(`${formatCredits(Math.max(0, counted - inProgress - outsideCap))} of the ${cap} credits you may transfer are counted${inProgress > 0 ? `; ${formatCredits(inProgress)} in progress` : ''}${provisional > 0 ? `; ${formatCredits(provisional)} more pending review` : ''}${outsideCap > 0 ? `, besides ${formatCredits(outsideCap)} on your Notre Dame record, counted in full` : ''}`, { note: capNote });
+    parts.push(`${formatCredits(Math.max(0, counted - inProgress - outsideCap))} of the ${cap} credits you may transfer are counted${inProgress > 0 ? `; ${formatCredits(inProgress)} in progress` : ''}${provisional > 0 ? `; ${formatCredits(provisional)} more pending review` : ''}${outsideCap > 0 ? `, besides ${formatCredits(outsideCap)} on your Notre Dame record, counted in full` : ''}`, {
+      note: capNote,
+      // A number no document states must not read as a rule in the summary either.
+      ...(capNote.includes('this page’s working limit') ? { summary: capNote.replace('this page’s working limit', 'the self-check’s working limit').replace(/ \(DGS [^()]*\)$/, '') } : {}),
+    });
     // Only courses under §5.2's own cap belong on this row: Notre Dame
     // coursework taken as an undergraduate is filed as 'transfer' but is not
     // transfer credit (2026-09-10), and its lines used to be repeated here.

@@ -14,7 +14,7 @@ import { combineAll, openDeadline } from '../status.ts';
 import { addMonthsIso, compareIso, dueByPhrase, endOfNextSemester, endOfTerm, maxConsecutiveFullTime, normalizeEntryTerm, nthSemester, pastDeadline, semesterNumber, semesterSeq, shiftFallSpringSemesters, startOfTerm, termIndex, termLabel, termOfDate, compareTerm } from '../term.ts';
 import type { ConditionMark, CourseEntry, DetailPart, Grade, RequirementResult, Status, Student, Term, DeadlineInfo } from '../types.ts';
 import type { Ctx } from './context.ts';
-import { capRow, heldForMissingParams, priorRulesQualifierHeld, clockShiftNote, forfeitFact, forfeitNote, courseContributions, graduateSchoolCondition, courseFeeds, creditsReachedAt, joinedDetail, lastCompletion, missingParamDetail, provisionalCourseIds, thresholdRow, timeLimitLine, dateLine, DATES_GROUP, defenseConditionNotes, titleCount, titleCountWord, countWord, ordinalWord, gpaMinText } from './context.ts';
+import { capRow, heldForMissingParams, priorRulesQualifierHeld, clockShiftNote, forfeitFact, forfeitNote, forfeitPart, courseContributions, graduateSchoolCondition, courseFeeds, creditsReachedAt, joinedDetail, lastCompletion, missingParamDetail, provisionalCourseIds, thresholdRow, timeLimitLine, dateLine, DATES_GROUP, defenseConditionNotes, titleCount, titleCountWord, countWord, ordinalWord, gpaMinText } from './context.ts';
 import { fullTimeTermRecords, graduateLevelParts, longestFullTimeRun, ongoingFullTimeRun } from './residency.ts';
 import { BASIC_GROUP, gpaText, msCandidacyApplicationRow, otherDegreeCapRow } from './shared.ts';
 import { transferRow } from './transfer.ts';
@@ -224,7 +224,12 @@ export function phdRows(ctx: Ctx): RequirementResult[] {
           c.pool === 'regular' &&
           c.ineligibleReason === undefined,
       )
-        ? ['Notre Dame coursework you took as an undergraduate counts toward the 60 and the 24, but not here: these nine are graduate credits earned at Notre Dame — in the Ph.D., or in your Notre Dame MSCSE, which the Graduate School treats as the same graduate program (§4.2)']
+        ? [
+            {
+              note: 'Notre Dame coursework you took as an undergraduate counts toward the 60 and the 24, but not here: these nine are graduate credits earned at Notre Dame — in the Ph.D., or in your Notre Dame MSCSE, which the Graduate School treats as the same graduate program (§4.2)',
+              summary: 'Notre Dame coursework you took as an undergraduate counts toward the 60 and the 24, but not here (§4.2)',
+            },
+          ]
         : undefined,
     }),
   );
@@ -254,9 +259,13 @@ export function phdRows(ctx: Ctx): RequirementResult[] {
         extraDetail: [
           ...(spent > 0 && base !== undefined
             ? [
-                base - spent <= 0
-                  ? `All ${formatCredits(base)} shared credits were used by the courses you said counted toward both your bachelor’s degree and your MSCSE, so none can also count toward the Ph.D.`
-                  : `${formatCredits(spent)} of the ${formatCredits(base)} credits were used by the courses you said counted toward both your bachelor’s degree and your MSCSE, so ${formatCredits(base - spent)} ${base - spent === 1 ? 'credit' : 'credits'} can still count toward both your bachelor’s degree and the Ph.D.`,
+                {
+                  summary: true as const, // why the meter's limit is not the title's six
+                  note:
+                    base - spent <= 0
+                      ? `All ${formatCredits(base)} shared credits were used by the courses you said counted toward both your bachelor’s degree and your MSCSE, so none can also count toward the Ph.D.`
+                      : `${formatCredits(spent)} of the ${formatCredits(base)} credits were used by the courses you said counted toward both your bachelor’s degree and your MSCSE, so ${formatCredits(base - spent)} ${base - spent === 1 ? 'credit' : 'credits'} can still count toward both your bachelor’s degree and the Ph.D.`,
+                },
               ]
             : []),
           // Once the six are spent, nothing waits for a confirmation (review of the fixes, 2026-10-29).
@@ -400,7 +409,7 @@ function qualifierRowsPassedUnderPriorRules(ctx: Ctx, children: RequirementResul
       // The third year it needs is counted from the MSCSE start while the
       // semester of a move into the Ph.D. is not entered (RT-134, RT-261).
       ...transferTermNotEnteredNote(ctx, 'The third year your attestation needs is'),
-      ...(forfeit ? [{ note: `If you passed it before your readmission in ${termLabel(ctx.forfeitBefore!)}, after ${ctx.forfeitLengthUnknown ? 'a time away your record does not date' : 'an interruption of five years or more'}: ${forfeitNote(ctx)}` }] : []),
+      ...(forfeit ? [forfeitPart(ctx, `If you passed it before your readmission in ${termLabel(ctx.forfeitBefore!)}, after ${ctx.forfeitLengthUnknown ? 'a time away your record does not date' : 'an interruption of five years or more'}: `)] : []),
       ...(ruledToStand ? [{ note: `The DGS and the Graduate School ruled that your examinations from before your readmission in ${termLabel(ctx.forfeitBefore!)} stand, as you ticked under Approvals (Academic Code §5.5)` }] : []),
       { note: 'Students who passed the qualifying examination under the earlier rules are not subject to the current requirements of §4.4 (DGS 2026-09-21)' },
       { note: 'The Grad Admin’s record of the examination is what counts' },
@@ -437,7 +446,8 @@ function qualifierRowsPassedUnderPriorRules(ctx: Ctx, children: RequirementResul
 function transferTermNotEnteredNote(ctx: Ctx, what: string, cite = ''): DetailPart[] {
   const b = ctx.student.background;
   if (ctx.student.program !== 'phd' || b?.graduate !== 'nd-mscse-transfer' || b.transferredTerm !== undefined) return [];
-  return [{ note: `${what} counted from ${termLabel(ctx.entry)}, the semester you started the MSCSE, because the semester you transferred into the Ph.D. is not entered — enter it with “Change” beside your earlier degrees in the Transcripts card${cite}` }];
+  const fact = `${what} counted from ${termLabel(ctx.entry)}, the semester you started the MSCSE, because the semester you transferred into the Ph.D. is not entered`;
+  return [{ note: `${fact} — enter it with “Change” beside your earlier degrees in the Transcripts card${cite}`, summary: fact }];
 }
 
 function seminarRow(ctx: Ctx): RequirementResult {
@@ -559,10 +569,11 @@ function seminarRow(ctx: Ctx): RequirementResult {
       } else {
         status = 'needs_dgs_review';
         deadline = { date: dueDate, approx: true, state: 'done', label: `Done ${termLabel(last)} — after ${dueLabel}` };
-        parts.push({ note: `Taken after ${dueLabel} (approximate) — §4.2 requires both seminars in the first year of the program; confirm with the DGS` }, ...transferNote);
+        const late = `Taken after ${dueLabel} (approximate) — §4.2 requires both seminars in the first year of the program`;
+        parts.push({ note: `${late}; confirm with the DGS`, summary: late }, ...transferNote);
         // Lateness is the only question unless a seminar also predates a
         // readmission after five years or more, which the DGS rules on too.
-        if (fromBeforeGap.length > 0) parts.push(`${fromBeforeGap.join(', ')} taken ${forfeitFact(ctx)}`, { note: forfeitNote(ctx) });
+        if (fromBeforeGap.length > 0) parts.push(`${fromBeforeGap.join(', ')} taken ${forfeitFact(ctx)}`, forfeitPart(ctx));
         else if (held.length === 0) completedLate = true;
       }
     } else if (ctx.today > dueDate) {
@@ -597,12 +608,12 @@ function seminarRow(ctx: Ctx): RequirementResult {
     }
     if (status === 'met' && fromBeforeGap.length > 0) {
       status = 'needs_dgs_review';
-      parts.push(`${fromBeforeGap.join(', ')} taken ${forfeitFact(ctx)}`, { note: forfeitNote(ctx) });
+      parts.push(`${fromBeforeGap.join(', ')} taken ${forfeitFact(ctx)}`, forfeitPart(ctx));
     }
     if (status === 'met' && held.length > 0) status = 'needs_dgs_review';
     // What each held seminar waits for, in the allocator's words (they carry
     // the citation, so they are notes).
-    for (const h of held) if (h.course.approvalPending) parts.push({ note: `${h.id}: ${h.course.approvalPending}` });
+    for (const h of held) if (h.course.approvalPending) parts.push({ note: `${h.id}: ${h.course.approvalPending}`, summary: true });
   }
   return {
     id: 'phd.seminar',
@@ -671,7 +682,8 @@ function residencyRow(ctx: Ctx): RequirementResult {
       if (status === 'met') status = 'needs_dgs_review';
     }
     if (status === 'in_progress' && run > 0 && records.some((r) => r.term.season !== 'summer' && !r.fullTime && !r.notBegun)) {
-      parts.push({ note: 'A fall or spring semester that was not full-time restarts the run; a semester not registered at all needs readmission through the department and the Graduate School (Academic Code §3.1), which may reject earlier credits (DGS Handbook §3.3) — ask the DGS' });
+      const restarts = 'A fall or spring semester that was not full-time restarts the run';
+      parts.push({ note: `${restarts}; a semester not registered at all needs readmission through the department and the Graduate School (Academic Code §3.1), which may reject earlier credits (DGS Handbook §3.3) — ask the DGS`, summary: restarts });
       // The Graduate School's own residency rule is "normally full-time status
       // for four semesters" (Academic Code §6.2.2) — consecutiveness comes from
       // §4.3 and the DGS Handbook's candidacy list (§3.22.3) — so a broken run
@@ -687,8 +699,10 @@ function residencyRow(ctx: Ctx): RequirementResult {
     const runWord = titleCountWord(required, 4).toLowerCase();
     const leaves = ctx.student.leaveSemesters ?? 0;
     if (status === 'in_progress' && leaves > 0) {
+      const ended = `You were on approved medical leave for ${leaves} ${leaves === 1 ? 'semester' : 'semesters'}: a leave ends the consecutive run, and the ${runWord} consecutive full-time semesters restart after it`;
       parts.push({
-        note: `You were on approved medical leave for ${leaves} ${leaves === 1 ? 'semester' : 'semesters'}: a leave ends the consecutive run, and the ${runWord} consecutive full-time semesters restart after it. The Graduate School says a leave “stops the student’s eligibility clock” (DGS Handbook §3.7.2), so whether the run may continue across it is the DGS’s call — this is in the review request`,
+        summary: ended,
+        note: `${ended}. The Graduate School says a leave “stops the student’s eligibility clock” (DGS Handbook §3.7.2), so whether the run may continue across it is the DGS’s call — this is in the review request`,
       });
     }
     // An approved leave for another reason (P4-ac-3, 2026-10-11) ends the run
@@ -698,6 +712,7 @@ function residencyRow(ctx: Ctx): RequirementResult {
     const otherLeaves = ctx.student.otherLeaveSemesters ?? 0;
     if (status === 'in_progress' && otherLeaves > 0) {
       parts.push({
+        summary: true,
         note: `You were on an approved leave for ${otherLeaves} ${otherLeaves === 1 ? 'semester' : 'semesters'}: a leave ends the consecutive run, and the ${runWord} consecutive full-time semesters restart after it (§4.3)`,
       });
     }
@@ -929,9 +944,9 @@ function withQualifierDeadline(ctx: Ctx, c: RequirementResult, due: QualifierDea
         completedLate: true,
         deadline: { date: due.effectiveDate, approx: true, state: 'done', label: `Done ${termLabel(t)} — after ${due.extendedTerm ? `the DGS’s extension, the end of ${termLabel(due.extendedTerm)}` : `the end of ${termLabel(due.term)}`}` },
       },
-      due.extendedTerm
-        ? `Completed in ${termLabel(t)}, after the DGS’s ${extensionWord} extension ran out at the end of ${termLabel(due.extendedTerm)} (§4.4) — confirm with the DGS`
-        : `Completed in ${termLabel(t)}, after the ${n} semesters (§4.4) — confirm the DGS extended the deadline`,
+      ...(due.extendedTerm
+        ? lateNote(`Completed in ${termLabel(t)}, after the DGS’s ${extensionWord} extension ran out at the end of ${termLabel(due.extendedTerm)} (§4.4)`, 'confirm with the DGS')
+        : lateNote(`Completed in ${termLabel(t)}, after the ${n} semesters (§4.4)`, 'confirm the DGS extended the deadline')),
     );
   }
   if (c.status !== 'unmet' && c.status !== 'in_progress') return c;
@@ -959,10 +974,14 @@ function withQualifierDeadline(ctx: Ctx, c: RequirementResult, due: QualifierDea
   return { ...c, ...(due.passed ? { status: 'unmet' as const } : {}), deadline: due.deadline };
 }
 
+/** Done after its deadline: what the page folds, and what the advisor summary
+ * says of it — the row waits for this. */
+const lateNote = (fact: string, step: string): [note: string, summary: string] => [`${fact} — ${step}`, `${fact} — the DGS confirms the extension`];
+
 /** A row with one more note (behind "Relevant Policies"), on both its full
  * and its short detail. */
-function withNote(c: RequirementResult, note: string): RequirementResult {
-  const part: DetailPart = { note };
+function withNote(c: RequirementResult, note: string, summary?: string): RequirementResult {
+  const part: DetailPart = { note, ...(summary !== undefined ? { summary } : {}) };
   return { ...c, ...joinedDetail([...(c.detailParts ?? [c.detail.replace(/\.$/, '')]), part]), ...(c.shortDetailParts ? { shortDetailParts: [...c.shortDetailParts, part] } : {}) };
 }
 
@@ -1031,7 +1050,7 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
     // courses at Notre Dame in order to satisfy the qualifying examination". Said once (trim
     // review 2026-09-18, P-24); the tail is the credits row's own first sentence.
     // The number is the credits row's own (red-team RT-141).
-    parts.push({ note: `§4.2 also requires at least ${countWord(ctx.params.number('phd_nd_credits_min'), 9)} credits of regular courses taken at Notre Dame before the examination — ${ndCredits.detail.split('.')[0]}` });
+    parts.push({ note: `§4.2 also requires at least ${countWord(ctx.params.number('phd_nd_credits_min'), 9)} credits of regular courses taken at Notre Dame before the examination — ${ndCredits.detail.split('.')[0]}`, ...(openParts.length === 0 || ndCredits.status === 'cannot_evaluate' ? { summary: true as const } : {}) }); // with every part done, it is what is missing
   }
   let deadline: RequirementResult['deadline'];
   if (due === undefined) {
@@ -1064,7 +1083,8 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
       deadline = due.deadline;
       if (extendedTerm) {
         const extra = qualifierExtensionSemesters(ctx);
-        parts.push({ note: `Deadline extended by ${extra === 1 ? 'one semester' : `${extra} semesters`} by the DGS — now the end of ${termLabel(extendedTerm)}; a further extension is the DGS’s to grant` });
+        const extended = `Deadline extended by ${extra === 1 ? 'one semester' : `${extra} semesters`} by the DGS`;
+        parts.push({ note: `${extended} — now the end of ${termLabel(extendedTerm)}; a further extension is the DGS’s to grant`, summary: extended });
       }
       if (compareTerm(ctx.qualifierEntry, ctx.entry) !== 0) parts.push({ note: `The ${countWord(ctx.params.number('qualifier_deadline_semesters'), 4)} semesters are counted from your transfer into the Ph.D. in ${termLabel(ctx.qualifierEntry)} (§4.4 “of starting”; DGS 2026-10-03)` });
       else parts.push(...transferTermNotEnteredNote(ctx, `The ${countWord(ctx.params.number('qualifier_deadline_semesters'), 4)} semesters are`, ' (§4.4 “of starting”; DGS 2026-10-03)'));
@@ -1258,7 +1278,7 @@ function coreRows(ctx: Ctx): RequirementResult[] {
         : ip
           ? [`${ip} is in progress`]
           : forfeited
-            ? [`Satisfied by ${forfeited} — taken ${forfeitFact(ctx)}`, { note: forfeitNote(ctx) }]
+            ? [`Satisfied by ${forfeited} — taken ${forfeitFact(ctx)}`, forfeitPart(ctx)]
             : pending
               ? [`Pending review: ${pending}`, { note: `Its title suggests ${area.name}, and the DGS can confirm it (§4.4.1) via the review request` }]
               : [`No ${area.name} course yet`];
@@ -1654,7 +1674,7 @@ function categoriesRow(ctx: Ctx): RequirementResult {
     const retaking = belowFloor.filter((b) => retakeTerm.has(b.id));
     if (open.length > 0) add({ note: `${open.map((b) => b.text).join(', ')} ${open.length === 1 ? 'is' : 'are'} below the ${floor} floor — retake ${open.length === 1 ? 'it' : 'them'} or take another course (§4.4.2)` });
     // A retake already on the record (red-team RT-029).
-    for (const b of retaking) add({ note: `${b.text} is below the ${floor} floor — your retake in ${termLabel(retakeTerm.get(b.id)!)} is in progress (§4.4.2)` });
+    for (const b of retaking) add({ note: `${b.text} is below the ${floor} floor — your retake in ${termLabel(retakeTerm.get(b.id)!)} is in progress (§4.4.2)`, summary: true });
   }
   // "The approved course list is on the course rules page" left the row on
   // 2026-09-26 (clarity review): the "See the specialization categories →"
@@ -1686,7 +1706,7 @@ function categoriesRow(ctx: Ctx): RequirementResult {
       forfeitReview = true;
       const used = [...def.assignment.keys()].filter((id) => fromBeforeGap.has(id));
       add(`Met only with ${used.join(', ')}, taken ${forfeitFact(ctx)}`);
-      add({ note: forfeitNote(ctx) });
+      add(forfeitPart(ctx));
     }
   }
   // Which courses the row counts now and which it may count, for their lines

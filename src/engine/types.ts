@@ -686,14 +686,23 @@ export interface DeadlineInfo extends ApproxDate {
  * which the page folds behind the card's "Relevant Policies" selector (DGS 2026-10-03:
  * "In those cards, only need to show what are satisfied by what. Other
  * supplementary explanation all need to be hidden with selectors. Apply this
- * to future changes too"). Every kind is plain text in `detail` and in the
- * copied messages. */
+ * to future changes too"). Every kind is plain text in `detail`; the copied
+ * messages print the facts, and of a note only its `summary` (below). */
 /** `fold` (2026-10-04, DGS: hide the specialization card's course list "with a
  * selector"): the card shows the lead and puts the items behind a selector
  * with this text; the copied messages are unchanged. */
 /** `pageOnly` on a note (2026-10-05): a policy sentence for the card's
  * Relevant Policies only — the copied messages leave it out (whyFor), so a
  * card listing every condition of a rule does not flood the emails. */
+/** `summary` on a note (2026-12-23): what the advisor summary prints of it.
+ * The summary says what the card shows and leaves its folded sentences to the
+ * page (DGS 2026-12-23) — except one about THIS student's record, which no
+ * rule quoted for everyone replaces: why their row waits, what broke their
+ * run, what was refused and why. `true` keeps the sentence; a string is the
+ * part of it that is about them, without the rule or the page's step after
+ * it. An email's reader has no fold to open: a row that waits for someone
+ * needs a fact or a `summary` that says for what
+ * (tests/advisor-summary.test.ts). */
 /** Where one condition on a card stands (DGS 2026-10-06: "In the progress
  * result cards, it's hard to see what are met and what are not met"): the page
  * draws a mark before the line — green ✓ met, blue ◐ in progress, amber ●
@@ -710,7 +719,7 @@ export type DetailPart =
   | string
   | { lead: string; items: string[]; fold?: string; marks?: ConditionMark[] }
   | { warn: string }
-  | { note: string; pageOnly?: true }
+  | { note: string; pageOnly?: true; summary?: true | string }
   | { check: string; mark: ConditionMark };
 
 export interface Contribution {

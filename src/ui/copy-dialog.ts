@@ -16,6 +16,7 @@ import { el } from './dom.ts';
 import { placeInFrame } from './embed.ts';
 import { labelCitations } from './citations.ts';
 import { withVerbatim } from './first-mention.ts';
+import { drawMessage, readMessage } from './message-preview.ts';
 import { wellFormed } from '../data/unicode.ts';
 
 export interface CopyRecipient {
@@ -253,16 +254,22 @@ function showCopyDialog(opts: CopyDialogOptions, copied: boolean, closed: () => 
   // primary button, so the address, the cc and the subject are never retyped.
   // Every message with a table (the DGS review request, the Grad Admin
   // request) is pasted, never pre-filled as plain text: the tables are what
-  // the DGS copies into the sheet (DGS 2026-09-23). The advisor summary has no
-  // table since 2026-09-28; it is pasted only while its text is over
-  // MAILTO_BODY_LIMIT, which it always is today (red-team RT-324).
+  // the DGS copies into the sheet (DGS 2026-09-23). So is the advisor summary,
+  // whose look stands on layout tables since 2026-12-23: a link carries plain
+  // text only, and the message would arrive without it.
   const hasTables = /<table\b/i.test(opts.html);
   const href = mailtoHref(r, opts.subject, opts.text, copied, hasTables, opts.attachTranscripts ?? true);
   const bodyIncluded = !hasTables && encodeURIComponent(wellFormed(opts.text)).length <= MAILTO_BODY_LIMIT;
   const openMail = el('a', { class: 'btn primary', 'data-key': 'copy.email', href, target: '_blank', rel: 'noopener' }, 'Open in my email app');
   const addressMissing = usable(r.email) === undefined; // missing, or unusable (RT-193)
-  const preview = el('textarea', { class: 'copy-preview', readonly: 'readonly', 'aria-label': 'The copied message', spellcheck: 'false' });
-  (preview as HTMLTextAreaElement).value = opts.text;
+  const plain = el('textarea', { class: 'copy-preview', readonly: 'readonly', 'aria-label': copied ? 'The copied message as plain text' : 'The message to copy', spellcheck: 'false' }) as HTMLTextAreaElement;
+  plain.value = opts.text;
+  // The message as it will look once pasted (2026-12-23); its plain text, which
+  // a program without formatting receives, behind a selector. When the
+  // clipboard was refused, the plain text itself: it is selected to be copied.
+  const preview = copied ? el('div', { class: 'copy-message', role: 'region', tabindex: '0', 'aria-label': 'The copied message' }) : plain;
+  if (copied) preview.append(drawMessage(readMessage(opts.html)));
+  const asText = copied ? el('details', { class: 'copy-plain' }, el('summary', {}, 'As plain text'), plain) : null;
   const title = copied ? `${opts.what} copied — check it before you send` : `${opts.what} — copy it yourself (the clipboard was blocked)`;
   const to = el(
     'p',
@@ -306,7 +313,7 @@ function showCopyDialog(opts: CopyDialogOptions, copied: boolean, closed: () => 
   const dialog = el(
     'dialog',
     { class: 'consent copy-check', 'aria-labelledby': 'copy-check-title' },
-    el('div', { class: 'consent-box copy-box' }, el('h2', { id: 'copy-check-title' }, title), to, cc, subject, lead, preview, steps, el('div', { class: 'save-buttons' }, openMail, ok)),
+    el('div', { class: 'consent-box copy-box' }, el('h2', { id: 'copy-check-title' }, title), to, cc, subject, lead, preview, asText, steps, el('div', { class: 'save-buttons' }, openMail, ok)),
   );
   const close = (): void => {
     if (dialog.open) dialog.close();
@@ -321,8 +328,8 @@ function showCopyDialog(opts: CopyDialogOptions, copied: boolean, closed: () => 
   openModal(dialog);
   if (copied) openMail.focus({ preventScroll: true }); // the window stays at its title: the button is at its end
   else {
-    preview.focus();
-    (preview as HTMLTextAreaElement).select();
+    plain.focus();
+    plain.select();
   }
   // The message opens at its first line: "Read it through before you send".
   // Selecting it scrolled the box to its last lines (Chrome and Safari).

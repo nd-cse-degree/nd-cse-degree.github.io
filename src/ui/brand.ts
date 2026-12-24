@@ -15,17 +15,20 @@ import { el } from './dom.ts';
 import { isEmbedded } from './embed.ts';
 
 const ND_URL = 'https://www.nd.edu/';
+/** The two names, for the band and for the file Print makes (results-page.ts). */
+export const UNIVERSITY = 'University of Notre Dame';
+export const DEPARTMENT = 'Computer Science and Engineering';
 
 /** The mark, then the department's name. On the band the mark links to the
  * University, as its rules ask; on a card shown before the page it does not. */
 export function brandLockup({ linked }: { linked: boolean }): HTMLElement {
-  const name = el('span', { class: 'nd-mark-name' }, 'University of Notre Dame');
+  const name = el('span', { class: 'nd-mark-name' }, UNIVERSITY);
   return el(
     'div',
     { class: 'eyebrow' },
     linked ? el('a', { class: 'nd-mark', href: ND_URL, target: '_blank', rel: 'noopener noreferrer' }, name) : el('span', { class: 'nd-mark' }, name),
     el('span', { class: 'eyebrow-dot' }, ' · '),
-    el('span', { class: 'eyebrow-dept' }, 'Computer Science and Engineering'),
+    el('span', { class: 'eyebrow-dept' }, DEPARTMENT),
   );
 }
 

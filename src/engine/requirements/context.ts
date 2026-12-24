@@ -108,6 +108,19 @@ export function forfeitNote(ctx: Ctx): string {
   return ctx.forfeitLengthUnknown ? 'Academic Code §5.5 forfeits it if you were away five years or more, unless the DGS and the Graduate School rule otherwise; the review request asks' : FORFEIT_NOTE;
 }
 
+/** That sentence as a row's note, after a `lead` of its own: the row waits
+ * for this ruling, so the advisor summary keeps it, without the request the
+ * student sends. */
+export function forfeitPart(ctx: Ctx, lead = ''): DetailPart {
+  const note = `${lead}${forfeitNote(ctx)}`;
+  return { note, summary: note.replace(/; the review request asks$/, '') };
+}
+
+/** An explanation under a row's facts: a sentence, or one with the part of it
+ * the advisor summary keeps (DetailPart `summary`). */
+export type ExtraDetail = string | { note: string; summary?: true | string };
+const extraParts = (extra: readonly ExtraDetail[] | undefined): DetailPart[] => (extra ?? []).map((x) => (typeof x === 'string' ? { note: x } : x));
+
 /** The sentence a shifted clock carries, or '' when nothing moved it. */
 export function clockShiftNote(ctx: Ctx): string {
   const parts: string[] = [];
@@ -450,7 +463,7 @@ export function thresholdRow(args: {
   quote: string;
   unit?: string;
   provisionalCourses?: string[];
-  extraDetail?: string[];
+  extraDetail?: ExtraDetail[];
   /** Advice about what to register for: shown only while the definite and
    * in-progress credits together are still short of the minimum (a student
    * with the six project credits in progress was told to register for them,
@@ -522,7 +535,7 @@ export function thresholdRow(args: {
   // (DGS 2026-10-03), plain text in `detail`.
   // (A row met only by the Graduate School's pending approval has its
   // credits: the advice is not for it.)
-  if (counted !== 'met' && (!args.extraDetailWhenShort || stillShort)) parts.push(...(args.extraDetail ?? []).map((note) => ({ note })));
+  if (counted !== 'met' && (!args.extraDetailWhenShort || stillShort)) parts.push(...extraParts(args.extraDetail));
   return {
     id: args.id,
     group: args.group,
@@ -684,7 +697,7 @@ export function capRow(args: {
   /** Plain sentences after the usage line — what the cap's number does not
    * say on its own (the Ph.D.'s two-degree allowance names what an earlier
    * degree already used, 2026-09-22). */
-  extraDetail?: string[];
+  extraDetail?: ExtraDetail[];
 }): RequirementResult {
   const usage = args.ctx.alloc.capUsage.get(args.capId);
   const relevant = args.ctx.classified.filter((c) => !c.superseded && c.caps.includes(args.capId));
@@ -760,7 +773,7 @@ export function capRow(args: {
     parts.push(...excludedLines);
   }
   // What the number does not say on its own is explanation (DGS 2026-10-03).
-  if (usage?.limit !== undefined) parts.push(...(args.extraDetail ?? []).map((note) => ({ note })));
+  if (usage?.limit !== undefined) parts.push(...extraParts(args.extraDetail));
   // What each course draws on this allowance (2026-09-22): the regular-course
   // credits it counts, or every counted credit for a transfer cap and for the
   // credits shared with another degree (2026-10-04).

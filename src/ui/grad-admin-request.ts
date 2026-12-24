@@ -50,7 +50,7 @@ import { decisionWording } from '../engine/decider.ts';
 import { transferKey, transferRecordedFor } from '../engine/transfer-recorded.ts';
 import { gpaText } from '../engine/requirements/shared.ts';
 import { countWord } from '../engine/requirements/context.ts';
-import { ACTION_HEADING, ALL_TRANSCRIPTS_ATTACHED, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, esc, fullerTitle, htmlRequirementBlock, openingHtml, openingText, programShort, studentLineHtml, textRequirementBlock, unofficialTranscriptNote, type RequestOpening, type StandingColor, upperHeading } from './email-html.ts';
+import { ACTION_HEADING, ALL_TRANSCRIPTS_ATTACHED, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, esc, fullerTitle, htmlCallout, htmlDataTable, htmlHeading, htmlMessage, htmlRequirementBlock, htmlSmallPrint, openingHtml, openingText, programShort, studentLineHtml, textRequirementBlock, unofficialTranscriptNote, type RequestOpening, type StandingColor, upperHeading } from './email-html.ts';
 import type { ProgramHistory } from './program-history.ts';
 import { formatYmdLong } from './handbook.ts';
 import { allRequirementsMet } from './next-steps.ts';
@@ -738,7 +738,7 @@ export function gradAdminRequests(
     `Checked with the CSE degree self-check on ${asOf}`,
   ].map(bare);
 
-  type Section = { heading: string; badge?: { word: string; color: StandingColor }; deadline?: StandingTable['deadline']; columns?: string[]; table?: string[][]; lines?: string[]; plain?: string[] };
+  type Section = { heading: string; /** One of the qualifier's components (htmlRequirementBlock `part`). */ part?: boolean; badge?: { word: string; color: StandingColor }; deadline?: StandingTable['deadline']; columns?: string[]; table?: string[][]; lines?: string[]; plain?: string[] };
 
   // ---- plain text ----
   // Plain text has no colour: the badge is a [WORD] tag before the heading,
@@ -761,16 +761,15 @@ export function gradAdminRequests(
     '\n';
 
   // ---- HTML ----
-  const htmlTable = (columns: string[], rows: string[][]): string =>
-    `<table border="1" cellspacing="0" cellpadding="4"><tr>${columns.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>` +
-    rows.map((r) => `<tr>${r.map((c) => `<td>${esc(bare(c))}</td>`).join('')}</tr>`).join('') +
-    '</table>';
-  // The badge and the deadline box are the shared style (email-html.ts).
+  // The advisor summary's look (DGS 2026-09-28: the same style in both; the
+  // app's of 2026-12-22 since 2026-12-23): email-html.ts draws both.
+  const htmlTable = (columns: string[], rows: string[][]): string => htmlDataTable(columns, rows.map((r) => r.map(bare)));
+  const htmlList = (tag: 'ol' | 'ul', items: string[]): string => `<${tag} style="margin:8px 0 0;padding-left:24px">${items.map((i) => `<li style="margin:3px 0">${esc(bare(i))}</li>`).join('')}</${tag}>`;
   const htmlSection = (s: Section): string =>
     (s.badge
-      ? htmlRequirementBlock({ word: s.badge.word, color: s.badge.color, title: split(s.heading).title, section: '', lines: s.plain?.map(bare), deadline: s.deadline ? { text: s.deadline.text, alert: s.deadline.alert } : undefined }).replace(/<\/div>$/, (s.table && s.columns ? htmlTable(s.columns, s.table) : '') + '</div>')
-      : `<p><strong>${esc(bare(s.heading))}</strong></p>` + (s.table && s.columns ? htmlTable(s.columns, s.table) : '')) +
-    (s.lines ? `<ul>${s.lines.map((l) => `<li>${esc(bare(l))}</li>`).join('')}</ul>` : '');
+      ? htmlRequirementBlock({ word: s.badge.word, color: s.badge.color, title: split(s.heading).title, section: '', lines: s.plain?.map(bare), deadline: s.deadline ? { text: s.deadline.text, alert: s.deadline.alert } : undefined, part: s.part, inner: s.table && s.columns ? htmlTable(s.columns, s.table) : undefined })
+      : htmlHeading(bare(s.heading)) + (s.table && s.columns ? htmlTable(s.columns, s.table) : '')) +
+    (s.lines ? htmlList('ul', s.lines) : '');
 
   // One skeleton for the three (DGS 2026-09-28: the same in every email): the
   // student line, the opening — what is asked, why of this reader, what
@@ -788,12 +787,13 @@ export function gradAdminRequests(
       `${EDITABLE_MARKER}\n${MARKER_DIVIDER}\n${DO_NOT_MODIFY_MARKER}\n\n` +
       all.map(textSection).join('') +
       `${closing}\n${opts.stamp ? `${opts.stamp}\n` : ''}`;
-    const html =
+    const html = htmlMessage(
       `<p>Subject: ${esc(subject)}</p><p>Dear Grad Admin,</p>${studentLineHtml()}${openingHtml(open)}${said.map((n) => `<p><strong>${esc(n)}</strong></p>`).join('')}` +
-      `<p><strong>${esc(ACTION_HEADING)}</strong></p><ol>${actions.map((a) => `<li>${esc(bare(a))}</li>`).join('')}</ol><p>Thank you!</p>` +
-      `<p><strong>${esc(EDITABLE_MARKER)}</strong></p><hr><p><strong>${esc(DO_NOT_MODIFY_MARKER)}</strong></p>` +
-      all.map(htmlSection).join('') +
-      `<p>${esc(closing)}</p>${opts.stamp ? `<p>${esc(opts.stamp)}</p>` : ''}`;
+        htmlCallout(ACTION_HEADING, htmlList('ol', actions)) +
+        `<p>Thank you!</p><p><strong>${esc(EDITABLE_MARKER)}</strong></p><hr><p><strong>${esc(DO_NOT_MODIFY_MARKER)}</strong></p>` +
+        all.map(htmlSection).join('') +
+        htmlSmallPrint([esc(closing), ...(opts.stamp ? [esc(opts.stamp)] : [])]),
+    );
     return { kind, subject: decisionWording(p, subject), text: decisionWording(p, shortenAfterFirst(text)), html: decisionWording(p, shortenAfterFirst(html)) };
   };
 
@@ -811,7 +811,7 @@ export function gradAdminRequests(
           },
         ]
       : []),
-    ...items.evidence[kind].map((t) => ({ heading: t.heading, badge: { word: t.word, color: t.color }, deadline: t.deadline, plain: t.lines, ...(t.rows.length > 0 ? { columns: t.columns, table: t.rows } : {}) })),
+    ...items.evidence[kind].map((t) => ({ heading: t.heading, part: t.id.startsWith('phd.qualifier.'), badge: { word: t.word, color: t.color }, deadline: t.deadline, plain: t.lines, ...(t.rows.length > 0 ? { columns: t.columns, table: t.rows } : {}) })),
   ];
 
   const requests: GradAdminRequests['requests'] = {};

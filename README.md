@@ -749,16 +749,36 @@ results as one web page, `cse-degree-audit-<program>-<date>-results.html`, inste
 browser's print dialog. The page is built in the browser from what the screen shows at the click
 — nothing is sent anywhere — and holds the standing in one sentence, the "Checked with" line, the
 whole report column (score, warnings, Next steps, every requirement card) and the Coursework
-card's course tables. It has no buttons or form fields: a tick box reads ☑ or ☐ and a dropdown
-the choice it shows. **It names no grade** (DGS 2026-11-22: the files are for sharing with
+card's course tables. So whatever the app stops checking, the file stops checking too: since
+2026-12-19 the steps after the coursework are dates in both. It opens as the app does (DGS
+2026-12-23): the navy band with the University's and the department's names, the program in its
+blue block, the red notice that it is not an official audit, and the app's two typefaces, which
+are written into the file. The University's mark is left out on purpose: a file a student hands
+on could pass for a record of the University's. It has no buttons or form fields: a tick box
+reads ☑ or ☐ and a dropdown the choice it shows. **It names no grade** (DGS 2026-11-22: the files are for sharing with
 advisors): no letter grade, transcript mark or GPA figure — the course tables have no Grade
 column, and a sentence that explained a result by its grade says "its grade" instead ("CSE
 60111's grade is below the B floor", "Cumulative GPA is below the 3.0 minimum"). What the grade
 decided — Met or not, counts or not — stays. The app's own pages still show every grade. Each card's "Relevant Policies" fold still opens and closes (on paper a
 closed fold printed as its heading only), a fold the student left open is open in the file, and
 the page follows the reader's device into dark mode. It opens offline, in any browser; a student
-can print it from there, keep it, or send it to their advisor.
+can print it from there (no requirement or course is cut in two by the end of a sheet), keep it,
+or send it to their advisor.
 The browser's own print command (⌘P / Ctrl+P) still prints the page as before.
+
+## Send summary to advisor — what the email says and how it looks
+
+The button copies an email and opens a window that shows it as it will look once pasted; its plain
+text, which a mail program without formatting receives, is behind "As plain text". The email has
+the score and the credit bars on the app's navy panel, what the advisor is asked, then one row per
+requirement: the status mark, the title with its section, the status word, the deadline, and why
+the requirement stands as it does. That "why" is what the app's card shows (DGS 2026-12-23); the
+policies the card folds away stay in the app. Of the folded sentences the email keeps those about
+the student's own record: what a requirement waits for, what broke a run of semesters, what was
+refused and why. The steps after the coursework are listed once, under "Dates to keep in mind", with
+their dates and no status. Last come the to-do lists: the student's, and the DGS's and the Grad
+Admin's when they hold something. The three requests to the Grad Admin have the same look (DGS
+2026-09-28); their words are their own.
 
 ## Simulation mode — what a student sees when planning ahead (DGS 2026-10-09)
 

@@ -16,7 +16,9 @@ import type { CourseEntry, Grade, Student } from '../src/engine/types.ts';
 import { OCE_FULL } from '../src/ui/first-mention.ts';
 import { processingItems, requirementTables, selfCheckFileName } from '../src/ui/grad-admin-request.ts';
 import { allTables, editablePart, gradAdminAll } from './helpers/grad-admin.ts';
+import { htmlRequirementBlock } from '../src/ui/email-html.ts';
 import { whyFor } from '../src/ui/email-why.ts';
+import { bareHtml } from './helpers/bare-html.ts';
 import { buildRules, loadScenario } from './helpers.ts';
 import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
 
@@ -370,22 +372,27 @@ describe('gradAdminRequests', () => {
       assert.ok(!/audit/i.test(r.text.replace(/cse-degree-audit-\w+\.json/g, '')), 'never the word "audit" (the saved file’s name aside)');
       // No doctoral candidacy application, defense or dissertation in a request (DGS 2026-12-19).
       assert.doesNotMatch(r.text, /Doctoral Candidacy|defense|dissertation/i, r.kind);
-      assert.match(r.html, /^<p>Subject: [^<]+<\/p><p>Dear Grad Admin,<\/p><p>Student: <strong>\[your name, netID and NDID\]<\/strong><\/p><p>I am asking you to /, r.kind);
-      assert.match(r.html, /<p><strong>\(You may edit anything above this line\)<\/strong><\/p><hr><p><strong>\(DO NOT MODIFY ANYTHING BELOW THIS LINE\)<\/strong><\/p>/, r.kind);
-      assert.match(r.html, /<p><strong>About this record<\/strong><\/p><ul><li>Program: Ph\.D\., entered Fall 2026<\/li><li>Prior study: completed prior M\.S\. or Ph\.D\.<\/li><li>GPA: 3\.50<\/li><li>Courses: 11 with no recorded source \(entered before October 11, 2026\)<\/li><li>Milestone dates and ticked approvals: my own entries<\/li><li>Checked with the CSE degree self-check on May 1, 2029<\/li><\/ul>/, r.kind);
+      const html = bareHtml(r.html);
+      assert.match(html, /^<div><p>Subject: [^<]+<\/p><p>Dear Grad Admin,<\/p><p>Student: <strong>\[your name, netID and NDID\]<\/strong><\/p><p>I am asking you to /, r.kind);
+      assert.match(html, /<p><strong>\(You may edit anything above this line\)<\/strong><\/p><hr><p><strong>\(DO NOT MODIFY ANYTHING BELOW THIS LINE\)<\/strong><\/p>/, r.kind);
+      assert.match(html, /<p>About this record<\/p><ul><li>Program: Ph\.D\., entered Fall 2026<\/li><li>Prior study: completed prior M\.S\. or Ph\.D\.<\/li><li>GPA: 3\.50<\/li><li>Courses: 11 with no recorded source \(entered before October 11, 2026\)<\/li><li>Milestone dates and ticked approvals: my own entries<\/li><li>Checked with the CSE degree self-check on May 1, 2029<\/li><\/ul>/, r.kind);
     }
     // HTML: the opening as three paragraphs with their labels in bold, the
     // transcripts line in bold (DGS 2026-10-28; "all my transcripts" since 2026-12-19), the actions a numbered list.
     has(
-      transfer.html,
-      '<p>I am asking you to start the transfer of the course listed below to my Notre Dame record, so that it counts toward my Ph.D.</p><p><strong>Why I am writing to you:</strong> the department asks students to send a credit transfer request to the Grad Admin. The DGS (in cc) has already recommended this course for transfer; the Graduate School makes the final decision.</p><p><strong>What happens next:</strong> you submit the Transfer of Credits request to the Graduate School. Once it is approved and the credit is on my Notre Dame record, I mark it as recorded in the degree self-check. If any of it is already on my record, please let me know.</p><p><strong>Attached: all my transcripts (PDF) — my current Notre Dame transcript and every earlier one, undergraduate and graduate; the official transcripts go directly from each university’s registrar to the Graduate School.</strong></p><p><strong>Action requested</strong></p><ol><li>Submit the Transfer of Credits request to the Graduate School for CS 50300 Operating Systems (Purdue University, Fall 2024) — transfer 3 credits; recommended by the DGS in the course rules.</li></ol><p>Thank you!</p>',
+      bareHtml(transfer.html),
+      '<p>I am asking you to start the transfer of the course listed below to my Notre Dame record, so that it counts toward my Ph.D.</p><p><strong>Why I am writing to you:</strong> the department asks students to send a credit transfer request to the Grad Admin. The DGS (in cc) has already recommended this course for transfer; the Graduate School makes the final decision.</p><p><strong>What happens next:</strong> you submit the Transfer of Credits request to the Graduate School. Once it is approved and the credit is on my Notre Dame record, I mark it as recorded in the degree self-check. If any of it is already on my record, please let me know.</p><p><strong>Attached: all my transcripts (PDF) — my current Notre Dame transcript and every earlier one, undergraduate and graduate; the official transcripts go directly from each university’s registrar to the Graduate School.</strong></p><table><tr><td><strong>Action requested</strong><ol><li>Submit the Transfer of Credits request to the Graduate School for CS 50300 Operating Systems (Purdue University, Fall 2024) — transfer 3 credits; recommended by the DGS in the course rules.</li></ol></td></tr></table><p>Thank you!</p>',
     );
-    has(transfer.html, '<p><strong>Transfer credit to submit to the Graduate School — recommended by the DGS in the course rules</strong></p><table border="1" cellspacing="0" cellpadding="4"><tr><th>University</th><th>Course</th><th>Title</th><th>Credits</th><th>ND credits</th><th>Grade</th><th>Term</th><th>Source</th></tr><tr><td>Purdue University</td><td>CS 50300</td><td>Operating Systems</td><td>3</td><td>3</td><td>A</td><td>Fall 2024</td>');
-    has(qualifier.html, '<p><strong>Courses that complete the qualifier’s course components</strong></p><table border="1" cellspacing="0" cellpadding="4"><tr><th>Course</th><th>Title</th><th>Credits</th><th>Grade</th><th>Term</th><th>Where</th><th>Counts toward</th><th>Source</th></tr>');
+    has(bareHtml(transfer.html), '<p>Transfer credit to submit to the Graduate School — recommended by the DGS in the course rules</p><table><tr><th>University</th><th>Course</th><th>Title</th><th>Credits</th><th>ND credits</th><th>Grade</th><th>Term</th><th>Source</th></tr><tr><td>Purdue University</td><td>CS 50300</td><td>Operating Systems</td><td>3</td><td>3</td><td>A</td><td>Fall 2024</td>');
+    has(bareHtml(qualifier.html), '<p>Courses that complete the qualifier’s course components</p><table><tr><th>Course</th><th>Title</th><th>Credits</th><th>Grade</th><th>Term</th><th>Where</th><th>Counts toward</th><th>Source</th></tr>');
     // HTML: the page's pill colours inline (mail clients keep no stylesheet).
-    // One bordered block per requirement (DGS 2026-09-28, evening), the evidence inside it.
-    assert.match(qualifier.html, /<div style="[^"]*border-left:4px solid #10693f;background:#f7f8fa"><p style="margin:0"><span style="[^"]*background:#e4f2ea;color:#10693f">Met<\/span> <strong>Core knowledge: Operating Systems<\/strong><\/p><p style="margin:4px 0 0">Evidence: CSE 60641 \(in the course table above\)\.<\/p><\/div>/);
-    assert.match(qualifier.html, /<span style="[^"]*background:#e4f2ea;color:#10693f">Met<\/span> <strong>Qualifying examination — course components<\/strong><\/p><p style="margin:4px 0 0">Evidence: 2 of 2 parts done\.<\/p><\/div>/);
+    // One block per requirement (DGS 2026-09-28, evening), the evidence inside
+    // it — a row of the app's list since 2026-12-23, as in the advisor summary.
+    has(qualifier.html, htmlRequirementBlock({ word: 'Met', color: 'green', title: 'Core knowledge: Operating Systems', section: '', part: true, lines: ['Evidence: CSE 60641 (in the course table above).'] }));
+    has(qualifier.html, htmlRequirementBlock({ word: 'Met', color: 'green', title: 'Qualifying examination — course components', section: '', lines: ['Evidence: 2 of 2 parts done.'] }));
+    assert.match(qualifier.html, /background:#e4f2ea;color:#10693f">Met<\/span>/);
+    // The qualifier's own pill and the nine credits' are filled; its components' are not (2026-12-23).
+    assert.equal((qualifier.html.match(/border-radius:99px/g) ?? []).length, 2);
     assert.doesNotMatch(qualifier.html, /Overdue|Deadline passed|Research component:/);
     assert.equal(selfCheckFileName('mscse', '2026-10-21'), 'cse-degree-audit-mscse-2026-10-21.json'); // the day checked in the name (U24)
   });

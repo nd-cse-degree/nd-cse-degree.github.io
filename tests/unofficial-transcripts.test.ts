@@ -14,6 +14,7 @@ import { advisorSummary } from '../src/ui/advisor-summary.ts';
 import { unofficialTranscriptNote, unofficialTranscriptSlots } from '../src/ui/email-html.ts';
 import { unofficialSlotNote, unofficialWarning } from '../src/ui/external-upload.ts';
 import { gradAdminAll } from './helpers/grad-admin.ts';
+import { bareHtml } from './helpers/bare-html.ts';
 import { buildRules } from './helpers.ts';
 
 const row = (courseId: string, degreeLevel: CourseEntry['degreeLevel'], unofficial: boolean): CourseEntry => ({
@@ -109,7 +110,7 @@ describe('the three emails carry the warning', () => {
     const line = note.replace(/ \(§5\.2\)\.$/, '.');
     assert.notEqual(line, note, 'the note ends with its section');
     assert.ok(built.text.includes(`\n${attached}\n${line}\n\nACTION REQUESTED\n`), built.text.slice(0, 1600));
-    assert.ok(built.html.includes(`<p><strong>${attached}</strong></p><p><strong>${line}</strong></p><p><strong>Action requested</strong></p>`), 'HTML carries the note, bold, after the Attached line');
+    assert.ok(bareHtml(built.html).includes(`<p><strong>${attached}</strong></p><p><strong>${line}</strong></p><table><tr><td><strong>Action requested</strong>`), 'HTML carries the note, bold, after the Attached line');
   });
   it('Grad Admin request: the transfer from the unofficial copy is marked (DGS 2026-10-16)', () => {
     const built = gradAdminAll(report, student, rules, opts);

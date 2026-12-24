@@ -238,11 +238,10 @@ export function belowGraduateLevelTerms(records: FullTimeTermRecord[], floor: nu
 export function graduateLevelParts(records: FullTimeTermRecord[], floor: number | undefined): DetailPart[] {
   const terms = belowGraduateLevelTerms(records, floor).map((r) => termLabel(r.term));
   if (terms.length === 0) return [];
+  const rule = `The Graduate School expects every full-time graduate student to register for at least ${GRADUATE_LEVEL_CREDITS_MIN} credits at the 60000 level or higher each semester, unless its associate dean for academic affairs allowed otherwise (Academic Code §4.1)`;
   return [
     `${terms.join(', ')}: fewer than ${GRADUATE_LEVEL_CREDITS_MIN} credits at the 60000 level or higher`,
-    {
-      note: `The Graduate School expects every full-time graduate student to register for at least ${GRADUATE_LEVEL_CREDITS_MIN} credits at the 60000 level or higher each semester, unless its associate dean for academic affairs allowed otherwise (Academic Code §4.1); the semester still counts here, and the review request asks the DGS`,
-    },
+    { note: `${rule}; the semester still counts here, and the review request asks the DGS`, summary: rule },
   ];
 }
 

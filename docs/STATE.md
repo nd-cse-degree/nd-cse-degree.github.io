@@ -2,6 +2,15 @@
 
 Last updated: 2026-12-23
 
+2026-12-23, evening (DGS: “… For all process after OCE, the app is showing deadlines only. Did you update/simplify the ‘Print’ and advisor summary accordingly? Also, did you match the visual style of those with the current one of app? Double check and, if they are not updated, update them accordingly.”) — **both now follow the simplified, redesigned app.** DECISIONS 2026-12-23, evening; W-CL1088–W-CL1096.
+- **The check:** since 2026-12-19 both named the steps after the coursework as dates only, in all 329 test records. The summary still carried the policies the app folds away, and both still wore older looks.
+- **Advisor summary** (`advisor-summary.ts`, `email-html.ts`): the app's facts in each row, and of its folded sentences those the engine marks as about this student (`summary`); the app's own counts; the navy panel, headings, status marks and pills of the app, in inline styles and layout tables that a real copy and paste keeps. The Grad Admin's three requests have the same look.
+- **Print** (`results-page.ts`): the app's band, program block and red notice, both typefaces inside the file (about 230 KB instead of 140), rows kept whole on paper. Not the University's mark.
+- **The copy window** (`message-preview.ts`) shows the message as it will look once pasted.
+- **Reviewed twice by independent readers** on 329 invented records; the first round found 31 things, the worst of them sentences about the student that had been cut (a co-advisor's written request, the GPA figure that decides); the second found smaller ones (two numbers in one email, an errand missing from a to-do list, headings left alone on paper), fixed as well.
+- **Not tried:** a real Gmail account, Outlook for Windows, a real phone. The paste was tried in Chrome and in Safari's engine, the result under Apple Mail's own style sheet.
+- **Known and left:** printed from Gmail without backgrounds, the panel's headline is pale grey; the Print file is the one for paper.
+
 2026-12-23, afternoon (DGS: “add it”) — **the key of ND non-CSE courses says what credits over the nine count toward:** “beyond nine, they count only toward the Ph.D.’s 60 credits”. DECISIONS 2026-12-23, afternoon; W-CL1087. The rule itself is as it was, and a test now holds the sentence to the engine.
 
 2026-12-23, afternoon (DGS: “Fix both”, the other half) — **the transcript import reads marks with a raised sign:** “87°”, “87.5*”, “87 †” in a row with a course number no longer join the title, and the credits are no longer taken for the mark. DECISIONS 2026-12-23; how it works: docs/CLAUDE-HANDOFF.md, “Signs raised after a figure”.

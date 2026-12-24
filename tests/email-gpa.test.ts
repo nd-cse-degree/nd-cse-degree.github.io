@@ -14,6 +14,7 @@ import { gpaText } from '../src/engine/requirements/shared.ts';
 import type { Student } from '../src/engine/types.ts';
 import { advisorSummary } from '../src/ui/advisor-summary.ts';
 import { allTables, gradAdminAll } from './helpers/grad-admin.ts';
+import { bareHtml } from './helpers/bare-html.ts';
 import { buildRules } from './helpers.ts';
 import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
 
@@ -46,7 +47,7 @@ describe('the emails print the GPA as the §2.2 card does', () => {
         ['advisor text', advisor.text, `cumulative GPA ${shown}`],
         ['advisor html', advisor.html, `cumulative GPA ${shown}`],
         ['grad admin text', grad.text, `\n- GPA: ${shown}\n`],
-        ['grad admin html', grad.html, `<li>GPA: ${shown}</li>`],
+        ['grad admin html', bareHtml(grad.html), `<li>GPA: ${shown}</li>`],
         ['the request’s §2.2 row', row, `cumulative GPA ${shown}.`],
       ] as const) {
         assert.ok(body.includes(phrase), `${name} should say “${phrase.trim()}”`);

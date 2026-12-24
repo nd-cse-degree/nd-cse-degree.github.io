@@ -13,6 +13,15 @@
 // (the page's night colours are keyed on the theme switch, which the file has
 // no script to run; they are copied under prefers-color-scheme instead).
 //
+// It opens as the app does (DGS 2026-12-23: "did you match the visual style of
+// those with the current one of app?"): the navy band under its gold line, with
+// the University's and the department's names, the title and what it was checked
+// with; the program in its blue block on the white bar; the notice as the app's
+// red strip; Next steps under the app's heading; and the app's two typefaces,
+// written into the file. The University's MARK is not in it: a file a student
+// hands on could pass for a record of the University's, as on paper (DECISIONS
+// 2026-12-22) — its name stands there in plain type.
+//
 // Built in the browser, like everything else: nothing is sent anywhere (the
 // FERPA promise). The file names no grade, mark or GPA figure (DGS
 // 2026-11-22: it is shared with the advisor), and its footer says so —
@@ -23,6 +32,7 @@
 // click, as the advisor summary is: the page's first load does not carry it.
 import type { Program, Term } from '../engine/types.ts';
 import { termShort } from '../engine/term.ts';
+import { DEPARTMENT, UNIVERSITY } from './brand.ts';
 import { esc } from './email-html.ts';
 
 /** cse-degree-audit-phd-2026-11-22-results.html — the record file's name
@@ -67,49 +77,107 @@ export function deviceDarkRules(rules: ArrayLike<CssRuleLike>): string[] {
 }
 
 /** The stylesheet text the file carries: the page's rules as they are, then
- * the night colours again for a dark device. Without the typefaces' @font-face
- * rules (2026-12-22): each names a file beside the page, which a file opened
- * from a disk has not got, and the file fetches nothing — it shows the
- * fallbacks the same declarations name (Georgia, the device's own sans). */
+ * the night colours again for a dark device. Without the @font-face rules that
+ * load a file: it stands beside the page, and a file opened from a disk has not
+ * got it. `embeddedFaces` writes the two typefaces in instead (since
+ * 2026-12-23); without them the same declarations show their fallbacks,
+ * Georgia and the device's own sans. A rule that names a face of the device
+ * stays: the page draws a sign its typefaces lack, “●”, from that face. */
 export function fileCss(sheets: readonly ArrayLike<CssRuleLike>[]): string {
   const all = sheets.flatMap((rules) =>
     Array.from(rules)
       .map((r) => r.cssText)
-      .filter((css) => !/^@font-face\b/i.test(css)),
+      .filter((css) => faceFile(css) === undefined),
   );
   const dark = sheets.flatMap((rules) => deviceDarkRules(rules));
   return [...all, ...(dark.length > 0 ? [`@media (prefers-color-scheme: dark) {\n${dark.join('\n')}\n}`] : [])].join('\n');
 }
 
-/** The file's own few rules: one centred column, the report column's
- * sticky placement undone, and the header and footer. */
+/** The file a typeface's rule loads — "./lora-latin.woff2" — or undefined for
+ * one that names a face of the device (local(…)) or carries its own data. */
+export function faceFile(cssText: string): string | undefined {
+  if (!/^@font-face\b/i.test(cssText)) return undefined;
+  const url = /\burl\(\s*(["']?)([^"')]+)\1\s*\)/i.exec(cssText)?.[2];
+  return url === undefined || /^data:/i.test(url) ? undefined : url;
+}
+/** The rule with the typeface itself in the file's place. */
+export function faceWithData(cssText: string, base64: string): string {
+  return cssText.replace(/\burl\(\s*(["']?)[^"')]+\1\s*\)/i, () => `url("data:font/woff2;base64,${base64}")`);
+}
+
+/** The file's own rules: the app's band, bar and notice around one centred
+ * column, the report column's sticky placement undone, and the footer. The
+ * colours are the app's tokens, so its night palette repaints them. */
 export const RESULTS_PAGE_CSS = `
-#app.results-file { max-width: 900px; padding-top: 22px; }
-.results-head { margin: 0 0 16px; }
-.results-head h1 { font-size: 22px; margin: 0 0 8px; color: var(--navy); }
-.results-head p { margin: 4px 0; }
-.results-head .results-checked { color: var(--muted); font-size: 13px; }
-.results-head .results-simulation { border: 2px solid var(--navy-fill); border-radius: 8px; padding: 8px 10px; font-weight: 700; }
-.results-file .audit-col { position: static; max-height: none; overflow: visible; }
+#app.results-file { max-width: none; padding: 0 0 40px; }
+.results-file > *, .results-band > * { box-sizing: border-box; width: min(900px, 100% - 40px); margin-left: auto; margin-right: auto; }
+.results-file > .results-band { width: auto; background: var(--band); color: var(--band-ink); border-top: 5px solid var(--gold); padding: 26px 0 50px; }
+.results-band > .results-brand { margin-top: 0; margin-bottom: 26px; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 16px; font-weight: 600; line-height: 1.35; }
+.results-brand > .results-dept { padding-left: 14px; border-left: 1px solid var(--band-line); }
+.results-band > h1 { margin-top: 0; margin-bottom: 8px; color: var(--band-ink); font: 600 30px/1.2 var(--serif); letter-spacing: -0.005em; }
+.results-band > p { margin-top: 4px; margin-bottom: 0; }
+.results-earlier { color: var(--band-text); font-size: 15px; }
+.results-stamp { color: var(--band-soft); font-size: 13.5px; }
+.results-file > .results-standing { position: relative; margin-top: -28px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: stretch; background: var(--card); border-radius: 6px; box-shadow: var(--shadow-bar); font-size: 15px; }
+.results-program { background: var(--badge); color: var(--on-badge); font: 600 20px/1.3 var(--serif); padding: 12px 22px; border-radius: 6px 0 0 6px; }
+.results-entry { flex: 1 1 260px; align-self: center; padding: 10px 18px; }
+.results-entry::first-letter { text-transform: uppercase; }
+.results-file > .results-checked { margin-top: 0; margin-bottom: 14px; padding: 8px 14px; border-radius: 6px; font-size: 15px; }
+.results-checked { background: var(--alert-bg); color: var(--alert-ink); border-left: 4px solid var(--alert-line); }
+.results-band > .results-simulation { margin-top: 12px; margin-bottom: 12px; padding: 8px 14px; border: 2px solid var(--band-gold); border-radius: 6px; font-weight: 600; }
+.results-file > .audit-col { position: static; max-height: none; overflow: visible; }
 /* On a phone the page hides the report's own score, which its summary and
    sticky bar show instead; the file has neither, so it keeps it. */
 .results-file .audit .scorehead { display: flex; }
 .results-file .audit > .meters { display: block; }
-.results-file .results-courses { margin-top: 18px; }
-.results-file .results-courses > h2 { font-size: 18px; margin: 0 0 8px; color: var(--navy); }
+/* Next steps under the heading of the app's floating box, in its place. */
+.results-file .attention { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0 14px 8px; margin: 14px 0 6px; overflow: hidden; }
+.results-file .attention h3 { margin: 0 -14px 8px; padding: 9px 14px; background: var(--btn); color: var(--navy); border-top: 3px solid var(--gold); font: 600 17px/1.35 var(--serif); }
+.results-file > .results-courses { margin-top: 18px; margin-bottom: 0; }
 .results-file .static-tick { font-weight: 700; }
-.results-file .results-foot { margin-top: 18px; color: var(--muted); font-size: 13px; }
+.results-file .results-foot { margin-top: 18px; margin-bottom: 0; color: var(--muted); font-size: 14px; }
+@media (max-width: 600px) {
+  .results-file > *, .results-band > * { width: calc(100% - 28px); }
+  .results-file > .results-band { padding: 18px 0 40px; }
+  .results-band > .results-brand { display: block; margin-bottom: 18px; font-size: 15px; }
+  .results-brand > .results-dept { display: block; padding-left: 0; border-left: 0; color: var(--band-soft); font-weight: 500; }
+  .results-band > h1 { font-size: 25px; }
+  .results-file > .results-standing { display: block; }
+  .results-program { display: block; font-size: 18px; padding: 8px 14px; border-radius: 6px 6px 0 0; }
+  .results-entry { display: block; padding: 9px 14px; }
+}
+/* On paper, as the app's own page: dark words on the sheet, no filled ground —
+   and no requirement or course cut in two by the end of a sheet. */
+@media print {
+  .results-file > *, .results-band > * { width: auto; }
+  .results-file > .results-band { background: none; color: #0c2340; border-top: 0; border-bottom: 2px solid #0c2340; padding: 0 0 8px; }
+  .results-band > .results-brand { margin-bottom: 6px; font-size: 14px; }
+  .results-brand > .results-dept { border-left-color: #0c2340; }
+  .results-band > h1 { color: #0c2340; font-size: 24px; }
+  .results-earlier, .results-stamp { color: #333; }
+  .results-file > .results-standing { margin: 10px 0; display: block; box-shadow: none; background: none; }
+  .results-program { display: inline; background: none; color: #0c2340; padding: 0; font-size: 17px; }
+  .results-entry { display: inline-block; padding: 0 0 0 8px; }
+  .results-file > .results-checked { background: none; color: #222a35; padding: 0 0 0 10px; }
+  .results-band > .results-simulation { color: #000; border-color: #000; }
+  .results-file .attention h3 { background: none; border-top: 0; padding-bottom: 0; }
+  #app.results-file { padding-bottom: 0; }
+  .results-file .req, .results-file .req-area, .results-file .results-keep, .results-file table.courses tr, .results-file .course-key, .results-file .attention, .results-file .warnings, .results-file .results-foot { break-inside: avoid; }
+  .results-file .group-head, .results-file .group-intro, .results-file .results-courses > h2, .results-file .subhead, .results-file .course-key, .results-file table.courses tr:first-child { break-after: avoid; }
+  .results-file .results-foot { break-before: avoid; }
+  .results-file .results-courses { box-shadow: none; padding: 0; }
+}
 `;
 
 /** The whole file: a complete page, nothing fetched. `bodyHtml` is markup
  * built from the page's own elements (serialised, so already escaped). */
-export function resultsPageHtml(opts: { title: string; css: string; bodyHtml: string }): string {
+export function resultsPageHtml(opts: { title: string; css: string; bodyHtml: string; /** The typefaces, as `embeddedFaces` wrote them. */ faces?: string }): string {
   return (
     '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
     '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
     `<title>${esc(opts.title)}</title>\n` +
     `<style>\n${opts.css.replace(/<\/style/gi, '<\\/style')}\n</style>\n` +
-    `<style>${RESULTS_PAGE_CSS}</style>\n` +
+    `<style>${opts.faces ? `\n/* Libre Franklin and Lora: SIL Open Font License 1.1 */\n${opts.faces.replace(/<\/style/gi, '<\\/style')}` : ''}${RESULTS_PAGE_CSS}</style>\n` +
     '</head>\n<body>\n' +
     `<div id="app" class="results-file">\n${opts.bodyHtml}\n</div>\n` +
     '</body>\n</html>\n'
@@ -349,11 +417,49 @@ function pageSheets(doc: Document): ArrayLike<CssRuleLike>[] {
   return out;
 }
 
+/** How long the typefaces may take: they are in the browser's store since the
+ * page itself is set in them. Without them the file is made all the same. */
+const FACES_MS = 4000;
+
+/** The page's typefaces written into rules that need no file beside the page
+ * (2026-12-23): 67 KB of WOFF2, read from this site again, like the page's
+ * own script. Empty when they cannot be read. */
+async function embeddedFaces(doc: Document): Promise<string> {
+  const found: { css: string; url: string }[] = [];
+  for (const sheet of Array.from(doc.styleSheets)) {
+    let rules: ArrayLike<CssRuleLike>;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue; // another origin's sheet
+    }
+    for (const { cssText } of Array.from(rules)) {
+      const file = faceFile(cssText);
+      if (file !== undefined) found.push({ css: cssText, url: new URL(file, sheet.href ?? doc.baseURI).href });
+    }
+  }
+  const read = async (f: { css: string; url: string }): Promise<string> => {
+    const answer = await fetch(f.url, { cache: 'force-cache' });
+    if (!answer.ok) throw new Error(String(answer.status));
+    const bytes = new Uint8Array(await answer.arrayBuffer());
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return faceWithData(f.css, btoa(binary));
+  };
+  const late = new Promise<never>((_, refuse) => setTimeout(() => refuse(new Error('late')), FACES_MS));
+  try {
+    return (await Promise.race([Promise.all(found.map(read)), late])).join('\n');
+  } catch {
+    return '';
+  }
+}
+
 export interface ResultsPageText {
   title: string;
   heading: string;
   /** Simulation mode's notice, first (D10). */
   simulation?: string;
+  /** "Ph.D. (CSE Handbook §4); entered Fall 2025; no prior graduate degree." */
   standing: string;
   earlier?: string;
   checked: string;
@@ -363,60 +469,79 @@ export interface ResultsPageText {
 }
 
 /** Build the file from the page as it is now and hand it to the browser to
- * save. Returns the file's name. */
-export function downloadResultsPage(doc: Document, text: ResultsPageText, fileName: string): string {
+ * save. Resolves to the file's name. */
+export async function downloadResultsPage(doc: Document, text: ResultsPageText, fileName: string): Promise<string> {
   const body = doc.createElement('div');
-  const head = doc.createElement('header');
-  head.className = 'results-head';
-  const line = (cls: string | undefined, t: string): HTMLElement => {
-    const p = doc.createElement('p');
-    if (cls) p.className = cls;
-    p.textContent = t;
-    return p;
+  const make = (tag: string, cls: string, ...inside: (Node | string)[]): HTMLElement => {
+    const n = doc.createElement(tag);
+    if (cls) n.className = cls;
+    n.append(...inside);
+    return n;
   };
-  const h1 = doc.createElement('h1');
-  h1.textContent = text.heading;
-  head.append(h1);
-  if (text.simulation) head.append(line('results-simulation', text.simulation));
-  head.append(line('results-standing', text.standing));
-  if (text.earlier) head.append(line('results-earlier', text.earlier));
-  head.append(line('results-checked', text.checked), line('results-checked results-stamp', text.stamp));
-  body.append(head);
+  body.append(
+    make(
+      'header',
+      'results-band',
+      make('p', 'results-brand', make('span', '', UNIVERSITY), make('span', 'results-dept', DEPARTMENT)),
+      make('h1', '', text.heading),
+      // A plan says it is one first (D10): right under the title.
+      ...(text.simulation ? [make('p', 'results-simulation', text.simulation)] : []),
+      ...(text.earlier ? [make('p', 'results-earlier', text.earlier)] : []),
+      make('p', 'results-stamp', text.stamp),
+    ),
+  );
+  // The program in its block, what follows it beside; read out, one sentence.
+  const [program, ...rest] = text.standing.split('; ');
+  body.append(make('p', 'results-standing', make('strong', 'results-program', program!), ...(rest.length > 0 ? [make('span', 'results-entry', make('span', 'visually-hidden', '; '), rest.join('; '))] : [])));
+  body.append(make('p', 'results-checked', text.checked));
 
   const report = doc.querySelector('#report .audit');
   if (report) {
-    const col = doc.createElement('div');
-    col.className = 'audit-col';
     const copy = report.cloneNode(true) as Element;
     staticCopy(report, copy);
-    col.append(copy);
-    body.append(col);
+    // A heading and what follows it are one block on paper: Safari's engine
+    // leaves a heading alone at a sheet's end whatever `break-after` says.
+    for (const head of Array.from(copy.querySelectorAll('.group-head'))) {
+      const block = make('div', 'results-keep');
+      head.before(block);
+      let next = head.nextElementSibling;
+      block.append(head);
+      while (next !== null) {
+        const row = next;
+        next = row.nextElementSibling;
+        if (row.classList.contains('group-head')) break;
+        block.append(row);
+        if (!row.classList.contains('group-intro')) break; // the heading, its sentence, its first row
+      }
+    }
+    body.append(make('div', 'audit-col', copy));
   }
 
   // The Coursework card's tables, each under its heading, and the key above
   // the first — not its form, its hints or its GPA box.
   const card = doc.getElementById('coursework');
+  let last: Element = body;
   if (card) {
     const parts = Array.from(card.querySelectorAll('h3.subhead, p.course-key, table.courses, p.empty')).filter((n) => !n.closest('form, .transcript-preview'));
     if (parts.length > 0) {
-      const section = doc.createElement('section');
-      section.className = 'card results-courses';
-      const h2 = doc.createElement('h2');
-      h2.textContent = text.coursesHeading;
-      section.append(h2);
+      const section = make('section', 'card results-courses', make('h2', '', text.coursesHeading));
       for (const p of parts) {
         const copy = p.cloneNode(true) as Element;
         staticCopy(p, copy);
         section.append(copy);
       }
       body.append(section);
+      last = section;
     }
   }
-  body.append(line('results-foot', text.footer));
+  // Inside the last card, so that paper does not give it a sheet of its own.
+  last.append(make('p', 'results-foot', text.footer));
   settleLinks(body, doc.baseURI);
   leaveOutGrades(body);
+  const css = fileCss(pageSheets(doc));
 
-  const html = resultsPageHtml({ title: text.title, css: fileCss(pageSheets(doc)), bodyHtml: body.innerHTML });
+  // The page is copied above, at the click; only the typefaces are waited for.
+  const html = resultsPageHtml({ title: text.title, css, bodyHtml: body.innerHTML, faces: await embeddedFaces(doc) });
   const blob = new Blob([html], { type: 'text/html' });
   const a = doc.createElement('a');
   a.href = URL.createObjectURL(blob);

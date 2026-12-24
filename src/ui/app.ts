@@ -78,7 +78,7 @@ import { abandonReads, busyNote, readingTranscript } from './reads-in-flight.ts'
 import { deriveNdMasters, derivePriorMs, isNotreDameCourse, reclassifyNotreDameCourses } from './prior-nd.ts';
 import { isEarlyStartCourse } from '../engine/early-start.ts';
 import { applyDeciderRule, applyFirstMentionRule } from './first-mention.ts';
-import { labelCitationsIn } from './citations.ts';
+import { labelCitations, labelCitationsIn } from './citations.ts';
 import { canonicalUniversityName, knownUniversities } from './university-name.ts';
 import { confirmDialog, copyDialog, openModal, returnFocusTo } from './copy-dialog.ts';
 import { FILL_IN_STEP, plural, unofficialTranscriptNote } from './email-html.ts';
@@ -4393,14 +4393,14 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     const [{ downloadResultsPage, resultsFileName }, { standingSentence }] = loaded;
     const on = formatYmdLong(realTodayIso) ?? realTodayIso;
     const sources = sourcesLine(student);
-    const name = downloadResultsPage(
+    const name = await downloadResultsPage(
       document,
       {
         title: `CSE degree self-check — results, ${on}`,
         heading: 'CSE degree self-check — your results',
         ...(simulation ? { simulation: `SIMULATION — not your real record. Saved on ${on}; the current semester in this simulation is ${termLabel(simulation.term)}.` } : {}),
         // No grade in the file — not even the GPA (DGS 2026-11-22: "to ensure those HTML files do not show sensitive data like grades").
-        standing: standingSentence(report, { entryTerm: termLabel(student.entryTerm), priorStudy: priorStudyLabel(student), withoutGpa: true }),
+        standing: labelCitations(standingSentence(report, { entryTerm: termLabel(student.entryTerm), priorStudy: priorStudyLabel(student), withoutGpa: true })), // "CSE Handbook §4", as the page names it
         earlier: [programHistory(student).earlier, sources].filter((x): x is string => !!x).join(' '),
         checked: decisionWording(student.program, `Checked on ${on} — not an official audit; the DGS decides eligibility, the Grad Admin processes it.`),
         stamp: checkedWithLine(stamp),

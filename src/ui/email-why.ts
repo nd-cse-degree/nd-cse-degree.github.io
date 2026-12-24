@@ -57,7 +57,8 @@ export function whyFor(r: RequirementResult, firstStatementOnly = false, factsOn
 export function flatten(p: DetailPart, r?: RequirementResult): string {
   if (typeof p === 'string') return p;
   if ('warn' in p) return p.warn;
-  // A note is explanation on the page (folded) and plain text in the messages.
+  // A note is explanation, folded on the page; a message that wants the facts
+  // only (`factsOnly`: all of them since 2026-12-23) never gets here with one.
   if ('note' in p) return p.note;
   // A condition's mark is the page's (2026-10-06); its words carry the state.
   if ('check' in p) return p.check;

@@ -1,12 +1,12 @@
 // The "Copy summary for advisor" email — pure string building over an
 // AuditReport (no DOM), in two clipboard flavors: plain text, and HTML that
-// pastes cleanly into Gmail/Outlook (bordered blocks, inline styles only — email
+// pastes cleanly into Gmail/Outlook (layout tables, inline styles only — email
 // clients drop stylesheets).
 //
 // Shape (DGS request 2026-09-06, replacing the attention-first design of the
 // same morning): the requirements in HANDBOOK ORDER — one section per group
 // (§2.2–2.3, §4.2, §4.3, §4.4, §4.5, §4.7; §3.x for the M.S.), each row
-// in the page's own colour — the Grad Admin request's style, since 2026-09-28
+// in the page's own colour — the Grad Admin requests' style, since 2026-09-28
 // (DGS: "Use the same style as in the texts for Grad Admin"): a badge in HTML,
 // a [WORD] tag in text (green met, amber in progress, grey not started, red
 // overdue, blue conditionally met — email-html.ts), with its "why" and its
@@ -14,13 +14,22 @@
 // it falls in this semester or the next, or has passed; then three TO-DO lists derived from
 // the same rows: what the student, the advisor, the DGS (eligibility) and,
 // since 2026-09-06, the Grad Admin (processing) each need to do.
+//
+// Since 2026-12-23 (DGS: the app was simplified and redesigned — "Did you
+// update/simplify the 'Print' and advisor summary accordingly? … did you match
+// the visual style of those with the current one of app?") each "why" is what
+// the app's card shows and, of the sentences it folds behind "Relevant
+// Policies", only those about this student (summaryWhy), and the HTML is drawn
+// as the app draws its report: the navy
+// panel with the counts and the credit bars, headings over a gold line, a
+// status mark before each title and its pill after it (email-html.ts).
 // Kept from the morning's design: the subject line with the headline facts,
 // the one standing paragraph, the deadline footnote and the alpha notice; the
 // re-voicing of the engine's student-facing details (`whyFor`, in
 // email-why.ts since 2026-10-26: the Grad Admin request needs it on every
 // render, while this file loads only when "Send summary to advisor" is
 // clicked — app.ts imports it at that click).
-import type { AuditReport, RequirementResult, Status, Student } from '../engine/types.ts';
+import type { AuditReport, DetailPart, RequirementResult, Status, Student } from '../engine/types.ts';
 import type { PendingDgsReview } from '../engine/review.ts';
 import { exactCredits, formatCredits } from '../engine/credits.ts';
 import { deadlineTermLabel, dueTermPhrase, termLabel } from '../engine/term.ts';
@@ -29,10 +38,10 @@ import { decisionWording } from '../engine/decider.ts';
 import { ADVISOR_FLAG, graduationSemesterSteps, waitsForEarlierDegrees } from './next-steps.ts';
 import { ASK_TO_RECORD_QUALIFIER } from '../engine/requirements/phd.ts';
 import { DUAL_PLAN_REASON, gpaText } from '../engine/requirements/shared.ts';
-import { ACTION_HEADING, STUDENT_LINE, esc, htmlRequirementBlock, plural, programLabel, programShort, studentLineHtml, textRequirementBlock, type DeadlineAlert, type StandingColor, upperHeading } from './email-html.ts';
+import { ACTION_HEADING, LOOK, STUDENT_LINE, esc, htmlCallout, htmlDateBlock, htmlHeading, htmlMessage, htmlPanel, htmlParts, htmlRequirementBlock, htmlSmallPrint, plural, programLabel, programShort, studentLineHtml, textRequirementBlock, type DeadlineAlert, type PanelCount, type StandingColor, upperHeading } from './email-html.ts';
 import { BETA_NOTICE, HANDBOOK_URL, formatYmdLong } from './handbook.ts';
 import type { ProgramHistory } from './program-history.ts';
-import { ALLOWANCE_METER_LEAD, deadlineAlert, isNotStarted, mastersApplicationOpen, meterText, scoredRows, standingColor, statusWord } from './report.ts';
+import { ALLOWANCE_METER_LEAD, coreArea, creditMeters, deadlineAlert, furthestBehind, headlineCounts, isNotStarted, mastersApplicationOpen, meterText, scoredRows, standingColor, statusWord, type HeadlineClass } from './report.ts';
 import { msLimitPassedClause, whyFor, flatten, splitStatements, firstPerson, withoutPageForm } from './email-why.ts';
 export { msLimitPassedClause, whyFor };
 
@@ -114,21 +123,22 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
     unmet: count('unmet'),
     inProgress: count('in_progress'),
     waiting: count('needs_dgs_review'),
-    unchecked: count('cannot_evaluate'),
     overdue: scored.filter((r) => r.status === 'unmet' && r.deadline?.state === 'overdue').length,
   };
 
   // One number for what is still open (DGS 2026-09-22: "Not yet" and "In
   // progress" merged into "in progress"); a passed deadline is said apart.
   const notStarted = scored.filter(isNotStarted).length;
-  const open = n.unmet + n.inProgress - notStarted;
+  // …and is no longer counted under "in progress" as well (2026-12-23): the
+  // subject's number is the one in the line of counts below it.
+  const open = n.unmet + n.inProgress - notStarted - n.overdue;
   const headlineFact =
     n.scored > 0 && n.met === n.scored
       ? mastersApplicationOpen(report) // not every requirement while it is open (red-team RT-307)
         ? 'all counted requirements met, master’s candidacy application open'
         : 'all checked requirements met'
-      : open > 0
-        ? `${plural(open, 'requirement')} in progress${n.overdue > 0 ? `, ${plural(n.overdue, 'deadline')} passed` : ''}`
+      : open > 0 || n.overdue > 0
+        ? [...(open > 0 ? [`${plural(open, 'requirement')} in progress`] : []), ...(n.overdue > 0 ? [`${plural(n.overdue, 'deadline')} passed`] : [])].join(', ')
         : `${n.met} of ${n.scored} met${n.waiting > 0 ? `, ${n.waiting} conditionally met` : ''}`;
   const subject = `Degree self-check — ${opts.history?.compact ?? `${programShort(report.program)}, entered ${opts.entryTerm}`} — ${headlineFact}`;
   const earlier = opts.history?.earlier ?? '';
@@ -138,15 +148,12 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
   // A deadline in this semester or the next is counted in the headline too
   // (DGS 2026-09-28), as the Grad Admin request counts it.
   const dueSoon = scored.filter((r) => ['this', 'next'].includes(deadlineAlert(r) ?? '')).length;
-  const counts = [
-    `${n.met} of ${n.scored} requirements met`,
-    ...(open > 0 ? [`${open} in progress`] : []),
-    ...(n.overdue > 0 ? [`${plural(n.overdue, 'deadline')} passed`] : []),
-    ...(notStarted > 0 ? [`${notStarted} not started`] : []),
-    ...(n.waiting > 0 ? [`${n.waiting} conditionally met`] : []),
-    ...(n.unchecked > 0 ? [`${n.unchecked} cannot be evaluated`] : []),
-    ...(dueSoon > 0 ? [`${plural(dueSoon, 'deadline')} in this semester or the next`] : []),
-  ].join(' · ');
+  // The app's own headline, count for count, with its dots' colours (HTML
+  // only): until 2026-12-23 a passed deadline was counted under "in progress"
+  // as well, and the numbers did not add up to their total.
+  const counted: PanelCount[] = headlineCounts(report).map((c) => ({ text: c.cls === 's-met' ? c.label.replace(/ met$/, ' requirements met') : c.label, color: DOT[c.cls] }));
+  const near = dueSoon > 0 ? `${plural(dueSoon, 'deadline')} in this semester or the next` : '';
+  const counts = [...counted.map((c) => c.text), ...(near ? [near] : [])].join(' · ');
 
   // ---- sections in handbook order ----
   // The report's groups already follow the handbook (§2 → §3/§4 in order);
@@ -173,21 +180,29 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
     return [...(r.dueLine ? [r.dueLine.label.replace(/ \(approximate\)$/, '')] : warns.length > 0 ? warns : ['No date shown']), ...facts].map((l) => firstPerson(l.replace(/ \(approximate\)/g, '').replace(/\.$/, '')));
   };
   // Three met core-knowledge rows read as one line (DGS 2026-09-28: "collapse
-  // groups of met rows"): the areas and their courses, nothing lost.
+  // groups of met rows"): the areas and their courses, nothing lost. With an
+  // area open they are one row with its areas beneath, as the app's card has
+  // had them since 2026-10-27 (DGS: "Wrap these into one 'Core knowledge'
+  // category"): the word of the area furthest behind, and the deadline they
+  // share said once instead of three times (2026-12-23).
   const core = listed.filter((r) => r.id.startsWith('phd.qualifier.core.'));
-  const coreCollapsed = core.length === 3 && core.every((r) => r.status === 'met');
-  const collapsedCore: RequirementResult | undefined = coreCollapsed
-    ? {
-        ...core[0]!,
-        id: 'phd.qualifier.core',
-        title: 'Core knowledge: all three areas',
-        detail: core.map((r) => `${r.title.replace(/^Core knowledge:\s*/, '')}: ${whyFor(r).replace(/^Satisfied by /, '').replace(/\.$/, '')}`).join('; ') + '.',
-        detailParts: undefined,
-        shortDetailParts: undefined,
-      }
-    : undefined;
-  const sectioned = coreCollapsed ? listed.flatMap((r) => (r.id === core[0]!.id ? [collapsedCore!] : core.includes(r) ? [] : [r])) : listed;
-  const sections: { heading: string; rows: RequirementResult[] }[] = [];
+  const dated = core.filter((r) => deadlineOf(r) !== undefined);
+  const oneDeadline = dated.every((r) => deadlineOf(r)!.text === deadlineOf(dated[0]!)!.text && deadlineOf(r)!.alert === deadlineOf(dated[0]!)!.alert);
+  const collapsedCore: SummaryRow | undefined =
+    core.length !== 3 || !oneDeadline // areas with different deadlines (none today) keep their rows
+      ? undefined
+      : core.every((r) => r.status === 'met')
+        ? {
+            ...core[0]!,
+            id: 'phd.qualifier.core',
+            title: 'Core knowledge: all three areas',
+            detail: core.map((r) => `${coreArea(r)}: ${summaryWhy(r).replace(/^Satisfied by /, '').replace(/\.$/, '')}`).join('; ') + '.',
+            detailParts: undefined,
+            shortDetailParts: undefined,
+          }
+        : { ...furthestBehind(core), id: 'phd.qualifier.core', title: 'Core knowledge', deadline: dated[0]?.deadline, detail: '', detailParts: [], shortDetailParts: undefined, areas: core };
+  const sectioned: SummaryRow[] = collapsedCore ? listed.flatMap((r) => (r.id === core[0]!.id ? [collapsedCore] : core.includes(r) ? [] : [r])) : listed;
+  const sections: { heading: string; rows: SummaryRow[] }[] = [];
   for (const r of sectioned) {
     let s = sections.find((x) => x.heading === r.group);
     if (!s) {
@@ -227,7 +242,7 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
   // the seminar semesters (2026-09-23, morning) were all taken out again the
   // same day — DGS: "Advisors don't need to know the course details. Summary
   // in the why column is enough." The categories row names the groups only.
-  const whyCell = (r: RequirementResult): string => (r.allowance ? whyFor(r).replace(ALLOWANCE_METER_LEAD, '') : whyFor(r));
+  const whyCell = (r: RequirementResult): string => (r.allowance ? summaryWhy(r).replace(ALLOWANCE_METER_LEAD, '') : summaryWhy(r));
   // The nearest open deadline (DGS 2026-09-28: the advisor's part first, with
   // the next deadline): the row and its semester phrase.
   // A deadline that has passed is never "next" — a Cannot-evaluate row keeps
@@ -263,13 +278,14 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
   // The row as a block (DGS 2026-09-28, evening): the [WORD] tag and the
   // title on one line, the deadline and the why indented beneath it — the
   // same block the Grad Admin request prints (email-html.ts).
-  const line = (r: RequirementResult): string => {
+  const line = (r: SummaryRow): string => {
     const tag = tagFor(r);
     const due = deadlineOf(r);
     const why = whyCell(r);
+    const areas = (r.areas ?? []).map((a) => `[${tagFor(a).word.toUpperCase()}] ${coreArea(a)}${whyCell(a) ? `: ${whyCell(a)}` : ''}`);
     // The title in the student's voice too: three cap rows say "your bachelor’s
     // degree" on the page (red-team RT-316, 2026-12-10).
-    return textRequirementBlock({ word: tag.word, title: firstPerson(r.title), section: r.citation.section, lines: why ? [`Why: ${why}`] : [], deadline: due }, '  ');
+    return textRequirementBlock({ word: tag.word, title: firstPerson(r.title), section: r.citation.section, lines: [...(why ? [`Why: ${why}`] : []), ...areas], deadline: due }, '  ');
   };
   const todoText = (heading: string, items: string[]) =>
     `${heading}\n${items.length > 0 ? items.map((i) => `- ${i}`).join('\n') : '- Nothing at the moment.'}\n\n`;
@@ -297,50 +313,75 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
     `Thank you!\n\n${deadlineNote ? `${deadlineNote}\n` : ''}${statusNote}\n${opts.stamp ? `${opts.stamp}\n` : ''}`;
 
   // ---- HTML ----
-  // One bordered block per requirement, not a five-column table (DGS
-  // 2026-09-28, twice: stacked, then "hard to see which text is for which
-  // requirement"): the badge and the title on the block's first line, the
-  // why and the deadline box inside it — email-html.ts, shared with the Grad
-  // Admin request.
-  const htmlRow = (r: RequirementResult): string => {
+  // The app's report, drawn for a mail program (2026-12-23; email-html.ts):
+  // the counts, the nearest deadline and the credit bars on the navy panel;
+  // what the advisor is asked, set off; then one row per requirement under its
+  // group's heading — the mark, the title, the pill, and the deadline and the
+  // why beneath the title — and the dates the page does not check with their
+  // calendar mark and no pill. The words and their order are the plain text's.
+  const htmlRow = (r: SummaryRow): string => {
     const tag = tagFor(r);
     const due = deadlineOf(r);
     const why = whyCell(r);
-    return htmlRequirementBlock({ word: tag.word, color: tag.color, title: firstPerson(r.title), section: r.citation.section, lines: why ? [why] : [], deadline: due }); // RT-316
+    const inner = r.areas ? htmlParts(r.areas.map((a) => ({ title: coreArea(a), ...tagFor(a), line: whyCell(a) }))) : undefined;
+    // The title in the student's voice (RT-316). The qualifier's components are its parts, as on the page.
+    return htmlRequirementBlock({ word: tag.word, color: tag.color, title: firstPerson(r.title), section: r.citation.section, lines: why ? [why] : [], deadline: due, part: r.id.startsWith('phd.qualifier.'), meter: r.allowance === true, inner });
   };
-  const htmlSection = (s: { heading: string; rows: RequirementResult[] }): string => `<p><strong>${esc(s.heading)}</strong></p>${s.rows.map(htmlRow).join('')}`;
-  const todoHtml = (heading: string, items: string[]) =>
-    `<p><strong>${esc(heading)}</strong></p><ul>${(items.length > 0 ? items : ['Nothing at the moment.']).map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`;
-  const actionsHtml =
-    `<p><strong>${esc(actionsTitle)}</strong></p>` +
-    (todo.advisor.length > 0 ? `<ol>${todo.advisor.map((i) => `<li>${esc(i)}</li>`).join('')}</ol>` : '<p>Nothing at the moment.</p>');
-  const html =
+  const htmlDate = (r: RequirementResult): string => {
+    const [due, ...facts] = dateLines(r);
+    return htmlDateBlock({ title: firstPerson(r.title), section: r.citation.section, due: due!, lines: facts });
+  };
+  const listHtml = (tag: 'ol' | 'ul', items: string[]): string => `<${tag} style="margin:8px 0 0;padding-left:24px">${items.map((i) => `<li style="margin:3px 0">${esc(i)}</li>`).join('')}</${tag}>`;
+  const todoHtml = (heading: string, items: string[]): string => htmlHeading(heading) + listHtml('ul', items.length > 0 ? items : ['Nothing at the moment.']);
+  const panel = htmlPanel({
+    counts: counted,
+    // One near deadline is the "Next deadline" itself: its line says when.
+    lines: [...(dueSoon > 1 ? [`${near}.`] : []), ...(nextDeadline ? [nextDeadline] : [])],
+    meters: creditMeters(report).map((m) => ({ label: m.label, value: m.value, share: m.need > 0 ? m.have / m.need : 0, done: m.have >= m.need })),
+  });
+  const actionsHtml = htmlCallout(actionsTitle, todo.advisor.length > 0 ? listHtml('ol', todo.advisor) : '<br>Nothing at the moment.');
+  // The handbook's name is the link, as on the page; plain text prints the address.
+  const statusHtml = esc(statusNote).replace(`CSE Graduate Studies Handbook (${esc(HANDBOOK_URL)})`, `<a href="${esc(HANDBOOK_URL)}" style="color:${LOOK.link}">CSE Graduate Studies Handbook</a>`);
+  const html = htmlMessage(
     `<p>Subject: ${esc(subject)}</p><p>Dear ${esc(salutation)},</p>${studentLineHtml()}` +
-    `<p>${esc(intro)}<br>${esc(standing)}${opts.sources ? `<br>${esc(opts.sources)}` : ''}${earlier ? `<br>${esc(earlier)}` : ''}${opts.unofficialNote ? `<br><strong>${esc(opts.unofficialNote)}</strong>` : ''}<br><strong>${esc(counts)}.</strong>${nextDeadline ? `<br>${esc(nextDeadline)}` : ''}</p>` +
-    actionsHtml +
-    `<p><strong>My standing, requirement by requirement</strong></p>` +
-    sections.map(htmlSection).join('') +
-    (dateRows.length > 0
-      ? `<p><strong>${esc(DATES_HEADING)}</strong></p>` +
-        dateRows
-          .map(
-            (r) =>
-              // The requirement block's shape without its badge: a grey rule, as a row with no standing.
-              `<div style="margin:0 0 10px;padding:6px 10px;border-left:4px solid #5a6472;background:#f7f8fa"><p style="margin:0"><strong>${esc(firstPerson(r.title))}</strong> (${esc(r.citation.section)})</p>` +
-              `<p style="margin:4px 0 0">${dateLines(r).map(esc).join('<br>')}</p></div>`,
-          )
-          .join('')
-      : '') +
-    todoHtml('What I need to do', todo.student) +
-    (todo.dgs.length > 0 ? todoHtml('What the DGS needs to do', todo.dgs) : '') +
-    (todo.gradAdmin.length > 0 ? todoHtml('What the Grad Admin needs to do', todo.gradAdmin) : '') +
-    (pendingText ? `<p>${esc(pendingText)}</p>` : '') +
-    `<p>Thank you!</p>` +
-    (deadlineNote ? `<p>${esc(deadlineNote)}</p>` : '') +
-    `<p>${esc(statusNote)}</p>` +
-    (opts.stamp ? `<p>${esc(opts.stamp)}</p>` : '');
+      `<p>${esc(intro)}<br>${esc(standing)}${opts.sources ? `<br>${esc(opts.sources)}` : ''}${earlier ? `<br>${esc(earlier)}` : ''}${opts.unofficialNote ? `<br><strong>${esc(opts.unofficialNote)}</strong>` : ''}</p>` +
+      panel +
+      actionsHtml +
+      `<p style="margin:26px 0 -10px;page-break-after:avoid"><strong>My standing, requirement by requirement</strong></p>` +
+      sections.map((s) => htmlHeading(s.heading) + s.rows.map(htmlRow).join('')).join('') +
+      (dateRows.length > 0 ? htmlHeading(DATES_HEADING) + dateRows.map(htmlDate).join('') : '') +
+      todoHtml('What I need to do', todo.student) +
+      (todo.dgs.length > 0 ? todoHtml('What the DGS needs to do', todo.dgs) : '') +
+      (todo.gradAdmin.length > 0 ? todoHtml('What the Grad Admin needs to do', todo.gradAdmin) : '') +
+      (pendingText ? `<p>${esc(pendingText)}</p>` : '') +
+      `<p>Thank you!</p>` +
+      htmlSmallPrint([...(deadlineNote ? [esc(deadlineNote)] : []), statusHtml, ...(opts.stamp ? [esc(opts.stamp)] : [])]),
+  );
   // "Oral Candidacy Exam (OCE)" once per flavour, then "OCE" (2026-09-06 evening).
   return { text: decisionWording(report.program, shortenAfterFirst(text)), html: decisionWording(report.program, shortenAfterFirst(html)), subject: decisionWording(report.program, subject) };
+}
+
+/** The colour of each count of the headline. */
+const DOT: Record<HeadlineClass, StandingColor> = { 's-met': 'green', 's-needs_dgs_review': 'blue', 's-in_progress': 'amber', 's-unmet': 'red', 's-notstarted': 'grey', 's-cannot_evaluate': 'hollow' };
+
+/** A row of the summary: a requirement, or the core-knowledge row with its
+ * three areas beneath. */
+interface SummaryRow extends RequirementResult {
+  areas?: RequirementResult[];
+}
+
+/** A row's "why": the facts the app's card shows. The sentences the card
+ * folds behind "Relevant Policies" — the rule, its source, the next step —
+ * stay on the page (DGS 2026-12-23; the cards since 2026-10-03, the Grad
+ * Admin's emails since 2026-10-28); they were over half of the text of the
+ * Whys. An email has no fold to open, though, so what a folded sentence says
+ * about THIS student is kept: the engine marks it (DetailPart `summary`, with
+ * the part that is about them) — why a row waits, what broke a run, what was
+ * refused and why. */
+export function summaryWhy(r: RequirementResult): string {
+  if (r.detailParts === undefined) return whyFor(r, false, true);
+  const parts = r.detailParts.flatMap((p): DetailPart[] => (typeof p === 'string' || !('note' in p) ? [p] : p.summary === undefined ? [] : [p.summary === true ? p.note : p.summary]));
+  return whyFor({ ...r, detailParts: parts }, false, true);
 }
 
 /** "Due by the end of Spring 2028" / "was due during Spring 2028": a
@@ -432,6 +473,12 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
   const gpa = byId.get('shared.gpa');
   if (gpa?.status === 'cannot_evaluate') out.student.push(`Report my cumulative GPA ${section(gpa)}.`);
   else if (gpa?.status === 'unmet') out.student.push(`Raise my cumulative GPA to the minimum ${section(gpa)}.`);
+  else if (gpa?.status === 'needs_dgs_review') {
+    // Two figures on either side of the minimum (shared.ts gpaRow): the page
+    // sends the student to the DGS, so both lists say so (2026-12-23).
+    out.student.push(`Ask the DGS to confirm my standing — my two cumulative GPA figures fall on either side of the minimum ${section(gpa)}.`);
+    out.dgs.push(`Confirm whether my cumulative GPA meets the minimum ${section(gpa)}.`);
+  }
   const advisor = byId.get('shared.advisor');
   // CSE §2.3 asks an M.S. student to "identify a thesis or project advisor"
   // and requires a Ph.D. student's "continuous advisor supervision" — the
@@ -443,6 +490,8 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
         ? `Identify my faculty advisor — the Ph.D. requires continuous advisor supervision ${section(advisor)}.`
         : `Identify a thesis or project advisor ${section(advisor)}.`,
     );
+  // The page asks it under Next steps too (next-steps.ts advisor.tenure).
+  else if (advisor?.status === 'cannot_evaluate') out.student.push(`Answer in the self-check whether my ${report.program === 'mscse' ? 'thesis ' : ''}advisor is tenured or tenure-track CSE faculty ${section(advisor)}.`);
   else if (advisor?.status === 'needs_dgs_review') {
     // Not tenured or tenure-track CSE faculty (or not sure): the card's two
     // cases (shared.ts advisorCasesRule), so "Nothing is pending with the DGS"
@@ -452,6 +501,12 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
     out.student.push(`If my ${thesis}advisor is tenured or tenure-track in another Notre Dame department, ask the DGS to approve them; if not, add a tenured or tenure-track co-advisor (${advisor.citation.section}; department policy).`);
     out.dgs.push(`Approve my ${thesis}advisor if they are tenured or tenure-track in another Notre Dame department ${section(advisor)}.`);
   }
+
+  // §2.3: a co-advisor who is not tenured or tenure-track CSE faculty needs the
+  // research advisor's written request — the reader's own errand, which the
+  // list of what is asked of them never held (2026-12-23).
+  const coAdvisor = (report.reviewFlags ?? []).map((f) => /^Co-advisor’s approval: (.+?) — /.exec(f)?.[1]).find((name) => name !== undefined);
+  if (coAdvisor !== undefined) out.advisor.push(`Send the DGS a written request to approve ${coAdvisor === 'my advisor' ? 'my co-advisor' : `${coAdvisor} as my co-advisor`} (§2.3).`);
 
   // Credits.
   for (const [id, what] of [
@@ -485,7 +540,13 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
       out.student.push(`Tick the credit overload approved for ${terms.join(' and ')}, or correct ${terms.length === 1 ? "that semester's" : "those semesters'"} rows — ${overloads.map((r) => r.id).join(' and ')} ${overloads.length === 1 ? 'is' : 'are'} not counted (Academic Code §3.8).`);
     if (others.length > 0) out.student.push(`Ask the DGS about ${others.map((r) => `${r.id} (taken ${r.term})`).join(' and ')} — taken but not counted, so the research seminar is not met ${section(seminar)}.`);
     if (notYet.length > 0 || refused.length === 0)
-      out.student.push(notYet.length > 0 ? `Take ${notYet.join(' and ')} — the research seminar ${section(seminar)}.` : `Complete the research seminar credits ${section(seminar)}.`);
+      out.student.push(
+        notYet.length > 0
+          ? `Take ${notYet.join(' and ')} — the research seminar${overdue(seminar) ? `; its deadline has passed, so ask the DGS about taking ${notYet.length === 1 ? 'it' : 'them'} now` : ''} ${section(seminar)}.`
+          : `Complete the research seminar credits ${section(seminar)}.`,
+      );
+    // …and what is asked of the DGS is in the DGS's list, as for the qualifier.
+    if (notYet.length > 0 && overdue(seminar)) out.dgs.push(`Decide whether I may take ${notYet.join(' and ')} after the first year ${section(seminar)}.`);
   } else if (seminar?.status === 'needs_dgs_review' && seminar.completedLate) {
     // Passed after the first year: the DGS confirms it (P4-phd-2).
     out.dgs.push(`Confirm my research seminar taken after the first year ${section(seminar)}.`);
@@ -503,10 +564,13 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
     // the row states can be one that has ended.
     const run = r.consecutiveRun;
     const x = run ? (run.ongoing > 0 ? { left: run.need - run.ongoing } : undefined) : remaining(r);
+    // "2 of 4 semesters", then "four consecutive semesters": the run on the
+    // row has ended, and a new one starts from its first semester (2026-12-23).
+    const ended = run !== undefined && run.ongoing === 0 && Number(/so far: (\d+) of /.exec(textOf(r))?.[1] ?? 0) > 0;
     out.student.push(
       x
         ? `Register full-time for ${x.left} more consecutive semester${x.left === 1 ? '' : 's'} ${section(r)}.`
-        : `Register full-time for ${id === 'ms.residency' ? 'one semester (or one summer session)' : `${phdRunWord(r)} consecutive semesters`} ${section(r)}.`,
+        : `Register full-time for ${id === 'ms.residency' ? 'one semester (or one summer session)' : `${phdRunWord(r)} consecutive semesters${ended ? ' — my earlier run has ended' : ''}`} ${section(r)}.`,
     );
   }
   // No item for the time limit, the MSCSE's thesis or project, the research
@@ -564,14 +628,17 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
   const categories = byId.get('phd.qualifier.categories');
   if (categories && isOpen(categories.status)) {
     // "CSE 60111 (B-) is below the B floor — retake it …" (2026-09-26); the
-    // older "below the B floor: CSE 60111 (B-) — …" still parses.
-    const below = /(?:^|\. )([^.]+?) (?:is|are) below the [A-Z][+-]? floor —/.exec(textOf(categories)) ?? /below the [A-Z][+-]? floor: ([^—]+)/.exec(textOf(categories));
-    out.student.push(
-      below
-        ? `Retake or replace ${below[1]!.trim()} — a specialization course below the grade floor ${section(categories)}.`
-        : // The card's own title, which reads the sheet's numbers (item 30 (b)).
-          `Complete ${categories.title.charAt(0).toLowerCase()}${categories.title.slice(1)} ${section(categories)}.`,
-    );
+    // older "below the B floor: CSE 60111 (B-) — …" still parses. A retake
+    // under way (phd.ts: "… — your retake in Fall 2026 is in progress") is
+    // passed, not arranged again (2026-12-23).
+    const text = textOf(categories);
+    const retakes = [...text.matchAll(/(?:^|\. )([^.(]+?) \([^()]*\) is below the ([A-Z][+-]?) floor — your retake in ([A-Z][a-z]+ \d{4}) is in progress/g)];
+    for (const m of retakes) out.student.push(`Pass my ${m[3]} retake of ${m[1]!.trim()} with a ${m[2]} or higher ${section(categories)}.`);
+    const below = /(?:^|\. )([^.]+?) (?:is|are) below the [A-Z][+-]? floor — (?!your retake)/.exec(text) ?? /below the [A-Z][+-]? floor: ([^—]+)/.exec(text);
+    if (below) out.student.push(`Retake or replace ${below[1]!.trim()} — a specialization course below the grade floor ${section(categories)}.`);
+    // The card's own title, which reads the sheet's numbers (item 30 (b)) —
+    // beside a retake too, when the courses in progress would not complete it.
+    else if (retakes.length === 0 || !/would complete it/.test(text)) out.student.push(`Complete ${categories.title.charAt(0).toLowerCase()}${categories.title.slice(1)} ${section(categories)}.`);
   }
   // Processing — the Grad Admin's side (2026-09-06 evening): the MSCSE along
   // the way once its row is met, and the qualifier's completion once its

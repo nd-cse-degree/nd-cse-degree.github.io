@@ -118,13 +118,14 @@ export function statusWord(r: RequirementResult): string {
   return r.statusLabel ?? (isOverdue(r) ? 'Overdue' : isNotStarted(r) ? 'Not started' : STATUS_LABEL[r.status]);
 }
 /** The pill's colour, named, for the copied messages (style-app.css is the
- * source: overdue red, met green, conditional blue, not started and cannot
- * evaluate grey, everything open amber). */
+ * source: overdue red, met green, conditional blue, not started grey, cannot
+ * evaluate an outline without a fill, everything open amber). */
 export function standingColor(r: RequirementResult): StandingColor {
   if (isOverdue(r)) return 'red';
   if (r.status === 'met') return 'green';
   if (r.status === 'needs_dgs_review') return 'blue';
-  if (isNotStarted(r) || r.status === 'cannot_evaluate' || r.status === 'not_applicable') return 'grey';
+  if (r.status === 'cannot_evaluate') return 'hollow';
+  if (isNotStarted(r) || r.status === 'not_applicable') return 'grey';
   return 'amber';
 }
 /** A row's deadline as the copied messages flag it: this semester, next
@@ -196,6 +197,32 @@ export function reqAnchorId(id: string): string {
   return `req-${idSlug(id)}`;
 }
 
+/** The headline's counts, in its order, each with the class whose colour it
+ * has: one account for the page and for the advisor summary's panel
+ * (2026-12-23; the summary counted a passed deadline under "in progress" too,
+ * so its numbers did not add up to its total).
+ *
+ * "In progress" and "not yet" are one count since 2026-09-22 (DGS: the two
+ * words meant the same thing to the reader); a passed deadline is counted
+ * apart, in red. Conditional satisfaction stands as its own count (R2,
+ * 2026-09-18) and so does "cannot evaluate". */
+export type HeadlineClass = 's-met' | 's-needs_dgs_review' | 's-in_progress' | 's-unmet' | 's-notstarted' | 's-cannot_evaluate';
+export function headlineCounts(report: AuditReport): { cls: HeadlineClass; label: string }[] {
+  const { met, conditional, scored } = report.summary;
+  const overdue = scoredRows(report).filter(isOverdue).length;
+  const notStarted = scoredRows(report).filter(isNotStarted).length;
+  const cannot = scoredRows(report).filter((r) => r.status === 'cannot_evaluate').length;
+  const inProgress = scored - met - conditional - overdue - notStarted - cannot;
+  return [
+    { cls: 's-met', label: `${met} of ${scored} met` },
+    ...(conditional > 0 ? [{ cls: 's-needs_dgs_review' as const, label: `${conditional} conditionally met` }] : []),
+    ...(inProgress > 0 ? [{ cls: 's-in_progress' as const, label: `${inProgress} in progress` }] : []),
+    ...(overdue > 0 ? [{ cls: 's-unmet' as const, label: `${overdue} overdue` }] : []),
+    ...(notStarted > 0 ? [{ cls: 's-notstarted' as const, label: `${notStarted} not started` }] : []),
+    ...(cannot > 0 ? [{ cls: 's-cannot_evaluate' as const, label: `${cannot} cannot be evaluated` }] : []),
+  ];
+}
+
 function dial(report: AuditReport, untouched = false): HTMLElement {
   const { met, conditional, scored } = report.summary;
   const pct = scored === 0 ? 0 : met / scored;
@@ -250,25 +277,12 @@ function dial(report: AuditReport, untouched = false): HTMLElement {
   // review 2026-09-05, item 17); when everything passes it says what "all"
   // means here — the automatic checks, not the DGS's confirmation.
   const remaining = scored - met;
-  // "In progress" and "not yet" are one count since 2026-09-22 (DGS: the two
-  // words meant the same thing to the reader); a passed deadline is counted
-  // apart, in red. Conditional satisfaction stands as its own count (R2,
-  // 2026-09-18) and so does "cannot evaluate".
-  const overdue = scoredRows(report).filter(isOverdue).length;
-  const notStarted = scoredRows(report).filter(isNotStarted).length;
-  const cannot = scoredRows(report).filter((r) => r.status === 'cannot_evaluate').length;
-  const inProgress = remaining - conditional - overdue - notStarted - cannot;
   // The headline IS the status key (trim review 2026-09-18, P-49; R2's separate
   // key under the meters is gone): each count carries a dot in the colour of
   // the dial band it stands for, so the ring is readable without hovering
   // anything, and the same three numbers are no longer printed twice 180 px
   // apart. The dots are empty elements — the words carry the counts.
-  const parts: [string, string][] = [['s-met', `${met} of ${scored} met`]];
-  if (conditional > 0) parts.push(['s-needs_dgs_review', `${conditional} conditionally met`]);
-  if (inProgress > 0) parts.push(['s-in_progress', `${inProgress} in progress`]);
-  if (overdue > 0) parts.push(['s-unmet', `${overdue} overdue`]);
-  if (notStarted > 0) parts.push(['s-notstarted', `${notStarted} not started`]);
-  if (cannot > 0) parts.push(['s-cannot_evaluate', `${cannot} cannot be evaluated`]);
+  const parts = headlineCounts(report);
   // "0 of 17 met" is a true but useless thing to tell someone who has entered
   // nothing (2026-09-08): every row is open because the page is empty, not
   // because anything is wrong. The old `scored === 0` branch could never fire —
@@ -283,7 +297,7 @@ function dial(report: AuditReport, untouched = false): HTMLElement {
         : el(
             'div',
             { class: 'headline' },
-            ...parts.flatMap(([cls, label], i) => [
+            ...parts.flatMap(({ cls, label }, i) => [
               i > 0 ? ' · ' : null,
               el('span', { class: `key-item ${cls}` }, el('i', { class: 'key-dot' }), label),
             ]),
@@ -302,8 +316,12 @@ function dial(report: AuditReport, untouched = false): HTMLElement {
   return el('div', { class: 'scorehead' }, svg, el('div', {}, headline, subline, notChecked, coursework));
 }
 
-function meters(report: AuditReport): HTMLElement {
-  // Pull the "X of N" numbers back out of the threshold rows' details.
+/** The credit bars' numbers, for the page and for the advisor summary's
+ * panel (2026-12-23): the threshold rows' own `progress`, not re-parsed out of
+ * their prose — B3 reworded the sentence once a minimum is passed, and the old
+ * /^(\d+) of (\d+)/ would have quietly dropped the bar for exactly the
+ * students who had earned it. */
+export function creditMeters(report: AuditReport): { label: string; have: number; need: number; value: string }[] {
   const wanted =
     report.program === 'mscse'
       ? [
@@ -316,30 +334,25 @@ function meters(report: AuditReport): HTMLElement {
           ['phd.credits.nd', 'Credits at ND'],
           ['phd.credits.total', 'Total credits'],
         ];
+  return wanted.flatMap(([id, label]) => {
+    const progress = report.requirements.find((r) => r.id === id)?.progress;
+    if (!progress) return [];
+    const { have, need } = progress;
+    // Past the target the bar is full and the label says so ("12 (9 needed) ✓")
+    // instead of the odd-looking "12/9" (item 17).
+    return [{ label: label!, have, need, value: have >= need ? `${have} (${need} needed) ✓` : `${have} of ${need}` }];
+  });
+}
+
+function meters(report: AuditReport): HTMLElement {
   const box = el('div', { class: 'meters' });
-  for (const [id, label] of wanted) {
-    const row = report.requirements.find((r) => r.id === id);
-    // From the row's own numbers, not re-parsed out of its prose: B3 reworded
-    // the sentence once a minimum is passed, and the old /^(\d+) of (\d+)/
-    // would have quietly dropped the bar for exactly the students who had
-    // earned it.
-    if (!row?.progress) continue;
-    const { have, need } = row.progress;
+  for (const { label, have, need, value } of creditMeters(report)) {
     const bar = el('div', { class: 'bar' });
     const fill = el('i', {});
     fill.style.width = `${Math.min(100, (have / need) * 100)}%`;
     if (have >= need) fill.classList.add('done');
     bar.append(fill);
-    // Past the target the bar is full and the label says so ("12 (9 needed) ✓")
-    // instead of the odd-looking "12/9" (item 17).
-    box.append(
-      el(
-        'div',
-        { class: 'meter' },
-        el('div', { class: 'meter-label' }, `${label} `, el('span', {}, have >= need ? `${have} (${need} needed) ✓` : `${have} of ${need}`)),
-        bar,
-      ),
-    );
+    box.append(el('div', { class: 'meter' }, el('div', { class: 'meter-label' }, `${label} `, el('span', {}, value)), bar));
   }
   return box;
 }
@@ -572,7 +585,7 @@ function problemLine(r: RequirementResult, pill: string = cardWord(r)): HTMLElem
 }
 
 /** The core area a §4.4.1 row names: "Operating Systems". */
-const coreArea = (r: RequirementResult): string => r.title.replace(/^Core knowledge:\s*/, '');
+export const coreArea = (r: RequirementResult): string => r.title.replace(/^Core knowledge:\s*/, '');
 
 /** How far from done a row's pill says it is, furthest first: overdue, cannot
  * evaluate, not yet, in progress, conditionally met, met. */

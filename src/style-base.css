@@ -145,6 +145,10 @@
   --spinner-track: #d6dbe3;
   --done: #1a7f37;
   --failed: #b45309;
+  /* A copied message in its window: the white page a mail program shows it on,
+     by day and by night (2026-12-23; no night value on purpose). */
+  --sheet: #ffffff;
+  --sheet-ink: #222a35;
 }
 html { color-scheme: light; }
 /* Night mode. Screen only: a printout is always the light page. Contrast is

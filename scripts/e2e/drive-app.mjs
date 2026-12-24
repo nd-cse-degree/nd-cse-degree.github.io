@@ -704,6 +704,76 @@ async function checkSummaryNamesReviewCourses(s, baseUrl) {
   await s.open(baseUrl);
 }
 
+/** The copy window shows the message as it will look once pasted (DGS
+ * 2026-12-23: "did you match the visual style of those with the current one
+ * of app?"): the app's navy panel, headings and status marks, on a white page
+ * by day and by night, inside the window at every width; its plain text waits
+ * behind a selector — and stands there by itself, selected, when the browser
+ * refuses the clipboard. The clipboard is a stand-in, so every engine answers
+ * alike. */
+async function checkCopiedMessage(s, baseUrl) {
+  const clipboard = (ok) => `(() => {
+    window.__copied = {};
+    window.ClipboardItem = class { constructor(d) { this.d = d; } };
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: async (items) => { if (!${ok}) throw new Error('refused'); for (const t of Object.keys(items[0].d)) window.__copied[t] = await items[0].d[t].text(); }, writeText: async () => { throw new Error('refused'); } } });
+    document.execCommand = () => false;
+  })()`;
+  const open = async () => {
+    await s.evalJs(`document.querySelector('[data-key="save.copy"]').click()`);
+    await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
+    await s.settle(150);
+    return JSON.parse(await s.evalJs(`JSON.stringify((() => {
+      const m = document.querySelector('.copy-message');
+      const words = (t) => t.replace(/[\\s\\u00a0]+/g, '');
+      const plain = document.querySelector('dialog.copy-check textarea');
+      const cell = m && [...m.querySelectorAll('td')].find((td) => /requirements met/.test(td.textContent) && getComputedStyle(td).borderTopWidth === '4px');
+      // The copied string read by hand: set as innerHTML its styles would be refused by the page's own policy.
+      const html = window.__copied['text/html'] ?? '';
+      const said = html.replace(/<[^>]+>/g, '').replace(/&#(\\d+);/g, (_, c) => String.fromCodePoint(Number(c))).replace(/&(nbsp|middot|quot|lt|gt|amp);/g, (_, n) => ({ nbsp: ' ', middot: '·', quot: '"', lt: '<', gt: '>', amp: '&' })[n]);
+      return {
+        title: document.querySelector('dialog.copy-check h2').textContent,
+        shown: m !== null, sameWords: m !== null && words(m.textContent) === words(said), elements: m ? m.querySelectorAll('*').length : 0, sent: (html.match(/<[a-z]/g) ?? []).length,
+        panel: cell ? getComputedStyle(cell).backgroundColor + ' ' + getComputedStyle(cell).borderTopColor : 'none', page: m ? getComputedStyle(m).backgroundColor : 'none', scrolls: m ? m.scrollWidth - m.clientWidth : 0,
+        fold: document.querySelector('.copy-plain') ? document.querySelector('.copy-plain').open : null, plain: plain.getClientRects().length > 0, text: plain.value.startsWith('Subject: Degree self-check'), selected: plain.selectionEnd - plain.selectionStart === plain.value.length,
+        within: document.querySelector('dialog.copy-check').scrollWidth <= document.documentElement.clientWidth,
+      };
+    })())`));
+  };
+  const close = () => s.evalJs(`document.querySelector('dialog.copy-check').close()`);
+  const good = (d) => d.shown && d.sameWords && d.elements === d.sent && d.elements > 100 && d.panel === 'rgb(12, 35, 64) rgb(174, 145, 66)' && d.page === 'rgb(255, 255, 255)' && d.scrolls <= 0 && d.fold === false && d.text && d.within;
+  await s.setViewport({ width: 1200, height: 900 });
+  await s.open(baseUrl);
+  await loadExampleRecord(s, 'phd');
+  await s.evalJs(clipboard(true));
+  const wide = await open();
+  if (!good(wide)) throw new Error('the copy window must show the message as it will look once pasted: ' + JSON.stringify(wide));
+  await s.shot('copy-window');
+  await s.evalJs(`document.querySelector('.copy-plain > summary').click()`);
+  if (!(await s.evalJs(`document.querySelector('.copy-plain').open && document.querySelector('.copy-plain textarea').offsetHeight > 100`))) throw new Error('“As plain text” must show the plain text');
+  await close();
+  for (const width of [390, 360, 320]) {
+    await s.setViewport({ width, height: 844, mobile: true });
+    const phone = await open();
+    if (!good(phone)) throw new Error(`on a phone of ${width} px too, inside the window: ` + JSON.stringify(phone));
+    if (width === 390) await s.shot('copy-window-phone');
+    await close();
+  }
+  await s.setViewport({ width: 1200, height: 900 });
+  await s.evalJs(`document.documentElement.dataset.theme = 'dark'`);
+  const night = await open();
+  if (!good(night)) throw new Error('at night the message keeps its white page: ' + JSON.stringify(night));
+  await s.shot('copy-window-dark');
+  await close();
+  await s.evalJs(`document.documentElement.dataset.theme = 'light'`);
+  await s.evalJs(clipboard(false));
+  const refused = await open();
+  if (refused.shown || refused.fold !== null || !refused.plain || !refused.selected || !/copy it yourself/.test(refused.title)) throw new Error('with the clipboard refused the plain text stands by itself, selected: ' + JSON.stringify(refused));
+  await close();
+  console.log(`  the copy window shows the message as it will be pasted (${wide.elements} elements, day, night and phone); refused, its plain text, selected`);
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl);
+}
+
 /** A course numbered "constructor" (red-team RT-218, 2026-12-10): looked up
  * in a plain object, the number read an Object member as its specialization
  * group and every Ph.D. render threw. An MSCSE record holding such a course
@@ -1679,6 +1749,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await checkThreeGradAdminRequests(s, baseUrl);
   await checkTransferWaitsForFirstSemester(s, baseUrl);
   await checkSummaryNamesReviewCourses(s, baseUrl);
+  await checkCopiedMessage(s, baseUrl);
   await checkMscseGradAdminReason(s, baseUrl);
   await checkNoteOnlyReviewRequest(s, baseUrl);
   await checkHalfCharacterReviewRequest(s, baseUrl);
@@ -3104,6 +3175,10 @@ async function checkResultsPage(s) {
       checked: doc.querySelector('.results-checked')?.textContent ?? '',
       stamp: doc.querySelector('.results-stamp')?.textContent ?? '',
       foot: doc.querySelector('.results-foot')?.textContent ?? '',
+      band: [...doc.querySelectorAll('.results-band .results-brand > span')].map((n) => n.textContent).join(' | '),
+      program: doc.querySelector('.results-standing > .results-program')?.textContent ?? '',
+      faces: [...html.matchAll(/@font-face \\{[^}]*font-family: "?([^";]+)"?;[^}]*url\\("data:font\\/woff2;base64,[A-Za-z0-9+/=]{20000,}"\\)/g)].map((m) => m[1]).sort().join(', '),
+      mark: doc.querySelectorAll('.nd-mark, .masthead, .site-nav, .theme-toggle').length,
       cards: doc.querySelectorAll('#app .req').length,
       folds: doc.querySelectorAll('#app .audit details').length,
       rows: doc.querySelectorAll('#app .results-courses table.courses tr').length,
@@ -3152,21 +3227,48 @@ async function checkResultsPage(s) {
   if (file.openFold !== true) throw new Error('a fold the student left open stays open in the file: ' + JSON.stringify(got.page.foldTitle));
   if (!file.groups.some((t) => /^Specialization group for CSE \d{5}: \S/.test(t))) throw new Error('a specialization-group dropdown reads as its name and its choice: ' + JSON.stringify(file.groups));
   if (!file.darkBlock) throw new Error('the file must carry the night colours for a dark device');
+  // The app's look (DGS 2026-12-23: "did you match the visual style of those with the current one of app?"): its band with both
+  // names, the program in its block, its two typefaces in the file — and not the University's mark (DECISIONS 2026-12-22).
+  if (file.band !== 'University of Notre Dame | Computer Science and Engineering' || file.mark !== 0) throw new Error('the file opens under the app’s band, the names in plain type: ' + JSON.stringify({ band: file.band, mark: file.mark }));
+  if (!/^(Ph\.D\.|M\.S\. in CSE) \(CSE Handbook §[34]\)$/.test(file.program)) throw new Error('the program as the page names it: ' + file.program);
+  if (file.faces !== 'Libre Franklin, Lora') throw new Error('the file must carry the app’s two typefaces: ' + file.faces);
   if (!/nothing was sent anywhere/.test(file.foot)) throw new Error('the footer: ' + file.foot);
   // The file on its own, opened from disk as a student opens it. A blob: URL the
   // page makes would inherit the page's Content-Security-Policy (red-team
   // RT-225), which refuses the file's own <style>; a file on disk inherits none.
   await s.send('Page.navigate', { url: pathToFileURL(resultsFile).href });
   await s.waitFor(`document.querySelector('#app.results-file .audit') && document.readyState === 'complete'`);
-  const look = JSON.parse(await s.evalJs(`JSON.stringify({ bg: getComputedStyle(document.body).backgroundColor, width: document.documentElement.scrollWidth, view: window.innerWidth, policies: [...document.querySelectorAll('details.req-more > summary')].length })`));
+  const look = JSON.parse(await s.evalJs(`(async () => {
+    await document.fonts.ready;
+    const css = (q) => getComputedStyle(document.querySelector(q));
+    const band = document.querySelector('.results-band').getBoundingClientRect();
+    return JSON.stringify({
+      bg: getComputedStyle(document.body).backgroundColor, width: document.documentElement.scrollWidth, view: window.innerWidth, policies: [...document.querySelectorAll('details.req-more > summary')].length,
+      faces: [...document.fonts].map((f) => f.family.replace(/["']/g, '') + ' ' + f.status).filter((f) => !/ Wait /.test(f)).sort().join(', '), // the stand-ins (“… Wait”) are faces of the device
+      band: css('.results-band').backgroundColor, bandWide: band.left <= 0 && band.right >= document.documentElement.clientWidth && band.top === 0,
+      title: css('.results-band h1').fontFamily.split(',')[0].replace(/["']/g, ''), text: getComputedStyle(document.body).fontFamily.split(',')[0].replace(/["']/g, ''),
+      steps: document.querySelector('.attention h3') ? css('.attention h3').borderTopWidth + ' ' + css('.attention h3').backgroundColor : 'none',
+    });
+  })()`));
+  if (look.faces !== 'Libre Franklin loaded, Lora loaded' || look.title !== 'Lora' || look.text !== 'Libre Franklin') throw new Error('opened on its own, the file must be set in the app’s typefaces: ' + JSON.stringify(look));
+  if (look.band !== 'rgb(12, 35, 64)' || !look.bandWide) throw new Error('the file must open under the app’s navy band, edge to edge: ' + JSON.stringify(look));
+  if (look.steps !== '3px rgb(225, 232, 242)') throw new Error('Next steps in the file must have the heading of the app’s box: ' + JSON.stringify(look));
   if (look.width > look.view + 1) throw new Error('the file must not scroll sideways: ' + JSON.stringify(look));
   // The file printed keeps its Next steps (red-team RT-169): it copies the page's
   // stylesheets, whose print rule hid them.
   await s.send('Emulation.setEmulatedMedia', { media: 'print' });
   await s.settle(100);
   const filePaper = JSON.parse(await s.evalJs(NEXT_STEPS_ON_PAPER));
+  // Dark words on the sheet, and no requirement cut in two (2026-12-23).
+  const sheet = JSON.parse(await s.evalJs(`JSON.stringify((() => { const css = (q) => getComputedStyle(document.querySelector(q)); return { band: css('.results-band').backgroundColor, title: css('.results-band h1').color, row: css('.audit .req').breakInside, line: css('table.courses tr').breakInside,
+    key: css('.course-key').breakInside, keep: css('.results-keep').breakInside,
+    // Each group's heading in one block with its first row (Safari's engine leaves a heading alone otherwise), and the closing line inside the last card.
+    alone: [...document.querySelectorAll('.audit .group-head')].filter((h) => !(h.parentElement.classList.contains('results-keep') && h.parentElement.lastElementChild !== h && !h.parentElement.lastElementChild.classList.contains('group-intro'))).map((h) => h.textContent),
+    foot: document.querySelector('.results-courses')?.lastElementChild?.classList.contains('results-foot') === true }; })())`));
   await s.send('Emulation.setEmulatedMedia', { media: '' });
   await s.settle(100);
+  if (sheet.band !== 'rgba(0, 0, 0, 0)' || sheet.title !== 'rgb(12, 35, 64)' || sheet.row !== 'avoid' || sheet.line !== 'avoid') throw new Error('the file on paper: dark words, rows kept whole: ' + JSON.stringify(sheet));
+  if (sheet.key !== 'avoid' || sheet.keep !== 'avoid' || sheet.alone.length > 0 || !sheet.foot) throw new Error('the file on paper: the course key whole, a heading with its first row, the closing line in the last card: ' + JSON.stringify(sheet));
   if (!filePaper || filePaper.display === 'none' || filePaper.height < 20 || filePaper.body === 'none') throw new Error('on paper the Print file keeps its Next steps (RT-169): ' + JSON.stringify(filePaper));
   console.log(`  results page on paper: Next steps prints (${filePaper.height} px)`);
   await s.shot('results-page');

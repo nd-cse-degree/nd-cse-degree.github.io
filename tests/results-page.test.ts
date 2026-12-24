@@ -5,7 +5,7 @@
 // (scripts/e2e/drive-app.mjs checkResultsPage).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { deviceDarkRules, deviceDarkSelector, fileCss, resultsFileName, resultsPageHtml, type CssRuleLike } from '../src/ui/results-page.ts';
+import { RESULTS_PAGE_CSS, deviceDarkRules, deviceDarkSelector, faceFile, faceWithData, fileCss, resultsFileName, resultsPageHtml, type CssRuleLike } from '../src/ui/results-page.ts';
 
 describe('the downloaded results page (DGS 2026-11-22)', () => {
   it('is named like the record file, told apart by "-results.html"', () => {
@@ -49,9 +49,30 @@ describe('the downloaded results page (DGS 2026-11-22)', () => {
     assert.equal(fileCss([[style('.x', 'color: red;')]]), '.x { color: red; }');
   });
 
-  it('leaves out the typefaces’ files: the file fetches nothing, and shows the fallbacks instead (2026-12-22)', () => {
+  it('carries the app’s two typefaces inside it, never their files’ addresses (2026-12-23)', () => {
+    const franklin = `@font-face { font-family: "Libre Franklin"; font-weight: 100 900; src: url("./fonts/libre-franklin.woff2") format("woff2"); unicode-range: U+0000-00FF; }`;
+    assert.equal(faceFile(franklin), './fonts/libre-franklin.woff2');
+    assert.equal(faceFile("@font-face { font-family: X; src: url('/a/b.woff2'); }"), '/a/b.woff2');
+    assert.equal(faceFile('@font-face { font-family: "Lora Wait"; src: local("Georgia Bold"); }'), undefined, 'a face of the device has no file');
+    assert.equal(faceFile('@font-face { font-family: X; src: url(data:font/woff2;base64,AAAA); }'), undefined);
+    assert.equal(faceFile('.nd-mark { background: url("./images/nd-mark-white.svg"); }'), undefined, 'only a typeface');
+    const written = faceWithData(franklin, 'd09GMgAB$&+/');
+    assert.equal(written, `@font-face { font-family: "Libre Franklin"; font-weight: 100 900; src: url("data:font/woff2;base64,d09GMgAB$&+/") format("woff2"); unicode-range: U+0000-00FF; }`);
+    const html = resultsPageHtml({ title: 't', css: '', bodyHtml: '', faces: written });
+    assert.ok(html.includes(`/* Libre Franklin and Lora: SIL Open Font License 1.1 */\n${written}`));
+    assert.doesNotMatch(html, /url\((?!["']?data:)/, 'nothing beside the file');
+    assert.doesNotMatch(resultsPageHtml({ title: 't', css: '', bodyHtml: '' }), /Open Font License/, 'without them the file is made all the same');
+  });
+
+  it('its own rules use the app’s colours, so its night palette repaints them', () => {
+    const screen = RESULTS_PAGE_CSS.slice(0, RESULTS_PAGE_CSS.indexOf('@media print'));
+    assert.doesNotMatch(screen, /#[0-9a-f]{3,8}\b(?!\.)|rgba?\(/i);
+  });
+
+  it('the copied stylesheet leaves out a typeface’s own file, and keeps a face of the device', () => {
     const face: CssRuleLike = { cssText: "@font-face { font-family: Lora; src: url(\"./lora.woff2\"); }" };
-    assert.equal(fileCss([[face, { selectorText: '.x', cssText: '.x { font-family: Lora, Georgia, serif; }' }]]), '.x { font-family: Lora, Georgia, serif; }');
+    const wait: CssRuleLike = { cssText: '@font-face { font-family: "Lora Wait"; src: local("Georgia Bold"); }' };
+    assert.equal(fileCss([[face, wait, { selectorText: '.x', cssText: '.x { font-family: Lora, Georgia, serif; }' }]]), `${wait.cssText}\n.x { font-family: Lora, Georgia, serif; }`);
   });
 });
 

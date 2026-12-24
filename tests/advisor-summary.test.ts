@@ -8,12 +8,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { AuditReport, CourseEntry, RequirementResult, Student } from '../src/engine/types.ts';
-import { actionItems, advisorSummary, approvalItems, reviewForSummary, whyFor } from '../src/ui/advisor-summary.ts';
+import { actionItems, advisorSummary, approvalItems, reviewForSummary, summaryWhy, whyFor } from '../src/ui/advisor-summary.ts';
 import { coursesNeedingDgsReview } from '../src/engine/review.ts';
-import { BADGE_STYLE, htmlRequirementBlock } from '../src/ui/email-html.ts';
+import { BADGE_STYLE, htmlHeading, htmlRequirementBlock } from '../src/ui/email-html.ts';
 import { audit } from '../src/engine/audit.ts';
 import { allScenarios, buildRules, loadScenario, phdCaseByCase } from './helpers.ts';
 import { ndCourse, phdStudent } from './helpers/student.ts';
+import { bareHtml, htmlWords } from './helpers/bare-html.ts';
 
 function req(id: string, title: string, status: RequirementResult['status'], detail = '', group = 'Coursework — §4.2', section = '§4.2'): RequirementResult {
   return { id, group, title, status, detail, citation: { section, quote: 'quote' } };
@@ -35,7 +36,7 @@ const report: AuditReport = {
     },
   ],
   courseLines: [{ courseId: 'CSE 60641', term: { season: 'fall', year: 2026 }, text: 'counts toward regular courses (3 cr)', mark: 'counts', counts: [] }],
-  summary: { met: 1, conditional: 0, scored: 4 },
+  summary: { met: 1, conditional: 1, scored: 4 },
   warnings: [], tracks: [],
 };
 
@@ -48,7 +49,7 @@ describe('advisor summary: sections in handbook order, rows coloured by status',
     assert.match(text, /^Subject: Degree self-check — Ph\.D\., entered Fall 2026 — 2 requirements in progress\n/);
     assert.match(text, /\nHere is my current standing from the CSE degree self-check tool, as of September 4, 2026\.\n/);
     assert.match(text, /\nPh\.D\. \(Handbook §4\); entered Fall 2026; no prior graduate degree; cumulative GPA 3\.50\.\n/);
-    assert.match(text, /\n1 of 4 requirements met · 2 in progress · 1 conditionally met\.\n/);
+    assert.match(text, /\n1 of 4 requirements met · 1 conditionally met · 2 in progress\.\n/, 'the app’s headline, count for count (2026-12-23)');
     assert.doesNotMatch(text, /2026-09-04/, 'no ISO date anywhere');
   });
 
@@ -65,14 +66,16 @@ describe('advisor summary: sections in handbook order, rows coloured by status',
     assert.doesNotMatch(text, /Courses counted|COURSES COUNTED/, 'no course list (DGS 2026-09-23)');
   });
 
-  it('HTML: stacked rows, not a five-column table (DGS 2026-09-28) — the badge and the title on one line, the why beneath', () => {
-    // One bordered block per requirement (DGS 2026-09-28, evening: "hard to
-    // see which text is for which requirement"): the why lives INSIDE the block.
-    assert.ok(html.includes(`<p><strong>Basic requirements — §2.2–2.3</strong></p>${htmlRequirementBlock({ word: 'Met', color: 'green', title: 'Cumulative GPA of at least 3.0', section: '§2.2', lines: ['Cumulative GPA 3.50 meets the 3.0 minimum.'] })}`), html);
+  it('HTML: a row per requirement under its group’s heading, not a five-column table (DGS 2026-09-28) — the title and the pill on one line, the why beneath', () => {
+    // One block per requirement (DGS 2026-09-28, evening: "hard to see which
+    // text is for which requirement"), drawn as a row of the app's list since
+    // 2026-12-23: the why lives INSIDE the block.
+    assert.ok(html.includes(`${htmlHeading('Basic requirements — §2.2–2.3')}${htmlRequirementBlock({ word: 'Met', color: 'green', title: 'Cumulative GPA of at least 3.0', section: '§2.2', lines: ['Cumulative GPA 3.50 meets the 3.0 minimum.'] })}`), html);
     assert.ok(html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: '60 total credits of courses & research', section: '§4.2', lines: ['14 of 60 credits complete. 9 in progress.'] })));
     assert.ok(html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: '24 credit hours of regular courses', section: '§4.2', lines: ['12 of 24 credits complete. 3 in progress.'] })), html);
-    assert.match(html, /border-left:4px solid #10693f;background:#f7f8fa/, 'the block’s left rule is the row’s colour, as on the page');
-    assert.doesNotMatch(html, /<table/, 'no tables in the advisor summary any more');
+    // The only tables are layout: no column of data, no heading cell.
+    assert.doesNotMatch(html, /<th\b|border="1"/, 'no table of data in the advisor summary');
+    assert.equal((html.match(/<table /g) ?? []).length, (html.match(/<table role="presentation" /g) ?? []).length, 'every table says it is layout');
     assert.match(BADGE_STYLE.green, /^background:#e4f2ea;color:#10693f$/, 'the page’s met pill');
     // A met row lists its courses too — the Why cell is otherwise empty for it.
     const metWithCourses = advisorSummary({ ...report, requirements: [{ ...report.requirements[0]!, id: 'phd.credits.nd', title: 'Nine at ND', contributions: [{ courseId: 'CSE 60770', credits: 3 }] }] }, opts);
@@ -108,14 +111,163 @@ describe('advisor summary: sections in handbook order, rows coloured by status',
     // a non-CSE course for the plan of study; the DGS approves it for the student.
     assert.match(text, /\nACTION REQUESTED — WHAT I NEED FROM YOU, MY ADVISOR\n1\. Approve MATH 60610 — a course from outside CSE, for my coursework \(§3\.2\/§4\.2\)\.\n\nMY STANDING/);
     assert.match(text, /\nWHAT THE DGS NEEDS TO DO\n- Approve MATH 60610 for me — a course from outside CSE \(§3\.2\/§4\.2\)\.\n/);
-    assert.match(html, /<p><strong>Action requested — what I need from you, my advisor<\/strong><\/p><ol><li>Approve MATH 60610 — a course from outside CSE, for my coursework/);
-    assert.match(html, /<p><strong>What I need to do<\/strong><\/p><ul><li>Complete 46 more credits/);
-    assert.match(html, /<p><strong>What the DGS needs to do<\/strong><\/p><ul><li>Approve MATH 60610 for me/);
+    assert.match(bareHtml(html), /<strong>Action requested — what I need from you, my advisor<\/strong><ol><li>Approve MATH 60610 — a course from outside CSE, for my coursework/);
+    assert.match(bareHtml(html), /<p>What I need to do<\/p><ul><li>Complete 46 more credits/);
+    assert.match(bareHtml(html), /<p>What the DGS needs to do<\/p><ul><li>Approve MATH 60610 for me/);
+    // The same order in the HTML.
+    const drawn = ['Action requested — what I need', 'My standing, requirement by requirement', '>Coursework', '>What I need to do', '>What the DGS needs to do', 'Nothing is pending with the Grad Admin.', 'Alpha version under testing.'].map((h) => html.indexOf(h));
+    assert.ok(drawn.every((i) => i >= 0), `all drawn: ${drawn}`);
+    assert.deepEqual([...drawn].sort((a, b) => a - b), drawn);
   });
 
   it('closes with the alpha/no-warranty notice and the handbook edition; no deadline footnote without deadlines', () => {
     assert.match(text, /\nThank you!\n\nAlpha version under testing\. Informational only, no warranty — not an official degree audit; every final decision rests with the DGS\. Checked against the CSE Graduate Studies Handbook \(https:\/\/[^)]+\), together with the Graduate School’s Academic Code, DGS Handbook and 4\+1 guidance\.\n$/);
     assert.doesNotMatch(text, /transcript-PDF|Not all cases are covered|Deadlines are counted from/);
+  });
+});
+
+// The app was simplified (DGS 2026-10-03: a card shows "what are satisfied by
+// what", the explanations behind "Relevant Policies"; 2026-12-19: the steps
+// after the coursework are dates) and the summary with it (DGS 2026-12-23).
+describe('advisor summary: each row says what the app’s card shows (DGS 2026-12-23)', () => {
+  const runs = allScenarios().map((sc) => {
+    const report = audit(sc.student, buildRules(sc.rules?.patch), sc.today);
+    return { name: sc.name, report, text: advisorSummary(report, { todayIso: sc.today, entryTerm: 'Fall 2024', priorStudy: 'No prior graduate degree', gpa: sc.student.gpa }).text };
+  });
+  const shown = (report: AuditReport) => report.requirements.filter((r) => !r.informational && r.status !== 'not_applicable' && r.group !== 'Approvals');
+
+  /** The folded sentences the engine marks as about this student (`summary`), as the email voices them. */
+  const kept = (r: RequirementResult): string[] => (r.detailParts ?? []).flatMap((p) => (typeof p === 'object' && 'note' in p && p.summary !== undefined ? [whyFor({ ...r, detailParts: [p.summary === true ? p.note : p.summary] })] : [])).filter((t) => t !== '');
+  const dropped = (r: RequirementResult): string[] => (r.detailParts ?? []).flatMap((p) => (typeof p === 'object' && 'note' in p && !p.pageOnly && p.summary === undefined ? [whyFor({ ...r, detailParts: [p] })] : [])).filter((t) => t !== '');
+
+  it('the facts of the card, and of its folded sentences only those about this student — in every scenario', () => {
+    let left = 0;
+    let own = 0;
+    for (const { name, report } of runs) {
+      for (const r of shown(report)) {
+        const why = summaryWhy(r);
+        const facts = whyFor(r, false, true);
+        const mine = kept(r);
+        for (const t of mine) assert.ok(why.includes(t), `${name}: ${r.id}: “${t}”`);
+        for (const t of dropped(r)) assert.ok(!why.includes(t) || facts.includes(t) || mine.some((m) => m.includes(t)), `${name}: ${r.id}: “${t}” is the page’s`);
+        // Nothing else is added, and nothing is lost.
+        assert.equal(why.length, [facts, ...mine].filter((t) => t !== '').join(' ').length, `${name}: ${r.id}: ${why}`);
+        left += dropped(r).length;
+        own += mine.length;
+        // The qualifier card's account of itself is the page's: the row's title says it.
+        assert.doesNotMatch(why, /Counts the course components|Dates to keep in mind|the review request asks|ask the DGS$/, `${name}: ${r.id}`);
+      }
+    }
+    assert.ok(left > 1000 && own > 100, `${left} sentences stay on the page, ${own} are the student’s own`);
+  });
+
+  it('a row that waits for someone, or cannot be judged, says why — an email has no fold to open', () => {
+    for (const { name, report } of runs) {
+      for (const r of shown(report)) {
+        const why = summaryWhy(r);
+        if (r.status !== 'met' && r.deadline === undefined) assert.notEqual(why, '', `${name}: ${r.id} says nothing`);
+        if (r.status === 'needs_dgs_review' || r.status === 'cannot_evaluate')
+          assert.match(why, /waiting for the DGS|pending review|needs approval|depends? on|not approved|not entered|not answered|cannot|missing|forfeits|must be|the DGS confirms|requires|expects|waits? for|before the examination|on the other side/i, `${name}: ${r.id}: ${why}`);
+      }
+    }
+  });
+
+  it('what a folded sentence says about this student is kept, without the rule and the page’s step after it', () => {
+    const row = (name: string, id: string) => summaryWhy(runs.find((x) => x.name === name)!.report.requirements.find((r) => r.id === id)!);
+    // The advisor (DGS 2026-12-19: "TTT is important"): the answer No, no answer yet, and a co-advisor who needs a request.
+    assert.equal(row('phd-advisor-not-ttt', 'shared.advisor'), 'Advisor: Prof. Example (since 2026-09-10). My advisor is not (or I am not sure they are) tenured or tenure-track CSE faculty — a dissertation director must be (§2.3; Academic Code §6.2.7).');
+    assert.equal(row('phd-qualifier-components-overdue', 'shared.advisor'), 'Advisor: Prof. Example (since 2022-09-01). Not answered yet: whether my advisor is tenured or tenure-track CSE faculty (§2.3).');
+    assert.equal(row('mscse-thesis-defense-below-gpa-floor', 'shared.advisor'), 'Advisor: Prof. Example (since 2024-10-01). Not answered yet: whether my thesis advisor is tenured or tenure-track CSE faculty (§2.3).');
+    assert.match(row('mscse-thesis-coadvisor-not-ttt', 'shared.advisor'), / needs my research advisor’s written request to the (?:A)?DGS and the (?:A)?DGS’s approval \(§2\.3\)\.$/);
+    assert.equal(row('mscse-4plus1-gr-row-admitted-after-bachelors', 'shared.advisor'), 'No advisor entered yet.');
+    // Done late: when, and who confirms.
+    assert.match(row('phd-qualifier-specialization-after-four-semesters', 'phd.qualifier.categories'), / Completed in Fall 2026, after the four semesters \(§4\.4\) — the DGS confirms the extension\.$/);
+    // Every part done and still not met: what is missing — and only then.
+    assert.equal(row('phd-4plus1-credit-is-not-nd-residency', 'phd.qualifier'), '2 of 2 parts done. §4.2 also requires at least nine credits of regular courses taken at Notre Dame before the examination — 6 of 9 credits complete.');
+    assert.doesNotMatch(row('gpa-floor', 'phd.qualifier'), /also requires/);
+    assert.match(row('phd-4plus1-credit-is-not-nd-residency', 'phd.credits.nd'), / Notre Dame coursework I took as an undergraduate counts toward the 60 and the 24, but not here \(§4\.2\)\.$/);
+    // What broke the residence run.
+    assert.match(row('phd-other-leave-ends-residency-run', 'phd.residency'), / I was on an approved leave for 1 semester: a leave ends the consecutive run, and the four consecutive full-time semesters restart after it \(§4\.3\)\.$/);
+    // A deadline that passed only because the transfer's semester is blank.
+    assert.match(row('phd-qualifier-clock-transfer-term-not-entered', 'phd.qualifier'), / because the semester I transferred into the Ph\.D\. is not entered\.$/);
+    // Why a transfer course is held — each reason once, for all its courses.
+    assert.match(row('phd-transfer-taken-after-admission', 'phd.transfer'), /Waiting for the DGS: CS 50300\. CS 50300: Taken after admission — the department and the Graduate School must have approved it in advance \(DGS Handbook §3\.14\)\./);
+    assert.equal((row('phd-masters-and-phd-one-university', 'phd.transfer').match(/how their allowances combine/g) ?? []).length, 1);
+    assert.match(row('phd-transfer-no-prior-program', 'phd.transfer'), /The 6 is the self-check’s working limit: no document states a transfer allowance for a student with no earlier graduate program, so the DGS decides each course\./);
+    // Shared credits already spent, a retake under way, the rule a semester missed.
+    assert.match(row('phd-4plus1-double-count-used', 'phd.cap.sharedbs'), /All 6 shared credits were used by the courses I said counted toward both my bachelor’s degree and my MSCSE/);
+    assert.match(row('phd-specialization-retake-below-floor', 'phd.qualifier.categories'), / CSE 60111 \(B-\) is below the B floor — my retake in Fall 2026 is in progress \(§4\.4\.2\)\.$/);
+    assert.match(row('mscse-semester-below-graduate-level', 'ms.residency'), /fewer than 3 credits at the 60000 level or higher\. The Graduate School expects every full-time graduate student .*\(Academic Code §4\.1\)\.$/);
+  });
+
+  it('two cumulative GPA figures on either side of the minimum: both are said, and the DGS is asked', () => {
+    const base = phdStudent({ gpa: 3.1, gpaSource: { basis: 'transcript-graduate', programGpa: 2.85 } });
+    const other = phdStudent({ gpa: 3.1, gpaSource: { basis: 'program-only', transcriptGpa: 2.9 } });
+    for (const [student, figure] of [[base, '2.85'], [other, '2.90']] as const) {
+      const r = audit(student, buildRules(), '2027-01-15');
+      const { text } = advisorSummary(r, { todayIso: '2027-01-15', entryTerm: 'Fall 2026', priorStudy: 'No prior graduate degree', gpa: student.gpa });
+      assert.match(text, new RegExp(`\\[CONDITIONALLY MET\\] Cumulative GPA[^\\n]*\\n      Why: Cumulative GPA 3\\.10 meets the 3\\.0 minimum\\.[^\\n]*${figure.replace('.', '\\.')}, on the other side of the minimum[^\\n]*\\(Academic Code §4\\.5\\)\\.\\n`));
+      // The page's "confirm your standing with the DGS" is the student's, not the reader's.
+      assert.match(text, /\n- Ask the DGS to confirm my standing — my two cumulative GPA figures fall on either side of the minimum \(§2\.2\)\.\n/);
+      assert.equal((text.match(/confirm my standing/g) ?? []).length, 1);
+      assert.match(text, /\nWHAT THE DGS NEEDS TO DO\n- Confirm whether my cumulative GPA meets the minimum \(§2\.2\)\.\n/);
+    }
+  });
+
+  it('the steps the folded sentences named are in the to-do lists', () => {
+    const todo = (name: string) => actionItems(runs.find((x) => x.name === name)!.report);
+    // The advisor's own errand (§2.3).
+    assert.ok(todo('mscse-thesis-coadvisor-not-ttt').advisor.some((t) => /^Send the A?DGS a written request to approve Dr\. Outside as my co-advisor \(§2\.3\)\.$/.test(t)), JSON.stringify(todo('mscse-thesis-coadvisor-not-ttt').advisor));
+    // An overdue seminar: ask, and the DGS's own list has the question.
+    assert.ok(todo('phd-along-the-way-waits-with-oce').student.includes('Take CSE 63801 and CSE 63802 — the research seminar; its deadline has passed, so ask the DGS about taking them now (§4.2).'), JSON.stringify(todo('phd-along-the-way-waits-with-oce').student));
+    assert.ok(todo('phd-along-the-way-waits-with-oce').dgs.includes('Decide whether I may take CSE 63801 and CSE 63802 after the first year (§4.2).'), JSON.stringify(todo('phd-along-the-way-waits-with-oce').dgs));
+    // A retake under way is passed, not arranged again.
+    assert.deepEqual(todo('phd-specialization-retake-below-floor').student.filter((t) => /CSE 60111/.test(t)), ['Pass my Fall 2026 retake of CSE 60111 with a B or higher (§4.4.2).']);
+  });
+
+  it('a retake that would not complete the specialization courses is not all that is left', () => {
+    const nd = (courseId: string, season: 'fall' | 'spring', year: number, grade: string) => ({ courseId, credits: 3, term: { season, year }, grade, origin: 'nd' }) as CourseEntry;
+    const r = audit(phdStudent({ entryTerm: { season: 'fall', year: 2025 }, courses: [nd('CSE 60111', 'fall', 2025, 'B-'), nd('CSE 60111', 'fall', 2026, 'IP')] }), buildRules(), '2026-10-01');
+    const about = actionItems(r).student.filter((t) => /§4\.4\.2/.test(t));
+    assert.deepEqual(about, ['Pass my Fall 2026 retake of CSE 60111 with a B or higher (§4.4.2).', 'Complete three specialization courses from three distinct groups, each B or higher (§4.4.2).'], JSON.stringify(about));
+  });
+
+  it('whether the advisor is tenured or tenure-track, not answered: the row says so, and so does the to-do', () => {
+    const r = audit(phdStudent({ milestones: { advisorIdentified: '2026-09-10', advisorName: 'Prof. Example' } }), buildRules(), '2026-10-01'); // no advisorTtt
+    assert.equal(r.requirements.find((x) => x.id === 'shared.advisor')?.status, 'cannot_evaluate');
+    assert.ok(actionItems(r).student.includes('Answer in the self-check whether my advisor is tenured or tenure-track CSE faculty (§2.3).'), JSON.stringify(actionItems(r).student));
+  });
+
+  it('a reason several transfer courses share is said once, of each of them', () => {
+    const { text } = runs.find((x) => x.name === 'mscse-three-earlier-programs-wording')!;
+    assert.match(text, /Each of CS 50100, EECS 584 and CS 380: From one of my earlier graduate programs — the A?DGS decides how their allowances combine\./);
+    assert.equal((text.match(/From one of my earlier graduate programs/g) ?? []).length, 1);
+  });
+
+  it('the subject’s number is the one in the line of counts, in every scenario', () => {
+    for (const { name, text } of runs) {
+      const subject = /^Subject: .* — ([^\n]*)\n/.exec(text)![1]!;
+      const counts = /\n(\d+ of \d+ requirements met[^\n]*)\n/.exec(text)?.[1] ?? '';
+      const of = (re: RegExp, s: string): string => re.exec(s)?.[1] ?? '0';
+      if (!/in progress|passed/.test(subject)) continue;
+      assert.equal(of(/(\d+) requirements? in progress/, subject), of(/(\d+) in progress/, counts), `${name}: ${subject} | ${counts}`);
+      assert.equal(of(/(\d+) deadlines? passed/, subject), of(/(\d+) overdue/, counts), `${name}: ${subject} | ${counts}`);
+    }
+  });
+
+  it('nobody is told that nothing is pending with the DGS beside a to-do that asks the DGS', () => {
+    for (const { name, report, text } of runs) {
+      if (!/Nothing is pending with the DGS/.test(text)) continue;
+      assert.deepEqual(actionItems(report).student.filter((t) => /\bask the DGS\b/i.test(t)), [], name);
+    }
+  });
+
+  it('the steps after the coursework are named under "Dates to keep in mind" and nowhere else', () => {
+    for (const { name, report, text } of runs) {
+      if (report.program !== 'phd') continue;
+      const outside = text.replace(/\nDATES TO KEEP IN MIND[\s\S]*?\n\n/, '\n').replace(/a dissertation director must be/g, '');
+      assert.doesNotMatch(outside, /\bOCE\b|Oral Candidacy|doctoral candidacy|research component|dissertation|defen[sc]e/i, name);
+    }
   });
 });
 
@@ -125,16 +277,30 @@ describe('advisor summary: the 2026-09-28 format items', () => {
     const r = advisorSummary({ ...report, requirements: [...report.requirements, core('Operating Systems', 'os', 'CSE 60641'), core('Algorithms', 'algorithms', 'CSE 60111'), core('Computer Architecture', 'architecture', 'CSE 60321')] }, opts);
     assert.match(r.text, /\nQUALIFYING EXAMINATION — §4\.4\n  \[MET\] Core knowledge: all three areas \(§4\.4\.1\)\n      Why: Operating Systems: CSE 60641; Algorithms: CSE 60111; Computer Architecture: CSE 60321\.\n\n/);
     assert.equal((r.text.match(/Core knowledge/g) ?? []).length, 1, 'one line, not three');
-    // One of them open: nothing collapses.
+    // One of them open: one row with its three areas beneath, as the app's
+    // card has had them since 2026-10-27, under the word of the area furthest
+    // behind (2026-12-23; three rows until then, each with the same deadline).
     const open = advisorSummary({ ...report, requirements: [...report.requirements, core('Operating Systems', 'os', 'CSE 60641'), core('Algorithms', 'algorithms', 'CSE 60111'), { ...core('Computer Architecture', 'architecture', ''), status: 'unmet', detail: 'Not yet.' }] }, opts);
-    assert.equal((open.text.match(/Core knowledge/g) ?? []).length, 3);
+    assert.match(open.text, /\n  \[IN PROGRESS\] Core knowledge \(§4\.4\.1\)\n      \[MET\] Operating Systems: Satisfied by CSE 60641\.\n      \[MET\] Algorithms: Satisfied by CSE 60111\.\n      \[IN PROGRESS\] Computer Architecture: Not yet\.\n/);
+    assert.equal((open.text.match(/Core knowledge/g) ?? []).length, 1);
+    assert.match(htmlWords(open.html), /Core knowledge \(§4\.4\.1\) In progress Operating Systems Satisfied by CSE 60641\. Met Algorithms Satisfied by CSE 60111\. Met Computer Architecture Not yet\. In progress/);
+    // The deadline the open areas share is said once.
+    const due = { date: '2028-05-31', approx: true, state: 'upcoming' as const, label: 'Due by the end of Spring 2028 (approximate)' };
+    const waiting = (id: string, area: string) => ({ ...core(area, id, ''), status: 'unmet' as const, detail: `No ${area} course yet.`, deadline: due });
+    const dated = advisorSummary({ ...report, requirements: [core('Operating Systems', 'os', 'CSE 60641'), waiting('algorithms', 'Algorithms'), waiting('architecture', 'Computer Architecture')] }, opts);
+    assert.match(dated.text, /\n  \[IN PROGRESS\] Core knowledge \(§4\.4\.1\)\n      Deadline: Due by the end of Spring 2028\n      \[MET\] Operating Systems: /);
+    assert.equal((dated.text.match(/Deadline: Due by/g) ?? []).length, 1);
+    assert.equal((dated.html.match(/Deadline:<\/strong> Due by/g) ?? []).length, 1);
+    // Areas with different deadlines (none today) keep a row each.
+    const apart = advisorSummary({ ...report, requirements: [core('Operating Systems', 'os', 'CSE 60641'), waiting('algorithms', 'Algorithms'), { ...waiting('architecture', 'Computer Architecture'), deadline: { ...due, date: '2028-12-31' } }] }, opts);
+    assert.equal((apart.text.match(/\] Core knowledge: /g) ?? []).length, 3);
   });
 
   it('an allowance is a meter, as on the page (DGS 2026-09-28): "3 of 9 used" in grey, its first sentence not repeated', () => {
     const cap = { ...req('phd.cap.nonCse', 'At most 9 credits at 6xxxx from outside CSE', 'needs_dgs_review', '3 of the 9 non-CSE allowance credits used. Needs approval: MATH 60610.', 'Allowances — §4.2', '§4.2'), allowance: true as const, progress: { have: 3, need: 9, unit: 'credits' } };
     const r = advisorSummary({ ...report, requirements: [...report.requirements.filter((x) => x.id !== 'phd.cap.nonCse'), cap] }, opts);
     assert.match(r.text, /\n  \[3 OF 9 USED\] At most 9 credits at 6xxxx from outside CSE \(§4\.2\)\n      Why: Needs approval: MATH 60610\.\n/);
-    assert.ok(r.html.includes(htmlRequirementBlock({ word: '3 of 9 used', color: 'grey', title: 'At most 9 credits at 6xxxx from outside CSE', section: '§4.2', lines: ['Needs approval: MATH 60610.'] })), r.html);
+    assert.ok(r.html.includes(htmlRequirementBlock({ word: '3 of 9 used', color: 'grey', meter: true, title: 'At most 9 credits at 6xxxx from outside CSE', section: '§4.2', lines: ['Needs approval: MATH 60610.'] })), r.html);
     const unused = advisorSummary({ ...report, requirements: [{ ...cap, status: 'not_applicable' as const, statusLabel: 'Not used yet', progress: undefined, detail: '' }] }, opts);
     assert.doesNotMatch(unused.text, /At most 9 credits/, '"does not apply" rows stay out, meter or not');
   });
@@ -181,7 +347,7 @@ describe('advisor summary: deadlines on the rows that have them', () => {
   const { text, html } = advisorSummary(withDeadlines, opts);
 
   it('subject line adds the passed deadline; the deadline is a line of its own under the row, "!!" when passed (the Grad Admin request’s style, 2026-09-28); semesters, never dates', () => {
-    assert.match(text, /^Subject: Degree self-check — Ph\.D\., entered Fall 2026 — 4 requirements in progress, 1 deadline passed\n/);
+    assert.match(text, /^Subject: Degree self-check — Ph\.D\., entered Fall 2026 — 3 requirements in progress, 1 deadline passed\n/, 'the passed deadline is not counted under "in progress" too (2026-12-23)');
     assert.match(text, /\n  \[OVERDUE\] 2 credits of Research Seminar in year one \(§4\.2\)\n      !! DEADLINE PASSED: was due during Spring 2028\n/);
     // The next open deadline is named up top (DGS 2026-09-28) — the passed one is not "next".
     assert.match(text, /\nNext deadline: Qualifying examination — course components \(§4\.4\) — Due by the end of Spring 2030\.\n\nACTION REQUESTED/);
@@ -193,8 +359,7 @@ describe('advisor summary: deadlines on the rows that have them', () => {
     assert.match(text, /^Deadlines are counted from Fall 2026 and given by semester; they are approximate — the Graduate School calendar sets the exact dates\.$/m);
     // The same line in the HTML: a red box for a passed deadline (pinned on
     // the qualifier request until 2026-12-19, whose rows are all Met now).
-    assert.match(html, /<strong>Deadline passed:<\/strong> was due during Spring 2028<\/p>/);
-    assert.match(html, /<p style="[^"]*background:#fbe9e7[^"]*"><strong>Deadline passed:<\/strong>/);
+    assert.match(html, /<span style="[^"]*background:#fbe9e7[^"]*"><strong>Deadline passed:<\/strong> was due during Spring 2028<\/span>/);
   });
 
   it('a transfer from the unfinished MSCSE: the footer names the term the qualifying exam counts from (policy review round 3, P3-text-ui-8)', () => {
@@ -202,10 +367,10 @@ describe('advisor summary: deadlines on the rows that have them', () => {
     assert.match(t, /^Deadlines are counted from Fall 2023 — the qualifying exam’s and the first-year seminars’ from Fall 2025, when I transferred into the Ph\.D\. — and given by semester; they are approximate — the Graduate School calendar sets the exact dates\.$/m);
   });
 
-  it('HTML: the deadline box inside the row’s block — red when passed, plain when far off', () => {
+  it('HTML: the deadline inside the row’s block — red when passed, grey when far off', () => {
     assert.ok(html.includes(htmlRequirementBlock({ word: 'Overdue', color: 'red', title: '2 credits of Research Seminar in year one', section: '§4.2', lines: ['CSE 63801: not yet. CSE 63802: not yet.'], deadline: { text: 'was due during Spring 2028', alert: 'passed' } })), html);
     assert.ok(html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: 'Qualifying examination — course components', section: '§4.4', deadline: { text: 'Due by the end of Spring 2030', alert: undefined } })), html);
-    assert.ok(html.includes('<p style="margin:6px 0 0"><strong>Deadline:</strong> Due by the end of Spring 2030</p></div>'));
+    assert.match(html, /<span style="[^"]*background:#f3f5f8;color:#222a35"><strong>Deadline:<\/strong> Due by the end of Spring 2030<\/span>/);
   });
 
   it('a deadline in the next semester: the "!!" line, the orange box, and a count in the headline (DGS 2026-09-28)', () => {
@@ -220,17 +385,18 @@ describe('advisor summary: deadlines on the rows that have them', () => {
       ],
     };
     const r = advisorSummary(soon, opts);
-    assert.match(r.text, /\n1 of 4 requirements met · 3 in progress · 1 conditionally met · 1 deadline in this semester or the next\.\n/);
+    assert.match(r.text, /\n1 of 4 requirements met · 1 conditionally met · 2 in progress · 1 deadline in this semester or the next\.\n/);
     assert.match(r.text, /\n  \[IN PROGRESS\] Qualifying examination — course components \(§4\.4\)\n      !! DEADLINE NEXT SEMESTER: Due by the end of Spring 2027\n      Why: 1 of 2 parts done\.\n/);
     assert.ok(r.html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: 'Qualifying examination — course components', section: '§4.4', lines: ['1 of 2 parts done.'], deadline: { text: 'Due by the end of Spring 2027', alert: 'next' } })), r.html);
-    assert.ok(r.html.includes(' (§4.4)</p><p style="margin:6px 0 0;padding:4px 8px;background:#ffe3c9;color:#8a3a00;border-left:4px solid #e0863a"><strong>Deadline next semester:</strong> Due by the end of Spring 2027</p><p style="margin:4px 0 0">1 of 2 parts done.</p></div>'), 'the box sits right under the title, the why after it, all inside the block');
+    assert.match(r.html, /<span style="[^"]*background:#ffe3c9;color:#8a3a00"><strong>Deadline next semester:<\/strong> Due by the end of Spring 2027<\/span>/);
+    assert.match(htmlWords(r.html), /Qualifying examination — course components \(§4\.4\) In progress Deadline next semester: Due by the end of Spring 2027 1 of 2 parts done\./, 'the deadline right under the title, the why after it, all inside the block');
     assert.match(r.text, /\nNext deadline: Qualifying examination — course components \(§4\.4\) — Due by the end of Spring 2027 \(next semester\)\.\n/);
     assert.doesNotMatch(r.text, /\(approximate\)/, 'said once in the footnote');
   });
 
   it('to-dos: the seminar and the qualifier’s course components, each with its deadline', () => {
     const todo = actionItems(withDeadlines);
-    assert.ok(todo.student.includes('Take CSE 63801 and CSE 63802 — the research seminar (§4.2).'), JSON.stringify(todo.student));
+    assert.ok(todo.student.includes('Take CSE 63801 and CSE 63802 — the research seminar; its deadline has passed, so ask the DGS about taking them now (§4.2).'), JSON.stringify(todo.student));
     assert.ok(todo.student.includes('Complete the qualifier’s course components (core knowledge and specialization) by the end of Spring 2030 (§4.4).'), JSON.stringify(todo.student));
   });
 });
@@ -510,7 +676,7 @@ describe('to-dos: the Grad Admin list (2026-09-06 evening)', () => {
     const { text, html, subject } = advisorSummary(r, { todayIso: '2029-05-01', entryTerm: 'Fall 2026', priorStudy: 'Completed prior M.S. or Ph.D.', gpa: 3.5 });
     assert.equal(subject, 'Degree self-check — Ph.D., entered Fall 2026 — 2 of 3 met, 1 conditionally met');
     assert.match(text, /\nWHAT THE GRAD ADMIN NEEDS TO DO\n- Process the MSCSE awarded along the way \(§3\.1, §4\.5\)\.\n/);
-    assert.match(html, /<p><strong>What the Grad Admin needs to do<\/strong><\/p><ul><li>Process the MSCSE awarded along the way/);
+    assert.match(bareHtml(html), /<p>What the Grad Admin needs to do<\/p><ul><li>Process the MSCSE awarded along the way/);
   });
 });
 
@@ -740,14 +906,14 @@ describe('advisor summary: the residency to-do counts the run still going (RT-18
       nd('CSE 60770', 3, 'spring', 2025, 'A'), nd('CSE 60535', 3, 'spring', 2025, 'A'), nd('CSE 60625', 3, 'spring', 2025, 'A'),
       nd('CSE 60424', 3, 'fall', 2025, 'A'), nd('CSE 60876', 3, 'spring', 2026, 'A'), nd('CSE 98900', 3, 'fall', 2026, 'IP'),
     ]);
-    assert.deepEqual(todo(s), ['Register full-time for four consecutive semesters (§4.3).']);
+    assert.deepEqual(todo(s), ['Register full-time for four consecutive semesters — my earlier run has ended (§4.3).']);
   });
   it('three full-time semesters, then part-time: not “1 more”', () => {
     const s = student(2023, [
       nd('CSE 98900', 9, 'fall', 2023, 'S'), nd('CSE 98900', 9, 'spring', 2024, 'S'), nd('CSE 98900', 9, 'fall', 2024, 'S'),
       nd('CSE 98900', 3, 'spring', 2025, 'S'), nd('CSE 98900', 3, 'fall', 2025, 'S'), nd('CSE 98900', 3, 'spring', 2026, 'S'), nd('CSE 98900', 3, 'fall', 2026, 'IP'),
     ]);
-    assert.deepEqual(todo(s), ['Register full-time for four consecutive semesters (§4.3).']);
+    assert.deepEqual(todo(s), ['Register full-time for four consecutive semesters — my earlier run has ended (§4.3).']);
   });
   it('an unbroken run still going: the semesters left', () => {
     const s = student(2025, [nd('CSE 98900', 9, 'fall', 2025, 'S'), nd('CSE 98900', 9, 'spring', 2026, 'S'), nd('CSE 98900', 9, 'fall', 2026, 'IP')]);
@@ -755,7 +921,7 @@ describe('advisor summary: the residency to-do counts the run still going (RT-18
   });
   it('a run that ended a whole semester ago with nothing since: the whole run again', () => {
     const s = student(2024, [nd('CSE 98900', 9, 'fall', 2024, 'S'), nd('CSE 98900', 9, 'spring', 2025, 'S')]);
-    assert.deepEqual(todo(s), ['Register full-time for four consecutive semesters (§4.3).']);
+    assert.deepEqual(todo(s), ['Register full-time for four consecutive semesters — my earlier run has ended (§4.3).']);
   });
 });
 
