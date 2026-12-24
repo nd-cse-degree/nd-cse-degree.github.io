@@ -365,7 +365,17 @@ table.courses tr.dropped .cid { text-decoration: line-through; color: var(--grey
 .mark-counts { color: var(--ok); }
 /* The report's own colours since 2026-12-22: in progress amber, waiting for a
    decision blue — the two were swapped between this table and the report. */
-.mark-in_progress { color: var(--warn-mark); }
+/* ◐ (U+25D0) is in none of the page's fonts, and Chrome on a Mac searches every font
+   of the system for it, once for each size and weight: more than half of the time the
+   first layout of a page with a record took (efficiency round, 2026-12-24). Named, last
+   in the list: the two faces that search finds on a Mac set to English. They draw this
+   one character only. Windows and Android, which lack them, look for it as before; so
+   does Firefox, whose own choice is another circle — hence @supports. */
+@supports not (-moz-appearance: none) {
+  @font-face { font-family: 'Half Circle'; font-weight: 100 500; src: local('HiraginoSans-W3'); unicode-range: U+25D0; }
+  @font-face { font-family: 'Half Circle'; font-weight: 600 900; src: local('HiraginoSans-W6'); unicode-range: U+25D0; }
+}
+.mark-in_progress { color: var(--warn-mark); font-family: var(--font), 'Half Circle'; }
 .mark-pending { color: var(--info); }
 .mark-excluded { color: var(--bad); }
 /* ✕ (U+2715) is in none of the page's fonts. Chrome on a Mac falls back to
