@@ -2,10 +2,15 @@
 
 Last updated: 2026-12-24
 
+2026-12-24, last (DGS: “when sweep transcript skill is used, if needed, search online to find grade scale and credit system … find and fill the credit system of anna university, chennai. Leave values blank only when uncertain”) — **the sweep skill looks up what the rules sheet lacks about a university, and Anna University is on semesters there.** DECISIONS 2026-12-24 (a university's published rules). No code change, no new wording.
+- **The sheet:** Anna University's `credit_system` is `semester`; the row's notes say which clauses of its own regulations it and the grade O rest on. The snapshot was synced the same day (`f5594294`).
+- **The skill:** a new step 6 says when to look something up, how little may go into the search, what counts as certain, how each cell is filled in and how it is checked; logging and finishing are now steps 7 and 8.
+- **Checked:** the sync reported no error, and an invented record with courses from there no longer says its credits wait for the DGS to convert them; no status moved.
+- **Not done:** the Changelog tab has no row yet for either edit of that row. Three more rows of the tab have a blank `credit_system`: Central South University, Jawaharlal Nehru Technological University Hyderabad and Universidade Federal do Pará.
+
 2026-12-24, later (DGS: “Add the row”) — **the rules sheet reads Anna University’s top grade, O, as A+.** DECISIONS 2026-12-24 (grade conversion on import).
-- **The sheet:** one row added at the end of the Universities tab, through the Google Sheets connector; its notes link the university’s own regulations. `credit_system` is blank, for the DGS to fill in. No code change; the snapshot was synced the same day (`79eb332d`).
+- **The sheet:** one row added at the end of the Universities tab, through the Google Sheets connector; its notes link the university’s own regulations. `credit_system` was blank until later that day (above). No code change; the snapshot was synced the same day (`79eb332d`).
 - **Checked:** the published tab has the row, the sync reported no error, and the built app with the live rules reads an O as A, with “mark O” beside it.
-- **Not done:** the Changelog tab has no row for it yet.
 
 2026-12-24 (DGS: “/transcript-sweep”) — **the transcript import reads three more layouts, and a scan reads the same every time.** DECISIONS 2026-12-24 (four rows); docs/OCR-BENCHMARK.md, last section; no new wording.
 - **A scan of two equal tables side by side**, ruled between their columns only, is read cell by cell (`ocr-columns.ts`), where most of its rows were lost before. What the reader is not sure of stays flagged.

@@ -1,6 +1,6 @@
 ---
 name: transcript-sweep
-description: Sweep the DGS's folder of real transcript PDFs (iCloud Drive › Downloads › CSE Degree Audit) — rename each new PDF to the student's name and degree, import every new or affected one with the app's own readers (node, the browser, the browser's OCR), check each row against the page images, fix the readers where they misread, log the results in the folder's VERIFICATION-LOG.md and rename the correct ones `-verified`. Use when the DGS says there are new PDFs to verify, asks to rename the transcripts by name, or asks to check transcripts against the simulation tool.
+description: Sweep the DGS's folder of real transcript PDFs (iCloud Drive › Downloads › CSE Degree Audit) — rename each new PDF to the student's name and degree, import every new or affected one with the app's own readers (node, the browser, the browser's OCR), check each row against the page images, fix the readers where they misread, look up each university's grade scale and credit system online and fill them in on the rules sheet when they are missing, log the results in the folder's VERIFICATION-LOG.md and rename the correct ones `-verified`. Use when the DGS says there are new PDFs to verify, asks to rename the transcripts by name, or asks to check transcripts against the simulation tool.
 ---
 
 # Transcript sweep: rename, verify, fix
@@ -19,12 +19,15 @@ Its log: `VERIFICATION-LOG.md` in that folder — never in the repo.
 - A real transcript is opened only in this Claude account (FERPA-approved, CLAUDE.md, DGS
   2026-12-04). Working copies, dumps, page images and browser output go to the **session
   scratchpad** and are deleted when the sweep ends. Never to the repo, an artifact, a cloud
-  session, another tool, a web search or a connector.
+  session, another tool, a web search or a connector. (Step 6 searches the web for a university's
+  published rules; it says how little may go into the query.)
 - **Nothing from a transcript goes to GitHub**: no line, title, name, grade, term, university
   wording, screenshot or count in code, tests, docs or commit messages. A misread is pinned with
   **invented lines written fresh in its shape** (never a real line edited); docs and commits
   describe the shape in general words. Before each commit, compare the diff against the record's
   dump for shared strings beyond generic column headers, and reword anything that matches.
+  The rules sheet is public and copied to GitHub, so the same holds for it: only the university's
+  name goes there, as the import reads it.
 - The folder's log may name files (they are students' names) because it stays in the folder.
 - University names already in the rules sheet's ExternalCourses tab are never altered (CLAUDE.md).
 
@@ -110,7 +113,7 @@ their row, OCR numeral glyphs). For a long record, a subagent may do it — give
 and the dump path in the scratchpad, ask for a list of discrepancies, and verify its claims
 yourself on the image.
 
-A file with no discrepancy → step 6 as verified. Rows flagged ⚠ for the student are fine only if
+A file with no discrepancy → step 6, then step 7 as verified. Rows flagged ⚠ for the student are fine only if
 their values are right; a flag does not excuse a wrong value.
 
 ## 5. Fix what misreads
@@ -136,7 +139,66 @@ bullet "The DGS's transcript folder and its log", and the reader invariants besi
    student-facing sentence. Commit and push per CLAUDE.md's session protocol, the message
    describing shapes only.
 
-## 6. Log and rename
+## 6. Fill in the university's grade scale and credit system
+
+DGS 2026-12-24: when needed, "search online to find grade scale and credit system … Leave values
+blank only when uncertain." Do it after step 5 (a fix may change the name the import reads), for
+each university other than Notre Dame that this sweep read. The cells are in the rules sheet's
+**Universities** tab; `data/README.md` ("`Universities` tab") has their formats.
+
+**Is it needed?** Read `Universities!A1:F` (Google Sheets connector). Look something up only when
+- the university has no row, or its `credit_system` is blank; or
+- the import left a printed result for the student to choose: a mark, a word or a letter the app
+  does not have, which the table for that level does not cover. Letters the app has need no table.
+
+**Search.** The query holds the university's name, its country, the degree level and general words
+("grading system", "credit system", "academic regulations"). Nothing else from the record goes in:
+no name, number, year, course, grade, mark or wording of its key. A search leaves this account.
+1. First the university's own regulations, catalog or registrar page, on its own domain. Choose the
+   edition for the degree level and the student's years on the page, not in the query.
+2. Then, or for the U.S. letters a university abroad seldom gives, a published table: a credential
+   evaluator, a national authority, another university's registrar.
+3. Read the document itself; a search's summary can misstate it (on 2026-12-24 one doubled the
+   credit of a tutorial). For a PDF, the `web-fetch` agent only saves the file; read that file with
+   `read-node.mts <saved file> --head 9999`.
+
+**Is it certain?** Yes when the university's own document says it, or when a second-hand table
+agrees with another independent one or with the transcript's own terms and key. No when sources
+disagree, when the only source is for another level or edition, or when you would have to work the
+value out yourself.
+
+**What to fill in**
+- `university`, only for a new row: the name the import reads after step 5, pasted. A name already
+  in the tab is never altered.
+- `credit_system`: the university's own word for its terms; two main terms a year are semesters,
+  with or without a summer. Fill in `semester` only when one printed credit is about one weekly hour
+  over the term: `semester` counts credits as printed and takes away the note that the DGS converts
+  them. Other units (ECTS, UK credits, a course as 0.5 or 1, hours) stay blank, and the report
+  proposes a `credit_factor`, which is the DGS's own number.
+- `grade_scale`, or `graduate_grade_scale` when the graduate table differs: marks as ranges, a word
+  or symbol in quotes (`A+ "O"`), each letter from a published table.
+- `notes`: what each value rests on, with the clause and the link.
+- A cell stays blank **only when its value is uncertain**. The report then says what was found and
+  which value you would pick. Never overwrite a filled cell: a source that contradicts one is a
+  question for the DGS.
+
+**Write it and check it**
+1. Try the row on the app's own parser first; `issues` must be empty:
+   ```bash
+   node --experimental-strip-types -e 'import("./src/data/parse.ts").then(({ parseUniversitiesTab }) => { const issues = []; const rows = parseUniversitiesTab(`university,credit_system,credit_factor,grade_scale,graduate_grade_scale,notes
+   EXAMPLE UNIVERSITY,semester,,"A+ ""O""; B 60-69.9",,`, issues); console.log(JSON.stringify({ rows, issues }, null, 1)); })'
+   ```
+2. Read the row again right before writing, write only the cells you fill in, and read them back.
+   A new row goes under the last one, with that row's format.
+3. When the tab's published CSV (`universities` in `data/sheet-urls.json`) shows the change, run
+   `gh workflow run sync-sheet.yml --ref main`. Its log must report no error; merge the snapshot it
+   commits.
+4. After a new grade table, import the transcript again in the built app with the live rules: each
+   row has its letter, with the printed result beside it.
+5. The sheet's Changelog tab takes a row for every edit (README § A6): draft it in the report, and
+   enter it on the DGS's word.
+
+## 7. Log and rename
 
 In `VERIFICATION-LOG.md` (keep its format):
 - **Verified**: a row `| <file>-verified.pdf | <was> | <reader: slot (files)>, text layer/OCR |
@@ -149,12 +211,13 @@ In `VERIFICATION-LOG.md` (keep its format):
   what was verified.
 - Update the counts in the two section headings.
 
-## 7. Finish
+## 8. Finish
 
 - Delete every scratch copy (`$SP` dumps, page images, browser JSON).
 - Report to the DGS: each file by its new name — verified, or not and why; the fixes (commit,
-  deployed); the checks run, and any skipped with the reason; new wording numbered; questions
-  with a recommended answer.
+  deployed); each Universities cell filled in, with its source, and each left blank, with the
+  reason; the checks run, and any skipped with the reason; new wording numbered; questions with a
+  recommended answer.
 
 ## Known limits (so they are not re-litigated)
 
