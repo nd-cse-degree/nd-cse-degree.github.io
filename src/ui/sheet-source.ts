@@ -19,8 +19,8 @@ export const SHEET_NAME = 'CSE-Degree-Checking-Rules'; // renamed from CSE-Degre
 export const SHEET_EDIT_URL: string = sheetUrls.sheet_edit_url;
 
 /** A link to the spreadsheet, opening in a new tab. */
-export function sheetLink(label: string = SHEET_NAME): HTMLAnchorElement {
-  return el('a', { href: SHEET_EDIT_URL, target: '_blank', rel: 'noopener noreferrer' }, label);
+function sheetLink(): HTMLAnchorElement {
+  return el('a', { href: SHEET_EDIT_URL, target: '_blank', rel: 'noopener noreferrer' }, SHEET_NAME);
 }
 
 /** The one-line source note under each page's dated line in the masthead:
@@ -37,21 +37,17 @@ export function sheetSourceLine(): HTMLElement {
   );
 }
 
-/** The footer explanation — deliberately short (DGS, 2026-09-04: readers, even
- *  faculty, do not need the sheet's internals): the data come from the DGS's
- *  rules spreadsheet, which is created based on the Graduate Studies Handbook
- *  (linked), and only faculty can open it. `page` picks the cross-reference —
- *  the self-check tool points students at the course rules page, and the course
- *  rules page says it shows the same rules. Returns the paragraph's children so
- *  each footer can prepend its own opening sentence. */
-export function sheetSourceNote(page: 'app' | 'courses', courseRules: Record<string, string> = { href: './courses.html' }): (string | Node)[] {
-  // `courseRules`: the course-rules link's attributes, from the caller's
-  // `siblingAnchorAttrs` — embedded, the ND course-rules page in the top
-  // window, never the app's own page inside the frame (DGS 2026-12-09).
-  const sameRules =
-    page === 'app'
-      ? ['students see the same rules on the ', el('a', courseRules, 'course rules page'), '.']
-      : ['this page shows the same rules.'];
+/** The self-check's footer explanation — deliberately short (DGS, 2026-09-04:
+ *  readers, even faculty, do not need the sheet's internals): the data come
+ *  from the DGS's rules spreadsheet, which is created based on the Graduate
+ *  Studies Handbook (linked), only faculty can open it, and students see the
+ *  same rules on the course rules page (which had a version of its own until
+ *  trim review P-12, 2026-09-18). Returns the paragraph's children, so the
+ *  footer can prepend its own opening sentence.
+ *  `courseRules`: the course-rules link's attributes, from the caller's
+ *  `siblingAnchorAttrs` — embedded, the ND course-rules page in the top
+ *  window, never the app's own page inside the frame (DGS 2026-12-09). */
+export function sheetSourceNote(courseRules: Record<string, string>): (string | Node)[] {
   return [
     el('span', { 'data-keep-dgs': '' }, 'The data come from the DGS’s rules spreadsheet, '), // RT-140, as above
     sheetLink(),
@@ -60,6 +56,8 @@ export function sheetSourceNote(page: 'app' | 'courses', courseRules: Record<str
     '. ',
     el('strong', {}, 'The spreadsheet is accessible by faculty only'),
     '; ',
-    ...sameRules,
+    'students see the same rules on the ',
+    el('a', courseRules, 'course rules page'),
+    '.',
   ];
 }

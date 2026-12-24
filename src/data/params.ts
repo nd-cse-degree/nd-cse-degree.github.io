@@ -295,9 +295,7 @@ export function makeParameters(
   }
 
   const reported = new Set<string>();
-  /** `consequence` names what the reader loses, since a display-only key does
-   * not make any requirement "cannot evaluate" (2026-09-09). */
-  const badValue = (key: string, want: string, consequence = 'the requirements that need it show "cannot evaluate"') => {
+  const badValue = (key: string, want: string) => {
     if (reported.has(key)) return;
     reported.add(key);
     const entry = raw.get(key);
@@ -306,7 +304,7 @@ export function makeParameters(
       tab: 'Parameters',
       row: entry?.row,
       column: 'value',
-      message: `Parameters key '${key}': value '${entry?.value}' is not ${want} — ${consequence}.`,
+      message: `Parameters key '${key}': value '${entry?.value}' is not ${want} — the requirements that need it show "cannot evaluate".`,
     });
   };
 

@@ -8,7 +8,7 @@ import type { MilestoneDeadline } from '../engine/types.ts';
  * it. A milestone with no deadline of its own says why. */
 export function deadlineText(d: MilestoneDeadline): string {
   if (!d.due) return d.basis;
-  const base = `Due ${d.due} — ${d.basis}${d.also ? `; ${d.also}` : ''}`;
+  const base = `Due ${d.due} — ${d.basis}`;
   switch (d.state) {
     case 'overdue':
       return `Overdue — the deadline was ${d.point} — ${d.basis}`;

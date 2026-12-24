@@ -2256,8 +2256,8 @@ function oceWhenSentence(r: OceReadiness): string {
  * of the plan of study (`dualPlanOnly`; DGS Handbook §2.9: "The plan must
  * then be approved by the Graduate School"), every other one for the DGS.
  * `waiting` is the count phrase, `unless` who approves, `satisfiable` the
- * missing-list phrase. `withIds` names the courses. */
-function pendingRegular(alloc: Ctx['alloc'], withIds = true): { credits: number; waiting: string; unless: string; mark: ConditionMark; satisfiable: (more: number) => string } {
+ * missing-list phrase. */
+function pendingRegular(alloc: Ctx['alloc']): { credits: number; waiting: string; unless: string; mark: ConditionMark; satisfiable: (more: number) => string } {
   const pend = alloc.perCourse.filter((p) => !p.course.superseded && p.course.tier === 'provisional' && p.countedRegular > 0);
   const split = (list: typeof pend) => {
     const idList = [...new Set(list.map((p) => courseName(p.course.entry)))];
@@ -2265,10 +2265,9 @@ function pendingRegular(alloc: Ctx['alloc'], withIds = true): { credits: number;
   };
   const dgs = split(pend.filter((p) => p.course.dualPlanOnly !== true));
   const plan = split(pend.filter((p) => p.course.dualPlanOnly === true));
-  const ids = (x: { ids: string }) => (withIds ? ` (${x.ids})` : '');
   const waiting = [
-    ...(dgs.credits > 0 ? [`${formatCredits(dgs.credits)} waiting for a DGS decision${ids(dgs)}`] : []),
-    ...(plan.credits > 0 ? [`${formatCredits(plan.credits)} waiting for the Graduate School’s approval of your dual-degree plan of study${ids(plan)}`] : []),
+    ...(dgs.credits > 0 ? [`${formatCredits(dgs.credits)} waiting for a DGS decision (${dgs.ids})`] : []),
+    ...(plan.credits > 0 ? [`${formatCredits(plan.credits)} waiting for the Graduate School’s approval of your dual-degree plan of study (${plan.ids})`] : []),
   ].join(', ');
   const unless = dgs.credits > 0 && plan.credits > 0 ? 'the DGS and the Graduate School approve them' : plan.credits > 0 ? 'the Graduate School approves your dual-degree plan' : 'the DGS approves them';
   // The mark names the same deciders (red-team RT-173).

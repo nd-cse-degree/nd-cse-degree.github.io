@@ -1484,8 +1484,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     },
     'Clear filters',
   );
-  const rowsFiltered = (besides?: 'query'): boolean =>
-    (besides !== 'query' && filters.query.trim() !== '') || (['program', 'core', 'category', 'type', 'offered', 'includeRetired', 'confirmedOnly'] as const).some((k) => filters[k] !== DEFAULTS[k]);
+  const rowsFiltered = (): boolean =>
+    filters.query.trim() !== '' || (['program', 'core', 'category', 'type', 'offered', 'includeRetired', 'confirmedOnly'] as const).some((k) => filters[k] !== DEFAULTS[k]);
 
   /** The search box's pending rebuild (W7) — see the input's handlers. */
   let searchTimer: ReturnType<typeof setTimeout> | undefined;

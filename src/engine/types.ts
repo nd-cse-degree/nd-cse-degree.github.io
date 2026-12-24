@@ -304,9 +304,6 @@ export interface MilestoneDeadline {
   /** Why that date — "semester 8 (§4.5)" — or, with no `due`, the whole
    * sentence ("No deadline of its own — …"). */
   basis: string;
-  /** A clause said while the deadline is to be met or was met, and left out
-   * once it has passed (the Graduate School calendar's graduation dates). */
-  also?: string;
   /** ISO date of the deadline in force. */
   date?: string;
   /** Where the record stands against it: dated on or before (done) or after

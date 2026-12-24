@@ -19,10 +19,9 @@ type StateRule = MilestoneDeadline['state'] | false | 'auto';
 /** A deadline and where a milestone dated `doneOn` (or not) stands against
  * it. `state: false` leaves the state out — for a deadline that is someone
  * else's to meet, one the record no longer has to meet, or one the record
- * cannot judge. `also` is a clause said while the deadline is still to be
- * met or was met, and left out once it has passed. */
-function at(ctx: Ctx, iso: string, basis: string, doneOn: string | undefined, state: StateRule = 'auto', also?: string): MilestoneDeadline {
-  const out: MilestoneDeadline = { due: duePhrase(iso), point: pointPhrase(iso), basis, date: iso, ...(also ? { also } : {}) };
+ * cannot judge. */
+function at(ctx: Ctx, iso: string, basis: string, doneOn: string | undefined, state: StateRule = 'auto'): MilestoneDeadline {
+  const out: MilestoneDeadline = { due: duePhrase(iso), point: pointPhrase(iso), basis, date: iso };
   if (state === false) return out;
   if (state !== 'auto') return { ...out, state };
   // A deadline on a term's first day is already past on that day (RT-004).

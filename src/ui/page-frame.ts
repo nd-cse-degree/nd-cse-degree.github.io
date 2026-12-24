@@ -288,7 +288,7 @@ export function footer({ program, stamp, contactHost }: { program: Program; stam
       'details',
       { class: 'legal-source', 'data-key': 'legal.source' },
       el('summary', {}, el('h2', { class: 'legal-head' }, 'Where the rules come from')),
-      ...sheetSourceNote('app', siblingAnchorAttrs('course-rules', window.location.search, isEmbedded(), { view: program })),
+      ...sheetSourceNote(siblingAnchorAttrs('course-rules', window.location.search, isEmbedded(), { view: program })),
     ),
     el(
       'div',
