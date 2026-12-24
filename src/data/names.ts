@@ -213,10 +213,13 @@ export function isNotreDameInstitution(name: string | undefined): boolean {
   if (name === undefined) return false;
   const normalized = normalizeUniversity(name);
   if (normalized === 'nd') return true;
+  // Its own name first: the engine asks this of every course from elsewhere,
+  // several times over, and the list of the others is the slow part — it is
+  // read only for a name that passes (efficiency, 2026-12-24).
+  if (!NOTRE_DAME_OWN_NAME.test(normalized)) return false;
   // The other Notre Dames read on the folded name too, so a hyphen, an accent
   // or a capital cannot slip past the list (red-team RT-044).
-  if (namesOtherNotreDame(name) || namesOtherNotreDame(normalized)) return false;
-  return NOTRE_DAME_OWN_NAME.test(normalized);
+  return !namesOtherNotreDame(name) && !namesOtherNotreDame(normalized);
 }
 
 /** "cs-5321" / "CS 5321" / "cs5321" → "CS5321". */
