@@ -2,6 +2,11 @@
 
 Last updated: 2026-12-24
 
+2026-12-24, later (DGS: “Add the row”) — **the rules sheet reads Anna University’s top grade, O, as A+.** DECISIONS 2026-12-24 (grade conversion on import).
+- **The sheet:** one row added at the end of the Universities tab, through the Google Sheets connector; its notes link the university’s own regulations. `credit_system` is blank, for the DGS to fill in. No code change; the snapshot was synced the same day (`79eb332d`).
+- **Checked:** the published tab has the row, the sync reported no error, and the built app with the live rules reads an O as A, with “mark O” beside it.
+- **Not done:** the Changelog tab has no row for it yet.
+
 2026-12-24 (DGS: “/transcript-sweep”) — **the transcript import reads three more layouts, and a scan reads the same every time.** DECISIONS 2026-12-24 (four rows); docs/OCR-BENCHMARK.md, last section; no new wording.
 - **A scan of two equal tables side by side**, ruled between their columns only, is read cell by cell (`ocr-columns.ts`), where most of its rows were lost before. What the reader is not sure of stays flagged.
 - **“Year of Passing” and “Month & Year” are the exam's month:** “NOV 2030” or “N30” names the term, by the DGS's exam-month rule. A first letter that fits two terms (“J31”) gives the year only.
