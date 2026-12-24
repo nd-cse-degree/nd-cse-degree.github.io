@@ -206,7 +206,7 @@ describe('the pages’ addresses', () => {
     for (const list of LIST_ORDER) {
       const html = readFileSync(new URL(`../${LISTS[list].file}`, import.meta.url), 'utf8');
       assert.match(html, new RegExp(`<title>${LISTS[list].name} — CSE Graduate Course Rules</title>`));
-      assert.ok(html.includes('src="./src/courses.ts"'));
+      assert.ok(html.includes(`src="./src/${list === 'cse' ? 'courses' : 'courses-reviewed'}.ts"`));
       assert.equal(listOfPath(`/some/folder/${LISTS[list].file}`), list);
       assert.equal(listOfPath(`/${LISTS[list].file.replace('.html', '')}`), list);
     }

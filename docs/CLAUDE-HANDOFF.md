@@ -2918,8 +2918,14 @@ are dates only”).
 ## The three pages of course rules (DGS 2026-12-22)
 
 “ND CSE courses” (`courses.html`), “ND non-CSE courses” (`courses-non-cse.html`), “Non-ND courses”
-(`courses-non-nd.html`): three files, three addresses, one script (`src/courses.ts`).
+(`courses-non-nd.html`): three files, three addresses, two scripts: `src/courses.ts` for the first,
+`src/courses-reviewed.ts` for the other two.
 
+- **Each page downloads its own list's code** (2026-12-24; `src/ui/course-rules.ts`, which draws the lists and
+  goes between them). Each script hands its lists to `startCourseRules`; the first to run starts the page. The
+  first press on a tab whose list is not there fetches the other script by `import()`; if that fails, the link is
+  followed as an ordinary page load, so there is no failure message. Keep both `import()`s dynamic and the two
+  lists out of each other's static imports (`tests/course-pages-download.test.ts`).
 - **What a row answers** is in `src/ui/course-lists.ts` too: `ndCourses` gives the answers the self-check gives
   (a cell cannot admit what the handbook refuses: `asAnswered`), `sharedCap` and `sharedCapExternal` the credit cap
   beside an answer, and `beyondOutsideCap` what the key says of credits over the nine. `tests/course-lists.test.ts`

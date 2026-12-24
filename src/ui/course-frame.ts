@@ -15,6 +15,7 @@ import { handbookLink, rulesDateLine } from './handbook.ts';
 import { clockBanner, mastheadTop } from './page-band.ts';
 import { sheetSourceLine } from './sheet-source.ts'; // sheetSourceNote is the self-check page's now (trim review P-12)
 import { coursesPageWarnings, pageSheetIssues, sheetWarningText } from './sheet-warnings.ts';
+import { sectionRef } from './section-ref.ts';
 import { SIBLING_PARAM, allowedHostPage, siblingAnchorAttrs } from './sibling-links.ts';
 import { resultStamp, stampLine } from './stamp.ts';
 
@@ -84,6 +85,12 @@ export function rowNotes(rules: Rules, r: RuleCourse, shownFor: Term): HTMLEleme
   return notes;
 }
 
+/** A heading's § chip, which shows the handbook's text (DGS 2026-10-05). Only the first
+ * list has any today; the chip is drawn from here, the file every list loads, so that
+ * section-ref.ts stays in the one file all pages share. Drawn from courses-page.ts it
+ * became a file of its own: one more request for the self-check and for courses.html. */
+export const sectionChip = (section: string, dataKey: string): HTMLElement => sectionRef(section, { className: 'cite', dataKey });
+
 // ---------- what a list leaves on the window ----------
 
 /** Listeners of the list on screen that sit on the window, the document or a media
@@ -97,7 +104,7 @@ export function whileShown(target: object | undefined, type: string, f: (e: Even
   t?.addEventListener?.(type, f, opts);
   ofThisList.push(() => t?.removeEventListener?.(type, f, opts));
 }
-/** Before another list is drawn (src/courses.ts). */
+/** Before another list is drawn (course-rules.ts). */
 export function leaveList(): void {
   for (const off of ofThisList) off();
   ofThisList = [];
@@ -105,9 +112,14 @@ export function leaveList(): void {
 
 // ---------- the tabs ----------
 
-/** Goes to another list without loading the page again (src/courses.ts): true when
- * it did, so the link the reader pressed stays put. */
-export type GoToList = (list: CourseList, href: string, opts?: { toList?: boolean }) => boolean;
+/** Goes to another list without loading the page again (course-rules.ts): true when
+ * it does, so the link the reader pressed stays put. */
+export interface GoToList {
+  (list: CourseList, href: string, opts?: { toList?: boolean }): boolean;
+  /** The press on a link has begun: a list whose code is not here is fetched now, a
+   * tenth of a second before the click. */
+  pressed?(list: CourseList): void;
+}
 
 /** The address of a list, carrying what the reader is doing there: the search, the
  * degree view (the first page's, which passes its own: it writes its address a moment
@@ -131,6 +143,9 @@ export function listHref(list: CourseList, query: string, viewHere?: string): st
  * plain click changes the list in place. */
 export function listLink(list: CourseList, query: string, go: GoToList | undefined, attrs: Record<string, string>, opts?: { toList?: boolean; view?: string }, ...children: (Node | string)[]): HTMLAnchorElement {
   const a = el('a', { ...attrs, href: listHref(list, query, opts?.view) }, ...children) as HTMLAnchorElement;
+  a.addEventListener('pointerdown', (e) => {
+    if (e.button === 0) go?.pressed?.(list);
+  });
   a.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (go?.(list, a.getAttribute('href')!, opts)) e.preventDefault();

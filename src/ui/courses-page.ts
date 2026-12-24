@@ -17,12 +17,11 @@ import { cardReading, emptyScheduleCardText, latestDatable, rowSchedule, sameTea
 // of schedule-terms.ts's own arithmetic, kept only for a sentence about
 // one-semester-behind rows that the DGS's `last_offered` ruling retired.)
 import { applyContactOverrides, reportToDgs } from './contacts.ts';
-import { type GoToList, COUNTS_CLASS, COUNTS_LABEL, OFFERED_LABEL, RETIRED_SENTENCE, TYPE_LABEL, coreAnswer, countsLabel, courseFrame, listHref as addressOf, listLink, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, versionSentence, whileShown } from './course-frame.ts';
+import { type GoToList, COUNTS_CLASS, COUNTS_LABEL, OFFERED_LABEL, RETIRED_SENTENCE, TYPE_LABEL, coreAnswer, countsLabel, courseFrame, listHref as addressOf, listLink, listTabs, nothingFound, rowNotes, sectionChip, showAlsoFound, verdictOf, versionSentence, whileShown } from './course-frame.ts';
 import { LISTS, capNote, coreAreaOf, found, isCseNumber, listCounter, listOfPath, ndCourses, searchableNd, sharedCap, wordsOf } from './course-lists.ts';
 import { clear, el, option } from './dom.ts';
 import { SIBLING_PARAM, allowedHostPage, siblingAnchorAttrs } from './sibling-links.ts';
 import { fullPageHref, isEmbedded, notifyEmbedHeight, postScrollTo, startAnchorScrollRelay } from './embed.ts';
-import { sectionRef } from './section-ref.ts';
 import { labelCitations, labelCitationsIn } from './citations.ts';
 import { sliceWhole } from '../data/unicode.ts';
 
@@ -902,7 +901,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       'section',
       { class: 'overview', id: 'qualifier' },
       // Each section chip shows the handbook's text on hover (DGS 2026-10-05).
-      el('h2', {}, 'Ph.D. Qualifying Examination courses ', sectionRef('§4.4', { className: 'cite', dataKey: 'secref.qualifier' })),
+      el('h2', {}, 'Ph.D. Qualifying Examination courses ', sectionChip('§4.4', 'secref.qualifier')),
       // The key names only the markers a reader can actually meet below
       // (review R-8, 2026-09-18). It used to print both whenever EITHER
       // semester had a tag, so with next semester's schedule unpublished — the
@@ -928,7 +927,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         el('strong', {}, 'Ph.D. students only. '),
         'Core knowledge and specialization are the two course-based requirements of the Qualifying Examination (§4.4); whether a course counts toward degree credit is a separate question, answered in the table below.',
       ),
-      el('h3', { class: 'ov-sub' }, 'Core knowledge areas ', sectionRef('§4.4.1', { className: 'cite', dataKey: 'secref.core' })),
+      el('h3', { class: 'ov-sub' }, 'Core knowledge areas ', sectionChip('§4.4.1', 'secref.core')),
       // §4.4.1: "All PhD students are required to pass (or have previously passed) an
       // Operating Systems course, an Algorithms course, and a Computer Architecture
       // course, either at Notre Dame or at their previous institution." — prior
@@ -946,7 +945,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         ' prepares that review request from your imported transcripts.',
       ),
       el('div', { class: 'ov-grid' }, ...coreCards),
-      el('h3', { class: 'ov-sub' }, 'Specialization categories ', sectionRef('§4.4.2', { className: 'cite', dataKey: 'secref.categories' })),
+      el('h3', { class: 'ov-sub' }, 'Specialization categories ', sectionChip('§4.4.2', 'secref.categories')),
       // §4.4.2 asks for three courses from three DISTINCT categories, so a
       // course that appears in several cards is still worth only one of them
       // (DGS 2026-09-08).

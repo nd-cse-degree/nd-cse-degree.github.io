@@ -35,3 +35,9 @@ describe('a course page downloads nothing that only the self-check uses', () => 
     });
   }
 });
+
+it('each course page downloads the code of its own list, not of the others (src/ui/course-rules.ts)', () => {
+  const [first, reviewed] = ['courses.html', 'courses-non-nd.html'].map((page) => reachedFrom(scriptOf(page)));
+  assert.ok(first!.has('src/ui/courses-page.ts') && !first!.has('src/ui/reviewed-courses-page.ts'));
+  assert.ok(reviewed!.has('src/ui/reviewed-courses-page.ts') && !reviewed!.has('src/ui/courses-page.ts'));
+});
