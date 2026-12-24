@@ -92,6 +92,7 @@ import { createToasts } from './toasts.ts';
 import type { ShownRecord } from './request-emails.ts'; // a type: the emails themselves load at a request's click (openRequest)
 import { advisorTransferList, requestItems, reviewNotes, type RequestButton } from './request-items.ts';
 import { whenIdle } from './idle.ts';
+import { cardWhy, whyFold } from './course-why.ts';
 import { priorStudyLabel, programHistory } from './program-history.ts';
 import { ndUndergraduateClause, notFinishedSentence, totalCreditsWord, transferRuleText } from './coursework-text.ts';
 import { alongTheWayBox, applyCourseTick, examsTickOffered, mscseInterruptionTickOffered } from './page-decisions.ts';
@@ -1422,7 +1423,10 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
             // The warnings live inside the report since 2026-09-27, folded
             // under the meters (report.ts).
             // "Does this look wrong?" on every card (item 18), except in a plan.
-            renderReport(report, untouched, next, simulation ? {} : { problemHref: (r, pill) => requirementProblemHref(r, pill, checkedWithLine(stamp), deciderContact(student.program)) }),
+            renderReport(report, untouched, next, {
+              ...(simulation ? {} : { problemHref: (r, pill) => requirementProblemHref(r, pill, checkedWithLine(stamp), deciderContact(student.program)) }),
+              why: (card) => cardWhy(card, audited, rules, report),
+            }),
             // The finish card that stood here (R7, 2026-09-18: Reset at the
             // end for a shared machine) repeated the storage card's sentence
             // and its Save button; the DGS removed it on 2026-09-22 — Reset
@@ -3292,6 +3296,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       if (queue) queue.push(l);
       else unindexed.set(key, [l]);
     }
+    const whyKeys = new Map<string, number>();
     entries.forEach(({ c, index }) => {
       let line = lineOfEntry.get(index);
       if (line) lineOfEntry.delete(index);
@@ -3513,6 +3518,14 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
           );
         }
       }
+      // What the course rules say of it (DGS 2026-12-24), under what the student has to
+      // answer. Its key names the course: a row removed above it left the next one open.
+      const whyKey = `why.${c.institution ?? 'ND'}.${courseName(c)}.${termIndex(c.term)}`;
+      const nth = whyKeys.get(whyKey) ?? 0;
+      whyKeys.set(whyKey, nth + 1);
+      // Not on a course the simulation leaves out (Q24): no rule decided that.
+      const why = setAsideRows.has(index) ? null : whyFold(c, nth === 0 ? whyKey : `${whyKey}.${nth}`, student.program, rules, line);
+      if (why) countsCell.append(why);
       // Strike through only courses that count NOTHING — a course partly over
       // a cap still counts its allowed credits.
       // …and a course with a qualifier line of its own is not struck through:

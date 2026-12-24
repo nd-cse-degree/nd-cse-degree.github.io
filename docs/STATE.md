@@ -2,6 +2,13 @@
 
 Last updated: 2026-12-24
 
+2026-12-24, last of the day (DGS: “Add ‘explainability’ to the app. Use the course rule site as the explanation to the verdicts given in the app. Keep the texts short and simple.”) — **a “Why?” under each course, and on the cards the course rules decide.** DECISIONS 2026-12-24 (“Why?”: the course rules as the explanation); how it is put together: docs/CLAUDE-HANDOFF.md, “Why?”. Wording W-CL1111–W-CL1114.
+- **Under a course:** what its row on the public course rules answers for the student's degree (credit, core knowledge, specialization), and a link to that row, which the page marks.
+- **On a card** (regular credits, total credits, core knowledge, specialization): the student's courses under each heading of the rules, a few words where one does not count or counts in part, and the way to the courses that would fill an open area. The links to the course lists moved there from “Relevant Policies”.
+- **On the course pages:** a link to a retired course shows the retired courses and marks its row, every row of another university has an address of its own, and on a wide window the headings of its table stay in view.
+- **What did not move:** no verdict, status or credit count (`tests/verdicts.json` is untouched). No address names a student's course before the “#”, and the Print file still names no grade.
+- **Checked:** five reviewers in two rounds, before anything was published. What they found is mended: the first version left out the courses of an earlier Notre Dame degree, its word for a failed or withdrawn course reached the Print file, and a course that fits any category stood under the student's pick when the card counts it elsewhere. All unit tests pass, and every browser check in Chrome, Safari's engine and Firefox.
+
 2026-12-24, later that day (DGS: “When something is not started yet, do not name that as ‘in progress’ … If something is truly ‘in progress’, I would expect to see what current item (course, or something else) will meet the requirement when complete”) — **a requirement reads “In progress” only while something for it is under way, and names it; any other open one reads “Not met” and says what is needed.** DECISIONS 2026-12-24 (what “In progress” means on a requirement); how it is put together: docs/CLAUDE-HANDOFF.md, “In progress” and “Not met”. Wording W-CL1102–W-CL1110.
 - **What moved:** words, colours and facts. Over the 329 test records 1,925 of 6,236 rows change their word, most from “In progress” to “Not met”; no status, credit count or deadline moved, and `tests/verdicts.json` changed one label (“Not started”) in 205.
 - **A course of a later semester** is “registered for Spring 2027” wherever the page or an email names it.

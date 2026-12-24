@@ -876,6 +876,10 @@ export interface RequirementResult {
    * flexible course, courseId → group code, so the page can pre-fill the
    * student's pick rather than let a pick strand the course. */
   groupAssignments?: Record<string, string>;
+  /** §4.4.2 only (2026-12-24): the group the row itself counts each flexible course under,
+   * courseId → group code — the student's pick unless another covers more groups. The
+   * card's “Why?” (course-why.ts) lists the course there. */
+  placedIn?: Record<string, string>;
   /** §4.4.2 only (DGS request 2026-09-08). A course the sheet marks `any` can
    * satisfy ANY specialization group, so the student chooses — and the useful
    * choice depends on what their other courses already cover. Course id → the

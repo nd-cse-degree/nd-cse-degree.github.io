@@ -4,11 +4,12 @@
 // (src/ui/course-lists.ts has which course is on which).
 import type { NotreDameNow } from '../data/clock.ts';
 import { ndDateOnly } from '../data/rules-date.ts';
-import type { CourseType, Counts, RuleCourse, Rules } from '../data/types.ts';
+import type { Counts, RuleCourse, Rules } from '../data/types.ts';
 import type { Term } from '../engine/types.ts';
 import { termLabel, termOfDate } from '../engine/term.ts';
 import { LICENSE_URL, REPO_URL, contactCard, mailto, reportToDgs } from './contacts.ts';
-import { type CourseList, LISTS, LIST_ORDER, listCounter, outsideBelow60000 } from './course-lists.ts';
+import { type CourseList, LISTS, LIST_ORDER, countsLabel, outsideBelow60000 } from './course-answers.ts';
+import { listCounter } from './course-lists.ts';
 import { el } from './dom.ts';
 import { isEmbedded, openFullPageLink, postScrollTo } from './embed.ts';
 import { handbookLink, rulesDateLine } from './handbook.ts';
@@ -19,24 +20,10 @@ import { sectionRef } from './section-ref.ts';
 import { SIBLING_PARAM, allowedHostPage, siblingAnchorAttrs } from './sibling-links.ts';
 import { resultStamp, stampLine } from './stamp.ts';
 
-// ---------- labels (sheet codes → words students understand) ----------
+// ---------- labels (sheet codes → words students understand; the answers' own are in course-answers.ts) ----------
 
-export const COUNTS_LABEL: Record<Counts, string> = {
-  yes: 'Yes',
-  no: 'No',
-  dgs_approval: 'With DGS approval',
-  adgs_approval: 'With ADGS approval', // the sheet names the reviewer per course (2026-09-12)
-};
 // Both reviewers look alike (DGS 2026-12-23; until then blue for the DGS, purple for the ADGS): the words name them.
 export const COUNTS_CLASS: Record<Counts, string> = { yes: 'yes', no: 'no', dgs_approval: 'approval', adgs_approval: 'approval' };
-
-export const TYPE_LABEL: Record<CourseType, string> = {
-  regular: 'Regular course',
-  seminar: 'Seminar',
-  research: 'Research',
-  independent: 'Independent study',
-  project: 'Project',
-};
 
 export const OFFERED_LABEL: Record<string, string> = {
   fall: 'Fall',
@@ -45,7 +32,6 @@ export const OFFERED_LABEL: Record<string, string> = {
   varies: 'Varies',
 };
 
-export const countsLabel = (c: Counts | undefined): string => (c ? COUNTS_LABEL[c] : 'Not yet decided');
 const countsClass = (c: Counts | undefined): string => (c ? COUNTS_CLASS[c] : 'undecided');
 /** The Yes / No / With … approval pill, wherever a credit verdict is shown. */
 export const countsPill = (c: Counts | undefined): HTMLElement => el('span', { class: `pill ${countsClass(c)}` }, countsLabel(c));

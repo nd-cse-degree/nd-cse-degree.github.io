@@ -59,6 +59,8 @@ let currentNext: NextInfo | undefined;
  * item 18; src/ui/report-problem.ts), set by renderReport; none in
  * simulation mode, where nothing is sent from a plan. */
 let problemHrefOf: ((r: RequirementResult, pill: string) => string | undefined) | undefined;
+/** A card's “Why?” from the course rules (DGS 2026-12-24; course-why.ts), or none. */
+let whyOf: ((card: string) => HTMLElement | null) | undefined;
 
 // Plain words in sentence case (usability review 2026-09-05, item 16): no
 // abbreviations — "N/A" became "Does not apply" — and the pill CSS no longer
@@ -523,14 +525,19 @@ function requirementCard(r: RequirementResult): HTMLElement {
   // keeps the handbook's own words: the MSCSE tab's DGS → ADGS rewrite skips
   // `.rule-quote` (first-mention.ts applyDeciderRule; P4-text-6, DGS
   // 2026-10-12), so keep the class on the quote.
+  // “Why?” (DGS 2026-12-24): what the course rules say of the student's courses, for the
+  // cards they decide. The link to the course lists closes it, unless its open headings
+  // have links of their own; without a “Why?” it stays in "Relevant Policies".
+  const why = whyOf?.(r.id) ?? null;
   const courseLink = courseListLink(r);
+  if (why !== null && courseLink && why.querySelector('.course-links') === null) why.append(courseLink);
   const more = el(
     'details',
     { class: 'req-more', 'data-key': `more.${r.id}` },
     // "Relevant Policies" since 2026-10-04 (DGS: change the wording "Details").
     el('summary', {}, 'Relevant Policies'),
     notes.length > 0 ? el('ul', { class: 'req-notes' }, ...notes.map((n) => el('li', {}, sentence(n)))) : null,
-    courseLink ?? null,
+    why === null ? (courseLink ?? null) : null,
     // A row that states its rule in a note carries no quote (phd.ts, the
     // qualifier passed under the earlier rules — DGS 2026-10-03): no empty
     // quotation marks.
@@ -548,9 +555,10 @@ function requirementCard(r: RequirementResult): HTMLElement {
     head,
     chips.childElementCount > 0 ? chips : null,
     detailNode,
-    // In the order they are drawn (style-app.css): the keyboard goes to
-    // "Relevant Policies" beside the facts, then to "Courses counted" under them.
-    more,
+    // In the order they are drawn (style-app.css), for the keyboard: "Relevant Policies"
+    // beside a single fact and “Why?” under it, or both under a list of facts, “Why?" at
+    // the left; then "Courses counted".
+    ...(detailNode !== null && detailNode.tagName !== 'UL' ? [more, why] : [why, more]),
     contribNode,
   );
 }
@@ -647,12 +655,14 @@ function coreKnowledgeCard(rows: readonly RequirementResult[]): HTMLElement {
   const citation = rows[0]!.citation;
   // The mailto names the card and each area's pill (W-CL566).
   const card: RequirementResult = { ...lead, id: 'phd.qualifier.core', title: 'Core knowledge' };
+  const why = whyOf?.(card.id) ?? null;
+  if (why !== null && why.querySelector('.course-links') === null) why.append(coreCourseLinks(rows)); // an area still open has its own link
   const more = el(
     'details',
     { class: 'req-more', 'data-key': 'more.phd.qualifier.core' },
     el('summary', {}, 'Relevant Policies'),
     notes.length > 0 ? el('ul', { class: 'req-notes' }, ...notes.map((n) => el('li', {}, n))) : null,
-    coreCourseLinks(rows),
+    why === null ? coreCourseLinks(rows) : null,
     citation.quote !== '' ? el('p', { class: 'rule-quote' }, el('span', { class: 'rule-source' }, sourceName(citation.section)), `: “${citation.quote}”`) : null,
     problemLine(card, `${statusWord(lead)} — ${rows.map((r) => `${coreArea(r)}: ${statusWord(r)}`).join(', ')}`),
   );
@@ -662,6 +672,7 @@ function coreKnowledgeCard(rows: readonly RequirementResult[]): HTMLElement {
     el('div', { class: 'req-head' }, el('h4', { class: 'req-title' }, 'Core knowledge'), statusPill(lead)),
     shared ? el('div', { class: 'req-chips' }, deadlineChip(shared)) : null,
     ...areas,
+    why,
     more,
   );
 }
@@ -773,9 +784,10 @@ export function scoreLine(report: AuditReport): string {
   return `${met} of ${scored} met${conditional > 0 ? ` · ${conditional} conditionally met` : ''}`;
 }
 
-export function renderReport(report: AuditReport, untouched = false, next?: NextInfo, opts: { problemHref?: (r: RequirementResult, pill: string) => string | undefined } = {}): HTMLElement {
+export function renderReport(report: AuditReport, untouched = false, next?: NextInfo, opts: { problemHref?: (r: RequirementResult, pill: string) => string | undefined; why?: (card: string) => HTMLElement | null } = {}): HTMLElement {
   currentNext = next;
   problemHrefOf = opts.problemHref;
+  whyOf = opts.why;
   // "Your report", matching the column's own label in app.ts and the page's
   // second-person voice — not "Audit report", the one place a screen reader
   // was told this is the audit the page says three times it is not (trim

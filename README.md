@@ -712,7 +712,7 @@ page is the kinder option.
 ### E6. The two WordPress pages link to each other (nothing to do, unless a page moves)
 
 Each page links to the other ("See the course rules page", "The degree self-check tool applies
-these same rules…", the report's "See the courses …" links). In `?embed=1` mode those links
+these same rules…", the report's "See the courses …" links, and the links behind each "Why?"). In `?embed=1` mode those links
 leave the frame and go to the ND page that frames the sibling, in the top window — by default
 the two pages on sites.nd.edu (`DEFAULT_HOST_PAGES` in `src/ui/sibling-links.ts`, DGS
 2026-09-30): `…/csedept/courses-and-rules/` and `…/csedept/degree-requirement-self-checking/`.
@@ -726,9 +726,9 @@ If a page moves, either update that map (Track B) or name the new page in the sh
 
 Only `https` URLs on an nd.edu host are accepted; anything else in the query string is ignored
 (2026-09-16, tightened 2026-09-18). One limit: a WordPress page cannot pass a query string or
-anchor into its frame, so a cross-link lands at the top of the ND page — the report's "See the
-courses for this area" link, which filters the course list on the full page, cannot filter it
-there.
+anchor into its frame, so a cross-link lands at the top of the ND page — a "Why?" link, which opens
+the course's own row on the full page, says "Open the course rules" there, and the report's "See the
+courses …" links cannot filter the list.
 
 ### E7. The department's two pages (sites.nd.edu/csedept, DGS 2026-12-22)
 
@@ -759,7 +759,7 @@ reads ☑ or ☐ and a dropdown the choice it shows. **It names no grade** (DGS 
 advisors): no letter grade, transcript mark or GPA figure — the course tables have no Grade
 column, and a sentence that explained a result by its grade says "its grade" instead ("CSE
 60111's grade is below the B floor", "Cumulative GPA is below the 3.0 minimum"). What the grade
-decided — Met or not, counts or not — stays. The app's own pages still show every grade. Each card's "Relevant Policies" fold still opens and closes (on paper a
+decided — Met or not, counts or not — stays. The app's own pages still show every grade. Each card's "Why?" and "Relevant Policies" folds still open and close (on paper a
 closed fold printed as its heading only), a fold the student left open is open in the file, and
 the page follows the reader's device into dark mode. It opens offline, in any browser; a student
 can print it from there (no requirement or course is cut in two by the end of a sheet), keep it,

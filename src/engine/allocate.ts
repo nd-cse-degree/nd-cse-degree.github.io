@@ -10,7 +10,7 @@
 import { exactCredits, formatCredits } from './credits.ts';
 import { canonicalCourseId, isIncompleteCourseId, resolveRuleRow } from '../data/assemble.ts';
 import { approverToken, needsCourseApproval } from './decider.ts';
-import { courseName, courseNameWithTitle, creditSystemFactor, creditSystemFactorLabel, findExternalRule, hasNoCourseId, isCseCourse, isNotreDameInstitution, ndEquivalentCredits, needsApproval, normalizeCourseTitle, normalizeUniversity, NOTRE_DAME_ROW_UNIVERSITY, transferableFor, universityCreditFactor, universityCreditSystem, universityGradeScale } from '../data/external.ts';
+import { courseName, courseNameWithTitle, creditSystemFactor, creditSystemFactorLabel, externalRuling, hasNoCourseId, isCseCourse, isNotreDameInstitution, ndEquivalentCredits, needsApproval, normalizeCourseTitle, normalizeUniversity, transferableFor, universityCreditFactor, universityCreditSystem, universityGradeScale } from '../data/external.ts';
 import { gradeFromScale } from '../data/grade-scale.ts';
 import type { Counts, ExternalRule, RuleCourse, Rules, Transferable } from '../data/types.ts';
 import { coreTitleSuggestion } from './core-title.ts';
@@ -2239,12 +2239,7 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
   const grade = c.grade;
   // The DGS's ExternalCourses ruling, when one exists. Attached to every
   // return path so §4.4.1 core knowledge sees it even when no credit counts.
-  // A course from an earlier Notre Dame program is ruled on in ExternalCourses
-  // under UNIVERSITY OF NOTRE DAME (DECISIONS 2026-09-05; policy review round
-  // 3, P3-dh-10-2), whatever spelling the student's record has ("Notre Dame").
-  const external =
-    findExternalRule(rules.external, c.institution ?? '', c.courseId, c.title) ??
-    (isNotreDameInstitution(c.institution) ? findExternalRule(rules.external, NOTRE_DAME_ROW_UNIVERSITY, c.courseId, c.title) : undefined);
+  const external = externalRuling(rules.external, c);
   // Set once per university in the sheet's Universities tab (DGS 2026-10-10;
   // a cell on every ExternalCourses row until then); applies to every course
   // from it. The DGS's row for the university decides the credit system;

@@ -17,8 +17,9 @@ import { cardReading, emptyScheduleCardText, latestDatable, rowSchedule, sameTea
 // of schedule-terms.ts's own arithmetic, kept only for a sentence about
 // one-semester-behind rows that the DGS's `last_offered` ruling retired.)
 import { applyContactOverrides, reportToDgs } from './contacts.ts';
-import { type GoToList, COUNTS_CLASS, COUNTS_LABEL, OFFERED_LABEL, RETIRED_SENTENCE, TYPE_LABEL, coreAnswer, countsLabel, courseFrame, listHref as addressOf, listLink, listTabs, nothingFound, rowNotes, sectionChip, showAlsoFound, verdictOf, versionSentence, whileShown } from './course-frame.ts';
-import { LISTS, capNote, coreAreaOf, found, isCseNumber, listCounter, listOfPath, ndCourses, searchableNd, sharedCap, wordsOf } from './course-lists.ts';
+import { COUNTS_LABEL, LISTS, TYPE_LABEL, capNote, coreAreaOf, countsLabel, courseAnchor, isCseNumber, listOfPath, sharedCap } from './course-answers.ts';
+import { type GoToList, COUNTS_CLASS, OFFERED_LABEL, RETIRED_SENTENCE, coreAnswer, courseFrame, listHref as addressOf, listLink, listTabs, nothingFound, rowNotes, sectionChip, showAlsoFound, verdictOf, versionSentence, whileShown } from './course-frame.ts';
+import { found, listCounter, ndCourses, searchableNd, wordsOf } from './course-lists.ts';
 import { clear, el, option } from './dom.ts';
 import { SIBLING_PARAM, allowedHostPage, siblingAnchorAttrs } from './sibling-links.ts';
 import { fullPageHref, isEmbedded, notifyEmbedHeight, postScrollTo, startAnchorScrollRelay } from './embed.ts';
@@ -388,7 +389,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   /** "Ineligible" is a ruling and stays in words, quieter than a category; a dash is `muted`. */
   const categoryClass = (r: RuleCourse): string => (r.categoryIneligible ? 'cell-ineligible' : groupsOf(r).length === 0 ? 'muted' : '');
   /** The id of a course's row in All courses — the anchor every in-page link to it uses. */
-  const rowAnchorId = (r: RuleCourse): string => r.courseId.replace(' ', '-');
+  const rowAnchorId = (r: RuleCourse): string => courseAnchor(r.courseId);
   /** The schedule row a qualifier card's link jumps to (DGS 2026-09-17):
    * this semester's card first, else next semester's. */
   const scheduleRowId = (r: RuleCourse, which: 'this' | 'next'): string => `sched-${which}-${rowAnchorId(r)}`;
@@ -1882,12 +1883,23 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         done = true;
         return;
       }
-      const target = document.getElementById(id);
+      let target = document.getElementById(id);
       if (!target) {
+        const row = rows.find((r) => rowAnchorId(r) === id);
+        if (row === undefined) return; // nothing by that name — a stale link, nothing to do
         // A link made while the other departments' courses were on this page.
-        const moved = rows.find((r) => isNonCse(r) && rowAnchorId(r) === id);
-        if (moved) window.location.replace(`${addressOf('non-cse', '')}#${id}`);
-        return; // otherwise nothing by that name — a stale link, nothing to do
+        if (isNonCse(row)) return window.location.replace(`${addressOf('non-cse', '')}#${id}`);
+        // A retired course, or one the address's own filters hide: the filters give way.
+        // The self-check links every course of a record to its row (“Why?”, DGS 2026-12-24),
+        // and most of the sheet's courses are retired. Never a search for its number: the
+        // page writes a search into its address, and a reload would send a student's course
+        // to the server.
+        const { view, sort, desc } = filters;
+        Object.assign(filters, defaultFilters(), { view, sort, desc, includeRetired: !row.active });
+        rebuildFilterBar();
+        refreshTable();
+        target = document.getElementById(id);
+        if (!target) return;
       }
       done = true;
       // A schedule row can sit inside a collapsed <details> on a narrow screen

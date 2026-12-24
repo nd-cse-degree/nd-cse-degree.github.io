@@ -4,34 +4,14 @@
 // courses-page.ts and reviewed-courses-page.ts draw them, course-frame.ts the tabs.
 //
 // The sheet stays as it is: its Courses tab holds the first two, told apart by the
-// course number, and its ExternalCourses tab the third.
+// course number, and its ExternalCourses tab the third. What a row answers, the lists'
+// names and the rows' addresses are in course-answers.ts, which the self-check reads too.
 import { resolveRuleRow } from '../data/assemble.ts';
-import { hasNoCourseId, isCseCourse, isNotreDameInstitution, normalizeUniversity } from '../data/external.ts';
+import { hasNoCourseId, isNotreDameInstitution, normalizeUniversity } from '../data/external.ts';
 import type { ExternalRule, RuleCourse, Rules } from '../data/types.ts';
 import { countWord } from '../engine/credits.ts'; // never from the engine's requirements: these pages load none of it
 import type { Term } from '../engine/types.ts';
-
-export type CourseList = 'cse' | 'non-cse' | 'non-nd';
-
-/** Each list's name (the DGS's) and its own page. `courses.html` keeps its address:
- * the handbook, the department's menu and the short link lead there. */
-export const LISTS: Record<CourseList, { name: string; file: string }> = {
-  cse: { name: 'ND CSE courses', file: 'courses.html' },
-  'non-cse': { name: 'ND non-CSE courses', file: 'courses-non-cse.html' },
-  'non-nd': { name: 'Non-ND courses', file: 'courses-non-nd.html' },
-};
-export const LIST_ORDER: readonly CourseList[] = ['cse', 'non-cse', 'non-nd'];
-
-/** The list a page's address names — with or without “.html”, as hosts serve it, in any
- * case and with its hyphens escaped (`%2D`), as some write it. */
-export function listOfPath(pathname: string): CourseList {
-  const page = pathname.split('/').pop()!.replace(/%2d/gi, '-').toLowerCase().replace(/\.html$/, '');
-  return LIST_ORDER.find((l) => LISTS[l].file === `${page}.html`) ?? 'cse';
-}
-
-/** A CSE course by its own number. Never the Parameters list `cse_subject_codes`,
- * which says what other universities call CSE. */
-export const isCseNumber = (courseId: string): boolean => /^CSE\b/i.test(courseId);
+import { type CourseList, asAnswered, capCredits, isCseNumber } from './course-answers.ts';
 
 /** Each Notre Dame course once, as the row in effect in `term` has it, with the
  * answers the self-check gives it. */
@@ -42,71 +22,6 @@ export function ndCourses(rules: Rules, term: Term): RuleCourse[] {
     if (current) rows.push(asAnswered(current));
   }
   return rows.sort((a, b) => a.courseId.localeCompare(b.courseId));
-}
-
-// ---------- what a row answers ----------
-// The pages must say of a course what the self-check does with it: classify() in
-// src/engine/allocate.ts, which tests/course-lists.test.ts compares with these.
-
-type Program = 'mscse' | 'phd';
-
-/** What the handbook refuses, no cell of the sheet admits: below 40000 nothing earns
- * graduate credit (Academic Code §4.1); “CSE 50xxx courses are preparatory and do not
- * count toward the MSCSE degree requirements” (§3.6.1); and from outside CSE only
- * credits “at the 60000 level or higher” count (§3.2, §4.2). The sheet's own check
- * tells the DGS of such a cell (src/data/validate.ts). */
-function asAnswered(r: RuleCourse): RuleCourse {
-  const cse = isCseNumber(r.courseId);
-  const never = r.level !== undefined && (r.level < 4 || (!cse && r.level < 6));
-  const mscse = never || r.level === 5 ? 'no' : r.countsTowardMscse;
-  const phd = never ? 'no' : r.countsTowardPhd;
-  return mscse === r.countsTowardMscse && phd === r.countsTowardPhd ? r : { ...r, countsTowardMscse: mscse, countsTowardPhd: phd };
-}
-
-/** The core-knowledge area a Notre Dame course satisfies (§4.4.1), as its row answers: the
- * area's code, or `null` for none, which is what a blank cell says — but nothing where the
- * row holds no answer at all, or an area that could not be read. */
-export const coreAreaOf = (r: RuleCourse): string | null | undefined =>
-  r.coreArea ?? (r.coreAreaUnread || (r.countsTowardMscse === undefined && r.countsTowardPhd === undefined) ? undefined : null);
-
-/** The allowance a course that can count shares with others: CSE courses below 60000
- * the one of six credits (§3.2: “Up to six (6) credits at the 40000 level may count …”;
- * §4.2: “Up to six (6) credits from CSE 4xxxx may count …”), courses from outside CSE the
- * one of nine (“Up to nine (9) credits at the 60000 level or higher taken from a
- * department other than CSE may …”) — the MSCSE's of every type (DGS 2026-10-03), the
- * Ph.D.'s regular courses only (DGS 2026-09-12). */
-export type SharedCap = 'below-60000' | 'outside-cse';
-export function sharedCap(r: RuleCourse, program: Program): SharedCap | undefined {
-  const answer = program === 'mscse' ? r.countsTowardMscse : r.countsTowardPhd;
-  if (answer === undefined || answer === 'no') return undefined;
-  if (isCseNumber(r.courseId)) return r.level === 4 || r.level === 5 ? 'below-60000' : undefined;
-  return program === 'mscse' || r.courseType === 'regular' ? 'outside-cse' : undefined;
-}
-/** The same of another university's course, by the app's own answer to “is it a CSE
- * course?” (the DGS's box, else the list of codes). Undecided: `cseUndecided`. */
-export function sharedCapExternal(r: ExternalRule, program: Program, cseCodes: string[] | undefined): SharedCap | undefined {
-  return canTransfer(r, program) && isCseCourse(r.courseId, r, cseCodes, r.university) === false ? 'outside-cse' : undefined;
-}
-const canTransfer = (r: ExternalRule, program: Program): boolean => {
-  const answer = program === 'mscse' ? r.transferableMscse : r.transferablePhd;
-  return answer !== undefined && answer !== 'no';
-};
-/** The sheet does not say whether a course that may transfer is a CSE course — a
- * transcript without course numbers, the box left empty: the self-check holds it for
- * the DGS, whatever its answers (`cseUnknown`). */
-export const cseUndecided = (r: ExternalRule, cseCodes: string[] | undefined): boolean =>
-  (canTransfer(r, 'mscse') || canTransfer(r, 'phd')) && isCseCourse(r.courseId, r, cseCodes, r.university) === undefined;
-
-const CAP_KEYS = {
-  'below-60000': { mscse: 'ms_4xxxx_credits_max', phd: 'phd_4xxxx_cse_credits_max' },
-  'outside-cse': { mscse: 'ms_noncse_credits_max', phd: 'phd_noncse_6xxxx_credits_max' },
-} as const;
-/** An allowance's credits, in the sheet's own number; undefined when the sheet has none. */
-export const capCredits = (rules: Pick<Rules, 'parameters'>, cap: SharedCap, program: Program): number | undefined => rules.parameters.number(CAP_KEYS[cap][program]);
-/** “9-credit cap”, for beside an answer. */
-export function capNote(rules: Pick<Rules, 'parameters'>, cap: SharedCap | undefined, program: Program): string | undefined {
-  const credits = cap && capCredits(rules, cap, program);
-  return credits === undefined ? undefined : `${credits}-credit cap`;
 }
 
 /** What the credits beyond that nine count toward, for courses taken at Notre Dame (DGS
@@ -146,9 +61,6 @@ export function universityCourses(external: readonly ExternalRule[]): University
   for (const g of byKey.values()) g.rows.sort((a, b) => last(a) - last(b) || a.courseId.localeCompare(b.courseId, 'en', { numeric: true }) || a.title.localeCompare(b.title));
   return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
-
-/** A university's anchor on the page: #university-of-houston. */
-export const universityAnchor = (key: string): string => key.replace(/[^\p{L}\p{N}]+/gu, '-');
 
 // ---------- the search ----------
 
@@ -218,13 +130,6 @@ export function searchableNd(r: RuleCourse, rules: Pick<Rules, 'coreAreas' | 'ca
 export function searchableExternal(r: ExternalRule, rules: Pick<Rules, 'coreAreas'>): Searchable {
   const core = r.satisfiesCoreArea ? [rules.coreAreas.find((c) => c.code === r.satisfiesCoreArea)?.name ?? '', r.satisfiesCoreArea] : [];
   return searchable(hasNoCourseId(r.courseId) ? '' : r.courseId, [r.title, ...core], r.university);
-}
-
-/** “MATH 40210”: a Notre Dame number of another department, below 60000. No list needs
- * to have it: such a course earns no credit (§3.2, §4.2). */
-export function outsideBelow60000(query: string): string | undefined {
-  const m = /^([a-z]{2,5})[\s-]*([1-5]\d{4})$/i.exec(query.trim());
-  return m && !isCseNumber(m[1]!) ? `${m[1]!.toUpperCase()} ${m[2]}` : undefined;
 }
 
 /** How many courses of each list a search finds — what the tabs say — or, with no

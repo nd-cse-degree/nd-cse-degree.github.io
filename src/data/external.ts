@@ -145,6 +145,14 @@ export function findExternalRule(
   return want === '' ? undefined : (index.byTitle.get(want) ?? []).find((r) => hasNoCourseId(r.courseId));
 }
 
+/** The DGS's ruling on a course of the record taken elsewhere or in an earlier Notre Dame
+ * program, which the tab rules on under UNIVERSITY OF NOTRE DAME (DECISIONS 2026-09-05;
+ * policy review round 3, P3-dh-10-2), whatever spelling the record has ("Notre Dame"). One
+ * lookup for the engine and for the page's “Why?” (course-why.ts). */
+export function externalRuling(rules: readonly ExternalRule[], c: { institution?: string; courseId: string; title?: string }): ExternalRule | undefined {
+  return findExternalRule(rules, c.institution ?? '', c.courseId, c.title) ?? (isNotreDameInstitution(c.institution) ? findExternalRule(rules, NOTRE_DAME_ROW_UNIVERSITY, c.courseId, c.title) : undefined);
+}
+
 /** §5.2: "Credits not earned on the semester system, such as trimester and
  * quarter-hour credits, will be transferred on a pro-rata basis." The factors
  * are the Graduate School's — the DGS Handbook's §3.14 pro-rata table

@@ -4,6 +4,7 @@ import { parseCsv, serializeCsv } from '../../src/data/csv.ts';
 import { applyPatch, fixtureCsvTexts } from '../../tests/helpers.ts';
 import { STAMP_RE } from './session-common.mjs';
 import { exampleRecord, loadExampleRecord, localToday, runFile } from './example-record.mjs';
+import { checkAxe } from './drive-a11y.mjs';
 
 /** The links of an embedded page that would load another page of this app
  * INSIDE the frame: same origin, another path, and neither the top window nor
@@ -1378,6 +1379,104 @@ async function checkClickLoadFailure(s, baseUrl) {
   await s.open(baseUrl);
 }
 
+/** “Why?” (DGS 2026-12-24: "Use the course rule site as the explanation to the verdicts given in
+ * the app"): each course of the table and each card the course rules decide says in a few words
+ * what they say, stays open across a redraw, and leads to the course's own row there — a retired
+ * course's too, which its list hides, and another university's. No address the click leaves names
+ * the course before the "#". Read with the accessibility test, by day and by night. */
+async function checkWhy(s, baseUrl) {
+  await s.open(baseUrl);
+  await loadExampleRecord(s, 'phd');
+  const read = () => s.evalJs(`JSON.stringify({
+    rows: document.querySelectorAll('table.courses tr td.cell-course').length,
+    courses: [...document.querySelectorAll('table.courses details.why')].map((d) => ({ open: d.open, last: d === d.parentElement.lastElementChild, text: [...d.children].slice(1).map((n) => n.tagName === 'UL' ? [...n.children].map((li) => li.textContent).join(' | ') : n.textContent).join(' || ').replace(/\\u00a0/g, ' '), href: d.querySelector('a')?.getAttribute('href') ?? '' })),
+    cards: [...document.querySelectorAll('#report details.req-why')].map((d) => ({ key: d.dataset.key, open: d.open, items: [...d.querySelectorAll('li')].map((li) => li.textContent), links: [...d.querySelectorAll('li a')].map((a) => a.getAttribute('href')) })),
+  })`).then(JSON.parse);
+  const first = await read();
+  if (first.courses.length !== first.rows || first.rows < 8 || !first.courses.every((c) => c.last)) throw new Error('every course the rules list has its “Why?”, last in its cell: ' + JSON.stringify({ rows: first.rows, whys: first.courses.length }));
+  const os = first.courses[0];
+  if (os.text !== 'The course rules say: || Ph.D. credit: Yes · regular course | Core knowledge: Yes · Operating Systems | Specialization: Yes · Systems and Software || See it in the course rules → CSE 60641' || os.href !== './courses.html#CSE-60641') throw new Error('what “Why?” says of CSE 60641: ' + JSON.stringify(os));
+  const keys = first.cards.map((c) => c.key).join(' ');
+  if (keys !== 'why.phd.credits.regular why.phd.qualifier.core why.phd.qualifier.categories') throw new Error('the cards with a “Why?”: ' + keys);
+  const [typed, core] = first.cards;
+  if (!/^Regular course: CSE 60641, /.test(typed.items[0]) || !typed.items[1].startsWith('Not a regular course: CSE 63801 (seminar), CSE 63802 (seminar)')) throw new Error('the regular-credit card’s “Why?”: ' + JSON.stringify(typed.items));
+  if (core.items[0] !== 'Operating Systems: CSE 60641' || core.links[0] !== './courses.html#CSE-60641') throw new Error('the core card’s “Why?”: ' + JSON.stringify(core));
+  // While an area or a category is open, it says where its courses are.
+  const example = exampleRecord('phd');
+  await loadExampleRecord(s, 'phd', { ...example, courses: example.courses.slice(0, 3) });
+  const begun = (await read()).cards;
+  for (const [key, line, href] of [
+    ['why.phd.qualifier.core', /^Computer Architecture: none yet — see its courses/, './courses.html?core=architecture&view=qualifier#all-courses'],
+    ['why.phd.qualifier.categories', /^Human Centered Computing: none yet — see its courses/, './courses.html?category=hcc&view=qualifier#all-courses'],
+  ]) {
+    const card = begun.find((c) => c.key === key);
+    if (!card?.items.some((t) => line.test(t)) || !card.links.includes(href)) throw new Error('an open part of a card must lead to its courses: ' + JSON.stringify(card ?? begun.map((c) => c.key)));
+  }
+  await s.open(baseUrl);
+  await loadExampleRecord(s, 'phd');
+  // Open, and still open once the page has redrawn itself; read by the accessibility test with every one open.
+  await s.evalJs(`(() => { for (const d of document.querySelectorAll('details.why, details.req-why')) d.open = true; const g = document.querySelector('[data-key="courses.gpa"]'); g.value = '3.6'; g.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await s.waitFor(`document.querySelector('[data-key="courses.gpa"]').value === '3.60' || document.querySelector('[data-key="courses.gpa"]').value === '3.6'`);
+  await s.settle(300);
+  const again = await read();
+  if (![...again.courses, ...again.cards].every((d) => d.open)) throw new Error('an open “Why?” must stay open when the page redraws: ' + JSON.stringify([...again.courses, ...again.cards].map((d) => d.open)));
+  await checkAxe(s, 'self-check page, every “Why?” open');
+  await s.evalJs(`document.documentElement.dataset.theme = 'dark'`);
+  await checkAxe(s, 'self-check page, every “Why?” open, night mode');
+  await s.evalJs(`document.documentElement.dataset.theme = 'light'`);
+  await s.shotElement('why-courses', 'table.courses');
+  await s.shotElement('why-cards', '#report');
+  // A thumb's width on a phone, with nothing past the edge.
+  await s.setViewport({ width: 390, height: 844, mobile: true, settleMs: 300 });
+  const phone = JSON.parse(await s.evalJs(`JSON.stringify({ small: [...document.querySelectorAll('details.why > summary, details.req-why > summary, details.why > a, details.req-why > a')].filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height < 40).length, over: document.documentElement.scrollWidth - innerWidth })`));
+  if (phone.small > 0 || phone.over > 0) throw new Error('“Why?” on a phone: ' + JSON.stringify(phone));
+  await s.setViewport({ width: 1400, height: 1900, settleMs: 200 });
+  // A “Why?” belongs to its course: a row removed above it leaves the same one open.
+  await s.evalJs(`(() => { for (const d of document.querySelectorAll('details.why')) d.open = false; document.querySelectorAll('details.why')[2].open = true; document.querySelector('[data-key="course.0.remove"]').click(); })()`);
+  await s.waitFor(`document.querySelectorAll('table.courses details.why').length === ${first.rows - 1}`);
+  const kept = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('details.why[open]')].map((d) => d.closest('tr').querySelector('.cid').textContent))`));
+  if (kept.join() !== first.courses[2].text.split(' ').slice(-2).join(' ')) throw new Error('the “Why?” that was open must be the one still open: ' + JSON.stringify(kept));
+  // Each link lands on the course's own row, marked — a retired course's and another university's as well,
+  // whichever course the sheet rules on today.
+  await s.open(new URL('courses-non-nd.html', baseUrl).href, 'details.university');
+  const ruled = JSON.parse(await s.evalJs(`JSON.stringify((() => {
+    // The last course of the longest list: its table's top is out of view.
+    const lists = [...document.querySelectorAll('details.university')].map((u) => [...u.querySelectorAll('tbody tr')].filter((r) => !r.querySelector('.no-number')));
+    const row = lists.sort((a, b) => b.length - a.length)[0].at(-1);
+    const title = row.querySelector('.cell-title').cloneNode(true);
+    title.querySelectorAll('.row-note').forEach((n) => n.remove());
+    return { id: row.id, courseId: row.querySelector('.course-id').textContent, title: title.textContent, institution: row.closest('details').querySelector('.university-name').textContent };
+  })())`));
+  const elsewhere = { ...exampleRecord('phd'), priorMs: 'completed', background: { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: false, finished: true, oneTranscript: false, elsewhereDegree: 'masters' }, bachelorsAwarded: { season: 'spring', year: 2020 } };
+  await s.open(baseUrl);
+  await loadExampleRecord(s, 'phd', { ...elsewhere, courses: [...elsewhere.courses, { courseId: ruled.courseId, title: ruled.title, credits: 3, term: { season: 'fall', year: 2022 }, grade: 'A', origin: 'transfer', institution: ruled.institution, degreeLevel: 'masters' }] });
+  const hrefs = (await read()).courses.map((c) => c.href);
+  for (const [id, table] of [['CSE-60641', '.all-courses table.course-rules'], ['CSE-98900', '.all-courses table.course-rules'], [ruled.id, 'details.university']]) {
+    const href = hrefs.find((h) => h.endsWith(`#${id}`));
+    if (href === undefined) throw new Error('no link to ' + id + ' among ' + JSON.stringify(hrefs));
+    let address = new URL(href, baseUrl).href;
+    // The link, and then the address the page has made of it, as a reload or a bookmark asks for it.
+    for (const load of ['the link', 'the address it leaves']) {
+      await s.open(baseUrl); // from the self-check, as the link does: a real load of the other page
+      await s.open(address, table);
+      await s.waitFor(`document.querySelector('.deep-linked')?.id === ${JSON.stringify(id)}`);
+      await s.settle(400); // the page writes its filters into its address a quarter second later
+      const row = JSON.parse(await s.evalJs(`JSON.stringify((() => { const d = document.querySelector('.deep-linked'); const r = d.getBoundingClientRect(); const heads = d.closest('table').querySelector('thead tr:last-child th').getBoundingClientRect(); return { tag: d.tagName, top: Math.round(r.top), heads: Math.round(heads.bottom), h: innerHeight, hash: decodeURIComponent(location.hash), search: location.search }; })())`));
+      if (row.tag !== 'TR' || row.top < 0 || row.top > row.h || row.hash !== `#${id}`) throw new Error(`${load} of ${id} must bring its row into view: ` + JSON.stringify(row));
+      if (row.heads < 0 || row.heads > row.top + 1) throw new Error(`${load} of ${id}: the headings must stand over the row, or its answers cannot be told apart: ` + JSON.stringify(row));
+      address = await s.evalJs(`location.href`);
+      if (/\d{4}/.test(row.search)) throw new Error(`the address must not name a student’s course before the “#”, where a reload would send it to the server: ` + JSON.stringify(row));
+    }
+  }
+  await s.open(baseUrl);
+  await loadExampleRecord(s, 'mscse');
+  const ms = await read();
+  if (!/^The course rules say: \|\| MSCSE credit: Yes · regular course \|\| /.test(ms.courses[0].text) || ms.cards.map((c) => c.key).join(' ') !== 'why.ms.credits.regular') throw new Error('“Why?” on the MSCSE: ' + JSON.stringify({ first: ms.courses[0], cards: ms.cards.map((c) => c.key) }));
+  console.log(`  “Why?”: ${first.rows} courses and ${first.cards.length} cards say what the course rules say, stay open across a redraw, and lead to the course's row (a retired course's and another university's too), its number only after the “#”`);
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl);
+}
+
 /** Runs `work` with the connection gone (through DevTools: Chrome and Opera only). */
 async function offline(s, work) {
   const line = (gone) => s.send('Network.emulateNetworkConditions', { offline: gone, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
@@ -1804,6 +1903,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await checkDoubleActivation(s, baseUrl);
   await checkHeldMscseSuggestion(s, baseUrl);
   await checkUndoOrder(s, baseUrl);
+  await checkWhy(s, baseUrl);
   await checkClickLoadFailure(s, baseUrl);
   await checkRequestWithoutConnection(s, baseUrl);
   await checkTabsNotLoaded(s, baseUrl);
@@ -2897,24 +2997,24 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await s.settle(100);
   if (foldPrint.open < 1 || foldPrint.closedShowing > 0) throw new Error('on paper an open report fold prints its text and a closed one its heading only: ' + JSON.stringify(foldPrint));
   if (foldPrint.padBottom !== '0px') throw new Error(`on paper the page must end where the report does (a blank last sheet): #app padding-bottom ${foldPrint.padBottom}`);
-  // On paper the Core knowledge card's "See the courses for each area:" line
-  // goes with the links it introduces, which print hides (red-team RT-170:
-  // alone it printed "See the courses for each area: · ·").
+  // On paper a card's “Why?” prints its lists, and the line that is only a link
+  // stays off it, as every link to the course lists does (red-team RT-170: the
+  // Core knowledge card's printed "See the courses for each area: · ·").
   await s.send('Emulation.setEmulatedMedia', { media: 'print' });
   await s.settle(100);
   const courseLinks = JSON.parse(await s.evalJs(`JSON.stringify((() => {
-    const lines = [...document.querySelectorAll('#report .course-links')];
-    const folds = lines.map((p) => p.closest('details')).filter(Boolean);
+    const seen = (n) => getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
+    const folds = [...document.querySelectorAll('#report .req-why')];
     const was = folds.map((d) => d.open);
     folds.forEach((d) => { d.open = true; });
-    const printed = lines.filter((p) => getComputedStyle(p).display !== 'none' && p.getClientRects().length > 0).length;
+    const r = { folds: folds.length, lists: folds.filter((d) => [...d.querySelectorAll('li')].every(seen)).length, links: document.querySelectorAll('#report .req-why .course-link, #report .course-links').length, printed: [...document.querySelectorAll('#report .course-link, #report .course-links')].filter(seen).length };
     folds.forEach((d, i) => { d.open = was[i]; });
-    return { n: lines.length, printed };
+    return r;
   })())`));
   await s.send('Emulation.setEmulatedMedia', { media: '' });
   await s.settle(100);
-  console.log(`  printed core-knowledge course lines: ${courseLinks.printed} of ${courseLinks.n}`);
-  if (courseLinks.n < 1 || courseLinks.printed > 0) throw new Error('on paper the "See the courses for each area:" line must go with its links (RT-170): ' + JSON.stringify(courseLinks));
+  console.log(`  a card's “Why?” on paper: ${courseLinks.lists} of ${courseLinks.folds} print their lists, ${courseLinks.printed} of ${courseLinks.links} course-list links`);
+  if (courseLinks.folds < 1 || courseLinks.lists !== courseLinks.folds || courseLinks.links < 1 || courseLinks.printed > 0) throw new Error('on paper an open “Why?” prints its lists and no link line (RT-170): ' + JSON.stringify(courseLinks));
   console.log(`  report folds on paper: the open one prints its text; ${foldPrint.closed} closed ones print their heading only`);
   // Next steps prints in the page, as the warnings box does (red-team RT-169: a
   // 2026-09-05 print rule hid every .attention, so ⌘P left it off paper) — open,
@@ -3262,7 +3362,8 @@ async function checkResultsPage(s) {
         const root = doc.querySelector('#app').cloneNode(true);
         root.querySelectorAll('.rule-quote, blockquote, q, details.glossary, .visually-hidden').forEach((n) => n.remove());
         const texts = [...root.querySelectorAll('*')].flatMap((n) => [...n.childNodes].filter((c) => c.nodeType === 3).map((c) => c.nodeValue)).concat([...root.querySelectorAll('[title]')].map((n) => n.getAttribute('title')));
-        const out = [];
+        // A card's “Why?” says why a course does not count, and not that it was failed or withdrawn.
+        const out = [...root.querySelectorAll('.req-why')].flatMap((n) => [...n.textContent.matchAll(/not passed|fail\\w*|withdr\\w*|audit\\w*/gi)].map((m) => m[0] + ' in: ' + n.textContent.slice(0, 160)));
         for (const t of texts) {
           const rest = t.replace(${JSON.stringify(RULE_WORDS_SRC)}.length ? new RegExp(${JSON.stringify(RULE_WORDS_SRC)}, 'g') : /$^/, ' ');
           for (const m of rest.matchAll(new RegExp(${JSON.stringify(GRADE_TOKEN_SRC)}, 'g'))) out.push(m[1] + ' in: ' + t.slice(0, 120));
@@ -5257,7 +5358,7 @@ async function checkPoliciesStayPut(s) {
       const moved = [];
       const fold = document.querySelector('#report details.allowance-fold'); // its rows are measured open: Firefox does not lay a closed fold out
       if (fold) fold.open = true;
-      const all = [...document.querySelectorAll('#report .req > .req-more')];
+      const all = [...document.querySelectorAll('#report .req > .req-more, #report .req > .req-why')]; // the one at the right, “Why?” at the left
       for (const more of all) {
         const line = more.querySelector('summary');
         more.open = false;
@@ -5266,16 +5367,16 @@ async function checkPoliciesStayPut(s) {
         const b = line.getBoundingClientRect();
         more.open = false;
         const [x, y] = [a.left + a.width / 2, a.top + a.height / 2];
-        if (x < b.left || x > b.right || y < b.top || y > b.bottom || Math.abs(a.right - b.right) > 1) moved.push(more.closest('.req').id);
+        if (x < b.left || x > b.right || y < b.top || y > b.bottom || (more.classList.contains('req-why') ? Math.abs(a.left - b.left) : Math.abs(a.right - b.right)) > 1) moved.push(more.closest('.req').id + ' ' + more.className);
       }
       if (fold) fold.open = false;
       return { folds: all.length, moved };
     })())`));
-    if (m.folds < 10 || m.moved.length > 0) throw new Error(`at ${width} px "Relevant Policies" must open where it was pressed: ` + JSON.stringify(m));
+    if (m.folds < 10 || m.moved.length > 0) throw new Error(`at ${width} px "Relevant Policies" and “Why?” must open where they were pressed: ` + JSON.stringify(m));
     folds = m.folds;
   }
   await s.setViewport({ width: 1400, height: 1900 });
-  console.log(`  "Relevant Policies" stays under the pointer when it opens: ${folds} cards at 1400, 1000 and 390 px`);
+  console.log(`  "Relevant Policies" and “Why?” stay under the pointer when they open: ${folds} folds at 1400, 1000 and 390 px`);
 }
 
 async function checkCardStripes(s, need) {

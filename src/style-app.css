@@ -204,6 +204,13 @@ table.courses .counts select[data-key$='.countedToward'] { width: 100%; max-widt
 .counts-toward-label { font-weight: 600; }
 table.courses .qualifier-line, table.courses .credit-line + .credit-line { margin-top: 3px; }
 table.courses .line-label { font-weight: 600; }
+/* A course's “Why?” (DGS 2026-12-24): what the course rules answer, a line each. */
+.why { margin: 3px 0 0; font-size: 14px; line-height: 1.45; }
+.why > summary { cursor: pointer; width: max-content; color: var(--muted); font-weight: 600; padding: 2px 0 2px 18px; min-height: 24px; box-sizing: border-box; }
+.why[open] > summary { color: var(--navy); }
+.why > p { margin: 2px 0 0; color: var(--muted); }
+.why > ul { margin: 2px 0 4px; padding-left: 18px; }
+.why > ul > li { margin: 1px 0; }
 .counts-toward.later { color: var(--warn); }
 .group-hint { margin-top: 4px; font-size: 14px; line-height: 1.4; color: var(--warn); }
 .counts-toward .req-link { color: inherit; text-decoration: underline; text-decoration-style: dotted; }
@@ -556,8 +563,12 @@ table.courses .feeds-hidden .counts-toward.now { display: none; }
   .req > * { flex: 1 1 100%; min-width: 0; }
   .req > .req-detail, .req > .req-chips.last-line { flex: 1 1 58%; }
   .req > ul.req-detail { flex-basis: 100%; } /* a list has the whole row: beside the fold it was a narrow column, longest where a student is in trouble */
-  .req > .req-more { order: 1; }
+  .req > .req-more, .req > .req-why { order: 1; }
   .req > .req-more:not([open]) { flex: 0 0 auto; margin: 0 0 0 auto; }
+  /* “Why?” (DGS 2026-12-24) stands at the left under the facts, over “Courses counted”:
+     on the line “Relevant Policies” closes, or on the next where a fact has that one. */
+  .req > .req-why:not([open]) { flex: 0 0 auto; margin: 0; }
+  .req > .req-more ~ .req-why, .req > .req-more ~ .req-why:not([open]) { flex: 1 1 100%; margin: 2px 0 0; }
   .req > .contrib { order: 2; }
 }
 /* …and stays at the right when it opens, where the reader pressed it: on a desk
@@ -565,9 +576,10 @@ table.courses .feeds-hidden .counts-toward.now { display: none; }
 .req > .req-more[open] > summary { width: max-content; margin-left: auto; }
 @media not all and (max-width: 600px) {
   .req > .req-detail:not(ul), .req > .req-chips.last-line { max-width: calc(100% - 150px); }
-  .req > .req-more > summary { padding-top: 1.5px; padding-bottom: 1.5px; } /* on the fact's own baseline; 24 px tall with its min-height */
-  .req > .req-more[open] { margin-top: 0; }
+  .req > .req-more > summary, .req > .req-why > summary { padding-top: 1.5px; padding-bottom: 1.5px; } /* on the fact's own baseline; 24 px tall with its min-height */
+  .req > .req-more[open], .req > .req-why[open] { margin-top: 0; }
   .req > .req-detail:not(ul) ~ .req-more[open], .req > .req-chips.last-line ~ .req-more[open] { margin-top: -24px; }
+  .req > .req-why:not([open]) ~ .req-more[open] { margin-top: -27px; } /* the two stood on one line */
 }
 /* Two columns on a tablet leave the report too narrow for both on one line: the
    facts have the row, the fold the next one, open or closed. */
@@ -604,9 +616,15 @@ details.policy-fold { margin: 2px 0 6px; font-size: 14px; }
 details.policy-fold > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 3px 0 3px 18px; min-height: 24px; box-sizing: border-box; }
 details.policy-fold[open] > summary { color: var(--navy); }
 details.policy-fold > .hint { margin-top: 2px; }
-.req .req-more { margin: 4px 0 0; font-size: 14px; }
-.req .req-more > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 3px 0 3px 18px; min-height: 24px; box-sizing: border-box; }
-.req .req-more[open] > summary { color: var(--navy); }
+.req .req-more, .req .req-why { margin: 4px 0 0; font-size: 14px; }
+.req .req-why > p { margin: 2px 0 0; color: var(--muted); }
+.req .req-why > ul { margin: 2px 0 0; padding-left: 18px; }
+.req .req-why > .course-link { display: inline-block; margin: 4px 0 0; }
+.rule-link { color: inherit; text-decoration: underline; text-decoration-style: dotted; }
+.rule-link:hover, .rule-link:focus-visible { text-decoration-style: solid; }
+.req-why .num { white-space: nowrap; } /* a course number over two lines looked like two */
+.req .req-more > summary, .req .req-why > summary { cursor: pointer; width: max-content; color: var(--muted); font-weight: 600; padding: 3px 0 3px 18px; min-height: 24px; box-sizing: border-box; }
+.req .req-more[open] > summary, .req .req-why[open] > summary { color: var(--navy); }
 .req .req-notes { margin: 4px 0 0; padding-left: 18px; color: var(--ink); }
 .req .req-notes li { margin: 2px 0; }
 .req .req-more .course-link { display: inline-block; margin: 4px 0 0; }
@@ -905,8 +923,8 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
      line: 24 px tall beside 40–44 px controls, so a thumb opened the fold
      above (blue-team review 2026-10-17, U13). Padding, not display: flex —
      flex would make each run of words in the line a column of its own. */
-  details.rare > summary, details.policy-fold > summary, .req .req-more > summary, .req .contrib > summary, .req details.detail-fold > summary, details.allowance-fold > summary, .glossary > summary, .track-note > summary { min-height: 40px; padding: 10px 0 10px 18px; box-sizing: border-box; }
-  .jump-link { min-height: 40px; display: inline-flex; align-items: center; }
+  details.rare > summary, details.policy-fold > summary, .why > summary, .req .req-why > summary, .req .req-more > summary, .req .contrib > summary, .req details.detail-fold > summary, details.allowance-fold > summary, .glossary > summary, .track-note > summary { min-height: 40px; padding: 10px 0 10px 18px; box-sizing: border-box; }
+  .jump-link, .why > .course-link, .req .req-why > .course-link { min-height: 40px; display: inline-flex; align-items: center; }
   .jump-link.back-link { display: inline-flex; }
   /* A mis-tap on "Prior graduate study" silently changes the §5.2 caps, so the
      radios and the approval checkboxes get a real touch target (2026-09-08). */

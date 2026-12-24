@@ -1283,7 +1283,8 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   (a `<details class="glossary">` with a `<dl>`; entries paraphrase the handbook sentences the
   engine quotes — keep them in step), `courseListLink(r)` (core rows →
   `courses.html?core=<code>&view=qualifier`, the categories row → `?view=qualifier`, the
-  regular-course rows → `?program=…&type=regular&view=…`), the headline maths (`open =
+  regular-course rows → `?program=…&type=regular&view=…`; it closes the card's “Why?” when it has one, else
+  “Relevant Policies”, 2026-12-24), the headline maths (`open =
   remaining − inProgress`, needs-review count appended), meters past target ("12 (9 needed) ✓",
   `.bar i.done`), deadline chips `.chip.deadline.d-<state>` (no lead word since P-50). The dial SVG
   is `aria-hidden`. `diagnosticsCard(issues)` (page-frame.ts) renders only when an ERROR exists. `.print-header` is a
@@ -1390,7 +1391,7 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   either program; DGS 2026-11-03, question 14's reading (3)): it counts, its credit transfer request
   waits — transfer.ts lists it apart and grad-admin-request.ts `processingItems` leaves it out.
 - **Transcript upload** (`src/transcript/`): pdfjs-dist is one of the two lazily-loaded runtime
-  dependencies (the other is tesseract.js, the opt-in OCR), loaded as its own chunk (pdf-*.js, 416 KB / 126 KB gz, plus the 1.4 MB worker) so the main bundle does not carry it. Measured 2026-10-22 with `npm run bundle-report` (blue-team review 2026-10-17, W5 — the "~170 KB" this line claimed dated from the first weeks): before batch A the self-check's first load was 925 KB raw / 265 KB gz (index 663 KB + shared chunk 219 KB + CSS 66 KB) and the course-rules page's 309 KB / 75 KB gz; after W1–W3 the self-check loads 709 KB / 212 KB gz (index 584 KB; shared chunk 76 KB) and the course-rules page 171 KB / 50 KB gz, with the previous-university parser (external-*.js, 77 KB / 29 KB gz), the saved rules copy (data/snapshot.json, 97 KB) and the handbook's text (handbook-text.json, 51 KB) fetched only when used. On 2026-12-24: pdf-*.js 385 KB / 118 KB gz, external-*.js 134 / 49; first loads: self-check 676 KB / 204 KB gz, courses.html 185 / 61, the other two course pages 165 / 54. The parser handles Banner 8
+  dependencies (the other is tesseract.js, the opt-in OCR), loaded as its own chunk (pdf-*.js, 416 KB / 126 KB gz, plus the 1.4 MB worker) so the main bundle does not carry it. Measured 2026-10-22 with `npm run bundle-report` (blue-team review 2026-10-17, W5 — the "~170 KB" this line claimed dated from the first weeks): before batch A the self-check's first load was 925 KB raw / 265 KB gz (index 663 KB + shared chunk 219 KB + CSS 66 KB) and the course-rules page's 309 KB / 75 KB gz; after W1–W3 the self-check loads 709 KB / 212 KB gz (index 584 KB; shared chunk 76 KB) and the course-rules page 171 KB / 50 KB gz, with the previous-university parser (external-*.js, 77 KB / 29 KB gz), the saved rules copy (data/snapshot.json, 97 KB) and the handbook's text (handbook-text.json, 51 KB) fetched only when used. On 2026-12-24: pdf-*.js 385 KB / 118 KB gz, external-*.js 134 / 49; first loads: self-check 696 KB / 212 KB gz, courses.html 186 / 61, the other two course pages 165 / 55. The parser handles Banner 8
   ("INSTITUTION CREDIT") and Banner 9 ("Institutional Credit") wording, ND's official-PDF
   layout (credits BEFORE grade: `BIOS 60574 Title 3.000 B+ 9.999`), Banner term codes
   (YYYY00=Summer, YYYY10=Fall, YYYY20=Spring of YYYY+1), and ND markers that may exist only
@@ -1450,7 +1451,8 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   `loadRulesWithCard`) and shows, per
   course, the row in effect this term (`resolveRuleRow` with `termOfDate(today)`); retired rows are
   hidden unless the visitor ticks "Include retired courses" — or a search matches no current course: `foundRows()`
-  then shows the retired ones it does match and says so (DGS 2026-12-22). `dgs_reviewed` is now parsed into
+  then shows the retired ones it does match and says so (DGS 2026-12-22) — or a link names a retired course, which
+  ticks that box (`applyHash`, 2026-12-24). `dgs_reviewed` is now parsed into
   `RuleCourse.dgsReviewed` for this page only — the engine still ignores it. E2E suite
   "course rules list" screenshots it and checks a filter. Add columns here, never new policy.
   Since 2026-09-16 it also has an EMBED MODE (`?embed=1`) — see the embed bullet below.
@@ -2328,9 +2330,11 @@ changed, so nobody undoes it by accident:
 ## What the student sees first (DGS 2026-10-03 — a standing rule)
 
 - **Result cards: facts only.** `requirementCard()` in `src/ui/report.ts` renders the row's FACTS (detail
-  parts that are not `{ note }`), passed through `withoutCitations()`, plus "Courses counted"; the notes,
-  the course-list link and the rule quote (`sourceName()` names the document) go in one
-  `details.req-more` ("Relevant Policies" since 2026-10-04, was "Details"; `data-key="more.<id>"`). In the engine, write an explanatory sentence
+  parts that are not `{ note }`), passed through `withoutCitations()`, plus "Courses counted"; the notes
+  and the rule quote (`sourceName()` names the document) go in one
+  `details.req-more` ("Relevant Policies" since 2026-10-04, was "Details"; `data-key="more.<id>"`), and what the
+  course rules say in `details.req-why` (“Why?”, 2026-12-24), with the course-list link; a card without a “Why?”
+  keeps that link in the first. In the engine, write an explanatory sentence
   as `{ note: '…' }` — `joinedDetail` joins it into `detail` like any part, so the emails and
   `detailIncludes` are unaffected. `noteOf()` (context.ts) turns the older " Note …." strings into parts.
   `tests/citations.test.ts` fails if a visible fact on any fixture still cites a section. Group
@@ -2665,8 +2669,8 @@ pure half (tests: `tests/simulation.test.ts`); the plumbing is in `src/ui/app.ts
   over every text node and tooltip except handbook quotes (`.rule-quote`) and the glossary.
   `GRADE_RULES` rewrites the engine's grade sentences one by one, each rule naming its source;
   `gradeNets` then blanks a GPA-like figure in any GPA sentence and a bracketed grade after a
-  course or after "graded". **A new engine sentence that prints a grade, a mark or a GPA needs a
-  rule here** — tests/results-page.test.ts fails on it if any scenario or the every-grade record
+  course or after "graded". **A new engine sentence, or a new word of a card's “Why?”, that prints a grade,
+  a mark or a GPA needs a rule here** — tests/results-page.test.ts fails on it if any scenario or the every-grade record
   reaches it (add the sentence to that record if none does).
 - The page hides the report's score on a phone (style-app.css, the summary shows it); the file
   un-hides it in `RESULTS_PAGE_CSS`. ⌘P still prints the live page with the print header.
@@ -2929,9 +2933,10 @@ are dates only”).
   first press on a tab whose list is not there fetches the other script by `import()`; if that fails, the link is
   followed as an ordinary page load, so there is no failure message. Keep both `import()`s dynamic and the two
   lists out of each other's static imports (`tests/course-pages-download.test.ts`).
-- **What a row answers** is in `src/ui/course-lists.ts` too: `ndCourses` gives the answers the self-check gives
-  (a cell cannot admit what the handbook refuses: `asAnswered`), `sharedCap` and `sharedCapExternal` the credit cap
-  beside an answer, and `beyondOutsideCap` what the key says of credits over the nine. `tests/course-lists.test.ts`
+- **What a row answers** is in `src/ui/course-answers.ts` (in course-lists.ts until 2026-12-24; “Why?” reads it
+  too): `asAnswered` gives the answers the self-check gives (a cell cannot admit what the handbook refuses), and
+  `sharedCap` and `sharedCapExternal` the credit cap beside an answer; `beyondOutsideCap` (course-lists.ts) is what
+  the key says of credits over the nine. `tests/course-lists.test.ts`
   compares them with `classify()` and `audit()` over every level, type and answer; a change to the caps or the level
   floors in allocate.ts fails there until the pages follow. Import nothing from `src/engine/requirements/` or
   allocate.ts into these pages: one helper taken from there made their script 100 KB larger.
@@ -2949,7 +2954,7 @@ are dates only”).
   and the area, No for `null`, not yet decided for `undefined`) — never a dash there, and never No for a cell that could
   not be read (`coreAreaUnread`). On paper a mark is not printed, so each word has a border instead. `checkAnswerMarks`
   in drive-app.mjs measures all of it, on a phone and in the course card too.
-- **What the three share:** `src/ui/course-frame.ts` — the codes in words, the band, the tabs (`listTabs`), “Also
+- **What the three share:** `src/ui/course-frame.ts` (the codes in words are in course-answers.ts) — the band, the tabs (`listTabs`), “Also
   found” (`showAlsoFound`), what an empty search says (`nothingFound`), the notices, the contacts, the footer. `courses-page.ts` draws the first page,
   `reviewed-courses-page.ts` the other two (`renderList` is their common body).
 - **A tab does not load the page again:** `go` in src/ui/course-rules.ts puts the other list's address in the history and
@@ -3029,7 +3034,8 @@ DECISIONS 2026-12-22 (four rows) says what was decided; this is how it is built.
   smaller mark and an unfilled pill, so the filled pills count what the score counts. `.audit.untouched`
   (nothing entered) greys marks and pills.
 - **A card's lines** are a wrapping flex row: title and pill, facts, “Relevant Policies” at the right of the
-  facts' last line (under a list of facts, which has the whole row), “Courses counted” under them. The open
+  facts' last line (under a list of facts, which has the whole row), “Why?” at the left on that line or the next
+  (2026-12-24), “Courses counted” under them. The open
   fold is pulled up to the line it stood on (a negative margin the height of its line; on a phone its line
   reaches up instead), so the point that opened it closes it (`checkPoliciesStayPut`). At 600 px and below `.req-head` is `display: contents`,
   so the pill goes under the title with “Relevant Policies” closing its line. A closed fold's unseen contents are
@@ -3074,6 +3080,43 @@ DECISIONS 2026-12-22 (four rows) says what was decided; this is how it is built.
 - **A met credit row** names what is still being taken in a `{ note, summary }`: the page has it in “Courses
   counted (… · 2 to come)”, the emails say it.
 - `tests/verdicts.json` does not hold the two words, only the status and a row's own label.
+
+## “Why?” — the course rules as the explanation (DGS 2026-12-24)
+
+- **Two places** (src/ui/course-why.ts). `whyFold` under a course of the coursework table draws what
+  `courseWhy` says; `cardWhy` on a card draws `listedFor`, and is handed to report.ts as `renderReport`'s
+  `why`, so report.ts still knows nothing of the rules or the record. What is said is apart from how it is
+  drawn, so the tests read it without a page.
+- **What a course's row answers** comes from src/ui/course-answers.ts (`asAnswered`, `coreAreaOf`, `sharedCap`,
+  `capNote`, the labels, and where the row stands), which the public lists draw with: change it there and both
+  sites say it. The words for core knowledge and specialization are here and on the lists apart: keep them alike.
+  Which row decides is the engine's own choice: `resolveRuleRow`, and `externalRuling` (src/data/external.ts),
+  which the engine calls too.
+- **What a card makes of a course comes from the report, never from the rules again:** a credit card's own
+  `contributions`, for the areas and categories the cards a course's line names (`counts`), and the category a
+  flexible course is counted for (`placedIn`, which the specialization row says; not the student's pick, which
+  the row may set aside). The first version worked it out from the rules and left out the courses of an earlier
+  Notre Dame degree and the ones taken as an undergraduate. tests/course-why.test.ts compares the two over
+  every scenario: a course the card counts is on the list, and one it does not count, or that waits, has a word.
+- **What is read from a line's text** is what no field holds: the limit that stopped a course (`overLimit`), a
+  grade below the floor, a passed grade that earns nothing, an Incomplete past its deadline, an attempt another
+  replaced, and credit accepted on the Notre Dame record. A test lists those phrases and fails when the engine
+  no longer writes one. No word may stand for a grade, since the Print file copies the cards (`withoutGrades`;
+  a test runs every word through it).
+- **A link names the course after the “#”.** Never in a query: the query of a page's address is sent to the
+  server, and the page promises that nothing about the student is. The page it opens must not write one
+  either: `applyHash` (courses-page.ts) shows a course its list hides by ticking “Include retired courses”,
+  not by searching for its number, because the page writes a search into its address. In a frame the link
+  goes to the ND page that frames the course rules, which cannot be sent to a row, and says so (“Open the
+  course rules”).
+- **Another university's course** has a row of its own to land on: `externalAnchor`, its number and its title.
+  On a wide window the headings of its table stay over it (style-courses.css, `.universities`). A ruling on a
+  course of an earlier Notre Dame program is on no list, so its “Why?” has no link.
+- **On the card** “Why?” stands at the left under the facts and “Relevant Policies” at the right; report.ts
+  orders the two as they are drawn, for the keyboard. Both open where they were pressed (e2e
+  `checkPoliciesStayPut`); `checkWhy` walks the rest. In the table it is the last thing in the cell, under what
+  the student has to answer, and its `data-key` names the course: keyed by row, it jumped to the next course
+  when one above it was removed.
 
 ## What loads when (DGS 2026-12-24: “make the app and the course site more lightweight”)
 

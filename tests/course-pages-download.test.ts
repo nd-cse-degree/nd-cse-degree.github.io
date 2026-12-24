@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LISTS, LIST_ORDER } from '../src/ui/course-lists.ts';
+import { LISTS, LIST_ORDER } from '../src/ui/course-answers.ts';
 import { firstDownload } from './helpers/first-download.ts';
 
 /** The script a page starts, as its HTML names it. */

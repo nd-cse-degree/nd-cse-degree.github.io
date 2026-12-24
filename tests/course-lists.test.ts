@@ -8,7 +8,8 @@ import { serializeCsv } from '../src/data/csv.ts';
 import { classify } from '../src/engine/allocate.ts';
 import { audit } from '../src/engine/audit.ts';
 import type { CourseEntry, Student } from '../src/engine/types.ts';
-import { LISTS, LIST_ORDER, beyondOutsideCap, capNote, coreAreaOf, cseUndecided, found, isCseNumber, listCounter, listOfPath, ndCourses, outsideBelow60000, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from '../src/ui/course-lists.ts';
+import { LISTS, LIST_ORDER, capNote, coreAreaOf, cseUndecided, isCseNumber, listOfPath, outsideBelow60000, sharedCap, sharedCapExternal, universityAnchor } from '../src/ui/course-answers.ts';
+import { beyondOutsideCap, found, listCounter, ndCourses, searchableExternal, searchableNd, universityCourses, wordsOf } from '../src/ui/course-lists.ts';
 import { buildRules, fixtureCsvTexts } from './helpers.ts';
 
 const term = { season: 'fall' as const, year: 2026 };

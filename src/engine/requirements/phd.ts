@@ -1620,6 +1620,8 @@ function categoriesRow(ctx: Ctx): RequirementResult {
   // passed courses up to it reach the groups and the count — not the term of
   // the last course on the list (P3-cse-4a-2, DGS 2026-10-06, option A).
   let completedIn: Term | undefined;
+  // The matching the row prints: a flexible course's group as the reader sees it.
+  let shown = def.assignment;
   if (def.distinctCount >= groupsReq && qualifying.length >= coursesReq) {
     status = 'met';
     const byTerm = [...qualifying].sort((a, b) => compareTerm(termOfCand.get(a)!, termOfCand.get(b)!));
@@ -1657,6 +1659,7 @@ function categoriesRow(ctx: Ctx): RequirementResult {
     // may count, so their lines say so (red-team RT-070); one whose group is
     // already covered is not.
     placedInProgress = inProgress.filter((c) => display.assignment.has(c.courseId)).map((c) => c.courseId);
+    shown = display.assignment;
     const item = (short: boolean, cand: GroupCandidate, done: boolean): string => {
       const nameOf = (g: string) => (short ? shortName(groupName(g)) : groupName(g));
       const g = display.assignment.get(cand.courseId);
@@ -1816,6 +1819,7 @@ function categoriesRow(ctx: Ctx): RequirementResult {
     // Read off the matching over passed AND in-progress courses (like
     // `groupChoices`), so a course still being taken is placed too.
     ...(flexible.size > 0 ? { groupAssignments: Object.fromEntries([...combined.bestAssignment].filter(([id]) => flexible.has(id))) } : {}),
+    ...(flexible.size > 0 ? { placedIn: Object.fromEntries([...shown].filter(([id]) => flexible.has(id))) } : {}),
     ...(assignedDone.length > 0 ? { satisfiedBy: assignedDone } : {}),
     ...(assignedPending.length > 0 ? { pendingBy: assignedPending } : {}),
     ...(status === 'in_progress' && completing.length > 0 ? { completingCourses: completing } : {}),

@@ -128,7 +128,8 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
   over one controller, `src/ui/course-rules.ts` (DGS 2026-12-22, 2026-12-24; read-only, no student data): `courses.html`
   (ND CSE courses, `src/ui/courses-page.ts`), `courses-non-cse.html` and `courses-non-nd.html` (the other
   departments' and other universities' courses the DGS has reviewed, `src/ui/reviewed-courses-page.ts`);
-  `src/ui/course-lists.ts` says which course is on which and has their one search. All pages are built by
+  `src/ui/course-lists.ts` says which course is on which and has their one search; `src/ui/course-answers.ts` says
+  what a row answers, for them and for the self-check's “Why?” (`src/ui/course-why.ts`, DGS 2026-12-24). All pages are built by
   Vite from `vite.config.ts` `rollupOptions.input`. What comes with a page and what later: docs/CLAUDE-HANDOFF.md, “What loads when”. `src/ui/embed.ts` is the `?embed=1` mode the pages
   share — the page trimmed to sit in an ND WordPress iframe, and (the course rules only) the
   height it broadcasts to the parent so the frame resizes; the allowlist of parent origins lives
@@ -168,7 +169,8 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
 - **What the student sees first (DGS 2026-10-03 — "apply this to future changes too").** A result card on
   the right shows what is satisfied by what: the title, the status, the deadline, the facts and the courses
   counted. Every explanation, reason, next step, Graduate School form and citation is written in the engine
-  as a `{ note }` detail part, which the card folds behind its "Relevant Policies" selector (plain text in `detail`;
+  as a `{ note }` detail part, which the card folds behind its "Relevant Policies" selector (what the course rules say
+  of the student's courses is behind "Why?", 2026-12-24; plain text in `detail`;
   the emails print the facts, and of a note only the `summary` that marks a sentence about THIS student, DGS
   2026-12-23 — a row that waits for someone needs a fact or a `summary` saying for what). An open row reads “In progress” only
   while something for it is under way, and its facts name it (`underWay`); otherwise it reads “Not met” and says

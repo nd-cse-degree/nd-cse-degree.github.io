@@ -217,6 +217,11 @@ table.course-rules tbody th { text-align: left; font-size: inherit; text-transfo
 @media (min-width: 1100px) {
   .courses-page .all-courses .table-scroll, .courses-page .schedule-overview .table-scroll, .courses-page .table-host > .table-scroll { overflow: visible; } /* the schedule's headings stay in view too (2026-12-22) */
   .courses-page .all-courses table.course-rules tbody tr, .courses-page .table-host table.course-rules tbody tr, table.by-university tbody { scroll-margin-top: 96px; }
+  /* A university's too, since a link of the self-check lands deep in its table (2026-12-24): its
+     answers could not be told apart. `clip` rounds the corners as `hidden` does and scrolls
+     nothing; a browser without it leaves the headings at the table's top. */
+  .courses-page .universities { overflow: clip; }
+  .courses-page .university > .table-scroll { overflow: visible; }
 }
 .count { margin: 6px 0; scroll-margin-top: 10px; }
 .btn.clear-here { display: none; } /* a phone's (below): on a desk the bar above has the button in sight */

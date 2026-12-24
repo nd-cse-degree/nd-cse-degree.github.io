@@ -314,8 +314,8 @@ last edit (see "Sync" below).
   `data/snapshot.json`, and the dev server serves the same two paths (2026-10-22).
 - **Size**: after a change that could move a lot of code (a new dependency, a moved module, a lazy
   chunk), run `npm run build && npm run bundle-report` and paste the “first load” totals into the
-  commit message — 2026-12-24: self-check 683 KB / 207 KB gz, courses.html 185 / 61, the other two
-  course pages 165 / 54 (835 / 253 and 208 / 67 before that round). What comes with a page and what
+  commit message — 2026-12-24: self-check 696 KB / 212 KB gz, courses.html 186 / 61, the other two
+  course pages 165 / 55 (835 / 253 and 208 / 67 before that round). What comes with a page and what
   later is a table in docs/CLAUDE-HANDOFF.md, “What loads when”.
 - **Styles are four sheets**: since 2026-10-22 `src/style-base.css` (both pages), `src/style-app.css`
   (the self-check), `src/style-courses.css` (the course rules); since 2026-12-24 `src/style-preview.css`

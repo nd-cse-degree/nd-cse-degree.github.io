@@ -13,8 +13,9 @@ import type { Counts, ExternalRule, RuleCourse, Rules } from '../data/types.ts';
 import { termOfDate } from '../engine/term.ts';
 import { labelCitationsIn } from './citations.ts';
 import { applyContactOverrides } from './contacts.ts';
-import { type GoToList, OFFERED_LABEL, TYPE_LABEL, coreAnswer, countsPill, courseFrame, landOnHash, listHref, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, whileShown } from './course-frame.ts';
-import { type CourseList, type UniversityCourses, beyondOutsideCap, capCredits, capNote, coreAreaOf, cseUndecided, found, isCseNumber, listCounter, listOfPath, ndCourses, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from './course-lists.ts';
+import { type CourseList, TYPE_LABEL, capCredits, capNote, coreAreaOf, courseAnchor, cseUndecided, externalAnchor, isCseNumber, listOfPath, sharedCap, sharedCapExternal, universityAnchor } from './course-answers.ts';
+import { type GoToList, OFFERED_LABEL, coreAnswer, countsPill, courseFrame, landOnHash, listHref, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, whileShown } from './course-frame.ts';
+import { type UniversityCourses, beyondOutsideCap, found, listCounter, ndCourses, searchableExternal, searchableNd, universityCourses, wordsOf } from './course-lists.ts';
 import { clear, el } from './dom.ts';
 import { isEmbedded, notifyEmbedHeight, startAnchorScrollRelay } from './embed.ts';
 import { siblingAnchorAttrs } from './sibling-links.ts';
@@ -252,7 +253,7 @@ export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDa
   const row = (r: RuleCourse): HTMLElement =>
     el(
       'tr',
-      { id: r.courseId.replace(' ', '-'), class: r.active ? '' : 'retired' },
+      { id: courseAnchor(r.courseId), class: r.active ? '' : 'retired' },
       el('th', { scope: 'row', class: 'course-id' }, r.courseId, r.active ? '' : el('span', { class: 'pill retired' }, 'Retired'), r.dgsReviewed ? '' : el('span', { class: 'pill pending' }, 'Pending')),
       el('td', { class: 'cell-title' }, r.title, ...rowNotes(rules, r, term)),
       el('td', { class: `cell-type${r.courseType === 'regular' ? ' is-regular' : ''}`, 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
@@ -315,7 +316,7 @@ export function renderNonNdPage(root: HTMLElement, rules: Rules, today: NotreDam
   const row = (r: ExternalRule): HTMLElement =>
     el(
       'tr',
-      {},
+      { id: externalAnchor(r) }, // where the self-check's “Why?” lands (DGS 2026-12-24)
       el('th', { scope: 'row', class: 'course-id' }, hasNoCourseId(r.courseId) ? el('span', { class: 'no-number' }, 'No number') : r.courseId),
       el('td', { class: 'cell-title' }, ...(r.title ? breakable(r.title) : ['Every course with this number']), r.ndCredits !== undefined ? el('span', { class: 'row-note' }, `Counts as ${plural(r.ndCredits, 'credit')} at Notre Dame.`) : '', cseUndecided(r, cseCodes) ? el('span', { class: 'row-note' }, 'The DGS first decides whether it is a CSE course.') : ''),
       el('td', { class: 'cell-verdict', 'data-label': 'MSCSE transfer credit', 'data-short': 'MSCSE' }, ...verdictOf(r.transferableMscse, cap(r, 'mscse'))),

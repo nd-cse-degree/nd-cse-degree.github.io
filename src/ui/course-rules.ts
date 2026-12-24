@@ -17,8 +17,8 @@
 // engine one that failed left the page it starts blank, reload after reload.)
 import type { NotreDameNow } from '../data/clock.ts';
 import type { Rules } from '../data/types.ts';
+import { type CourseList, LISTS, LIST_ORDER, listOfPath } from './course-answers.ts';
 import { type GoToList, landOnHash, leaveList } from './course-frame.ts';
-import { type CourseList, LISTS, LIST_ORDER, listOfPath } from './course-lists.ts';
 import { isEmbedded, markEmbedMode, notifyEmbedHeight, postScrollTo, startHeightBroadcast } from './embed.ts';
 import { whenIdle } from './idle.ts';
 import { loadRulesWithCard } from './loading.ts';
