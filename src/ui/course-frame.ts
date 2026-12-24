@@ -12,7 +12,7 @@ import { type CourseList, LISTS, LIST_ORDER, listCounter, outsideBelow60000 } fr
 import { el } from './dom.ts';
 import { isEmbedded, openFullPageLink, postScrollTo } from './embed.ts';
 import { handbookLink, rulesDateLine } from './handbook.ts';
-import { clockBanner, mastheadTop } from './page-frame.ts';
+import { clockBanner, mastheadTop } from './page-band.ts';
 import { sheetSourceLine } from './sheet-source.ts'; // sheetSourceNote is the self-check page's now (trim review P-12)
 import { coursesPageWarnings, pageSheetIssues, sheetWarningText } from './sheet-warnings.ts';
 import { SIBLING_PARAM, allowedHostPage, siblingAnchorAttrs } from './sibling-links.ts';
@@ -257,7 +257,7 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
     return el(
       'header',
       { class: 'masthead' },
-      // The band the self-check page has too (DGS 2026-12-22, page-frame.ts):
+      // The band the self-check page has too (DGS 2026-12-22, page-band.ts):
       // the department, the two pages as tabs, the title and the contacts.
       el(
         'div',

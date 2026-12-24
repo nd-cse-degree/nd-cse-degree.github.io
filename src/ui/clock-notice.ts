@@ -5,7 +5,7 @@
 // page (review R-6, 2026-09-18) and on the self-check page, where the date
 // decides the current semester and whether a deadline is past (red-team
 // RT-024, 2026-12-10). Pure, so it can be tested; `clockBanner` in
-// page-frame.ts draws it.
+// page-band.ts draws it.
 import type { NotreDameNow } from '../data/clock.ts';
 import { formatYmdLong } from './handbook.ts';
 

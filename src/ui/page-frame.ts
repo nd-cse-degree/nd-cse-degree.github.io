@@ -5,23 +5,21 @@
 // update/render/persist — each takes the values and prebuilt nodes it draws
 // (the handoff's 2026-09-20 rule: passed per call, never captured). The tools
 // row's six controls are built in app.ts, where their closures live, and
-// arrive here as nodes.
-import type { NotreDameNow } from '../data/clock.ts';
+// arrive here as nodes. What the course rules draw too — the band's first line,
+// the clock banner — is in page-band.ts, so that they never download this file.
 import type { Rules, SheetIssue } from '../data/types.ts';
 import { ndDateOnly } from '../data/rules-date.ts';
-import { clockNotice } from './clock-notice.ts';
 import { termLabel, termOfDate } from '../engine/term.ts';
 import type { Program } from '../engine/types.ts';
 import { LICENSE_URL, REPO_URL, mailto, reportToDgs } from './contacts.ts';
-import { brandLockup } from './brand.ts';
 import { el } from './dom.ts';
 import { isEmbedded, openFullPageLink } from './embed.ts';
 import { BETA_NOTICE, BETA_SCOPE_NOTICE, RULES_ACCURACY_NOTICE, handbookLink, rulesDateLine } from './handbook.ts';
+import { mastheadTop } from './page-band.ts';
 import { sheetSourceLine, sheetSourceNote } from './sheet-source.ts';
 import { diagnosticsContent, tabsNotLoadedNotice } from './sheet-warnings.ts';
-import { type SiblingPage, siblingAnchorAttrs } from './sibling-links.ts';
+import { siblingAnchorAttrs } from './sibling-links.ts';
 import { type ResultStamp, checkedWithLine } from './stamp.ts';
-import { themeToggle } from './theme.ts';
 
 /** What the masthead draws: values, the contact card's host node, the
  * Simulation chip (null outside the mode) and the tools row's controls. */
@@ -135,27 +133,6 @@ export function masthead({ program, rules, realTodayIso, contactHost, simulation
   );
 }
 
-/** The band's first line, the same on both pages (DGS 2026-12-22): the
- * department, the two pages as tabs — the one you are on marked, the other a
- * link — and the Auto · Light · Dark switch (night mode, DGS 2026-10-04 —
- * src/ui/theme.ts). In a frame the switch is alone on it: the host page has a
- * name and a menu of its own. The course-rules tab opens on this student's
- * degree view, as the sentence it replaced did (blue-team review 2026-10-17, U29). */
-export function mastheadTop(page: SiblingPage, program?: Program): HTMLElement {
-  const embed = isEmbedded();
-  const tab = (to: SiblingPage, label: string): HTMLElement =>
-    to === page
-      ? el('span', { class: 'site-tab', 'aria-current': 'page' }, label)
-      : el('a', { class: 'site-tab', ...siblingAnchorAttrs(to, window.location.search, embed, to === 'course-rules' && program ? { view: program } : undefined) }, label);
-  return el(
-    'div',
-    { class: 'masthead-top' },
-    embed ? null : brandLockup({ linked: true }),
-    embed ? null : el('nav', { class: 'site-nav', 'aria-label': 'Pages' }, tab('self-check', 'Degree self-check'), tab('course-rules', 'Course rules')),
-    themeToggle(),
-  );
-}
-
 /** Two slim strips (DGS 2026-09-19): red for the alpha status, green for
  * privacy — the alpha line and the privacy line, each ONE sentence above
  * the fold (blue-team B1, 2026-09-18 — the first control must stay on the
@@ -223,13 +200,6 @@ export function noticeStrip(program: Program): HTMLElement {
       privacyDetails,
     ),
   );
-}
-
-/** The lasting "Today's date came from this device" notice (review R-6;
- * red-team RT-024): null when the date is Notre Dame's own. */
-export function clockBanner(today: Pick<NotreDameNow, 'source' | 'zoneOk'>, isoDay: string, wrongToo: string): HTMLElement | null {
-  const notice = clockNotice(today, isoDay, wrongToo);
-  return notice ? el('div', { class: 'banner clock', role: 'note' }, el('strong', {}, notice.lead), notice.text) : null;
 }
 
 /** Part of the rules did not load this time (red-team RT-074). */

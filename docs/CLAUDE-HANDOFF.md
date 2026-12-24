@@ -2970,7 +2970,7 @@ are dates only”).
 DECISIONS 2026-12-22 (four rows) says what was decided; this is how it is built.
 
 - **The band** is `.masthead-band` inside `header.masthead` on both pages: `mastheadTop(page, program)`
-  (src/ui/page-frame.ts) draws its first line — the University's mark and the department (`brandLockup()`,
+  (src/ui/page-band.ts since 2026-12-24) draws its first line — the University's mark and the department (`brandLockup()`,
   src/ui/brand.ts), the two pages as tabs (`nav.site-nav`; the page you are on is a `span` with `aria-current`, so it adds no tab
   stop) and the theme switch — and `.masthead-body` holds the title, the introduction and the contacts.
   It runs edge to edge by a negative margin over `#app`'s gutter, never `100vw`, which counts the scroll
