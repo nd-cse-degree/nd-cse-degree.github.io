@@ -16,7 +16,7 @@ import { GRAD_ADMIN, deciderContact, mailto } from './contacts.ts';
 import { copyDialog } from './copy-dialog.ts';
 import { el, inactiveButton, simulationSendNote } from './dom.ts';
 import { FILL_IN_STEP, NEXT_LABEL, OFFICIAL_TRANSCRIPT_STEP, attachAllTranscriptsStep, plural, unofficialTranscriptNote, unofficialTranscriptSlots } from './email-html.ts';
-import { DEGREE_SLOTS } from './external-upload.ts';
+import { DEGREE_SLOTS } from './external-rows.ts';
 import { formatYmdLong } from './handbook.ts';
 import { qualifierCourseComponents, type GradAdminRequestKind, type GradAdminRequests } from './grad-admin-request.ts';
 import { priorStudyLabel, programHistory } from './program-history.ts';

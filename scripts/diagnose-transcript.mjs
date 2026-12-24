@@ -132,7 +132,7 @@ console.log(
 console.log(`code shapes: ${[...new Set(c.map((x) => mask(x.courseId)))].join(', ') || '(none)'}`);
 
 // What the app does with this file in the Previous Undergraduate row
-// (2026-10-15): slotRow's checks in its order (src/ui/external-upload.ts) —
+// (2026-10-15): readPreviousTranscript's checks in its order (src/ui/external-upload.ts) —
 // a Notre Dame transcript, not a transcript, no text layer, no course read
 // (the "still in progress" refusal is gone since DGS 2026-12-05: any
 // bachelor's transcript is read) — and the line of every row read without a final

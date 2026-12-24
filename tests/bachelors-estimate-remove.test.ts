@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { CourseEntry, Student, Term } from '../src/engine/types.ts';
-import { bachelorsEstimateAfterRemove } from '../src/ui/external-upload.ts';
+import { bachelorsEstimateAfterRemove } from '../src/ui/external-rows.ts';
 import { phdStudent } from './helpers/student.ts';
 
 const t = (season: Term['season'], year: number): Term => ({ season, year });

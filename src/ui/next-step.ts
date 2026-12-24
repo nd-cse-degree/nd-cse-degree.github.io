@@ -80,7 +80,7 @@ export function finishedBetween(before: ReadonlySet<PendingId>, now: ReadonlySet
 
 // Skipping a step (DGS 2026-11-07: "Keep pulsing, but allow students to skip
 // the step and move on to the next"). The optional Undergraduate row on the
-// Ph.D. tab offers Skip (external-upload.ts); its id is saved on the record
+// Ph.D. tab offers Skip (external-rows.ts); its id is saved on the record
 // (`Student.skippedSteps`). The page still asks for the step — its Import
 // stays, and importing into it later is a finished step like any other — but
 // it is never highlighted again: `stillToDo` leaves it out of what the next

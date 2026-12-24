@@ -28,7 +28,7 @@ import { earlierDegreesState, forgetReadings, mergeReading, readBackgroundFromNd
 import { el, inactiveButton, longRun, SIMULATION_IMPORT_NOTE } from './dom.ts';
 import { abandonReads, busyNote, endRead, readIsCurrent, startRead } from './reads-in-flight.ts';
 import { plural } from './email-html.ts';
-import { ndRowLabel, ndTranscriptSkippable } from './external-upload.ts';
+import { ndRowLabel, ndTranscriptSkippable } from './external-rows.ts';
 import { markPosted, pairBlockRows, postingOf, stripNdPostings } from './nd-posted.ts';
 import { BROWSER_TOO_OLD_FOR_PDFS, PASSWORD_PROTECTED_PDF, READ_BUT_NOT_SHOWN, browserTooOldForPdfs, isPasswordProtected } from './pdf-support.ts';
 import { APP_UPDATED_MESSAGE, appWasReplaced } from './app-updated.ts';

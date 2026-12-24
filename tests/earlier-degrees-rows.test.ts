@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { mergeReading, readBackgroundFromPriorGraduate } from '../src/ui/background-read.ts';
-import { combinedTranscriptNote, ndTranscriptSkippable, previousRowsShown, previousRowsShownWith, slotLabelFor } from '../src/ui/external-upload.ts';
+import { combinedTranscriptNote, ndTranscriptSkippable, previousRowsShown, previousRowsShownWith, slotLabelFor } from '../src/ui/external-rows.ts';
 import { nextOrder } from '../src/ui/next-step.ts';
 import { validateStudent } from '../src/ui/state.ts';
 import type { Student } from '../src/engine/types.ts';

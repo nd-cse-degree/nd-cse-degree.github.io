@@ -8,7 +8,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { CourseEntry } from '../src/engine/types.ts';
-import { replacedByImport, replaceNoteText, transcriptsInSlot } from '../src/ui/external-upload.ts';
+import { transcriptsInSlot } from '../src/ui/external-rows.ts';
+import { replacedByImport, replaceNoteText } from '../src/ui/external-upload.ts';
 import { phdStudent, transferCourse } from './helpers/student.ts';
 
 const A = 'Example State University';

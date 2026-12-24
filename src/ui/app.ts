@@ -69,7 +69,7 @@ import { qualifierClockStart, qualifierPriorRulesEligible } from '../engine/requ
 import { candidacySemesters, candidacySemestersPhrase, candidacyShiftClause, nonCseWord, timeLimitYearsWord, transferWindowWord } from './sheet-numbers.ts';
 import { applyBackground, backgroundQuestions, choiceRow, completeBackground, describeBackground, openBackgroundDialog, transferClocksClause, type Background } from './background.ts';
 import { draftForProgram, mergeReading } from './background-read.ts';
-import { DEGREE_SLOTS, importsBusy, ndTranscriptSkippable, priorTranscriptSection, resetPriorImports } from './external-upload.ts';
+import { DEGREE_SLOTS, importsBusy, ndTranscriptSkippable, priorTranscriptSection, resetPriorImports } from './external-rows.ts';
 import { statusMark } from './marks.ts';
 import { courseCellLines } from '../engine/course-lines.ts';
 import { type NdUploadArgs, ndPreviewOpen, ndTranscriptPreviewBlock, ndTranscriptUpload, resetNdImport } from './nd-upload.ts';
@@ -2777,7 +2777,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
 
   // All four transcript imports in one card, FIRST on the page (2026-09-03):
   // the Notre Dame unofficial transcript (fills the coursework table and GPA
-  // below) and the three prior-university slots from external-upload.ts. While
+  // below) and the three prior-university slots from external-rows.ts. While
   // a preview is open, every import button is blocked until the student
   // confirms (or cancels) it — one transcript at a time.
   function transcriptsCard(): HTMLElement {
