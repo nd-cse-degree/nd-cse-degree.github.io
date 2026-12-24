@@ -140,6 +140,14 @@ const PDF_READER_SYNTAX = Object.fromEntries(
   ['private-accessor', 'private-brand-check', 'private-field', 'private-method', 'private-static-accessor', 'private-static-field', 'private-static-method', 'static-blocks', 'static-field'].map((k) => [`class-${k}`, true]),
 );
 
+/** `?.` kept as we write it (2026-12-24). Every browser the pages are built for
+ * has it, but the build tool counts it from Chrome 91 — before that, a spread
+ * argument after one (`f?.(...list)`) went wrong — and wrote every `a?.b` out as
+ * `a == null ? void 0 : a.b`: 3.5 KB more in the app's first download. src/ has
+ * about a thousand and must have none with a spread argument, which
+ * tests/browser-support.test.ts checks. */
+const OPTIONAL_CHAINING = { 'optional-chain': true };
+
 // base './' → relative asset paths, so dist/ works on GitHub Pages under a
 // project path, on any plain web host, from file:// (the pages, not the saved
 // copy of the rules — a fetch is refused from file:// — see W1 above), and
@@ -152,7 +160,7 @@ export default defineConfig({
   // pdf.js as Mozilla minified it: the same version and exports, 2 KB smaller
   // than our own minifying makes of its readable file, which the code names.
   resolve: { alias: { 'pdfjs-dist/legacy/build/pdf.mjs': 'pdfjs-dist/legacy/build/pdf.min.mjs' } },
-  esbuild: { supported: PDF_READER_SYNTAX },
+  esbuild: { supported: { ...OPTIONAL_CHAINING, ...PDF_READER_SYNTAX } },
   build: {
     outDir: 'dist',
     sourcemap: true,

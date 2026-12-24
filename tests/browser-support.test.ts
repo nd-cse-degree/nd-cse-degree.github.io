@@ -125,6 +125,26 @@ describe('browser support: no regex lookbehind in src/', () => {
     assert.deepEqual(found, [], 'write it without the # or static: the build no longer rewrites it for Safari 14');
   });
 
+  // The build keeps `?.` as written (vite.config.ts OPTIONAL_CHAINING, 2026-12-24); Chrome before 91
+  // gets one form of it wrong.
+  it('src/ passes no spread argument after a ?.', () => {
+    const found: string[] = [];
+    let chains = 0;
+    for (const f of sourceFiles(join(root, 'src'))) {
+      const file = ts.createSourceFile(f, readFileSync(f, 'utf8'), ts.ScriptTarget.Latest);
+      const visit = (n: ts.Node): void => {
+        if (ts.isOptionalChain(n)) {
+          chains++;
+          if (ts.isCallExpression(n) && n.arguments.some(ts.isSpreadElement)) found.push(`${f.slice(root.length + 1)}:${file.getLineAndCharacterOfPosition(n.getStart(file)).line + 1}`);
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(file);
+    }
+    assert.ok(chains > 500, `the check must find the chains (${chains})`);
+    assert.deepEqual(found, [], 'write it with an if: Chrome 87 to 90 pass the wrong arguments');
+  });
+
   it('the text reader draws every page through pageContext, so a scan reads the same whatever the tab read before it', () => {
     // With the graphics card or without, a page differs by a shade here and
     // there, and Chrome chooses by what the tab has drawn (2026-12-24).
