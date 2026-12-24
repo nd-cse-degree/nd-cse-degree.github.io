@@ -685,10 +685,11 @@ a second engine or a bigger model must clear with you first.
   clear around it: Notre Dame's brand rules allow a department no logo of its own, keep the ND monogram
   for non-academic units, and offer this mark for square spaces (onmessage.nd.edu, "Logos": Secondary
   Mark, Custom Logos). `nd-cse-degree` shows the app's score ring with a check and no University mark;
-  its drawing is `docs/organization-logo.svg` (GitHub wants a PNG, about 900 px square). Every
-  repository of both organizations carries the same `LICENSE.md`; GitHub adds no license to a new
-  repository by itself, so copy the file into each. Its text names this app, so the README of
-  `nd-cse.github.io` says that the same terms cover the files there.
+  its drawing is `docs/organization-logo.svg` (GitHub wants a PNG, about 900 px square). This
+  repository and `nd-cse/nd-cse.github.io` carry the same `LICENSE.md`; its text names this app, so the
+  README there says that the same terms cover its files. **A colleague's own repository in `nd-cse`
+  has whatever license fits its purpose** (DGS 2026-12-23): never add this one to it, nor to the
+  instructions for adding a page.
 - **The old address keeps a page** (`old-address/`, DGS 2026-12-21):
   https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/ is served by the old
   repository, `tjungND/ND-CSE-Degree-Requirement-Progress-Simulation`, which holds a copy of that folder

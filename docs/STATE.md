@@ -4,7 +4,7 @@ Last updated: 2026-12-23
 
 2026-12-23, night (DGS: “Change the logos of nd-cse and nd-cse-degree Github organizations to something proper”, “fill the general information in both”, “apply the same license … to all repositories in both organizations”) — **done on GitHub.** DECISIONS 2026-12-23, night; MAINTENANCE.md, Repo peculiarities; W-CL1097–W-CL1099.
 - `nd-cse` has the University's secondary academic mark, `nd-cse-degree` the app's ring with a check (`docs/organization-logo.svg`); both have a display name, a description, an address and a location. The public email is empty.
-- The only repository without the license was `nd-cse/nd-cse.github.io`; it has it now, with a License section in its README.
+- The only repository without the license was `nd-cse/nd-cse.github.io`; it has it now, with a License section in its README. Repositories that colleagues add to `nd-cse` have the license they choose (DGS, the same night); the instructions there name none.
 - **Seen, not changed:** the commercial agreement that LICENSE.md links to says in its first clause “technology relating to realtime location of anatomical landmarks”, left over from another technology. That document is the IDEA Center's.
 
 2026-12-23, evening (DGS: “… For all process after OCE, the app is showing deadlines only. Did you update/simplify the ‘Print’ and advisor summary accordingly? Also, did you match the visual style of those with the current one of app? Double check and, if they are not updated, update them accordingly.”) — **both now follow the simplified, redesigned app.** DECISIONS 2026-12-23, evening; W-CL1088–W-CL1096.
