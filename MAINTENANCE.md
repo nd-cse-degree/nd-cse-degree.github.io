@@ -473,7 +473,10 @@ last edit (see "Sync" below).
     Safari before 17.4, Chrome before 119 and Firefox before 121. The legacy build reads the same
     text and lowers the transcript-import floor to Safari 16.4, Chrome 94, Firefox 93 (OCR needs
     WebAssembly SIMD, which those versions have). The same test pins every pdf.js import in
-    `src/`. Below that floor a failed import says the browser is too old to read a PDF and to
+    `src/`. The build puts that build's own minified file in its place (`resolve.alias` in
+    `vite.config.ts`) and keeps its private and static class members as they are
+    (`PDF_READER_SYNTAX` there); `src/` must hold none, or a page is blank in Safari 14, and the
+    same test says so. Below that floor a failed import says the browser is too old to read a PDF and to
     update it or add the courses by hand (`src/ui/pdf-support.ts`), instead of blaming the file.
   Both pages carry their own Content-Security-Policy (red-team RT-225, 2026-12-11): a `<meta>` the
   build writes from `scripts/csp.ts` (the `contentSecurityPolicy()` plugin in `vite.config.ts`;

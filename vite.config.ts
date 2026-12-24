@@ -108,6 +108,16 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
+/** The JavaScript the transcript reader's browsers all know, kept as pdf.js
+ * writes it (2026-12-24). Vite writes the pages for Safari 14, Chrome 87 and
+ * Firefox 78, and rewrote pdf.js's private and static class members for them:
+ * 7 KB more to download, for browsers where pdf.js's worker, shipped as it is
+ * with the same syntax, cannot start anyway (src/ui/pdf-support.ts). Only
+ * pdf.js uses it; src/ must not, and tests/browser-support.test.ts says so. */
+const PDF_READER_SYNTAX = Object.fromEntries(
+  ['private-accessor', 'private-brand-check', 'private-field', 'private-method', 'private-static-accessor', 'private-static-field', 'private-static-method', 'static-blocks', 'static-field'].map((k) => [`class-${k}`, true]),
+);
+
 // base './' → relative asset paths, so dist/ works on GitHub Pages under a
 // project path, on any plain web host, from file:// (the pages, not the saved
 // copy of the rules — a fetch is refused from file:// — see W1 above), and
@@ -117,6 +127,10 @@ function contentSecurityPolicy(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [rulesSnapshotFiles(), rulesHeadStart(), appBuildStamp(), contentSecurityPolicy()],
+  // pdf.js as Mozilla minified it: the same version and exports, 2 KB smaller
+  // than our own minifying makes of its readable file, which the code names.
+  resolve: { alias: { 'pdfjs-dist/legacy/build/pdf.mjs': 'pdfjs-dist/legacy/build/pdf.min.mjs' } },
+  esbuild: { supported: PDF_READER_SYNTAX },
   build: {
     outDir: 'dist',
     sourcemap: true,

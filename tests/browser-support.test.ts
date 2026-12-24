@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import ts from 'typescript';
 import { campusNamedAt, MULTI_CAMPUS_SYSTEMS } from '../src/transcript/campus.ts';
 import { looksLikeNotreDameTranscript, namesOtherNotreDame, withoutOtherNotreDames } from '../src/transcript/nd-markers.ts';
 import { pageContext } from '../src/transcript/ocr-canvas.ts';
@@ -106,6 +107,22 @@ describe('browser support: no regex lookbehind in src/', () => {
     assert.ok(found.some((i) => i.file === 'src/transcript/pdf.ts') && found.some((i) => i.file === 'src/transcript/ocr.ts'), JSON.stringify(found));
     const modern = found.filter((i) => !/^pdfjs-dist\/(?:legacy\/build|types)\//.test(i.spec));
     assert.deepEqual(modern, [], 'import pdfjs-dist/legacy/build/… instead');
+  });
+
+  // The build keeps this syntax as pdf.js writes it (vite.config.ts PDF_READER_SYNTAX, 2026-12-24),
+  // for browsers that can read a PDF. In src/ it would leave a page blank in the older ones.
+  it('src/ holds no private class member, static block or static field', () => {
+    const found: string[] = [];
+    for (const f of sourceFiles(join(root, 'src'))) {
+      const file = ts.createSourceFile(f, readFileSync(f, 'utf8'), ts.ScriptTarget.Latest);
+      const visit = (n: ts.Node): void => {
+        const staticField = ts.isPropertyDeclaration(n) && n.modifiers?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword);
+        if (ts.isPrivateIdentifier(n) || ts.isClassStaticBlockDeclaration(n) || staticField) found.push(`${f.slice(root.length + 1)}:${file.getLineAndCharacterOfPosition(n.getStart(file)).line + 1}`);
+        ts.forEachChild(n, visit);
+      };
+      visit(file);
+    }
+    assert.deepEqual(found, [], 'write it without the # or static: the build no longer rewrites it for Safari 14');
   });
 
   it('the text reader draws every page through pageContext, so a scan reads the same whatever the tab read before it', () => {
