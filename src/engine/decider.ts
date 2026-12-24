@@ -36,6 +36,10 @@ export function deciderTitle(program: Program): 'DGS' | 'ADGS' {
 export const DECIDER_DGS = /\bDGS\b(?! Handbook| decision 20\d\d| 20\d\d-\d\d)/;
 export const DECIDER_DGS_ALL = new RegExp(DECIDER_DGS.source, 'g');
 export function decisionWording(program: Program, text: string): string {
+  // The tokens and the word both contain "DGS": a text without it is returned
+  // as it is. Most of a report's strings are such texts, and the whole report
+  // passes through here on every change (efficiency, 2026-12-24).
+  if (!text.includes('DGS')) return text;
   return text
     .split(/(\{\{A?DGS\}\})/g)
     .map((part, i) =>
