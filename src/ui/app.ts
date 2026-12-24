@@ -1582,9 +1582,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
    * in place of "(§5.2 transfer caps, the MSCSE already held and the
    * Integrated 4+1 follow from this.)", which named the rules and not the
    * consequence. */
-  function backgroundConsequence(): string {
-    const b = student.background;
-    if (!b) return ' (§5.2 transfer allowances, the MSCSE already held and the Integrated 4+1 follow from this.)';
+  function backgroundConsequence(b: Background): string {
     const n = (key: string): string => {
       const v = rules.parameters.number(key);
       return v === undefined ? 'a number of' : String(v);
@@ -1802,7 +1800,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       { class: 'hint background-line', 'data-key': 'standing.background' },
       el('strong', {}, 'Earlier degrees: '),
       ...(student.background
-        ? [describeBackground(student.background) + readNote + ' — ', el('span', { class: 'keep-together' }, el('button', { class: 'btn tiny link', 'data-key': changeKey, onclick: () => openBackgroundDialog(student, update, changeKey) }, 'Change'), '.'), backgroundConsequence()]
+        ? [describeBackground(student.background) + readNote + ' — ', el('span', { class: 'keep-together' }, el('button', { class: 'btn tiny link', 'data-key': changeKey, onclick: () => openBackgroundDialog(student, update, changeKey) }, 'Change'), '.'), backgroundConsequence(student.background)]
         : ['not answered yet — ', el('a', { href: '#earlier-degrees', 'data-key': 'standing.background.goto' }, 'answer them in the Transcripts card'), '.']),
     );
     // Bachelor's degree awarded (DGS 2026-09-06): graduate-level courses dated
@@ -2557,11 +2555,6 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
 
   // ---------- coursework ----------
 
-  /** The regular-course credits the coursework card's key states. */
-  function regularCreditsWord(): string {
-    const v = rules.parameters.number(student.program === 'mscse' ? 'ms_regular_credits_min' : 'phd_regular_credits_min');
-    return v === undefined ? 'required' : String(v);
-  }
   function fourkCreditsWord(): string {
     const v = rules.parameters.number(student.program === 'mscse' ? 'ms_4xxxx_credits_max' : 'phd_4xxxx_cse_credits_max');
     return v === undefined ? 'a limited number of' : String(v);
@@ -3470,37 +3463,22 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
             }),
         });
         // "Both" is the only answer that stops the course counting here: no
-        // course may count toward three degrees. The others differ for the
-        // MSCSE audit, which caps coursework shared with the bachelor's.
-        //
-        // A student still working on the MSCSE has only two degrees in play —
-        // nothing can have counted toward the degree they are doing now — so
-        // they are offered only the two answers that can be true (2026-09-11).
-        const choices =
-          student.program === 'mscse'
-            ? ([
-                // Two answers only (DGS 2026-09-11): the course counts toward the
-                // MSCSE alone, or toward both degrees inside §3.5's six credits.
-                // Nothing counts until one is chosen.
-                ['', 'Choose…'],
-                ['mscse', 'Only my MSCSE'],
-                ['both', 'Both my bachelor’s degree and my MSCSE'],
-              ] as const)
-            : holdsNdMasters
-              ? ([
-                  ['', 'Already counted toward…'],
-                  ['neither', 'Neither — it was extra'],
-                  ['bs', 'My bachelor’s degree'],
-                  ['mscse', 'My MSCSE'],
-                  ['both', 'Both my bachelor’s and my MSCSE'],
-                ] as const)
-              : // No Notre Dame master's: the only degree that can have used
-                // the course is the bachelor's (2026-09-22).
-                ([
-                  ['', 'Already counted toward…'],
-                  ['neither', 'Nothing — it was extra'],
-                  ['bs', 'My bachelor’s degree'],
-                ] as const);
+        // course may count toward three degrees.
+        const choices = holdsNdMasters
+          ? ([
+              ['', 'Already counted toward…'],
+              ['neither', 'Neither — it was extra'],
+              ['bs', 'My bachelor’s degree'],
+              ['mscse', 'My MSCSE'],
+              ['both', 'Both my bachelor’s and my MSCSE'],
+            ] as const)
+          : // No Notre Dame master's: the only degree that can have used
+            // the course is the bachelor's (2026-09-22).
+            ([
+              ['', 'Already counted toward…'],
+              ['neither', 'Nothing — it was extra'],
+              ['bs', 'My bachelor’s degree'],
+            ] as const);
         for (const [value, label] of choices) {
           sel.append(option(value, label, (c.countedToward ?? '') === value));
         }
@@ -3512,13 +3490,11 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
             el(
               'div',
               { class: 'group-hint' },
-              student.program === 'mscse'
-                ? 'Choose one: this course counts only toward your MSCSE, or toward both your bachelor’s degree and your MSCSE. At most 6 credits may count toward both (§3.5) — once two 3-credit courses are shared, the rest can only count toward the MSCSE. Nothing counts until you choose. Most 40000-level courses also need your advisor’s and the DGS’s approval, so they are listed in the review request.'
-                : // The rule said once per row (UI review, 2026-10-08; the
-                  // three-degrees sentence as the DGS kept it, P1-units-4plus1-18).
-                  holdsNdMasters
-                  ? 'It can count here — 60000-level in full, and up to 6 credits below it. No course may count toward three degrees, and at most 6 credits may count toward two (Graduate School); courses your bachelor’s and your MSCSE shared use those 6 first.'
-                  : 'It can count here — 60000-level in full for a 4+1 student (with the DGS’s approval otherwise, Academic Code §4.6), and up to 6 credits below it. At most 6 credits may count toward two degrees (Graduate School).',
+              // The rule said once per row (UI review, 2026-10-08; the
+              // three-degrees sentence as the DGS kept it, P1-units-4plus1-18).
+              holdsNdMasters
+                ? 'It can count here — 60000-level in full, and up to 6 credits below it. No course may count toward three degrees, and at most 6 credits may count toward two (Graduate School); courses your bachelor’s and your MSCSE shared use those 6 first.'
+                : 'It can count here — 60000-level in full for a 4+1 student (with the DGS’s approval otherwise, Academic Code §4.6), and up to 6 credits below it. At most 6 credits may count toward two degrees (Graduate School).',
               // Which degrees used a course is the Registrar's record: a
               // student who does not know asks the DGS (DGS 2026-10-08).
               ' If you are not sure which degrees it counted toward, ask the DGS (',
