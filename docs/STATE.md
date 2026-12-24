@@ -2,11 +2,15 @@
 
 Last updated: 2026-12-24
 
-2026-12-24, last (DGS: “when sweep transcript skill is used, if needed, search online to find grade scale and credit system … find and fill the credit system of anna university, chennai. Leave values blank only when uncertain”) — **the sweep skill looks up what the rules sheet lacks about a university, and Anna University is on semesters there.** DECISIONS 2026-12-24 (a university's published rules). No code change, no new wording.
+2026-12-24, last (DGS: “Look them up”) — **four more universities have their credit system in the rules sheet:** Central South University, JNTU Hyderabad, Universidade Federal do Pará and, in a new row, George Washington University, all `semester`. DECISIONS 2026-12-24 (four more universities' credit systems). No code change, no new wording.
+- **Checked:** the snapshot was synced the same day (`2aabd810`) with no error. An invented record with a course from each no longer says its credits wait for the DGS to convert them; no status moved.
+- **Not done:** the Changelog tab has no row yet for these edits, nor for the two edits of Anna University's row. Every row of the Universities tab now has a `credit_system`, but some universities the DGS's transcript folder has records from have no row at all; the folder's own log lists them.
+
+2026-12-24, later still (DGS: “when sweep transcript skill is used, if needed, search online to find grade scale and credit system … find and fill the credit system of anna university, chennai. Leave values blank only when uncertain”) — **the sweep skill looks up what the rules sheet lacks about a university, and Anna University is on semesters there.** DECISIONS 2026-12-24 (a university's published rules). No code change, no new wording.
 - **The sheet:** Anna University's `credit_system` is `semester`; the row's notes say which clauses of its own regulations it and the grade O rest on. The snapshot was synced the same day (`f5594294`).
 - **The skill:** a new step 6 says when to look something up, how little may go into the search, what counts as certain, how each cell is filled in and how it is checked; logging and finishing are now steps 7 and 8.
 - **Checked:** the sync reported no error, and an invented record with courses from there no longer says its credits wait for the DGS to convert them; no status moved.
-- **Not done:** the Changelog tab has no row yet for either edit of that row. Three more rows of the tab have a blank `credit_system`: Central South University, Jawaharlal Nehru Technological University Hyderabad and Universidade Federal do Pará.
+- **Not done:** the Changelog tab has no row yet for either edit of that row. The three rows that still had a blank `credit_system` were filled in later that day (above).
 
 2026-12-24, later (DGS: “Add the row”) — **the rules sheet reads Anna University’s top grade, O, as A+.** DECISIONS 2026-12-24 (grade conversion on import).
 - **The sheet:** one row added at the end of the Universities tab, through the Google Sheets connector; its notes link the university’s own regulations. `credit_system` was blank until later that day (above). No code change; the snapshot was synced the same day (`79eb332d`).
