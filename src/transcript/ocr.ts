@@ -14,6 +14,7 @@ import { pageContext } from './ocr-canvas.ts';
 import { cleanScanImage, RULED_PAGE_MIN_RULES, withoutRuleMarks } from './ocr-clean.ts';
 import { meanWordConfidence, type OcrBox, OCR_CLEAN_PART_MARGIN, OCR_CLEAN_RETRY_BELOW, OCR_DARK_INK_RETRY_BELOW, OCR_ENGINE_PARAMETERS, OCR_ORIENTATION_TRIAL_MARGIN, OCR_ORIENTATION_TRIAL_SKIP_ABOVE, OCR_TARGET_DPI, OCR_TRIAL_TURNS, ocrPageLayout, ocrRegionsLayout, ocrRenderScale, ocrScaleReduced, paintedImageSizes, ruledPanelRegions, scanResolution, type ColumnHint, type OcrBlockLike, type OcrLine, type OcrRegion, startupProgress } from './ocr-lines.ts';
 import { forgetCachedOcrModel, ocrDownloadError, wasmSimdSupported } from './ocr-start.ts';
+import { ocrWorkerUrl } from './ocr-worker.ts';
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines, type GridEngine, type RuledTable } from './ocr-grid.ts';
 import { columnTables, paintPieces, PIECE_PSM, printOf, readColumnTables, readsCourses } from './ocr-columns.ts';
 import type { OcrReducedPage } from './preview-layout.ts';
@@ -151,8 +152,8 @@ async function startOcrWorker(onProgress?: (p: OcrProgress) => void) {
   let started = false;
   const worker = await new Promise<Worker>((resolve, reject) => {
     createWorker('eng', OEM.LSTM_ONLY, {
-      workerPath: asset('worker.min.js'),
-      corePath: asset('tesseract-core-simd-lstm.wasm.js'),
+      workerPath: ocrWorkerUrl(asset), // the engine with it (ocr-worker.ts)
+      workerBlobURL: false,
       langPath: new URL('ocr', document.baseURI).href,
       gzip: true,
       // The model through the browser's HTTP cache, as the worker and the core

@@ -675,12 +675,12 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   await s.evalJs(`document.querySelector('[data-key="ext.error.bachelors"] button').click()`);
   await s.waitFor(`!document.querySelector('[data-key="ext.error.bachelors"]')`);
   // 4a′) An engine file that does not download (red-team RT-120): the worker,
-  //      then the core, taken out of the served build (vite preview serves
+  //      then the core's two files, taken out of the served build (vite preview serves
   //      them no-cache, so a renamed file answers 404). The message names the
   //      download and the way on, and the scan's offer stays, to try again.
   await s.setFileInput('.external-file-bachelors', scanPdf);
   await s.waitFor(`document.querySelector('.ocr-optin')`);
-  for (const name of ['worker.min.js', 'tesseract-core-simd-lstm.wasm.js']) {
+  for (const name of ['worker.min.js', 'tesseract-core-simd-lstm.js', 'tesseract-core-simd-lstm.wasm']) {
     const file = fileURLToPath(new URL(`../../dist/ocr/${name}`, import.meta.url));
     renameSync(file, file + '.e2e-away');
     try {

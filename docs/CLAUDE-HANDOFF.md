@@ -1820,8 +1820,9 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   text layer now offers `.ocr-optin` instead of a flat rejection — explicit button, wording
   states ENGLISH-LANGUAGE TRANSCRIPTS ONLY and that results are approximate. Engine:
   `tesseract.js` v7 (`src/transcript/ocr.ts`), entirely in-browser with SELF-HOSTED assets in
-  `public/ocr/` (worker.min.js, tesseract-core-simd-lstm.wasm.js single-file SIMD+LSTM core,
-  eng.traineddata.gz best_int) — never the CDN defaults, or the no-external-calls rule breaks.
+  `public/ocr/` (worker.min.js, the SIMD+LSTM core as tesseract-core-simd-lstm.js and its .wasm —
+  since 2026-12-24, `src/transcript/ocr-worker.ts`: 380 KB less to download than the single-file
+  .wasm.js — and eng.traineddata.gz best_int) — never the CDN defaults, or the no-external-calls rule breaks.
   Requires WASM SIMD (2021+ browsers). Two failures, two messages (red-team RT-120, 2026-12-11):
   `startOcrWorker` probes WebAssembly and SIMD first (`src/transcript/ocr-start.ts`, the probe
   tesseract.js makes) → `OCR_CANNOT_RUN` (“use a system-generated PDF”); anything that fails after
@@ -1929,7 +1930,7 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   on four keys, and the photocopy level collapsed (44.1 → 7.8 % row accuracy) — `OCR_BASE_DPI` stays 216.
 - Updating the OCR assets: bump `tesseract.js` in package.json, `npm install`, re-copy
   `node_modules/tesseract.js/dist/worker.min.js` and
-  `node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js` into `public/ocr/`, and
+  `node_modules/tesseract.js-core/tesseract-core-simd-lstm.js` and `.wasm` into `public/ocr/`, and
   fetch the matching `@tesseract.js-data/eng` best_int `eng.traineddata.gz`; the scan fixture
   regenerates with `python3 tests/fixtures/make-scan-fixture.py`. A browser's next OCR run reads
   the new files: the engine starts with `cacheMethod: 'none'`, so the model comes through the

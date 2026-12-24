@@ -491,7 +491,7 @@ last edit (see "Sync" below).
   works; the e2e opens it from disk too (a `blob:` URL made by the page would inherit the page's
   policy). A model file the
   host fails to serve (`ocr/eng.traineddata.gz`) ends the start in the same message (red-team
-  RT-105, 2026-12-11) — check that the three files in `dist/ocr/` are deployed.
+  RT-105, 2026-12-11) — check that the four files in `dist/ocr/` are deployed.
   Left as they are, cosmetic only: `:has()`, which Firefox before 121 (ESR 115) lacks, still
   styles the opening notice's answers (the chosen one's highlight and focus ring — the radio dot
   still shows it) and three layout details of the compact transcript preview (its Level header,

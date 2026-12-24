@@ -27,7 +27,7 @@ export function isOcrDownloadError(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { name?: unknown }).name === OCR_DOWNLOAD_ERROR;
 }
 
-/** The engine's core is its SIMD build (public/ocr/tesseract-core-simd-lstm.wasm.js;
+/** The engine's core is its SIMD build (public/ocr/tesseract-core-simd-lstm.wasm;
  * browsers from 2021 on). This is the smallest module that uses a SIMD
  * instruction, the probe tesseract.js itself makes (wasm-feature-detect): it
  * validates only where that core can run. */
