@@ -681,6 +681,17 @@ a second engine or a bigger model must clear with you first.
   (`?embed=1`, `#CSE-60641`). Colleagues add pages there. The app itself never moves there: all pages
   under one host name share the browser storage the students' records are in. The short links are in
   `nd-cse/nd-cse.github.io`, not in this repository; if this app's address changes, change them too.
+- **The two organizations' logos, profiles and license** (DGS 2026-12-23). GitHub changes a logo or a
+  profile only on its website, for a signed-in owner: the organization → Settings → General. `nd-cse`
+  shows the University's secondary academic mark, unaltered on a white square with a shield's width
+  clear around it: Notre Dame's brand rules allow a department no logo of its own, keep the ND monogram
+  for non-academic units, and offer this mark for square spaces (onmessage.nd.edu, "Logos": Secondary
+  Mark, Custom Logos). `nd-cse-degree` shows the app's score ring with a check and no University mark;
+  its drawing is `docs/organization-logo.svg` (GitHub wants a PNG, about 900 px square). This
+  repository and `nd-cse/nd-cse.github.io` carry the same `LICENSE.md`; its text names this app, so the
+  README there says that the same terms cover its files. **A colleague's own repository in `nd-cse`
+  has whatever license fits its purpose** (DGS 2026-12-23): never add this one to it, nor to the
+  instructions for adding a page.
 - **The old address keeps a page** (`old-address/`, DGS 2026-12-21):
   https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/ is served by the old
   repository, `tjungND/ND-CSE-Degree-Requirement-Progress-Simulation`, which holds a copy of that folder

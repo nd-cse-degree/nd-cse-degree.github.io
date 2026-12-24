@@ -11,6 +11,11 @@ Last updated: 2026-12-24
 - **Not checked:** the pinned OCR pages; `npm run ocr-bench` needs numpy and Pillow, which this Mac does not have.
 - **Known and left:** Safari's engine and Firefox misread a few more cells of a scan than Chrome does; that was so before.
 
+2026-12-23, night (DGS: “Change the logos of nd-cse and nd-cse-degree Github organizations to something proper”, “fill the general information in both”, “apply the same license … to all repositories in both organizations”) — **done on GitHub.** DECISIONS 2026-12-23, night; MAINTENANCE.md, Repo peculiarities; W-CL1097–W-CL1099.
+- `nd-cse` has the University's secondary academic mark, `nd-cse-degree` the app's ring with a check (`docs/organization-logo.svg`); both have a display name, a description, an address and a location. The public email is empty.
+- The only repository without the license was `nd-cse/nd-cse.github.io`; it has it now, with a License section in its README. Repositories that colleagues add to `nd-cse` have the license they choose (DGS, the same night); the instructions there name none.
+- **Seen, not changed:** the commercial agreement that LICENSE.md links to says in its first clause “technology relating to realtime location of anatomical landmarks”, left over from another technology. That document is the IDEA Center's.
+
 2026-12-23, evening (DGS: “… For all process after OCE, the app is showing deadlines only. Did you update/simplify the ‘Print’ and advisor summary accordingly? Also, did you match the visual style of those with the current one of app? Double check and, if they are not updated, update them accordingly.”) — **both now follow the simplified, redesigned app.** DECISIONS 2026-12-23, evening; W-CL1088–W-CL1096.
 - **The check:** since 2026-12-19 both named the steps after the coursework as dates only, in all 329 test records. The summary still carried the policies the app folds away, and both still wore older looks.
 - **Advisor summary** (`advisor-summary.ts`, `email-html.ts`): the app's facts in each row, and of its folded sentences those the engine marks as about this student (`summary`); the app's own counts; the navy panel, headings, status marks and pills of the app, in inline styles and layout tables that a real copy and paste keeps. The Grad Admin's three requests have the same look.
