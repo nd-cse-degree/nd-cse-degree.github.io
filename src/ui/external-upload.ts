@@ -10,9 +10,9 @@
 // picked up by app.ts's single "Ask the DGS to review" card (the page itself
 // transmits nothing — FERPA).
 import { checkTotals, doubtedTerms, type CheckedRow, type PrintedTotals, type TotalsMismatch } from '../transcript/totals-check.ts';
-import { deciderContact, type Contact } from './contacts.ts';
+import { deciderContact } from './contacts.ts';
 import { deciderTitle } from '../engine/decider.ts';
-import { transcriptProblemHref, type TranscriptProblem } from './report-problem.ts';
+import { readerProblemLink } from './reader-problem.ts';
 import { APP_BUILD } from './build-info.ts';
 import { bachelorsPrefill, ocrReducedPagesNote, ocrTurnedNote, rowIsCompact, type OcrReducedPage } from '../transcript/preview-layout.ts';
 import { canonicalCourseId, resolveRuleRow } from '../data/assemble.ts';
@@ -2845,30 +2845,6 @@ const OCR_FLAG_TITLE: Record<'confidence' | 'credits' | 'mark' | 'totals' | 'cod
   code: 'The course number may have a letter where the scan meant a digit — check it against the scan',
 };
 
-/** The preview's "Did the reader get this transcript wrong?" link — a mailto
- * to the DGS (src/ui/report-problem.ts), its message built at the click.
- * Shared with the Notre Dame preview. Nothing when the DGS's address in the
- * rules sheet is unusable. */
-export function readerProblemLink(key: string, problem: () => TranscriptProblem, checkedWith: string | undefined, to: Contact, editable = true): HTMLElement[] {
-  if (transcriptProblemHref(problem(), checkedWith ?? '', to) === undefined) return [];
-  const a = el(
-    'a',
-    {
-      href: '#',
-      'data-key': key,
-      // Built when clicked: the rows may have been corrected since the render.
-      onclick: () => {
-        a.setAttribute('href', transcriptProblemHref(problem(), checkedWith ?? '', to) ?? '#');
-      },
-    },
-    editable ? 'tell the DGS' : 'Tell the DGS',
-  );
-  return [
-    editable
-      ? el('p', { class: 'hint reader-problem' }, 'Did the reader get this transcript wrong? Correct the rows above, then ', a, ' — the email names the university and the shape of each row you changed, never your courses or grades.')
-      : el('p', { class: 'hint reader-problem' }, 'Did the reader get this transcript wrong? ', a, ' — the email gives the counts of rows read and ticked, never your courses or grades.'),
-  ];
-}
 
 
 /** The preview's "Bachelor's degree awarded" control (DGS 2026-09-06 evening):

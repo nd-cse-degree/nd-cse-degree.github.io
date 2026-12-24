@@ -8,7 +8,7 @@
 // `student`.
 import { doubtedTerms, type TotalsMismatch } from '../transcript/totals-check.ts';
 import { deciderContact } from './contacts.ts';
-import { readerProblemLink } from './external-upload.ts';
+import { readerProblemLink } from './reader-problem.ts';
 import { APP_BUILD } from './build-info.ts';
 import { resolveRuleRow } from '../data/assemble.ts';
 import { canonicalCourseId } from '../data/course-id.ts';
