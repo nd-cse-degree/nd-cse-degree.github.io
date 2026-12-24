@@ -64,7 +64,7 @@ export function allowedHostPage(raw: string): boolean {
  * cannot take a query (DGS 2026-09-30), so it never gets one. */
 export function siblingLink(page: SiblingPage, search: string, embedded = false, query?: Record<string, string>): SiblingLink {
   const raw = new URLSearchParams(search).get(SIBLING_PARAM[page])?.trim() ?? '';
-  if (allowedHostPage(raw)) return { href: raw, target: '_top' };
+  if (raw !== '' && allowedHostPage(raw)) return { href: raw, target: '_top' }; // none named, nearly always: not worth a thrown and caught URL error at every render
   if (embedded) return { href: DEFAULT_HOST_PAGES[page], target: '_top' };
   const qs = query ? new URLSearchParams(query).toString() : '';
   return { href: qs ? `${RELATIVE[page]}?${qs}` : RELATIVE[page] };
