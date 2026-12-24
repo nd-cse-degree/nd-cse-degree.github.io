@@ -2368,6 +2368,34 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
     // nothing to count, and once no real transfer was left the row read Met).
     return { ...classifyPriorNdUndergraduate(env, { c, rule, extBase, coreNote, ndCoreArea, areaName, qualifierApplies, awardedTerm, undergradLevel }), notTransferCredit: true };
   }
+  /** A Notre Dame course from before the program that the DGS rules on: in
+   * non-degree status, before admission, or after the Notre Dame MSCSE's award.
+   * It is never §5.2 transfer credit, its Courses row (or, unlisted, its level)
+   * says what it may count as, and it counts provisionally until the ruling,
+   * which the course's own tick records (P4-ac-2 (a)) — a course not in the
+   * course rules has no tick: the DGS enters its row first. The four branches
+   * below wrote this out one by one until 2026-12-24; they differ only in what
+   * they pass: the facts for the review request, the allowance the course
+   * draws on, and the sentence once ruled on and while it waits. */
+  const heldForRuling = (
+    facts: Pick<ClassifiedCourse, 'notTransferCredit' | 'nonDegree' | 'ndBeforeAdmission' | 'afterNdMastersAward'>,
+    allowance: CapId[],
+    ruled: string,
+    waiting: string,
+  ): ClassifiedCourse => {
+    const unlisted = rule === undefined ? { unknown: true as const } : {};
+    const shape = rule ? priorNdShape(c.courseId, rule, program, c.dgsApproved === true) : unlistedPriorNdShape(c.courseId, levelOf(c, rule), program);
+    if (shape && 'ineligibleReason' in shape) return { ...extBase, ...unlisted, ...facts, ineligibleReason: `${shape.ineligibleReason}${coreNote}` };
+    const pool = shape?.pool ?? 'regular';
+    const caps = [...allowance, ...(shape?.caps ?? [])];
+    if (c.dgsHoldApproved === true && rule !== undefined) {
+      // A course still in progress stays in progress once ruled on (round 5, item 6).
+      return { ...extBase, ...facts, dgsHoldTicked: true, reviewed: true, pool, caps, tier: tierFor(c.grade, false), approvedNote: `${ruled}${coreNote}` };
+    }
+    if (rule === undefined && deptOf(c.courseId) !== 'CSE') caps.push('noncse');
+    const next = rule === undefined ? '; not in the course rules yet — send the review request so the DGS can enter it' : shape?.approvalPending ? `; ${shape.approvalPending}` : '';
+    return { ...extBase, ...facts, reviewed: rule !== undefined, ...unlisted, pool, caps, tier: 'provisional', approvalPending: `${waiting}${next}${coreNote}` };
+  };
   // A NOTRE DAME graduate course dated before the entry term, for a student
   // whose record shows no prior graduate program (red-team F7, 2026-09-12):
   // §5.2 governs another university's work or another Notre Dame program,
@@ -2403,35 +2431,12 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
     // detected based on the admission term"); answered yes, each course counts
     // provisionally inside the 12 and goes to the DGS.
     if (student.ndNonDegree === true) {
-      const shape = rule ? priorNdShape(c.courseId, rule, program, c.dgsApproved === true) : unlistedPriorNdShape(c.courseId, levelOf(c, rule), program);
-      if (shape && 'ineligibleReason' in shape) return { ...extBase, ...(rule === undefined ? { unknown: true as const } : {}), notTransferCredit: true, nonDegree: true, ineligibleReason: `${shape.ineligibleReason}${coreNote}` };
-      // The DGS's ruling, recorded with the course's tick (P4-ac-2 (a)); a
-      // course not in the course rules has no tick — the DGS enters its row first.
-      if (c.dgsHoldApproved === true && rule !== undefined) {
-        return {
-          ...extBase,
-          notTransferCredit: true,
-          nonDegree: true,
-          dgsHoldTicked: true,
-          reviewed: true,
-          pool: shape?.pool ?? 'regular',
-          caps: ['nondegree', ...(shape?.caps ?? [])],
-          // A course still in progress stays in progress once ruled on (round 5, item 6).
-          tier: tierFor(c.grade, false),
-          approvedNote: `taken at Notre Dame as a non-degree student before you were admitted — the DGS ruled it counts, as you ticked on the course; at most ${NON_DEGREE_CREDITS_MAX} such credits count (Academic Code §2.3)${coreNote}`,
-        };
-      }
-      return {
-        ...extBase,
-        notTransferCredit: true,
-        nonDegree: true,
-        reviewed: rule !== undefined,
-        ...(rule === undefined ? { unknown: true as const } : {}),
-        pool: shape?.pool ?? 'regular',
-        caps: ['nondegree', ...(shape?.caps ?? []), ...(rule === undefined && deptOf(c.courseId) !== 'CSE' ? (['noncse'] as CapId[]) : [])],
-        tier: 'provisional',
-        approvalPending: `taken at Notre Dame as a non-degree student before you were admitted — at most ${NON_DEGREE_CREDITS_MAX} such credits may count toward the degree (Academic Code §2.3); the DGS decides${rule === undefined ? '; not in the course rules yet — send the review request so the DGS can enter it' : shape && !('ineligibleReason' in shape) && shape.approvalPending ? `; ${shape.approvalPending}` : ''}${coreNote}`,
-      };
+      return heldForRuling(
+        { notTransferCredit: true, nonDegree: true },
+        ['nondegree'],
+        `taken at Notre Dame as a non-degree student before you were admitted — the DGS ruled it counts, as you ticked on the course; at most ${NON_DEGREE_CREDITS_MAX} such credits count (Academic Code §2.3)`,
+        `taken at Notre Dame as a non-degree student before you were admitted — at most ${NON_DEGREE_CREDITS_MAX} such credits may count toward the degree (Academic Code §2.3); the DGS decides`,
+      );
     }
     return {
       ...extBase,
@@ -2455,35 +2460,13 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
   // the same record (P3-prior-programs-2; DGS 2026-10-07: option (a)).
   const earlierElsewhere = student.background?.graduate === 'elsewhere' || (student.background?.graduate === 'nd-mscse-transfer' && student.background.alsoElsewhere === true);
   if (isNotreDameInstitution(c.institution) && c.degreeLevel !== 'bachelors' && student.ndMasters === undefined && earlierElsewhere) {
-    const shape = rule ? priorNdShape(c.courseId, rule, program, c.dgsApproved === true) : unlistedPriorNdShape(c.courseId, levelOf(c, rule), program);
-    if (shape && 'ineligibleReason' in shape) return { ...extBase, ...(rule === undefined ? { unknown: true as const } : {}), notTransferCredit: true, ndBeforeAdmission: true, ineligibleReason: `${shape.ineligibleReason}${coreNote}` };
-    // The DGS's ruling — after asking the Graduate School, as he said he would
-    // (2026-10-06) — recorded with the course's tick (P4-ac-2 (a)).
-    if (c.dgsHoldApproved === true && rule !== undefined) {
-      return {
-        ...extBase,
-        notTransferCredit: true,
-        ndBeforeAdmission: true,
-        dgsHoldTicked: true,
-        reviewed: true,
-        pool: shape?.pool ?? 'regular',
-        caps: [...(shape?.caps ?? [])],
-        // A course still in progress stays in progress once ruled on (round 5, item 6).
-        tier: tierFor(c.grade, false),
-        approvedNote: `taken at Notre Dame before you were admitted — the DGS ruled it counts, as you ticked on the course (Academic Code §2.3)${coreNote}`,
-      };
-    }
-    return {
-      ...extBase,
-      notTransferCredit: true,
-      ndBeforeAdmission: true,
-      reviewed: rule !== undefined,
-      ...(rule === undefined ? { unknown: true as const } : {}),
-      pool: shape?.pool ?? 'regular',
-      caps: [...(shape?.caps ?? []), ...(rule === undefined && deptOf(c.courseId) !== 'CSE' ? (['noncse'] as CapId[]) : [])],
-      tier: 'provisional',
-      approvalPending: `taken at Notre Dame before you were admitted, while your earlier graduate program was at another university — not credit from an earlier Notre Dame program; if you took it as a non-degree student, at most ${NON_DEGREE_CREDITS_MAX} such credits may count (Academic Code §2.3); the DGS decides, with the Graduate School${rule === undefined ? '; not in the course rules yet — send the review request so the DGS can enter it' : shape && !('ineligibleReason' in shape) && shape.approvalPending ? `; ${shape.approvalPending}` : ''}${coreNote}`,
-    };
+    // The DGS rules after asking the Graduate School, as he said he would (2026-10-06).
+    return heldForRuling(
+      { notTransferCredit: true, ndBeforeAdmission: true },
+      [],
+      `taken at Notre Dame before you were admitted — the DGS ruled it counts, as you ticked on the course (Academic Code §2.3)`,
+      `taken at Notre Dame before you were admitted, while your earlier graduate program was at another university — not credit from an earlier Notre Dame program; if you took it as a non-degree student, at most ${NON_DEGREE_CREDITS_MAX} such credits may count (Academic Code §2.3); the DGS decides, with the Graduate School`,
+    );
   }
   // A row of the Notre Dame record's transfer-credit block (P3-import-1): its
   // acceptance, the record it sits on, and the term it was recorded.
@@ -2560,33 +2543,12 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
   // coursework, counted in full (red-team RT-045). The DGS's ruling is the
   // course's tick (P4-ac-2 (a)).
   if (isNotreDameInstitution(c.institution) && c.ndNonDegreeStatus === true) {
-    const shape = rule ? priorNdShape(c.courseId, rule, program, c.dgsApproved === true) : unlistedPriorNdShape(c.courseId, levelOf(c, rule), program);
-    if (shape && 'ineligibleReason' in shape) return { ...extBase, ...(rule === undefined ? { unknown: true as const } : {}), notTransferCredit: true, nonDegree: true, ineligibleReason: `${shape.ineligibleReason}${coreNote}` };
-    if (c.dgsHoldApproved === true && rule !== undefined) {
-      return {
-        ...extBase,
-        notTransferCredit: true,
-        nonDegree: true,
-        dgsHoldTicked: true,
-        reviewed: true,
-        pool: shape?.pool ?? 'regular',
-        caps: ['nondegree', ...(shape?.caps ?? [])],
-        // A course still in progress stays in progress once ruled on (round 5, item 6).
-        tier: tierFor(c.grade, false),
-        approvedNote: `taken at Notre Dame in non-degree status — the DGS ruled it counts, as you ticked on the course; at most ${NON_DEGREE_CREDITS_MAX} such credits count (Academic Code §2.3)${coreNote}`,
-      };
-    }
-    return {
-      ...extBase,
-      notTransferCredit: true,
-      nonDegree: true,
-      reviewed: rule !== undefined,
-      ...(rule === undefined ? { unknown: true as const } : {}),
-      pool: shape?.pool ?? 'regular',
-      caps: ['nondegree', ...(shape?.caps ?? []), ...(rule === undefined && deptOf(c.courseId) !== 'CSE' ? (['noncse'] as CapId[]) : [])],
-      tier: 'provisional',
-      approvalPending: `taken at Notre Dame in non-degree status (${termLabel(c.term)}, as your transcript shows) — at most ${NON_DEGREE_CREDITS_MAX} such credits may count toward the degree (Academic Code §2.3); the DGS decides${rule === undefined ? '; not in the course rules yet — send the review request so the DGS can enter it' : shape && !('ineligibleReason' in shape) && shape.approvalPending ? `; ${shape.approvalPending}` : ''}${coreNote}`,
-    };
+    return heldForRuling(
+      { notTransferCredit: true, nonDegree: true },
+      ['nondegree'],
+      `taken at Notre Dame in non-degree status — the DGS ruled it counts, as you ticked on the course; at most ${NON_DEGREE_CREDITS_MAX} such credits count (Academic Code §2.3)`,
+      `taken at Notre Dame in non-degree status (${termLabel(c.term)}, as your transcript shows) — at most ${NON_DEGREE_CREDITS_MAX} such credits may count toward the degree (Academic Code §2.3); the DGS decides`,
+    );
   }
   // A NOTRE DAME course dated after the student's Notre Dame MSCSE was
   // awarded and before the Ph.D. (DGS 2026-10-31, question 7 of the
@@ -2602,33 +2564,12 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
   // prior approval is for courses taken elsewhere, so it is not asked here.
   const mscseAward = program === 'phd' && isNotreDameInstitution(c.institution) ? student.ndMasters?.term : undefined;
   if (mscseAward !== undefined && compareTerm(c.term, mscseAward) > 0 && compareTerm(c.term, entry) < 0 && !isEarlyStartCourse(c, student)) {
-    const shape = rule ? priorNdShape(c.courseId, rule, program, c.dgsApproved === true) : unlistedPriorNdShape(c.courseId, levelOf(c, rule), program);
-    const afterAward = { notTransferCredit: true as const, ndBeforeAdmission: true as const, afterNdMastersAward: mscseAward };
-    if (shape && 'ineligibleReason' in shape) return { ...extBase, ...(rule === undefined ? { unknown: true as const } : {}), ...afterAward, ineligibleReason: `${shape.ineligibleReason}${coreNote}` };
-    // The DGS's ruling, recorded with the course's tick (P4-ac-2 (a)).
-    if (c.dgsHoldApproved === true && rule !== undefined) {
-      return {
-        ...extBase,
-        ...afterAward,
-        dgsHoldTicked: true,
-        reviewed: true,
-        pool: shape?.pool ?? 'regular',
-        caps: [...(shape?.caps ?? [])],
-        // A course still in progress stays in progress once ruled on (round 5, item 6).
-        tier: tierFor(c.grade, false),
-        approvedNote: `taken at Notre Dame after your MSCSE was awarded — the DGS ruled it counts, as you ticked on the course (Academic Code §2.3)${coreNote}`,
-      };
-    }
-    return {
-      ...extBase,
-      ...afterAward,
-      reviewed: rule !== undefined,
-      ...(rule === undefined ? { unknown: true as const } : {}),
-      pool: shape?.pool ?? 'regular',
-      caps: [...(shape?.caps ?? []), ...(rule === undefined && deptOf(c.courseId) !== 'CSE' ? (['noncse'] as CapId[]) : [])],
-      tier: 'provisional',
-      approvalPending: `taken at Notre Dame after your MSCSE was awarded (${termLabel(mscseAward)}) and before you entered the Ph.D. — not MSCSE coursework, which ended with the award; if you took it as a non-degree student, at most ${NON_DEGREE_CREDITS_MAX} such credits may count (Academic Code §2.3); the DGS decides, with the Graduate School${rule === undefined ? '; not in the course rules yet — send the review request so the DGS can enter it' : shape && !('ineligibleReason' in shape) && shape.approvalPending ? `; ${shape.approvalPending}` : ''}${coreNote}`,
-    };
+    return heldForRuling(
+      { notTransferCredit: true, ndBeforeAdmission: true, afterNdMastersAward: mscseAward },
+      [],
+      `taken at Notre Dame after your MSCSE was awarded — the DGS ruled it counts, as you ticked on the course (Academic Code §2.3)`,
+      `taken at Notre Dame after your MSCSE was awarded (${termLabel(mscseAward)}) and before you entered the Ph.D. — not MSCSE coursework, which ended with the award; if you took it as a non-degree student, at most ${NON_DEGREE_CREDITS_MAX} such credits may count (Academic Code §2.3); the DGS decides, with the Graduate School`,
+    );
   }
   // THE STUDENT'S OWN NOTRE DAME MSCSE, on a Ph.D. record — the Graduate
   // School's answer, through the DGS (2026-09-22): "in cases where a
