@@ -22,7 +22,7 @@ import { beforeProgramStart, isEarlyStartCourse, type EarlyStartFacts } from '..
 import { GRADE_POINTS } from '../engine/grades.ts';
 import { gpaText } from '../engine/requirements/shared.ts';
 import { GPA_RANGE, formatValue, inRange, rangeSpan } from '../engine/ranges.ts';
-import { conferralTerm, termIndex, termLabel, termOfDate, termShort } from '../engine/term.ts';
+import { conferralTerm, termIndex, termLabel, termShort } from '../engine/term.ts';
 import type { CourseEntry, Student, Term, TermGpa } from '../engine/types.ts';
 // The reader itself loads at the Import click, with pdf.js (2026-10-26): types only here.
 import type { DegreeAwarded, EntryTermInference, ParsedCourse, TranscriptTerm } from '../transcript/parse.ts';

@@ -8,7 +8,6 @@
 // page's ADGS rewrite applies on the M.S. tab.
 import { termLabel } from '../engine/term.ts';
 import type { AuditReport, CourseLine, Student, Term } from '../engine/types.ts';
-import { completeBackground } from './background.ts';
 import { courseName } from '../data/external.ts';
 import { plural } from './words.ts'; // the one plural (W9, 2026-10-22): this file had a copy
 

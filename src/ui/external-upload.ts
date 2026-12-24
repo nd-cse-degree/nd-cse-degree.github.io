@@ -29,7 +29,6 @@ import { gradeFromScale, gradeScaleText, type GradeScale } from '../data/grade-s
 import { exactCredits, formatCredits } from '../engine/credits.ts';
 import { readBackgroundFromPriorBachelors, readBackgroundFromPriorGraduate } from './background-from-transcript.ts';
 import { mergeReading, type ReadingResult } from './background-read.ts';
-import { sameUniversity } from '../engine/nd-posting.ts';
 import { CORE_TITLE_RE } from '../engine/core-title.ts';
 import { priorNdUndergraduateCanCount } from '../engine/allocate.ts';
 import type { Rules } from '../data/types.ts';

@@ -6,7 +6,7 @@ import { parseTermCode } from '../engine/term.ts';
 import type { Term } from '../engine/types.ts';
 import { looksNonRegularTitle, looksUndergraduateNumber } from './course-checks.ts';
 import { parseCsv } from './csv.ts';
-import { courseIdKey, courseName, hasNoCourseId, normalizeCourseId, normalizeCourseTitle, normalizeUniversity } from './external.ts';
+import { courseIdKey, courseName, hasNoCourseId, normalizeCourseTitle, normalizeUniversity } from './external.ts';
 import { parseGradeScale } from './grade-scale.ts';
 import type { CourseType, Counts, ExternalRule, RuleCourse, SheetIssue, Transferable, UniversityRow } from './types.ts';
 import { RESERVED_GROUP_CODES } from './types.ts';

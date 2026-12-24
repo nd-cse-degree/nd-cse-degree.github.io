@@ -14,7 +14,7 @@ import { termOfDate } from '../engine/term.ts';
 import { labelCitationsIn } from './citations.ts';
 import { applyContactOverrides } from './contacts.ts';
 import { type GoToList, OFFERED_LABEL, TYPE_LABEL, coreAnswer, countsPill, courseFrame, landOnHash, listHref, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, whileShown } from './course-frame.ts';
-import { type CourseList, type UniversityCourses, LISTS, beyondOutsideCap, capCredits, capNote, coreAreaOf, cseUndecided, found, isCseNumber, listCounter, ndCourses, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from './course-lists.ts';
+import { type CourseList, type UniversityCourses, beyondOutsideCap, capCredits, capNote, coreAreaOf, cseUndecided, found, isCseNumber, listCounter, ndCourses, searchableExternal, searchableNd, sharedCap, sharedCapExternal, universityAnchor, universityCourses, wordsOf } from './course-lists.ts';
 import { clear, el } from './dom.ts';
 import { isEmbedded, notifyEmbedHeight, startAnchorScrollRelay } from './embed.ts';
 import { siblingAnchorAttrs } from './sibling-links.ts';
