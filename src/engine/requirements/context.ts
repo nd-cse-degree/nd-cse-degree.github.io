@@ -587,14 +587,6 @@ export function courseContributions(ctx: Ctx, pick: (p: CourseAllocation) => num
     .map((p) => ({ courseId: p.course.entry.courseId, ...(hasNoCourseId(p.course.entry.courseId) && p.course.entry.title?.trim() ? { title: p.course.entry.title.trim() } : {}), ...(ctx.student.courses.indexOf(p.course.entry) >= 0 ? { entryIndex: ctx.student.courses.indexOf(p.course.entry) } : {}), credits: pick(p), ...(p.course.tier === 'definite' ? {} : { pending: true as const, kind: p.course.tier === 'in_progress' ? ('in_progress' as const) : p.course.dualPlanOnly ? ('plan' as const) : ('waiting' as const) }) }));
 }
 
-/** The same courses, but the ones still to be passed or approved (2026-09-08):
- * what a student's course line means by "will count toward". */
-export function pendingCourseIds(ctx: Ctx, pick: (p: CourseAllocation) => number): string[] {
-  return ctx.alloc.perCourse
-    .filter((p) => pick(p) > 0 && p.course.tier !== 'definite' && countsHere(p.course))
-    .map((p) => p.course.entry.courseId);
-}
-
 /** The last requirement completed, for the time-limit rows: its date, and —
  * when a course completed it — the course, its term and the requirement it
  * completed (policy review round 3, P3-cse-3-1; DGS 2026-10-06). */

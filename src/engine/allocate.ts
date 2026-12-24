@@ -21,7 +21,7 @@ import { ZERO_SUMS } from './status.ts';
 import { isEarlyStartCourse } from './early-start.ts';
 import { transferRecordedFor } from './transfer-recorded.ts';
 import { addDaysIso, addYearsIso, compareIso, compareTerm, endOfTerm, normalizeEntryTerm, semesterNumber, shiftTermYears, startOfTerm, termIndex, termLabel, termOfDate } from './term.ts';
-import type { Attestations, CourseEntry, Grade, MarkedLine, NdPosting, Program, Student, Term } from './types.ts';
+import type { CourseEntry, Grade, MarkedLine, NdPosting, Program, Student, Term } from './types.ts';
 import { ndPostingOf, oneSchool, pairedBlockRows, sameTransferCourse, transferTwinKey } from './nd-posting.ts';
 import { countWord, isCovidCohort } from './requirements/context.ts';
 
@@ -671,7 +671,7 @@ function priorNdShape(
       // §3.2's six project credits are CSE 68901/68902 by number, and the
       // Ph.D. has no project requirement: any other project-typed course
       // counts toward the total only (credit-transfer review 2026-10-28, #37).
-      return shape(program === 'mscse' && isMsProjectCourse(courseId) ? 'project' : 'total_only', levelCaps);
+      return shape('total_only', levelCaps);
     case 'seminar':
       return shape('seminar', levelCaps);
     case 'research':
@@ -740,10 +740,11 @@ function tierFor(grade: Grade, provisional: boolean): Tier {
  * more." A Graduate School number, so it lives here, not in the sheet. */
 export const ACADEMIC_CODE_FORFEIT_YEARS = 5;
 
-/** Where Academic Code §5.5's forfeiture begins: the first term back after an
- * interruption of five years or more — the readmission term on file, measured
- * from the last Notre Dame term before it, or an interruption the Notre Dame
- * transcript itself shows (forfeitureBoundary, red-team RT-265).
+/** Academic Code §5.5's forfeiture boundary: `term`, the first term back after
+ * five years or more away — the readmission term on file, measured from the
+ * last Notre Dame term before it, or an interruption the Notre Dame transcript
+ * itself shows (`fromTranscript`, red-team RT-265) — and `after`, the last
+ * Notre Dame term before the time away.
  *
  * How the five years are counted (policy review round 3, P3-ac-5a-2; DGS
  * 2026-10-05: "Apply the suggested handling"): the time actually away, from
@@ -755,14 +756,6 @@ export const ACADEMIC_CODE_FORFEIT_YEARS = 5;
  * shorter gap (DGS Handbook §3.3). Coursework from before it is held for the
  * DGS (classify), and so are the examinations passed before it (P3-ac-5a-3,
  * context.ts `beforeForfeiture`). */
-export function longInterruptionReadmission(student: Student): Term | undefined {
-  return forfeitureBoundary(student)?.term;
-}
-
-/** Academic Code §5.5's forfeiture boundary: `term`, the first term back after
- * five years or more away, `after`, the last Notre Dame term before the time
- * away, and whether the Notre Dame transcript itself shows it (`fromTranscript`)
- * rather than the readmission term on file. */
 export interface ForfeitureBoundary {
   term: Term;
   /** Undefined when no Notre Dame course of the program dates the time away. */
@@ -848,7 +841,7 @@ export function duringInterruption(f: ForfeitureBoundary, c?: Pick<CourseEntry, 
 }
 
 /** The last term of a Notre Dame course before `before` — where a readmitted
- * student's time away begins (longInterruptionReadmission; the candidacy
+ * student's time away begins (forfeitureBoundary; the candidacy
  * deadline's gap, red-team RT-254). Undefined when no Notre Dame course
  * precedes it: the gap's start is then unknown. */
 export function lastNotreDameTermBefore(student: Student, before: Term): Term | undefined {
@@ -1269,7 +1262,7 @@ export function classify(student: Student, rules: Rules, today?: string): {
   staleInProgress: StaleInProgress[];
 } {
   const warnings: string[] = [];
-  const { program, attestations } = student;
+  const { program } = student;
   // Which subject codes mean "CSE" on another university's transcript
   // (2026-09-09). undefined = the sheet has no list, and no transferred course
   // is placed inside or outside CSE.
@@ -1485,7 +1478,7 @@ export function classify(student: Student, rules: Rules, today?: string): {
   for (const [block, twin] of pairedBlocks) twinPostings.set(twin, ndPostingOf(block)!);
   const posting = (c: CourseEntry): NdPosting | undefined => twinPostings.get(c) ?? (pairedBlocks.has(c) ? undefined : ndPostingOf(c));
   // Everything the transfer branch reads, gathered once (see ClassifyEnv).
-  const env: ClassifyEnv = { rules, student, program, attestations, entry, transferFloor, windowYears, cseSubjectCodes, bsShared, today, posting };
+  const env: ClassifyEnv = { rules, student, program, entry, transferFloor, windowYears, cseSubjectCodes, bsShared, today, posting };
   // Readmission after a withdrawal (Academic Code §5.5: "Credit for any course
   // or examination will be forfeited if the student interrupts his or her
   // program of study for five years or more" — policy review 2026-10-03). The
@@ -2191,7 +2184,7 @@ export function classify(student: Student, rules: Rules, today?: string): {
       case 'project':
         // §3.2 names the project courses by number (the MSCSE's are caught
         // above), and the Ph.D. has no project requirement (#37).
-        return shaped(program === 'mscse' && isMsProjectCourse(c.courseId) ? 'project' : 'total_only');
+        return shaped('total_only');
       case 'seminar':
         return shaped('seminar');
       case 'research':
@@ -2207,7 +2200,6 @@ interface ClassifyEnv {
   rules: Rules;
   student: Student;
   program: Program;
-  attestations: Attestations;
   /** The entry term, normalized (a summer entry reads as the following fall). */
   entry: Term;
   transferFloor: string | undefined;
@@ -2243,7 +2235,7 @@ function nonCseMaxOf(rules: Rules, program: Program): number | undefined {
   return rules.parameters.number(program === 'mscse' ? 'ms_noncse_credits_max' : 'phd_noncse_6xxxx_credits_max');
 }
 function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | undefined, base: ClassifiedCourse): ClassifiedCourse {
-  const { rules, student, program, attestations, entry, transferFloor, windowYears, cseSubjectCodes } = env;
+  const { rules, student, program, entry, transferFloor, windowYears, cseSubjectCodes } = env;
   const grade = c.grade;
   // The DGS's ExternalCourses ruling, when one exists. Attached to every
   // return path so §4.4.1 core knowledge sees it even when no credit counts.
@@ -2366,7 +2358,7 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
     // Whatever it earns, it is never §5.2 transfer credit (2026-09-22: an
     // unanswered course used to sit on the transfer row as a "transfer" with
     // nothing to count, and once no real transfer was left the row read Met).
-    return { ...classifyPriorNdUndergraduate(env, { c, rule, extBase, coreNote, ndCoreArea, areaName, qualifierApplies, awardedTerm, undergradLevel }), notTransferCredit: true };
+    return { ...classifyPriorNdUndergraduate(env, { c, rule, extBase, coreNote, awardedTerm, undergradLevel }), notTransferCredit: true };
   }
   /** A Notre Dame course from before the program that the DGS rules on: in
    * non-degree status, before admission, or after the Notre Dame MSCSE's award.
@@ -3137,15 +3129,12 @@ function classifyPriorNdUndergraduate(
     rule: RuleCourse | undefined;
     extBase: ClassifiedCourse;
     coreNote: string;
-    ndCoreArea: string | undefined;
-    areaName: (code: string) => string;
-    qualifierApplies: boolean;
     awardedTerm: Term | undefined;
     undergradLevel: number;
   },
 ): ClassifiedCourse {
   const { student, program, bsShared } = env;
-  const { c, rule, extBase, coreNote, ndCoreArea, areaName, qualifierApplies, awardedTerm, undergradLevel } = course;
+  const { c, rule, extBase, coreNote, awardedTerm, undergradLevel } = course;
   const grade = c.grade;
   // For an MSCSE student the question has TWO answers (DGS 2026-09-11):
   // the course counted only toward the MSCSE, or toward both the
@@ -3342,17 +3331,14 @@ function classifyPriorNdUndergraduate(
     return {
       ...extBase,
       ineligibleReason:
-        // `student.program`, not the alias: the compiler has narrowed the
-        // alias to 'phd' through askedWhichDegrees, and the MSCSE
-        // sentence is kept as written for the record (the MSCSE never
-        // reaches here — bsShared answers for it).
-        student.program === 'mscse'
-          ? `not counted yet — choose, next to the course, whether it counts only toward your MSCSE or toward both your bachelor’s degree and your MSCSE. At most 6 credits may count toward both (§3.5), so the answer decides how this one counts${coreNote}`
-          : holdsNdMasters
-            // The rule itself is said once, under the question next to the
-            // course (UI review, 2026-10-08: it was on the line and under it).
-            ? `not counted yet — say which degrees this course has already counted toward, next to the course${coreNote}`
-            : `not counted yet — say, next to the course, whether your bachelor’s degree used this course${coreNote}`,
+        // The Ph.D. alone is asked (askedWhichDegrees): on the MSCSE the app
+        // chooses the shared courses itself (bsShared), so the sentence that
+        // asked an MSCSE student could never show and was removed (2026-12-24).
+        holdsNdMasters
+          // The rule itself is said once, under the question next to the
+          // course (UI review, 2026-10-08: it was on the line and under it).
+          ? `not counted yet — say which degrees this course has already counted toward, next to the course${coreNote}`
+          : `not counted yet — say, next to the course, whether your bachelor’s degree used this course${coreNote}`,
     };
   }
   // 60000 and above: in full, and outside every cap the app has — the

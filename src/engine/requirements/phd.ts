@@ -70,10 +70,6 @@ export function phdTotalFor(params: Ctx['params'], student: Ctx['student']): num
   return heldMasters ? n : Math.max(n, PHD_TOTAL_CREDITS_FLOOR);
 }
 
-/** Taken at Notre Dame for §4.2's nine: in this program, or in the student's
- * own Notre Dame MSCSE (DGS 2026-09-22). */
-const atNotreDame = (c: { entry: { origin: string }; ndMastersCredit?: true }): boolean => c.entry.origin === 'nd' || c.ndMastersCredit === true;
-
 export function phdRows(ctx: Ctx): RequirementResult[] {
   const rows: RequirementResult[] = [];
 

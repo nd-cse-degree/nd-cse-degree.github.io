@@ -9,7 +9,7 @@ import type { DetailPart, RequirementResult, Status } from '../types.ts';
 import type { Ctx } from './context.ts';
 import { BASIC_GROUP, msCandidacyApplicationRow, otherDegreeCapRow } from './shared.ts';
 import { usableGpa } from '../ranges.ts';
-import { joinedDetail, capRow, countedCourseIds, courseContributions, graduateSchoolCondition, courseFeeds, pendingCourseIds, missingParamDetail, provisionalCourseIds, thresholdRow, titleCount, timeLimitLine, DATES_GROUP, defenseConditionNotes } from './context.ts';
+import { joinedDetail, capRow, courseContributions, graduateSchoolCondition, courseFeeds, missingParamDetail, provisionalCourseIds, thresholdRow, titleCount, timeLimitLine, DATES_GROUP, defenseConditionNotes } from './context.ts';
 import { fullTimeTermRecords, graduateLevelParts } from './residency.ts';
 import { transferRow } from './transfer.ts';
 

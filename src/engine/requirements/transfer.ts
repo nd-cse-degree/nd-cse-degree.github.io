@@ -8,7 +8,7 @@
 // Parameters tab, one key per degree and prior-degree state.
 import { courseName, isNotreDameInstitution, needsApproval } from '../../data/external.ts';
 import { formatCredits } from '../credits.ts';
-import { compareTerm, semesterNumber, termLabel, termOfDate } from '../term.ts';
+import { compareTerm, termLabel } from '../term.ts';
 import type { DetailPart, RequirementResult, Status } from '../types.ts';
 import type { Ctx } from './context.ts';
 import { conferralWindow, earlierTransferPrograms, firstSemesterComplete, outsideIncompleteNote, transferWindowClosedText, unfinishedPhdEarlier } from '../allocate.ts';
