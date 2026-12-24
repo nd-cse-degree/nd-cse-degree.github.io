@@ -9,22 +9,10 @@
 // needed only when "Send summary to advisor" is clicked, so it now loads
 // then. advisor-summary.ts imports these back and re-exports `whyFor` and
 // `msLimitPassedClause`, so existing imports of them keep working.
-import type { AuditReport, DetailPart, RequirementResult } from '../engine/types.ts';
-import { deadlineTermLabel } from '../engine/term.ts';
-
-/** The MSCSE's time limit once its date has passed, named beside the master's
- * candidacy item in the advisor email and the master’s request (policy review
- * round 4, P4-mscse-2; DGS 2026-10-11: option (b)). No document bars filing
- * the application while an extension is sought, so the item stays and the
- * Grad Admin sees the one fact they need beside it. Empty otherwise. Read off
- * the date alone since 2026-12-19: the limit is a date line the page does not
- * check (it read the row's Overdue or “Eligibility at risk” until then). */
-export function msLimitPassedClause(report: AuditReport): string {
-  if (report.program !== 'mscse') return '';
-  const due = report.requirements.find((x) => x.id === 'ms.timeLimit')?.dueLine;
-  if (!due?.passed) return '';
-  return ` — the MSCSE’s time limit (§3.3) passed at ${deadlineTermLabel(due.date)} (approximate); an extension is the Graduate School’s to grant`;
-}
+import type { DetailPart, RequirementResult } from '../engine/types.ts';
+// The page needs these three at every render (words.ts, 2026-12-24); given on for the messages' own files.
+import { DONE_SEMINAR_RE, firstPerson } from './words.ts';
+export { DONE_SEMINAR_RE, firstPerson, msLimitPassedClause } from './words.ts';
 
 // ---------- re-voicing the engine's details ----------
 
@@ -172,11 +160,6 @@ export function withoutPageForm(statement: string): string {
   return cut !== statement && /^(?:Once|When|After|Until|If)\b[^,;—–]*$/.test(cut) ? '' : cut;
 }
 
-/** A research seminar already counted — "CSE 63801: done (Fall 2025)" — the
- * seminar row's sentence for it (phd.ts seminarRow). Neither the advisor email
- * nor the page's Next steps shows it: both are about what is still open. */
-export const DONE_SEMINAR_RE = /^[A-Z]{2,5} \d{5}: done\b/;
-
 /** Statements written for the student at the page that say nothing to the
  * advisor: how to record an approval, where a list lives on the site, what
  * to do next ("Talk to the DGS"), and an "Overdue —" statement whose fact
@@ -211,34 +194,4 @@ const REWRITES: [RegExp, string][] = [
 function rewrite(statement: string): string {
   for (const [re, to] of REWRITES) if (re.test(statement)) return statement.replace(re, to);
   return statement;
-}
-
-/** The student is writing: "you are registered" → "I am registered"; "by your
- * first semester" → "by my first semester". */
-export function firstPerson(statement: string): string {
-  // The page's section is named "Your standing" whoever writes: should a page
-  // step ever get past withoutPageForm, it still names the real section
-  // (emails-6, 2026-12-04). A quotation — a handbook or Academic Code
-  // sentence in “…” — keeps its own words (red-team RT-187, 2026-12-10).
-  return statement
-    .split(/(“[^”]*”)/)
-    .map((piece) => (piece.startsWith('“') ? piece : piece.split('Your standing').map(voiced).join('Your standing')))
-    .join('');
-}
-function voiced(statement: string): string {
-  // "you were" is "I was", and "you and your advisor" is "my advisor and I"
-  // (round 5, item 27; DGS 2026-10-14: "I were" in 16 scenarios' emails).
-  return statement
-    .replace(/\b[Yy]ou and your advisor\b/g, 'my advisor and I')
-    .replace(/\byourself\b/g, 'myself')
-    .replace(/\bYourself\b/g, 'Myself')
-    .replace(/\b[Yy]ou were\b/g, 'I was')
-    // "you" after a preposition is the object: "approved by the DGS for you",
-    // "applies to you", "set it for you" → "me".
-    .replace(/\b(for|to|with|by|of|from|on|about) you\b/g, '$1 me')
-    .replace(/\b[Yy]ou are\b/g, 'I am')
-    .replace(/\b[Yy]ou\b/g, 'I')
-    .replace(/\bYour\b/g, 'My')
-    .replace(/\byour\b/g, 'my')
-    .replace(/\b[Yy]ours\b/g, 'mine');
 }

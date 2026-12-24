@@ -10,7 +10,7 @@ import { LAST_YEAR, TERM_YEAR_RANGE, inRange, inputRefusal } from '../engine/ran
 import { seasonName, termLabel } from '../engine/term.ts';
 import type { Program, Season, Student, Term } from '../engine/types.ts';
 import { labelCitationsIn } from './citations.ts';
-import { openModal, returnFocusTo } from './copy-dialog.ts';
+import { openModal, returnFocusTo } from './dialogs.ts';
 import { el, option } from './dom.ts';
 import { clearInvalid, errorLine, markInvalid } from './form-helpers.ts';
 import { asksAlsoElsewhere, priorMsOfBackground } from './prior-nd.ts';

@@ -7,7 +7,7 @@ import type { AuditReport, ConditionMark, Contribution, DetailPart, GlossaryNumb
 import { countWord, gpaMinText, ordinalWord, titleCount, titleCountWord } from '../engine/requirements/context.ts';
 import { sourceName, withoutCitations } from './citations.ts';
 import { courseName } from '../data/external.ts';
-import { DONE_SEMINAR_RE } from './email-why.ts';
+import { DONE_SEMINAR_RE } from './words.ts';
 import { el } from './dom.ts';
 import { conditionMark } from './marks.ts';
 import { isEmbedded } from './embed.ts';

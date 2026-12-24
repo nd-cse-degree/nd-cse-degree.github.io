@@ -16,7 +16,7 @@ import { isNotreDameInstitution } from '../data/external.ts';
 import { unfinishedPhdEarlier } from '../engine/allocate.ts';
 import { compareTerm, conferralTerm, termLabel } from '../engine/term.ts';
 import type { Student, Term } from '../engine/types.ts';
-import { programShort } from './email-html.ts';
+import { programShort } from './words.ts';
 
 export interface ProgramHistory {
   /** For a subject line: "Ph.D., entered Fall 2025; MSCSE at Notre Dame, Fall 2023–Spring 2025". */

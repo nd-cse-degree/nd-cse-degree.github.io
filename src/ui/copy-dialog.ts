@@ -11,7 +11,8 @@
 // (focus trapped, Escape closes); NOT class `consent-overlay`, which the e2e
 // harness dismisses on sight. Appended to document.body, so a re-render of
 // the page cannot destroy it.
-import { looksLikeEmail, mailto } from './contacts.ts';
+import { MAILTO_BODY_LIMIT, looksLikeEmail, mailto } from './contacts.ts';
+import { openModal, returnFocusTo } from './dialogs.ts'; // with confirmDialog, in the first load (2026-12-24)
 import { el } from './dom.ts';
 import { placeInFrame } from './embed.ts';
 import { labelCitations } from './citations.ts';
@@ -158,7 +159,7 @@ function copyViaCommand(built: { text: string; html: string }): boolean {
  * one-line reminder that the full message is on the clipboard. With no
  * address on file (the advisor's, DGS 2026-09-15) the link still opens the
  * email app — subject and body filled, the To field left for the student. */
-export const MAILTO_BODY_LIMIT = 1800;
+export { MAILTO_BODY_LIMIT };
 /** How the email app's placeholder ends when the dialog asks for the transcripts. */
 export const ATTACH_ALL_THEN = 'Then attach ALL your transcript PDFs — your current Notre Dame transcript and every earlier one — and send.';
 export function mailtoHref(
@@ -194,27 +195,6 @@ export function mailtoHref(
     `body=${!pasteOnly && body.length <= MAILTO_BODY_LIMIT ? body : encodeURIComponent(fallback)}`,
   ];
   return `mailto:${to !== undefined ? encodeURIComponent(wellFormed(to)) : ''}?${params.join('&')}`;
-}
-
-/** Open a native <dialog> as a modal: focus moves into it, Tab stays inside,
- * the page behind is inert, Escape closes it. Returns false where the browser
- * has no showModal (none current) — the dialog is then simply opened, so the
- * notice still shows and nothing is blocked. */
-export function openModal(dialog: HTMLDialogElement): boolean {
-  if (typeof dialog.showModal === 'function') {
-    dialog.showModal();
-    return true;
-  }
-  dialog.setAttribute('open', '');
-  return false;
-}
-
-/** Put focus back where a dialog was opened from — the control with this
- * `data-key` — or, failing that (no key, or the control was re-rendered away),
- * the page heading. */
-export function returnFocusTo(dataKey?: string): void {
-  const opener = dataKey === undefined ? null : document.querySelector<HTMLElement>(`[data-key="${CSS.escape(dataKey)}"]`);
-  (opener ?? document.querySelector<HTMLElement>('.masthead h1'))?.focus();
 }
 
 /** Copy, then show the dialog — with the "copy it yourself" variant when the
@@ -336,60 +316,4 @@ function showCopyDialog(opts: CopyDialogOptions, copied: boolean, closed: () => 
   const top = (): void => void (preview.scrollTop = 0);
   top();
   requestAnimationFrame(top);
-}
-
-/** A yes/no check before something the student probably did not mean — today
- * only the 0-credit course (DGS 2026-09-11: "show a warning message and
- * double-check with the students when they attempt to add 0-credit courses").
- * The same native <dialog> as the copy check: focus trapped, Escape cancels,
- * focus returns to the control that opened it. Resolves true only on the
- * confirm button, so a dismissed dialog never adds anything. */
-export function confirmDialog(opts: {
-  title: string;
-  body: string[];
-  confirmLabel: string;
-  cancelLabel?: string;
-  returnFocusKey: string;
-}): Promise<boolean> {
-  return new Promise((resolve) => {
-    let answer = false;
-    const confirm = el('button', { class: 'btn primary', 'data-key': 'confirm.yes' }, opts.confirmLabel);
-    const cancel = el('button', { class: 'btn', 'data-key': 'confirm.no' }, opts.cancelLabel ?? 'Cancel');
-    const dialog = el(
-      'dialog',
-      { class: 'consent confirm-check', 'aria-labelledby': 'confirm-title' },
-      el(
-        'div',
-        { class: 'consent-box' },
-        el('h2', { id: 'confirm-title' }, opts.title),
-        ...opts.body.map((t) => el('p', {}, t)),
-        el('div', { class: 'save-buttons' }, confirm, cancel),
-      ),
-    );
-    // Once only: a button click closes the dialog, and the `close` event that
-    // follows (queued, after the caller's continuation has run) must not put
-    // focus back a second time — the control the dialog was opened from may
-    // be gone by then (simulation mode's Exit re-renders the page without it,
-    // 2026-10-09), and the page-heading fallback would steal the focus the
-    // caller had just placed.
-    let done = false;
-    const close = (): void => {
-      if (done) return;
-      done = true;
-      if (dialog.open) dialog.close();
-      dialog.remove();
-      returnFocusTo(opts.returnFocusKey);
-      resolve(answer);
-    };
-    confirm.addEventListener('click', () => {
-      answer = true;
-      close();
-    });
-    cancel.addEventListener('click', close);
-    dialog.addEventListener('close', close); // Escape cancels
-    document.body.append(dialog);
-    placeInFrame(dialog, document.querySelector(`[data-key="${CSS.escape(opts.returnFocusKey)}"]`)); // embed mode (2026-09-16)
-    openModal(dialog);
-    cancel.focus(); // the safe default has focus
-  });
 }

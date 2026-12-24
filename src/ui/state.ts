@@ -8,7 +8,7 @@ import { formatDateLong } from '../data/rules-date.ts';
 import { GRADES } from '../engine/grades.ts';
 import { COURSE_CREDITS_RANGE, GPA_RANGE, PRINTED_CREDITS_RANGE, SEMESTER_COUNT_RANGE, inRange, isUsableYear, rangeRefusal } from '../engine/ranges.ts';
 import { IMPORTED_FIELDS, UNREAD_MILESTONE_KEYS, type CourseEntry, type Season, type Student, type Term } from '../engine/types.ts';
-import { plural } from './email-html.ts';
+import { plural } from './words.ts';
 import { asksAlsoElsewhere, refileEarlyStartCourses, settleAnsweredPriorMs } from './prior-nd.ts';
 import { wellFormedStrings } from '../data/unicode.ts';
 

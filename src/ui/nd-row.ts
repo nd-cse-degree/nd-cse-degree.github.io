@@ -15,7 +15,7 @@ import type { CourseEntry, Student, Term } from '../engine/types.ts';
 import { earlierDegreesState, forgetReadings, restoreEarlierDegrees, restorePriorMs } from './background-read.ts';
 import { el, inactiveButton, SIMULATION_IMPORT_NOTE } from './dom.ts';
 import { abandonReads, busyNote, endRead, readIsCurrent, startRead } from './reads-in-flight.ts';
-import { plural } from './email-html.ts';
+import { plural } from './words.ts';
 import { ndRowLabel, ndTranscriptSkippable } from './external-rows.ts';
 import { stripNdPostings } from './nd-posted.ts';
 import { BROWSER_TOO_OLD_FOR_PDFS, PASSWORD_PROTECTED_PDF, READ_BUT_NOT_SHOWN, browserTooOldForPdfs, isPasswordProtected } from './pdf-support.ts';

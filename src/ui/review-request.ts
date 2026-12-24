@@ -9,7 +9,7 @@
 // to the transcript parser, and the one static import of its marker constants
 // (grad-admin-request.ts) pulled the whole 4,000-line parser into every first
 // load. The markers now live in email-html.ts beside the other email helpers.
-import { courseIdKey, courseName, courseNameWithTitle, hasNoCourseId, isNotreDameInstitution, normalizeCourseId, normalizeCourseTitle, normalizeUniversity, NOTRE_DAME_ROW_UNIVERSITY } from '../data/external.ts';
+import { courseIdKey, courseNameWithTitle, hasNoCourseId, isNotreDameInstitution, normalizeCourseId, normalizeCourseTitle, normalizeUniversity, NOTRE_DAME_ROW_UNIVERSITY } from '../data/external.ts';
 import { formatCredits } from '../engine/credits.ts';
 import type { PendingDgsReview } from '../engine/review.ts';
 import { termLabel } from '../engine/term.ts';
@@ -193,24 +193,8 @@ export interface PendingReviewCourse extends ReviewRequestCourse {
   unlisted: boolean;
 }
 
-/** One course's line on the "Ask the DGS to review" card (request-cards.ts):
- * its number, then its title (the title this request prints for it,
- * `fullerTitle`, as `reviewRequestCourses` reads it), so courses whose
- * transcript prints no number, each "N/A", are told apart by their titles
- * (DGS 2026-12-07: "When course numbers are empty, the card of 'Ask DGS' looks
- * weird. Can you list both course number and title?"); then where it was
- * taken and why it waits. "— no title entered" (blue-team review 2026-10-17,
- * U14) stays for a Notre Dame course with no title to show. */
-export function reviewCardLine(p: PendingDgsReview, where: string | undefined): { courseId: string; title?: string; rest: string } {
-  const title = fullerTitle(p.course.entry.title, p.course.rule?.title ?? p.course.external?.title)?.trim() || undefined;
-  const noTitle = p.kind === 'nd' && title === undefined;
-  const rest = `${where ? ` (${where})` : ''} — ${p.reason}${noTitle ? ' — no title entered' : ''}`;
-  // A course with no number is named by its title alone (DGS 2026-12-07:
-  // "listed with the titles instead of course numbers if the course numbers
-  // are 'N/A'"), in the number's place.
-  if (hasNoCourseId(p.course.entry.courseId) && title !== undefined) return { courseId: courseName({ courseId: p.course.entry.courseId, title }), rest };
-  return { courseId: p.course.entry.courseId, ...(title !== undefined ? { title } : {}), rest };
-}
+// (One course's line on the card, reviewCardLine, is in request-items.ts since 2026-12-24.)
+export { reviewCardLine } from './request-items.ts';
 
 /** The review request's two course lists from the engine's pending decisions.
  * Notre Dame courses (program coursework and prior coursework) feed the

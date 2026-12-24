@@ -10,7 +10,7 @@
 // Its own file since 2026-12-24: both previews use it, and a preview exists
 // only after a transcript was chosen.
 import { DGS, type Contact } from './contacts.ts';
-import { MAILTO_BODY_LIMIT } from './copy-dialog.ts';
+import { MAILTO_BODY_LIMIT } from './contacts.ts';
 import { el } from './dom.ts';
 import { problemHref } from './report-problem.ts';
 import { wellFormed } from '../data/unicode.ts';

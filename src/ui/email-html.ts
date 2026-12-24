@@ -1,6 +1,6 @@
 // DOM-free text helpers shared by the copied emails (advisor-summary.ts,
-// grad-admin-request.ts) and the page (app.ts): HTML escaping for the
-// text/html clipboard flavour, the two program names, a plural — and, since
+// grad-admin-request.ts, review-request.ts): HTML escaping for the
+// text/html clipboard flavour, the programs' names — and, since
 // 2026-09-28 (DGS: "Use the same style as in the texts for Grad Admin to
 // format the text summary copied for advisor"), the ONE style both emails
 // use for a requirement's standing: a coloured badge (HTML) or a [WORD] tag
@@ -10,20 +10,9 @@
 // report: the navy panel, the headings over a gold line, a status mark at the
 // head of every row, the pill at its end.
 import type { CourseEntry, Program } from '../engine/types.ts';
-
-/** Which imported external transcripts were marked UNOFFICIAL — bachelor's,
- * master's, prior Ph.D. — read from the rows the import flagged
- * (`fromUnofficialTranscript`), so removing a transcript's rows removes every
- * warning about it: "master’s", "bachelor’s and master’s"; undefined when no
- * row carries the flag. `one` says whether a single transcript is meant. */
-export function unofficialTranscriptSlots(courses: readonly CourseEntry[]): { list: string; one: boolean } | undefined {
-  const order: Array<'bachelors' | 'masters' | 'phd'> = ['bachelors', 'masters', 'phd'];
-  const label = { bachelors: 'bachelor’s', masters: 'master’s', phd: 'prior Ph.D.' } as const;
-  const slots = order.filter((level) => courses.some((c) => c.fromUnofficialTranscript === true && c.origin === 'transfer' && (c.degreeLevel ?? 'masters') === level));
-  if (slots.length === 0) return undefined;
-  const names = slots.map((s) => label[s]);
-  return { list: names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`, one: slots.length === 1 };
-}
+// The words the page itself needs too are in words.ts, which the first load carries (2026-12-24); given on for the messages' own files.
+import { NEXT_LABEL, unofficialTranscriptSlots } from './words.ts';
+export { fullerTitle, NEXT_LABEL, plural, programShort, unofficialTranscriptSlots } from './words.ts';
 
 /** The note the three generated emails carry when any imported external
  * transcript was marked UNOFFICIAL (DGS 2026-10-03, P1-transfer-eligibility-16),
@@ -53,19 +42,9 @@ export function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/** "M.S. in CSE" / "Ph.D." — the subject lines. */
-export function programShort(program: Program): string {
-  return program === 'mscse' ? 'M.S. in CSE' : 'Ph.D.';
-}
-
 /** "M.S. in CSE (Handbook §3)" / "Ph.D. (Handbook §4)" — the standing paragraph. */
 export function programLabel(program: Program): string {
   return program === 'mscse' ? 'M.S. in CSE (Handbook §3)' : 'Ph.D. (Handbook §4)';
-}
-
-/** "1 course" / "3 courses" — a count and its noun, pluralised with -s. */
-export function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
 /** The line every copied email opens with, for the student to complete in
@@ -99,7 +78,6 @@ export interface RequestOpening {
   why: string;
   next: string;
 }
-export const NEXT_LABEL = 'What happens next';
 export function openingText(o: RequestOpening): string {
   return `${o.ask}\n\n${o.whyLabel}: ${o.why}\n\n${NEXT_LABEL}: ${o.next}\n`;
 }
@@ -455,15 +433,4 @@ export function textDeadline(text: string, alert: DeadlineAlert): string {
  * slipped past the label check and the copy read "ACADEMIC CODE CSE §6.2.9". */
 export function upperHeading(heading: string): string {
   return heading.toUpperCase().replace(/ACADEMIC CODE/g, 'Academic Code').replace(/DGS HANDBOOK/g, 'DGS Handbook');
-}
-
-/** The record's title, or the course rules' when the record's is a cut-off
- * start of it — "Design/Analysis of" for "Design/Analysis of Algorithms" (DGS
- * 2026-10-30: two titles reached the DGS cut off). */
-export function fullerTitle(own: string | undefined, rules: string | undefined): string | undefined {
-  if (own === undefined || own.trim() === '') return rules ?? own;
-  if (rules === undefined) return own;
-  const a = own.trim().toLowerCase();
-  const b = rules.trim().toLowerCase();
-  return b.length > a.length && b.startsWith(a) ? rules.trim() : own;
 }

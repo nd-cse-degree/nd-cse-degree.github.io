@@ -30,7 +30,7 @@ import { readBackgroundFromNdTerms } from './background-from-transcript.ts';
 import { mergeReading, type ReadingResult } from './background-read.ts';
 import { el, longRun } from './dom.ts';
 import { endRead, readIsCurrent } from './reads-in-flight.ts';
-import { plural } from './email-html.ts';
+import { plural } from './words.ts';
 import { type NdImportSnapshot, type NdUploadArgs, putBackNdImport, retireNdRemovalUndo, takeNdImport } from './nd-row.ts';
 import { markPosted, pairBlockRows, postingOf, stripNdPostings } from './nd-posted.ts';
 import { deriveNdMasters, derivePriorMs, hasPriorGraduateStudy, priorNdDegreeLevel, reclassifyNotreDameCourses } from './prior-nd.ts';

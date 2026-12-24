@@ -48,7 +48,7 @@ import { APP_UPDATED_MESSAGE, appWasReplaced } from './app-updated.ts';
 import { reclassifyNotreDameCourses } from './prior-nd.ts';
 import { unfinishedPriorLabel } from './program-history.ts';
 import { canonicalUniversityName } from './university-name.ts';
-import { confirmDialog } from './copy-dialog.ts';
+import { confirmDialog } from './dialogs.ts';
 import { el, inactiveButton, option, SIMULATION_IMPORT_NOTE } from './dom.ts';
 import { endRead, readIsCurrent } from './reads-in-flight.ts';
 import { campusQuestion, MULTI_CAMPUS_SYSTEMS } from '../transcript/campus.ts';

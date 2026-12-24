@@ -18,9 +18,10 @@ import { el, inactiveButton, simulationSendNote } from './dom.ts';
 import { FILL_IN_STEP, NEXT_LABEL, OFFICIAL_TRANSCRIPT_STEP, attachAllTranscriptsStep, plural, unofficialTranscriptNote, unofficialTranscriptSlots } from './email-html.ts';
 import { DEGREE_SLOTS } from './external-rows.ts';
 import { formatYmdLong } from './handbook.ts';
-import { qualifierCourseComponents, type GradAdminRequestKind, type GradAdminRequests } from './grad-admin-request.ts';
+import { type GradAdminRequests } from './grad-admin-request.ts';
 import { priorStudyLabel, programHistory } from './program-history.ts';
-import { buildCombinedReviewRequest, reviewCardLine, reviewRequestCourses } from './review-request.ts'; // the DGS review request's builder — its own small module since W3 (2026-10-22), no longer the transcript parser's tail
+import { qualifierCourseComponents, reviewCardLine, type GradAdminRequestKind } from './request-items.ts';
+import { buildCombinedReviewRequest, reviewRequestCourses } from './review-request.ts'; // the DGS review request's builder — its own small module since W3 (2026-10-22), no longer the transcript parser's tail
 import { type ResultStamp, checkedWithLine } from './stamp.ts';
 
 /** What both cards read from the page: the record and the rules, the toast

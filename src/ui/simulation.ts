@@ -23,7 +23,7 @@ import type { AuditReport, CourseEntry, CourseLine } from '../engine/types.ts';
 import { compareTerm, nthSemester, parseTermCode, startOfTerm, termIndex, termLabel, termOfDate, termShort } from '../engine/term.ts';
 import { isUsableYear } from '../engine/ranges.ts';
 import type { Season, Student, Term } from '../engine/types.ts';
-import { plural } from './email-html.ts';
+import { plural } from './words.ts';
 import { FileRefusal, type LoadCleanup, type Refusal, validateStudent } from './state.ts';
 
 /** Where the simulation lives in localStorage — never the real record's key. */

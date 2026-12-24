@@ -65,6 +65,11 @@ export function applyContactOverrides(params: Parameters): void {
   apply(CONTACTS[2]!, 'contact_grad_admin');
 }
 
+/** The longest message a mailto: link carries here, in encoded characters:
+ * Outlook for Windows cuts a link at about 2 000 (copy-dialog.ts `mailtoHref`,
+ * report-problem.ts). */
+export const MAILTO_BODY_LIMIT = 1800;
+
 /** The DGS — the address error reports and feedback go to. */
 export const DGS: Contact = CONTACTS[0]!;
 export const ADGS: Contact = CONTACTS[1]!;
