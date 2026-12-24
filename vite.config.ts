@@ -1,8 +1,8 @@
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, transformWithEsbuild, type Plugin } from 'vite';
 import { HEAD_START_MARK, headStartScript } from './src/data/head-start.ts';
-import { withPolicy, withoutPolicy } from './scripts/csp.ts';
+import { inlineScripts, withPolicy, withoutPolicy } from './scripts/csp.ts';
 import { snapshotMetaOf } from './src/data/snapshot-meta.ts';
 import { APP_BUILD_META, buildMetaText } from './src/ui/build-info.ts';
 
@@ -92,6 +92,28 @@ function appBuildStamp(): Plugin {
   };
 }
 
+/** The pages without their comments, and their inline scripts minified as every
+ * other script is (2026-12-24): each visit downloads the page anew, and more
+ * than a third of it was notes to whoever edits index.html and courses.html.
+ * Before the policy below, whose hashes are of the scripts as they ship. */
+function compactPages(): Plugin {
+  return {
+    name: 'compact-pages',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      async handler(html, ctx) {
+        let page = html.replace(/[ \t]*<!--[\s\S]*?-->\n?/g, '');
+        for (const body of inlineScripts(page)) {
+          const { code } = await transformWithEsbuild(body, `${ctx.filename}.js`, { minify: true, target: 'es2015', sourcemap: false });
+          page = page.replace(`<script>${body}</script>`, () => `<script>${code.trim()}</script>`);
+        }
+        return page;
+      },
+    },
+  };
+}
+
 /** Each page's Content-Security-Policy (red-team RT-225, 2026-12-11;
  * scripts/csp.ts explains it): written last, when every inline <script> of the
  * page as it ships is known, with each one's sha256. The dev server's pages go
@@ -126,7 +148,7 @@ const PDF_READER_SYNTAX = Object.fromEntries(
 // Tests do NOT run through vite — see the note in package.json.
 export default defineConfig({
   base: './',
-  plugins: [rulesSnapshotFiles(), rulesHeadStart(), appBuildStamp(), contentSecurityPolicy()],
+  plugins: [rulesSnapshotFiles(), rulesHeadStart(), appBuildStamp(), compactPages(), contentSecurityPolicy()],
   // pdf.js as Mozilla minified it: the same version and exports, 2 KB smaller
   // than our own minifying makes of its readable file, which the code names.
   resolve: { alias: { 'pdfjs-dist/legacy/build/pdf.mjs': 'pdfjs-dist/legacy/build/pdf.min.mjs' } },
