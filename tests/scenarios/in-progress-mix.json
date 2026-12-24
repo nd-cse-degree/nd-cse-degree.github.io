@@ -26,6 +26,6 @@
     "phd.qualifier.categories": { "status": "in_progress" },
     "phd.qualifier": { "status": "in_progress" },
     "phd.credits.regular": { "status": "unmet" },
-    "phd.credits.total": { "status": "in_progress", "detailIncludes": ["0 of 60", "60 in progress"] }
+    "phd.credits.total": { "status": "in_progress", "detailIncludes": ["0 of 60", "In progress: CSE 60111, CSE 60321, CSE 60641, CSE 63801, CSE 63802, CSE 98900 (60 credits) — enough to meet this once passed"] }
   }
 }

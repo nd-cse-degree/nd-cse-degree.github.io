@@ -11,7 +11,7 @@ import { formatCredits, formatCreditsShortOf } from '../src/engine/credits.ts';
 import { thresholdRow } from '../src/engine/requirements/context.ts';
 
 const row = (definite: number) =>
-  thresholdRow({ id: 'phd.credits.regular', group: 'Credits', title: 't', section: '§4.2', quote: '', sums: { definite, in_progress: 0, provisional: 0 }, required: 24, requiredKey: 'phd_regular_credits_min' });
+  thresholdRow({ id: 'phd.credits.regular', group: 'Credits', title: 't', section: '§4.2', quote: '', sums: { definite, in_progress: 0, provisional: 0 }, required: 24, requiredKey: 'phd_regular_credits_min', contributions: [] });
 
 describe('a credit sum just under its minimum (red-team RT-259)', () => {
   it('is cut, not rounded up to the minimum', () => {

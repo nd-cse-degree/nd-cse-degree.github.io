@@ -237,7 +237,7 @@ describe('the DGS’s rulings of 2026-10-30', () => {
     const s = phdStudent({ entryTerm: fall(2013), bachelorsAwarded: spring(2013), readmittedTerm: fall(2022), courses: [ndCourse('CSE 60111', { term: fall(2013), grade: 'B' }), ndCourse('CSE 60641', { term: fall(2013) }), ndCourse('CSE 60535', { term: fall(2022) }), ndCourse('CSE 60111', { term: fall(2026), grade: 'IP' })] });
     const r = audit(s, buildRules(), TODAY);
     assert.equal(r.courseLines.find((l) => l.courseId === 'CSE 60111' && l.term.year === 2026)!.mark, 'in_progress');
-    assert.match(r.courseLines.find((l) => l.courseId === 'CSE 60111' && l.term.year === 2013)!.text, /retake in progress counts instead: this attempt was taken before your readmission \(Fall 2022\), so its credit is held \(Academic Code §5\.5\)/);
+    assert.match(r.courseLines.find((l) => l.courseId === 'CSE 60111' && l.term.year === 2013)!.text, /retake counts instead: this attempt was taken before your readmission \(Fall 2022\), so its credit is held \(Academic Code §5\.5\)/);
     // Ruled to stand: the old attempt counts again, and the retake is the repeat.
     const ruled = { ...s, courses: s.courses.map((c) => (c.term.year === 2013 && c.courseId === 'CSE 60111' ? { ...c, dgsHoldApproved: true as const } : c)) };
     assert.equal(audit(ruled, buildRules(), TODAY).courseLines.find((l) => l.courseId === 'CSE 60111' && l.term.year === 2026)!.mark, 'excluded');

@@ -52,7 +52,7 @@ describe('the lists name courses with no number by their titles', () => {
     assert.doesNotMatch(row.detail, /N\/A/);
   });
   it('the next steps’ coursework sentence, by title', () => {
-    assert.match(courseworkSentence(report) ?? '', /2 are waiting for the DGS \(“Harbour Signals”, “Lantern Networks”\)/);
+    assert.match(courseworkSentence(report, [], '2030-01-01') ?? '', /2 are waiting for the DGS \(“Harbour Signals”, “Lantern Networks”\)/);
   });
   it('each course line keeps its id for matching, and carries its title', () => {
     assert.deepEqual(report.courseLines.map((l) => [l.courseId, l.title]), [['N/A', 'Harbour Signals'], ['N/A', 'Lantern Networks']]);

@@ -154,7 +154,7 @@ describe('6: a ticked course in progress stays in progress', () => {
     const s = structuredClone(sc.student);
     s.courses = s.courses.filter((c) => c.courseId === 'CSE 60641').map((c) => ({ ...c, grade: 'IP' as const }));
     const r = audit(s, buildRules(sc.rules.patch), '2026-04-01');
-    assert.match(r.requirements.find((x) => x.id === 'phd.credits.regular')!.detail, /^0 of 24 credits complete\. 3 in progress/);
+    assert.match(r.requirements.find((x) => x.id === 'phd.credits.regular')!.detail, /^0 of 24 credits complete\. In progress: CSE \d+ \(3 credits\)/);
     assert.equal(r.courseLines.find((l) => l.courseId === 'CSE 60641')!.mark, 'in_progress');
   });
 });
@@ -698,7 +698,7 @@ describe('round 5 verification follow-ups', () => {
     s.courses[0] = { ...s.courses[0]!, term: spring(2024), grade: 'IP', dgsApproved: true, dgsHoldApproved: true };
     const report = audit(s, buildRules(sc.rules.patch), '2024-04-01');
     assert.equal(report.courseLines.find((l) => l.courseId === 'CSE 60641')!.mark, 'in_progress');
-    assert.match(report.requirements.find((x) => x.id === 'phd.credits.regular')!.detail, /^0 of 24 credits complete\. 3 in progress/);
+    assert.match(report.requirements.find((x) => x.id === 'phd.credits.regular')!.detail, /^0 of 24 credits complete\. In progress: CSE \d+ \(3 credits\)/);
   });
   it('29 (b): an old case-by-case tick alone releases no non-degree or before-admission hold', () => {
     const nd = loadScenario('phd-nd-non-degree-ticked');

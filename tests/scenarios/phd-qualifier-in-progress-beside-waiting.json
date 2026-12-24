@@ -1,6 +1,6 @@
 {
   "name": "phd-qualifier-in-progress-beside-waiting",
-  "description": "Red-team RT-030 (DGS 2026-12-11, question 5: option 1). The qualifier card's pill is the worst of its parts, and 'waiting for the DGS' outranked 'in progress': with the core area Operating Systems waiting for the DGS on an undergraduate course from another university, and the specialization and research component still open, the card read 'Conditionally met' at '0 of 3 parts done' — the page's key defines that pill as satisfied once the approval is recorded, untrue here. In progress now outranks waiting for the DGS wherever parts combine, as on the core card. [2026-12-19: the card counts two parts — core knowledge and specialization; the research component is a date line.]",
+  "description": "Red-team RT-030 (DGS 2026-12-11, question 5: option 1). The qualifier card's pill is the worst of its parts, and 'waiting for the DGS' outranked 'in progress': with the core area Operating Systems waiting for the DGS on an undergraduate course from another university, and the specialization and research component still open, the card read 'Conditionally met' at '0 of 3 parts done' — the page's key defines that pill as satisfied once the approval is recorded, untrue here. In progress outranks waiting for the DGS wherever parts combine, as on the core card. [2026-12-19: the card counts two parts — core knowledge and specialization; the research component is a date line.]",
   "today": "2026-12-10",
   "rules": {
     "base": "default"

@@ -79,13 +79,13 @@
     "phd.credits.regular": {
       "status": "unmet",
       "detailIncludes": [
-        "3 of 24 credits complete. 3 in progress."
+        "3 of 24 credits complete. In progress: CSE 60535 (3 credits) — 6 of 24 once passed."
       ]
     },
     "phd.credits.nd": {
       "status": "unmet",
       "detailIncludes": [
-        "3 of 9 credits complete. 3 in progress."
+        "3 of 9 credits complete. In progress: CSE 60535 (3 credits) — 6 of 9 once passed."
       ]
     }
   },

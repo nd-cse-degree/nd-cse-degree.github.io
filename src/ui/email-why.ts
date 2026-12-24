@@ -51,12 +51,11 @@ export function flatten(p: DetailPart, r?: RequirementResult): string {
   // A condition's mark is the page's (2026-10-06); its words carry the state.
   if ('check' in p) return p.check;
   if (r?.id === 'phd.qualifier.categories') {
-    const groups = [...new Set(p.items.filter((i) => !/ — (?:in progress|that group is already covered)/.test(i)).map((i) => i.replace(/^.*→\s*/, '').replace(/\s*\(flexible course[^)]*\)/, '').trim()))];
-    // No group covered: the lead alone ("… would complete it:." and "No
-    // qualifying course yet:." before red-team RT-189, 2026-12-10).
+    const groups = [...new Set(p.items.filter((i) => !/ — (?:in progress|registered for |that group is already covered)/.test(i)).map((i) => i.replace(/^.*→\s*/, '').replace(/\s*\(flexible course[^)]*\)/, '').trim()))];
+    // No group covered: the lead alone ("No qualifying course yet:." before
+    // red-team RT-189, 2026-12-10).
     if (groups.length === 0) return p.lead;
-    // In progress, the lead ends on the courses in progress: the names go
-    // with the groups covered, not after "would complete it" (RT-189).
+    // The names go with the count of groups covered (RT-189).
     const covered = /^(\d+ of \d+ groups covered \()(.*)$/.exec(p.lead);
     if (covered) return `${covered[1]}${groups.join(', ')}; ${covered[2]}`;
     return `${p.lead}: ${groups.join(', ')}`;

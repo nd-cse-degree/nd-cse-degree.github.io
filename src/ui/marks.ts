@@ -1,6 +1,6 @@
 // The coloured mark that opens a per-course line (DGS request 2026-09-06):
-// ✓ green "counts", ◐ blue "in progress", ● amber "pending approval",
-// ✕ red "does not count" — shared by the coursework table (app.ts) and the
+// ✓ green "counts", ◐ amber "counts once passed" ("in progress" until
+// 2026-12-24), ● blue "pending approval", ✕ red "does not count" — shared by the coursework table (app.ts) and the
 // prior-university verdicts (external-upload.ts). A different shape per
 // colour, plus a spoken word, so the meaning does not rest on colour alone
 // (WCAG 1.4.1).
@@ -16,7 +16,7 @@ export type Mark = CourseLine['mark'];
 
 const WORD: Record<Mark, string> = {
   counts: 'counts',
-  in_progress: 'in progress',
+  in_progress: 'counts once passed', // taken now, or registered for a later semester — the line's own words say which (DGS 2026-12-24)
   pending: 'pending approval',
   excluded: 'does not count',
 };
@@ -36,11 +36,11 @@ const GLYPH: Record<Mark, string> = {
 // Graduate School, not the DGS (DECISIONS 2026-10-11, P4-ac-5).
 const CONDITION_WORD: Record<ConditionMark, string> = {
   met: 'met',
-  in_progress: 'in progress',
+  in_progress: 'counts once passed', // as in the course table: its courses may only be registered (DGS 2026-12-24)
   waiting: 'waiting for the DGS',
   waiting_graduate_school: 'waiting for the Graduate School',
   waiting_both: 'waiting for the DGS and the Graduate School',
-  not_yet: 'not yet',
+  not_yet: 'not met',
 };
 const CONDITION_AS_MARK: Record<ConditionMark, Mark> = { met: 'counts', in_progress: 'in_progress', waiting: 'pending', waiting_graduate_school: 'pending', waiting_both: 'pending', not_yet: 'excluded' };
 

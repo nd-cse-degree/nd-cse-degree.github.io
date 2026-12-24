@@ -153,10 +153,10 @@
     "phd.qualifier.categories": {
       "status": "in_progress",
       "detailIncludes": [
-        "1 of the 2 courses in progress would complete it"
+        "In progress: CSE 60427 — completes this with a B or higher"
       ],
       "detailExcludes": [
-        "; the 2 courses in progress would complete it"
+        "In progress: CSE 60427, "
       ]
     },
     "phd.candidacyAdmission": {

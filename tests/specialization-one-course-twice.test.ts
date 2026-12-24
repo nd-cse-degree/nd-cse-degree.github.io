@@ -51,6 +51,6 @@ describe('one course taken twice, once counted toward the bachelor’s (RT-012)'
   });
   it('a second taking in progress is not a second course', () => {
     const r = categories(student([bsTaking('CSE 60876', spring(2025), 'B+'), ndCourse('CSE 60876', { term: fall(2026), grade: 'IP' }), ndCourse('CSE 60111', { term: spring(2026) })]));
-    assert.doesNotMatch(r.detail, /would complete it/);
+    assert.doesNotMatch(r.detail, /completes? this/);
   });
 });

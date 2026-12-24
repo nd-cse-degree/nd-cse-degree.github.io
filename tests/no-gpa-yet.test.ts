@@ -19,11 +19,11 @@ const newStudent = (over: Partial<Student> = {}): Student => phdStudent({ entryT
 const gpaRow = (s: Student, today = '2026-10-14') => audit(s, rules, today).requirements.find((r) => r.id === 'shared.gpa')!;
 
 describe('the GPA card in the first semester, before any grade', () => {
-  it('says “No GPA yet” — in progress, nothing asked of the student', () => {
+  it('names the semester that brings it — nothing asked of the student', () => {
     const report = audit(newStudent(), rules, '2026-10-14');
     const row = report.requirements.find((r) => r.id === 'shared.gpa')!;
     assert.equal(row.status, 'in_progress');
-    assert.equal(row.detail, 'No GPA yet.');
+    assert.equal(row.detail, 'In progress: Fall 2026 — your GPA comes with its grades.');
     assert.equal(report.noGpaYet, true);
     assert.ok(!actionItems(report).student.some((t) => /cumulative GPA/.test(t)));
   });
@@ -31,7 +31,7 @@ describe('the GPA card in the first semester, before any grade', () => {
   it('a 0.00 typed from the transcript’s 0.000 line is no GPA either, never “below the minimum”', () => {
     const row = gpaRow(newStudent({ gpa: 0 }));
     assert.equal(row.status, 'in_progress');
-    assert.equal(row.detail, 'No GPA yet.');
+    assert.equal(row.detail, 'In progress: Fall 2026 — your GPA comes with its grades.');
   });
 
   // Review of the change: the 0.00 still read as a GPA below the minimum on

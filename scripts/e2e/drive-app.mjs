@@ -879,23 +879,22 @@ async function checkFarEarlyEntryYear(s, baseUrl) {
 /** The MSCSE tab's explanations use MSCSE examples (red-team RT-042,
  * 2026-12-10): the glossary's "Not started" and the probation hint named the
  * candidacy exam and the dissertation, which an M.S. student does not have.
- * The Ph.D. tab keeps its examples. Since 2026-12-19 only the Ph.D. tab has
- * a row that can read "Not started" (the MSCSE along the way — the thesis's
- * and the dissertation's rows are dates the page shows and does not check),
- * so only its glossary defines the word. Invented records. */
+ * "Not started" is gone since 2026-12-24 (DGS: what has not started is "not
+ * met"); both tabs define "In progress" and "Not met". Invented records. */
 async function checkMscseExamples(s, baseUrl) {
   const text = () => s.evalJs(`document.body.textContent`);
   await s.open(baseUrl);
   await loadExampleRecord(s, 'mscse');
   const ms = await text();
   const problems = [];
-  const NOT_STARTED = 'A stage that begins after an earlier one, such as the MSCSE along the way after the Oral Candidacy Exam.';
-  if (ms.includes('A stage that begins after an earlier one')) problems.push('the MSCSE glossary defines no Not started: no MSCSE row can read it');
+  const WORDS = ['something under way counts toward it, such as a course you are taking now', 'nothing under way counts toward it; a course registered for a later semester has not started. The row says what is needed.'];
+  for (const w of WORDS) if (!ms.includes(w)) problems.push('the MSCSE glossary must define its word: ' + w);
   if (!ms.includes('(the five-year limit, say)')) problems.push('the MSCSE probation hint gives an MSCSE deadline');
   for (const phd of ['the dissertation after the candidacy exam', 'the candidacy exam by the end of next semester, say', 'after the Oral Candidacy Exam']) if (ms.includes(phd)) problems.push('the MSCSE tab names a Ph.D. stage: ' + phd);
   await loadExampleRecord(s, 'phd');
   const phdText = await text();
-  for (const phd of [NOT_STARTED, '(the candidacy exam by the end of next semester, say)']) if (!phdText.includes(phd)) problems.push('the Ph.D. tab keeps its example: ' + phd);
+  if (phdText.includes('Not started') || ms.includes('Not started')) problems.push('“Not started” is “Not met” since 2026-12-24');
+  for (const phd of [...WORDS, '(the candidacy exam by the end of next semester, say)']) if (!phdText.includes(phd)) problems.push('the Ph.D. tab keeps its example: ' + phd);
   // …and names no stage the page stopped checking as its example of one.
   for (const gone of ['such as the dissertation after the candidacy exam', 'such as the final thesis submission after the thesis defense']) if (phdText.includes(gone) || ms.includes(gone)) problems.push('an example names a row the page no longer has: ' + gone);
   if (problems.length > 0) throw new Error('each tab’s own examples (RT-042): ' + problems.join('; '));
@@ -1935,7 +1934,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
     title: req.querySelector('.req-title')?.textContent.trim().slice(0, 40), pill: req.querySelector('.pill').textContent, chip: req.querySelector('.chip.deadline')?.className,
   })))`));
   console.log('  due-soon rows:', JSON.stringify(dueSoon));
-  if (dueSoon.length === 0 || !dueSoon.every((r) => /^(In progress|Not started) · due (this|next) semester$/.test(r.pill) && /d-due_soon/.test(r.chip ?? ''))) throw new Error('the example must show the deadline alert on its qualifier row: ' + JSON.stringify(dueSoon));
+  if (dueSoon.length === 0 || !dueSoon.every((r) => /^(In progress|Not met) · due (this|next) semester$/.test(r.pill) && /d-due_soon/.test(r.chip ?? ''))) throw new Error('the example must show the deadline alert on its qualifier row: ' + JSON.stringify(dueSoon));
   if (!(await s.evalJs(`!!document.querySelector('.pill.s-duesoon.s-in_progress, .pill.s-duesoon.s-unmet')`))) throw new Error('the alert colours the pill on top of its status class');
   await s.evalJs(`document.querySelector('.req:has(.pill.s-duesoon)').id = 'shot-due-soon'`);
   await s.shotElement('due-soon-row', '#shot-due-soon');
@@ -2000,12 +1999,12 @@ export async function driveApp(s, baseUrl, openSessionFor) {
     cards: document.querySelectorAll('.req .req-more').length,
   })`));
   const problemBody = problem.href ? (new URL(problem.href).searchParams.get('body') ?? '') : '';
-  if (problem.links !== problem.cards || !/^Requirement: .+ — [a-z]+\.[A-Za-z.]+$/m.test(problemBody) || !/^The page shows: .+ \((met|unmet|in_progress|needs_dgs_review|cannot_evaluate|not_applicable)\b/m.test(problemBody) || !/^Checked with: course rules [0-9a-f]{8} /m.test(problemBody)) throw new Error('every card fold must end with the "Does this look wrong?" mailto, naming the requirement and the stamp: ' + JSON.stringify({ ...problem, problemBody }));
+  if (problem.links !== problem.cards || !/^Requirement: .+ — [a-z]+\.[A-Za-z.]+$/m.test(problemBody) || !/^The page shows: .+\nResult code, for the DGS: (met|unmet|in_progress|needs_dgs_review|cannot_evaluate|not_applicable)\b/m.test(problemBody) || !/^Checked with: course rules [0-9a-f]{8} /m.test(problemBody)) throw new Error('every card fold must end with the "Does this look wrong?" mailto, naming the requirement and the stamp: ' + JSON.stringify({ ...problem, problemBody }));
   console.log(`  "Does this look wrong?": a mailto in each of ${problem.cards} card folds — ${problemBody.split('\n').find((l) => l.startsWith('Requirement:'))}`);
   // An allowance card shows a meter in the pill's place, and its email names
   // that meter, not "Met" (red-team RT-308).
   const allowances = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('.req')].filter((c) => c.querySelector('.allowance-meter .bar')).map((c) => ({ meter: c.querySelector('.allowance-meter').textContent, body: new URL(c.querySelector('.req-problem a[href^="mailto:"]')?.getAttribute('href') ?? 'mailto:x').searchParams.get('body') ?? '' })))`));
-  const misnamed = allowances.filter((a) => !a.body.includes('\nThe page shows: ' + a.meter + ' ('));
+  const misnamed = allowances.filter((a) => !a.body.includes('\nThe page shows: ' + a.meter + '\nResult code, for the DGS: '));
   if (allowances.length === 0 || misnamed.length > 0) throw new Error('an allowance card’s email names its meter (RT-308): ' + JSON.stringify({ allowances: allowances.length, misnamed: misnamed.map((a) => [a.meter, a.body.split('\n').find((l) => l.startsWith('The page shows:'))]) }));
   console.log(`  allowance emails name their meter: ${allowances.map((a) => a.meter).join(', ')}`);
   await s.evalJs(`document.querySelector('.ft-terms input[type="checkbox"]')?.click()`); // put it back
@@ -2013,10 +2012,6 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await s.evalJs(`document.querySelector('details.req-more[data-key="${moreKey}"] > summary')?.click()`); // and close it again
   await s.waitFor(`!document.querySelector('details.req-more[data-key="${moreKey}"]')?.open`);
   await s.shot('app-example-phd');
-  // No "not started" stripe to find since 2026-12-19: the stages that waited
-  // for an earlier one (the exam, admission, the defense, the submission) are
-  // date lines or gone, and the MSCSE along the way's "Not started" is a pill
-  // on a card that does not apply yet, not an unmet one.
   await checkCardStripes(s, ['due']);
 
   // The exam's coursework carries marks (DGS 2026-10-06: "it's hard to
@@ -2042,17 +2037,20 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   // went with their checks, and the exam's line sits under "Dates to keep in
   // mind" (a heading would still keep the full name — DGS 2026-10-06). The
   // line's own title is the label over the exam now, so it is spelled out as
-  // that heading was and is not the page's "first mention" either.
+  // that heading was and is not the page's "first mention" either. So is the
+  // fact on the MSCSE along the way's card, which says what the row waits for
+  // (2026-12-24): it is spelled out there, once, whatever stands above it.
   const oce = JSON.parse(await s.evalJs(`JSON.stringify((() => {
     const all = document.querySelector('#app').textContent;
     const gl = document.querySelector('details.glossary')?.textContent ?? '';
     const heads = [...document.querySelectorAll('h3.group-head')].map((h) => h.textContent).join(' ');
     const titles = [...document.querySelectorAll('.req-date .req-title')].map((h) => h.textContent).join(' | ');
+    const waits = document.querySelector('#req-phd-msAlongTheWay .req-detail')?.textContent ?? '';
     const count = (t) => t.split('Oral Candidacy Exam (OCE)').length - 1;
-    return { page: count(all) - count(gl) - count(heads) - count(titles), glossary: count(gl), heading: count(heads), title: document.querySelector('#req-phd-candidacy .req-title')?.textContent ?? '', short: (all.match(/\\bOCE\\b/g) ?? []).length };
+    return { page: count(all) - count(gl) - count(heads) - count(titles) - count(waits), alongTheWay: count(waits), glossary: count(gl), heading: count(heads), title: document.querySelector('#req-phd-candidacy .req-title')?.textContent ?? '', short: (all.match(/\\bOCE\\b/g) ?? []).length };
   })())`));
-  console.log('  OCE mentions — page (outside the glossary, headings and the date line’s title):', oce.page, '| glossary:', oce.glossary, '| group heading:', oce.heading, '| the line’s title:', oce.title, '| short "OCE":', oce.short);
-  if (oce.page !== 1 || oce.glossary !== 1 || oce.heading !== 0 || oce.title !== 'Oral Candidacy Exam (OCE)' || oce.short < 3) throw new Error('OCE first-mention rule: ' + JSON.stringify(oce));
+  console.log('  OCE mentions — page (outside the glossary, headings, the date line’s title and the along-the-way card’s fact):', oce.page, '| along the way:', oce.alongTheWay, '| glossary:', oce.glossary, '| group heading:', oce.heading, '| the line’s title:', oce.title, '| short "OCE":', oce.short);
+  if (oce.page !== 1 || oce.alongTheWay > 1 || oce.glossary !== 1 || oce.heading !== 0 || oce.title !== 'Oral Candidacy Exam (OCE)' || oce.short < 3) throw new Error('OCE first-mention rule: ' + JSON.stringify(oce));
   // The acronym is given where the name first appears: no bare "Oral
   // Candidacy Exam" comes before it outside the glossary (the line under the
   // dial names the exam too, and can be the first mention).
@@ -4852,8 +4850,8 @@ async function checkFormControls(s) {
 // Each row's status mark follows its pill (cross-browser review, 2026-10-10,
 // when it was a stripe down the card's left edge; a disc before the title since
 // the redesign of 2026-12-22): green met, amber in progress, blue waiting, red
-// overdue, the deadline's orange due soon, grey not started (no checked row is
-// such a stage since 2026-12-19; the rule stays for one that may come). These
+// overdue, the deadline's orange due soon, an empty grey ring not met (DGS
+// 2026-12-24; "not started" until then). These
 // were :has() rules, which Firefox before 121 drops; they are classes the card
 // carries. Keyed on the pill, so a card whose classes drift from its pill fails
 // here.
@@ -5292,7 +5290,7 @@ async function checkCardStripes(s, need) {
       if (!pill) return [];
       const has = (c) => pill.classList.contains(c);
       const unmet = req.classList.contains('s-unmet');
-      const kind = unmet && has('s-notstarted') ? 'line' : unmet && has('s-overdue') ? 'bad' : has('s-duesoon') ? 'due' : has('s-met') ? 'met' : has('s-needs_dgs_review') ? 'waiting' : has('s-in_progress') || has('s-unmet') ? 'progress' : null;
+      const kind = unmet && has('s-overdue') ? 'bad' : has('s-duesoon') ? 'due' : has('s-notmet') ? 'line' : has('s-met') ? 'met' : has('s-needs_dgs_review') ? 'waiting' : has('s-in_progress') || has('s-unmet') ? 'progress' : null;
       const mark = getComputedStyle(req, '::before');
       return kind ? [{ id: req.id, kind, ok: mark.content !== 'none' && mark.borderTopColor === want[kind] }] : [];
     });
@@ -5302,7 +5300,7 @@ async function checkCardStripes(s, need) {
   if (missing.length > 0) throw new Error(`expected ${missing.join(' and ')} cards here: ` + JSON.stringify(m.cards));
   if (m.wrong.length > 0) throw new Error('a row\'s status mark does not follow its pill: ' + JSON.stringify(m.wrong));
   const n = (k) => m.cards.filter((c) => c.kind === k).length;
-  console.log(`  status marks follow the pill: ${n('met')} met, ${n('progress')} in progress, ${n('waiting')} waiting, ${n('due')} due soon, ${n('line')} not started, ${n('bad')} overdue`);
+  console.log(`  status marks follow the pill: ${n('met')} met, ${n('progress')} in progress, ${n('waiting')} waiting, ${n('due')} due soon, ${n('line')} not met, ${n('bad')} overdue`);
 }
 
 // E2E: printing from a desk-width window (cross-browser review, 2026-10-10).

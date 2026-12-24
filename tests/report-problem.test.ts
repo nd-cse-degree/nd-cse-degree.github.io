@@ -26,7 +26,7 @@ describe('the result card’s link', () => {
     const m = parts(requirementProblemHref(row, 'Overdue', CHECKED)!);
     assert.equal(m.to, DGS.email);
     assert.equal(m.subject, `Self-check: this looks wrong — ${row.title} (§4.4)`);
-    assert.ok(m.body.includes(`Requirement: ${row.title} (§4.4) — phd.qualifier\nThe page shows: Overdue (unmet [overdue])\n${CHECKED}\n`), m.body);
+    assert.ok(m.body.includes(`Requirement: ${row.title} (§4.4) — phd.qualifier\nThe page shows: Overdue\nResult code, for the DGS: unmet [overdue]\n${CHECKED}\n`), m.body);
     assert.ok(m.body.endsWith('What looks wrong, and what I expected instead:\n'));
     // Nothing from the record: no course of the student's appears.
     for (const c of sc.student.courses) assert.ok(!m.body.includes(c.courseId), c.courseId);
@@ -177,7 +177,7 @@ describe('an allowance card’s link names its meter', () => {
     const row = report.requirements.find((r) => r.id === 'ms.cap.fourk')!;
     assert.equal(cardWord(row), '3 of 6 used');
     const body = parts(requirementProblemHref(row, cardWord(row), CHECKED)!).body;
-    assert.ok(body.includes('The page shows: 3 of 6 used (met 3/6)\n'), body);
+    assert.ok(body.includes('The page shows: 3 of 6 used\nResult code, for the DGS: met 3/6\n'), body);
   });
   it('an unused allowance: “0 of N used”, as its meter reads', () => {
     const sc = allScenarios().find((s) => s.name === 'life-mscse-project-finished')!;

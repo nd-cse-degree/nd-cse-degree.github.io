@@ -7,7 +7,7 @@
 // enough; no rules or DOM needed.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { AuditReport, CourseEntry, RequirementResult, Student } from '../src/engine/types.ts';
+import type { AuditReport, CourseEntry, RequirementResult, Student, Term } from '../src/engine/types.ts';
 import { actionItems, advisorSummary, approvalItems, reviewForSummary, summaryWhy, whyFor } from '../src/ui/advisor-summary.ts';
 import { coursesNeedingDgsReview } from '../src/engine/review.ts';
 import { BADGE_STYLE, htmlHeading, htmlRequirementBlock } from '../src/ui/email-html.ts';
@@ -17,16 +17,18 @@ import { ndCourse, phdStudent } from './helpers/student.ts';
 import { bareHtml, htmlWords } from './helpers/bare-html.ts';
 
 function req(id: string, title: string, status: RequirementResult['status'], detail = '', group = 'Coursework — §4.2', section = '§4.2'): RequirementResult {
-  return { id, group, title, status, detail, citation: { section, quote: 'quote' } };
+  // What a sentence says is in progress is under way, as the engine marks it (DGS 2026-12-24).
+  const underWay = /\bin progress\b/i.test(detail) && status !== 'met' ? { underWay: ['CSE 60535'] } : {};
+  return { id, group, title, status, detail, ...underWay, citation: { section, quote: 'quote' } };
 }
 
 const report: AuditReport = {
   program: 'phd',
   requirements: [
     req('shared.gpa', 'Cumulative GPA of at least 3.0', 'met', 'Cumulative GPA 3.50 meets the 3.0 minimum.', 'Basic requirements — §2.2–2.3', '§2.2'),
-    req('phd.credits.total', '60 total credits of courses & research', 'unmet', '14 of 60 credits complete. 9 in progress.'),
+    { ...req('phd.credits.total', '60 total credits of courses & research', 'unmet', '14 of 60 credits complete. In progress: CSE 60535, CSE 98900 (9 credits) — 23 of 60 once passed.'), contributions: [{ courseId: 'CSE 60535', credits: 3, pending: true, kind: 'in_progress' }, { courseId: 'CSE 98900', credits: 6, pending: true, kind: 'in_progress' }] },
     // The courses a credit row counts ride into the Why column (DGS 2026-09-22).
-    { ...req('phd.credits.regular', '24 credit hours of regular courses', 'in_progress', '12 of 24 credits complete. 3 in progress.'), contributions: [{ courseId: 'CSE 60641', credits: 3 }, { courseId: 'CSE 60111', credits: 3 }, { courseId: 'CSE 60321', credits: 3, pending: true as const }] },
+    { ...req('phd.credits.regular', '24 credit hours of regular courses', 'in_progress', '12 of 24 credits complete. In progress: CSE 60535 (3 credits) — 15 of 24 once passed.'), contributions: [{ courseId: 'CSE 60641', credits: 3 }, { courseId: 'CSE 60111', credits: 3 }, { courseId: 'CSE 60535', credits: 3, pending: true as const, kind: 'in_progress' as const }] },
     req('phd.cap.noncse', 'At most 9 credits at 6xxxx from outside CSE', 'needs_dgs_review', 'needs approval: MATH 60610.'),
     req('phd.transfer', 'Transfer credit from prior graduate study', 'not_applicable', 'No prior M.S.'),
     {
@@ -58,8 +60,8 @@ describe('advisor summary: sections in handbook order, rows coloured by status',
     const coursework = text.indexOf('\nCOURSEWORK — §4.2\n');
     assert.ok(basic >= 0 && coursework > basic, 'sections in handbook order');
     assert.match(text, /\n  \[MET\] Cumulative GPA of at least 3\.0 \(§2\.2\)\n      Why: Cumulative GPA 3\.50 meets the 3\.0 minimum\.\n/, 'met rows carry their Why (DGS 2026-09-22)');
-    assert.match(text, /\n  \[IN PROGRESS\] 60 total credits of courses & research \(§4\.2\)\n      Why: 14 of 60 credits complete\. 9 in progress\.\n/);
-    assert.match(text, /\n  \[IN PROGRESS\] 24 credit hours of regular courses \(§4\.2\)\n      Why: 12 of 24 credits complete\. 3 in progress\.\n/, 'no course list — the summary is enough (DGS 2026-09-23)');
+    assert.match(text, /\n  \[IN PROGRESS\] 60 total credits of courses & research \(§4\.2\)\n      Why: 14 of 60 credits complete\. In progress: CSE 60535, CSE 98900 \(9 credits\) — 23 of 60 once passed\.\n/);
+    assert.match(text, /\n  \[IN PROGRESS\] 24 credit hours of regular courses \(§4\.2\)\n      Why: 12 of 24 credits complete\. In progress: CSE 60535 \(3 credits\) — 15 of 24 once passed\.\n/, 'no course list — the summary is enough (DGS 2026-09-23)');
     assert.match(text, /\n  \[CONDITIONALLY MET\] At most 9 credits at 6xxxx from outside CSE \(§4\.2\)\n      Why: Needs approval: MATH 60610\.\n/);
     assert.doesNotMatch(text, /Transfer credit from prior graduate study/, '"does not apply" rows are left out');
     assert.doesNotMatch(text, /\nAPPROVALS\n|Courses still to be approved or processed/, 'the sign-off list feeds the to-do lists, not a section');
@@ -71,8 +73,8 @@ describe('advisor summary: sections in handbook order, rows coloured by status',
     // text is for which requirement"), drawn as a row of the app's list since
     // 2026-12-23: the why lives INSIDE the block.
     assert.ok(html.includes(`${htmlHeading('Basic requirements — §2.2–2.3')}${htmlRequirementBlock({ word: 'Met', color: 'green', title: 'Cumulative GPA of at least 3.0', section: '§2.2', lines: ['Cumulative GPA 3.50 meets the 3.0 minimum.'] })}`), html);
-    assert.ok(html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: '60 total credits of courses & research', section: '§4.2', lines: ['14 of 60 credits complete. 9 in progress.'] })));
-    assert.ok(html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: '24 credit hours of regular courses', section: '§4.2', lines: ['12 of 24 credits complete. 3 in progress.'] })), html);
+    assert.ok(html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: '60 total credits of courses & research', section: '§4.2', lines: ['14 of 60 credits complete. In progress: CSE 60535, CSE 98900 (9 credits) — 23 of 60 once passed.'] })));
+    assert.ok(html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: '24 credit hours of regular courses', section: '§4.2', lines: ['12 of 24 credits complete. In progress: CSE 60535 (3 credits) — 15 of 24 once passed.'] })), html);
     // The only tables are layout: no column of data, no heading cell.
     assert.doesNotMatch(html, /<th\b|border="1"/, 'no table of data in the advisor summary');
     assert.equal((html.match(/<table /g) ?? []).length, (html.match(/<table role="presentation" /g) ?? []).length, 'every table says it is layout');
@@ -183,8 +185,8 @@ describe('advisor summary: each row says what the app’s card shows (DGS 2026-1
     // Done late: when, and who confirms.
     assert.match(row('phd-qualifier-specialization-after-four-semesters', 'phd.qualifier.categories'), / Completed in Fall 2026, after the four semesters \(§4\.4\) — the DGS confirms the extension\.$/);
     // Every part done and still not met: what is missing — and only then.
-    assert.equal(row('phd-4plus1-credit-is-not-nd-residency', 'phd.qualifier'), '2 of 2 parts done. §4.2 also requires at least nine credits of regular courses taken at Notre Dame before the examination — 6 of 9 credits complete.');
-    assert.doesNotMatch(row('gpa-floor', 'phd.qualifier'), /also requires/);
+    assert.equal(row('phd-4plus1-credit-is-not-nd-residency', 'phd.qualifier'), '2 of 2 parts done. Still needed: 3 more credits of regular courses taken at Notre Dame.');
+    assert.doesNotMatch(row('gpa-floor', 'phd.qualifier'), /also requires|Still needed/);
     assert.match(row('phd-4plus1-credit-is-not-nd-residency', 'phd.credits.nd'), / Notre Dame coursework I took as an undergraduate counts toward the 60 and the 24, but not here \(§4\.2\)\.$/);
     // What broke the residence run.
     assert.match(row('phd-other-leave-ends-residency-run', 'phd.residency'), / I was on an approved leave for 1 semester: a leave ends the consecutive run, and the four consecutive full-time semesters restart after it \(§4\.3\)\.$/);
@@ -222,7 +224,7 @@ describe('advisor summary: each row says what the app’s card shows (DGS 2026-1
     assert.ok(todo('phd-along-the-way-waits-with-oce').student.includes('Take CSE 63801 and CSE 63802 — the research seminar; its deadline has passed, so ask the DGS about taking them now (§4.2).'), JSON.stringify(todo('phd-along-the-way-waits-with-oce').student));
     assert.ok(todo('phd-along-the-way-waits-with-oce').dgs.includes('Decide whether I may take CSE 63801 and CSE 63802 after the first year (§4.2).'), JSON.stringify(todo('phd-along-the-way-waits-with-oce').dgs));
     // A retake under way is passed, not arranged again.
-    assert.deepEqual(todo('phd-specialization-retake-below-floor').student.filter((t) => /CSE 60111/.test(t)), ['Pass my Fall 2026 retake of CSE 60111 with a B or higher (§4.4.2).']);
+    assert.deepEqual(todo('phd-specialization-retake-below-floor').student.filter((t) => /§4\.4\.2/.test(t)), ['Pass my Fall 2026 retake of CSE 60111 with a B or higher (§4.4.2).']);
   });
 
   it('a retake that would not complete the specialization courses is not all that is left', () => {
@@ -281,14 +283,14 @@ describe('advisor summary: the 2026-09-28 format items', () => {
     // card has had them since 2026-10-27, under the word of the area furthest
     // behind (2026-12-23; three rows until then, each with the same deadline).
     const open = advisorSummary({ ...report, requirements: [...report.requirements, core('Operating Systems', 'os', 'CSE 60641'), core('Algorithms', 'algorithms', 'CSE 60111'), { ...core('Computer Architecture', 'architecture', ''), status: 'unmet', detail: 'Not yet.' }] }, opts);
-    assert.match(open.text, /\n  \[IN PROGRESS\] Core knowledge \(§4\.4\.1\)\n      \[MET\] Operating Systems: Satisfied by CSE 60641\.\n      \[MET\] Algorithms: Satisfied by CSE 60111\.\n      \[IN PROGRESS\] Computer Architecture: Not yet\.\n/);
+    assert.match(open.text, /\n  \[NOT MET\] Core knowledge \(§4\.4\.1\)\n      \[MET\] Operating Systems: Satisfied by CSE 60641\.\n      \[MET\] Algorithms: Satisfied by CSE 60111\.\n      \[NOT MET\] Computer Architecture: Not yet\.\n/);
     assert.equal((open.text.match(/Core knowledge/g) ?? []).length, 1);
-    assert.match(htmlWords(open.html), /Core knowledge \(§4\.4\.1\) In progress Operating Systems Satisfied by CSE 60641\. Met Algorithms Satisfied by CSE 60111\. Met Computer Architecture Not yet\. In progress/);
+    assert.match(htmlWords(open.html), /Core knowledge \(§4\.4\.1\) Not met Operating Systems Satisfied by CSE 60641\. Met Algorithms Satisfied by CSE 60111\. Met Computer Architecture Not yet\. Not met/);
     // The deadline the open areas share is said once.
     const due = { date: '2028-05-31', approx: true, state: 'upcoming' as const, label: 'Due by the end of Spring 2028 (approximate)' };
     const waiting = (id: string, area: string) => ({ ...core(area, id, ''), status: 'unmet' as const, detail: `No ${area} course yet.`, deadline: due });
     const dated = advisorSummary({ ...report, requirements: [core('Operating Systems', 'os', 'CSE 60641'), waiting('algorithms', 'Algorithms'), waiting('architecture', 'Computer Architecture')] }, opts);
-    assert.match(dated.text, /\n  \[IN PROGRESS\] Core knowledge \(§4\.4\.1\)\n      Deadline: Due by the end of Spring 2028\n      \[MET\] Operating Systems: /);
+    assert.match(dated.text, /\n  \[NOT MET\] Core knowledge \(§4\.4\.1\)\n      Deadline: Due by the end of Spring 2028\n      \[MET\] Operating Systems: /);
     assert.equal((dated.text.match(/Deadline: Due by/g) ?? []).length, 1);
     assert.equal((dated.html.match(/Deadline:<\/strong> Due by/g) ?? []).length, 1);
     // Areas with different deadlines (none today) keep a row each.
@@ -347,11 +349,11 @@ describe('advisor summary: deadlines on the rows that have them', () => {
   const { text, html } = advisorSummary(withDeadlines, opts);
 
   it('subject line adds the passed deadline; the deadline is a line of its own under the row, "!!" when passed (the Grad Admin request’s style, 2026-09-28); semesters, never dates', () => {
-    assert.match(text, /^Subject: Degree self-check — Ph\.D\., entered Fall 2026 — 3 requirements in progress, 1 deadline passed\n/, 'the passed deadline is not counted under "in progress" too (2026-12-23)');
+    assert.match(text, /^Subject: Degree self-check — Ph\.D\., entered Fall 2026 — 2 requirements in progress, 1 not met, 1 deadline passed\n/, 'the passed deadline is counted once (2026-12-23), and what is under way apart from what is not (DGS 2026-12-24)');
     assert.match(text, /\n  \[OVERDUE\] 2 credits of Research Seminar in year one \(§4\.2\)\n      !! DEADLINE PASSED: was due during Spring 2028\n/);
     // The next open deadline is named up top (DGS 2026-09-28) — the passed one is not "next".
     assert.match(text, /\nNext deadline: Qualifying examination — course components \(§4\.4\) — Due by the end of Spring 2030\.\n\nACTION REQUESTED/);
-    assert.match(text, /\nQUALIFYING EXAMINATION — §4\.4\n  \[IN PROGRESS\] Qualifying examination — course components \(§4\.4\)\n      Deadline: Due by the end of Spring 2030\n  \[MET\] Something already done \(§4\.4\)\n      Why: Done\.\n/, 'a far deadline is stated without the alert');
+    assert.match(text, /\nQUALIFYING EXAMINATION — §4\.4\n  \[NOT MET\] Qualifying examination — course components \(§4\.4\)\n      Deadline: Due by the end of Spring 2030\n  \[MET\] Something already done \(§4\.4\)\n      Why: Done\.\n/, 'a far deadline is stated without the alert');
     for (const dueLine of text.split('\n').filter((l: string) => /\bdue\b/i.test(l))) {
       assert.doesNotMatch(dueLine, /\d{4}-\d{2}-\d{2}/, `no ISO date in a deadline line: ${dueLine}`);
     }
@@ -369,13 +371,14 @@ describe('advisor summary: deadlines on the rows that have them', () => {
 
   it('HTML: the deadline inside the row’s block — red when passed, grey when far off', () => {
     assert.ok(html.includes(htmlRequirementBlock({ word: 'Overdue', color: 'red', title: '2 credits of Research Seminar in year one', section: '§4.2', lines: ['CSE 63801: not yet. CSE 63802: not yet.'], deadline: { text: 'was due during Spring 2028', alert: 'passed' } })), html);
-    assert.ok(html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: 'Qualifying examination — course components', section: '§4.4', deadline: { text: 'Due by the end of Spring 2030', alert: undefined } })), html);
+    assert.ok(html.includes(htmlRequirementBlock({ word: 'Not met', color: 'grey', title: 'Qualifying examination — course components', section: '§4.4', deadline: { text: 'Due by the end of Spring 2030', alert: undefined } })), html);
     assert.match(html, /<span style="[^"]*background:#f3f5f8;color:#222a35"><strong>Deadline:<\/strong> Due by the end of Spring 2030<\/span>/);
   });
 
   it('a deadline in the next semester: the "!!" line, the orange box, and a count in the headline (DGS 2026-09-28)', () => {
     const soon: AuditReport = {
       ...report,
+      summary: { ...report.summary, scored: report.summary.scored + 1 },
       requirements: [
         ...report.requirements,
         {
@@ -385,11 +388,11 @@ describe('advisor summary: deadlines on the rows that have them', () => {
       ],
     };
     const r = advisorSummary(soon, opts);
-    assert.match(r.text, /\n1 of 4 requirements met · 1 conditionally met · 2 in progress · 1 deadline in this semester or the next\.\n/);
-    assert.match(r.text, /\n  \[IN PROGRESS\] Qualifying examination — course components \(§4\.4\)\n      !! DEADLINE NEXT SEMESTER: Due by the end of Spring 2027\n      Why: 1 of 2 parts done\.\n/);
-    assert.ok(r.html.includes(htmlRequirementBlock({ word: 'In progress', color: 'amber', title: 'Qualifying examination — course components', section: '§4.4', lines: ['1 of 2 parts done.'], deadline: { text: 'Due by the end of Spring 2027', alert: 'next' } })), r.html);
+    assert.match(r.text, /\n1 of 5 requirements met · 1 conditionally met · 2 in progress · 1 not met · 1 deadline in this semester or the next\.\n/);
+    assert.match(r.text, /\n  \[NOT MET\] Qualifying examination — course components \(§4\.4\)\n      !! DEADLINE NEXT SEMESTER: Due by the end of Spring 2027\n      Why: 1 of 2 parts done\.\n/);
+    assert.ok(r.html.includes(htmlRequirementBlock({ word: 'Not met', color: 'grey', title: 'Qualifying examination — course components', section: '§4.4', lines: ['1 of 2 parts done.'], deadline: { text: 'Due by the end of Spring 2027', alert: 'next' } })), r.html);
     assert.match(r.html, /<span style="[^"]*background:#ffe3c9;color:#8a3a00"><strong>Deadline next semester:<\/strong> Due by the end of Spring 2027<\/span>/);
-    assert.match(htmlWords(r.html), /Qualifying examination — course components \(§4\.4\) In progress Deadline next semester: Due by the end of Spring 2027 1 of 2 parts done\./, 'the deadline right under the title, the why after it, all inside the block');
+    assert.match(htmlWords(r.html), /Qualifying examination — course components \(§4\.4\) Not met Deadline next semester: Due by the end of Spring 2027 1 of 2 parts done\./, 'the deadline right under the title, the why after it, all inside the block');
     assert.match(r.text, /\nNext deadline: Qualifying examination — course components \(§4\.4\) — Due by the end of Spring 2027 \(next semester\)\.\n/);
     assert.doesNotMatch(r.text, /\(approximate\)/, 'said once in the footnote');
   });
@@ -500,7 +503,7 @@ describe('actionItems: the rest of the rules', () => {
         req('phd.credits.total', '60 total credits of courses and research', 'cannot_evaluate', "Cannot evaluate — the rules sheet is missing 'phd_total_credits_min'. Ask the DGS to add it to the Parameters tab", 'Coursework — §4.2', '§4.2'),
         {
           ...req('phd.qualifier.categories', 'Three specialization courses from three distinct groups, each B or higher', 'in_progress', '', 'Qualifying examination — §4.4', '§4.4.2'),
-          detailParts: ['2 of 3 groups covered (3 courses passed); the 1 in progress would complete it', 'CSE 60111 (B-) is below the B floor — retake it or take another course (§4.4.2)'],
+          detailParts: ['2 of 3 groups covered (3 courses passed)', 'In progress: CSE 60321 — completes this with a B or higher', 'CSE 60111 (B-) is below the B floor — retake it or take another course (§4.4.2)'],
         },
         req('phd.qualifier.core.os', 'Core knowledge: Operating Systems', 'needs_dgs_review', 'CS 50300 (Purdue) — not yet reviewed by the DGS.', 'Qualifying examination — §4.4', '§4.4.1'),
         req('phd.qualifier.core.algorithms', 'Core knowledge: Algorithms', 'unmet', 'No course yet.', 'Qualifying examination — §4.4', '§4.4.1'),
@@ -608,12 +611,12 @@ describe('whyFor re-voices the engine detail for the advisor', () => {
     assert.equal(whyFor(req('x', 'x', 'unmet', 'Overdue — the 8-year limit passed at the start of Fall 2034 (approximate). Talk to the DGS.')), 'Overdue — the 8-year limit passed at the start of Fall 2034 (approximate).');
     const spec: RequirementResult = {
       ...req('x', 'x', 'in_progress'),
-      detailParts: ['2 of 3 groups covered (3 courses passed); the 1 in progress would complete it', 'CSE 60111 (B-) is below the B floor — retake it or take another course (§4.4.2)'],
+      detailParts: ['2 of 3 groups covered (3 courses passed)', 'In progress: CSE 60321 — completes this with a B or higher', 'CSE 60111 (B-) is below the B floor — retake it or take another course (§4.4.2)'],
     };
     const why = whyFor(spec);
-    assert.ok(why.includes('2 of 3 groups covered (3 courses passed); the 1 in progress would complete it.'), why);
+    assert.ok(why.includes('2 of 3 groups covered (3 courses passed). In progress: CSE 60321 — completes this with a B or higher.'), why);
     assert.ok(why.includes('Below the B floor (§4.4.2): CSE 60111 (B-).'), why);
-    assert.equal(whyFor(spec, true), '2 of 3 groups covered (3 courses passed); the 1 in progress would complete it.');
+    assert.equal(whyFor(spec, true), '2 of 3 groups covered (3 courses passed).');
     assert.equal(whyFor(req('x', 'x', 'unmet', 'Cumulative GPA 2.80 is below the 3.0 minimum — you cannot receive a degree or defend until it recovers (§2.2).')), 'Cumulative GPA 2.80 is below the 3.0 minimum — I cannot receive a degree or defend until it recovers (§2.2).');
     assert.equal(whyFor(req('x', 'x', 'in_progress', '§4.2 expects these during the first year — you are in semester 2.')), '§4.2 expects these during the first year — I am in semester 2.');
   });
@@ -1000,6 +1003,8 @@ describe('advisor summary: the semester of graduation (RT-312)', () => {
 // after "the course in progress would complete it:", reading as what that
 // course would add, and an empty list left "…would complete it:." or "No
 // qualifying course yet:.". The names go with the covered count; no list, no colon.
+// (That sentence is one of its own since 2026-12-24: “In progress: CSE 60641 —
+// completes this with a B or higher”.)
 describe('the specialization row names its covered groups beside the count (RT-189)', () => {
   const row = (lead: string, items: string[]): RequirementResult => ({
     ...req('phd.qualifier.categories', 'Three specialization courses from three distinct groups', 'in_progress'),
@@ -1007,22 +1012,22 @@ describe('the specialization row names its covered groups beside the count (RT-1
   });
   it('in progress: the names sit with the groups covered', () => {
     assert.equal(
-      whyFor(row('2 of 3 groups covered (2 courses passed); the course in progress would complete it', ['CSE 60111 Algorithms I → Algorithms', 'CSE 60321 Architecture I → Architecture', 'CSE 60641 Systems I → Systems and Software — in progress; counts with a B or higher'])),
-      '2 of 3 groups covered (Algorithms, Architecture; 2 courses passed); the course in progress would complete it.',
+      whyFor(row('2 of 3 groups covered (2 courses passed)', ['CSE 60111 Algorithms I → Algorithms', 'CSE 60321 Architecture I → Architecture', 'CSE 60641 Systems I → Systems and Software — in progress; counts with a B or higher'])),
+      '2 of 3 groups covered (Algorithms, Architecture; 2 courses passed).',
     );
   });
   it('no group covered: the lead alone, no “:.”', () => {
     const inProgress = ['CSE 60111 Algorithms I → Algorithms — in progress; counts with a B or higher', 'CSE 60321 Architecture I → Architecture — in progress; counts with a B or higher'];
-    assert.equal(whyFor(row('0 of 3 groups covered (0 courses passed); the 2 courses in progress would complete it', inProgress)), '0 of 3 groups covered (0 courses passed); the 2 courses in progress would complete it.');
+    assert.equal(whyFor(row('0 of 3 groups covered (0 courses passed)', inProgress)), '0 of 3 groups covered (0 courses passed).');
     assert.equal(whyFor(row('No qualifying course yet', inProgress)), 'No qualifying course yet.');
   });
   it('the unmet form keeps its list after the colon', () => {
     assert.equal(whyFor(row('1 qualifying course covering 1 distinct group', ['CSE 60111 Algorithms I → Algorithms'])), '1 qualifying course covering 1 distinct group: Algorithms.');
   });
-  it('no scenario’s advisor email ends a statement with “:.” or lists after “would complete it:”', () => {
+  it('no scenario’s advisor email ends a statement with “:.”', () => {
     for (const sc of allScenarios()) {
       const { text } = advisorSummary(audit(sc.student, buildRules(sc.rules.patch), sc.today), { todayIso: sc.today, entryTerm: 'Fall 2026', priorStudy: 'None' });
-      assert.doesNotMatch(text, /:\.|would complete it:/, `${sc.name}: ${text.match(/.{0,80}(?::\.|would complete it:).{0,40}/)?.[0]}`);
+      assert.doesNotMatch(text, /:\./, `${sc.name}: ${text.match(/.{0,80}:\..{0,40}/)?.[0]}`);
     }
   });
 });
@@ -1032,17 +1037,26 @@ describe('the specialization row names its covered groups beside the count (RT-1
 // progress cover what is left, the bracket says so.
 describe('the to-do’s in-progress bracket never exceeds the credits left (RT-190)', () => {
   const base = audit(phdStudent({}), buildRules(), '2026-12-10');
-  const report = (detail: string): AuditReport => ({ ...base, requirements: [req('phd.credits.nd', 'At least 9 credits of regular courses taken at Notre Dame', 'in_progress', detail)] });
+  // The credits come from the row's courses since 2026-12-24, not from its sentence.
+  const coming = (credits: number, startsIn?: Term) => ({ courseId: 'CSE 60535', credits, pending: true as const, kind: 'in_progress' as const, ...(startsIn ? { startsIn } : {}) });
+  const report = (...contributions: ReturnType<typeof coming>[]): AuditReport => ({ ...base, requirements: [{ ...req('phd.credits.nd', 'At least 9 credits of regular courses taken at Notre Dame', 'in_progress', '3 of 9 credits complete.'), contributions }] });
   it('more in progress than left: “(all in progress)”', () => {
-    const todo = actionItems(report('3 of 9 credits complete. 9 in progress.')).student.join('\n');
+    const todo = actionItems(report(coming(9))).student.join('\n');
     assert.match(todo, /Complete 6 more credits at Notre Dame \(all in progress\) \(§4\.2\)\./);
     assert.doesNotMatch(todo, /9 of them in progress/);
   });
   it('as many in progress as left: “(all in progress)”', () => {
-    assert.match(actionItems(report('3 of 9 credits complete. 6 in progress.')).student.join('\n'), /Complete 6 more credits at Notre Dame \(all in progress\)/);
+    assert.match(actionItems(report(coming(6))).student.join('\n'), /Complete 6 more credits at Notre Dame \(all in progress\)/);
   });
   it('fewer in progress than left: “(N of them in progress)”, as before', () => {
-    assert.match(actionItems(report('3 of 9 credits complete. 3 in progress.')).student.join('\n'), /Complete 6 more credits at Notre Dame \(3 of them in progress\)/);
+    assert.match(actionItems(report(coming(3))).student.join('\n'), /Complete 6 more credits at Notre Dame \(3 of them in progress\)/);
+  });
+  it('registered for a later semester: said as such, never “in progress” (DGS 2026-12-24)', () => {
+    const next: Term = { season: 'spring', year: 2027 };
+    const todo = (...c: ReturnType<typeof coming>[]) => actionItems(report(...c)).student.join('\n');
+    assert.match(todo(coming(3), coming(3, next)), /Complete 6 more credits at Notre Dame \(3 of them in progress, 3 registered for Spring 2027\)/);
+    assert.match(todo(coming(3, next)), /Complete 6 more credits at Notre Dame \(3 of them registered for Spring 2027\)/);
+    assert.match(todo(coming(9, next)), /Complete 6 more credits at Notre Dame \(all registered for Spring 2027\)/);
   });
 });
 

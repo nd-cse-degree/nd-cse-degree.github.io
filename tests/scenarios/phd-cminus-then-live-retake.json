@@ -17,8 +17,8 @@
     "attestations": {}
   },
   "expect": {
-    "phd.credits.total": { "status": "unmet", "detailIncludes": ["3 in progress"] },
-    "phd.credits.regular": { "status": "unmet", "detailIncludes": ["3 in progress"] }
+    "phd.credits.total": { "status": "unmet", "detailIncludes": ["In progress: CSE 60641 (3 credits) — 3 of 60 once passed"] },
+    "phd.credits.regular": { "status": "unmet", "detailIncludes": ["In progress: CSE 60641 (3 credits) — 3 of 24 once passed"] }
   },
   "expectCourseLines": {
     "CSE 60641": ["in progress", "will count"]

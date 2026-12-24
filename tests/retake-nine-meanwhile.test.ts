@@ -33,10 +33,10 @@ describe('a Ph.D. retake in progress counts toward the nine meanwhile (DGS 2026-
 
   it('toward the nine in progress, and nothing else; the earlier attempt keeps the 24 and the transfer', () => {
     const r = audit(record('IP'), rulesFor('yes'), '2026-03-01');
-    assert.match(row(r, 'phd.credits.nd').detail, /^3 of 9 credits complete\. 3 in progress\./);
-    assert.match(row(r, 'phd.credits.regular').detail, /^6 of 24 credits complete\./);
-    assert.doesNotMatch(row(r, 'phd.credits.regular').detail, /in progress/);
-    assert.doesNotMatch(row(r, 'phd.credits.total').detail, /in progress/);
+    assert.match(row(r, 'phd.credits.nd').detail, /^3 of 9 credits complete\. In progress: CSE \d+ \(3 credits\) — 6 of 9 once passed\./);
+    assert.match(row(r, 'phd.credits.regular').detail, /^6 of 24 credits complete — 18 more needed\./);
+    assert.doesNotMatch(row(r, 'phd.credits.regular').detail, /in progress/i);
+    assert.doesNotMatch(row(r, 'phd.credits.total').detail, /in progress/i);
     assert.match(row(r, 'phd.transfer').detail, /3 of the 24 credits you may transfer are counted/);
     assert.equal(lineOf(r, 0).mark, 'counts');
     const retake = lineOf(r, 2);
@@ -59,18 +59,18 @@ describe('a Ph.D. retake in progress counts toward the nine meanwhile (DGS 2026-
     const passed = audit(record('A'), rulesFor('yes'), '2026-06-01');
     assert.equal(lineOf(passed, 2).mark, 'counts');
     assert.match(lineOf(passed, 0).text, /^superseded by the Spring 2026 retake/);
-    assert.match(row(passed, 'phd.credits.nd').detail, /^6 of 9 credits complete\./);
+    assert.match(row(passed, 'phd.credits.nd').detail, /^6 of 9 credits complete — 3 more needed\./);
     const failed = audit(record('F'), rulesFor('yes'), '2026-06-01');
     assert.equal(lineOf(failed, 0).mark, 'counts');
     assert.equal(lineOf(failed, 2).text, 'not counted — its credits count once — the Fall 2024 attempt of this course is the one counted');
-    assert.match(row(failed, 'phd.credits.nd').detail, /^3 of 9 credits complete\.$/m);
-    assert.doesNotMatch(row(failed, 'phd.credits.nd').detail, /in progress/);
+    assert.match(row(failed, 'phd.credits.nd').detail, /^3 of 9 credits complete — 6 more needed\.$/m);
+    assert.doesNotMatch(row(failed, 'phd.credits.nd').detail, /in progress/i);
   });
 
   it('an earlier attempt still waiting for the DGS: the retake counts toward the nine meanwhile too', () => {
     const r = audit(record('IP'), rulesFor('dgs_approval'), '2026-03-01');
     assert.match(row(r, 'phd.credits.regular').detail, /3 pending review\/approval/);
-    assert.match(row(r, 'phd.credits.nd').detail, /3 in progress/);
+    assert.match(row(r, 'phd.credits.nd').detail, /In progress: CSE \d+ \(3 credits\)/);
     assert.equal(lineOf(r, 2).text, MEANWHILE);
   });
 
@@ -80,7 +80,7 @@ describe('a Ph.D. retake in progress counts toward the nine meanwhile (DGS 2026-
     const r = audit(s, buildRules(), '2026-03-01');
     assert.equal(lineOf(r, 1).mark, 'excluded');
     assert.match(lineOf(r, 1).text, /the Fall 2024 attempt of this course is the one counted/);
-    assert.match(row(r, 'phd.credits.nd').detail, /^3 of 9 credits complete\./);
+    assert.match(row(r, 'phd.credits.nd').detail, /^3 of 9 credits complete — 6 more needed\./);
   });
 
   it('the MSCSE along the way reads the retake at Notre Dame too', () => {
@@ -96,15 +96,15 @@ describe('a Ph.D. retake in progress counts toward the nine meanwhile (DGS 2026-
     const before: CourseEntry = { courseId: 'CSE 40113', credits: 3, term: spring(2025), grade: 'A', origin: 'transfer', institution: 'University of Notre Dame', degreeLevel: 'masters', registeredLevel: 'graduate', dgsApproved: true, dgsHoldApproved: true };
     const s = phdStudent({ entryTerm: fall(2025), gpa: 3.6, ndNonDegree: true, bachelorsAwarded: spring(2024), courses: [before, ndCourse('CSE 40243', { term: fall(2025), dgsApproved: true }), ndCourse('CSE 40113', { term: spring(2026), grade: 'IP' })] });
     const r = audit(s, buildRules(), '2026-03-01');
-    assert.match(row(r, 'phd.credits.nd').detail, /^3 of 9 credits complete\. 3 in progress\./);
-    assert.match(row(r, 'phd.credits.regular').detail, /^6 of 24 credits complete\./);
+    assert.match(row(r, 'phd.credits.nd').detail, /^3 of 9 credits complete\. In progress: CSE \d+ \(3 credits\) — 6 of 9 once passed\./);
+    assert.match(row(r, 'phd.credits.regular').detail, /^6 of 24 credits complete — 18 more needed\./);
   });
 
   it('a semester over its maximum: the nine counts the retake within the maximum', () => {
     const full = ['CSE 60111', 'CSE 60641', 'CSE 60321', 'CSE 60868', 'CSE 60625', 'CSE 60427'].map((id) => ndCourse(id, { term: spring(2026), grade: 'IP' }));
     const s = student([earlier('CSE 60535', 'Computer Vision'), ...full, ndCourse('CSE 60535', { term: spring(2026), grade: 'IP' })]);
     const r = audit(s, rulesFor('yes'), '2026-03-01');
-    assert.match(row(r, 'phd.credits.nd').detail, /^0 of 9 credits complete\. 15 in progress\./);
+    assert.match(row(r, 'phd.credits.nd').detail, /^0 of 9 credits complete\. In progress: [^()]+ \(15 credits\) — enough to meet this once passed\./);
   });
 });
 
@@ -114,8 +114,8 @@ describe('an earlier attempt its own line refuses no longer keeps a live retake 
 
   it('below B (§5.2): the retake counts in progress toward the 24 and the nine', () => {
     const r = audit(record('B-', 'IP'), rulesFor('yes'), '2026-03-01');
-    assert.match(row(r, 'phd.credits.regular').detail, /^3 of 24 credits complete\. 3 in progress\./);
-    assert.match(row(r, 'phd.credits.nd').detail, /^3 of 9 credits complete\. 3 in progress\./);
+    assert.match(row(r, 'phd.credits.regular').detail, /^3 of 24 credits complete\. In progress: CSE \d+ \(3 credits\) — 6 of 24 once passed\./);
+    assert.match(row(r, 'phd.credits.nd').detail, /^3 of 9 credits complete\. In progress: CSE \d+ \(3 credits\) — 6 of 9 once passed\./);
     assert.equal(lineOf(r, 2).text, 'in progress — will count toward regular courses (3 cr) when passed');
     assert.match(lineOf(r, 0).text, /^superseded by the Spring 2026 retake/);
   });
@@ -123,7 +123,7 @@ describe('an earlier attempt its own line refuses no longer keeps a live retake 
   it('ruled not to transfer: the same', () => {
     const r = audit(record('A', 'IP'), rulesFor('no'), '2026-03-01');
     assert.equal(lineOf(r, 2).mark, 'in_progress');
-    assert.match(row(r, 'phd.credits.regular').detail, /3 in progress/);
+    assert.match(row(r, 'phd.credits.regular').detail, /In progress: CSE \d+ \(3 credits\)/);
   });
 
   it('a failed retake beside it keeps its own line', () => {
@@ -135,7 +135,7 @@ describe('an earlier attempt its own line refuses no longer keeps a live retake 
   it('on the MSCSE too', () => {
     const r = audit(record('B-', 'IP', 'mscse'), rulesFor('yes'), '2026-03-01');
     assert.equal(lineOf(r, 2).mark, 'in_progress');
-    assert.match(row(r, 'ms.credits.regular').detail, /3 in progress/);
+    assert.match(row(r, 'ms.credits.regular').detail, /In progress: CSE \d+ \(3 credits\)/);
   });
 });
 

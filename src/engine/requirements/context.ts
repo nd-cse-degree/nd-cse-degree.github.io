@@ -1,6 +1,6 @@
 // Shared context handed to every requirement builder, plus small helpers used
 // across the §3 and §4 modules.
-import { creditsPhrase, formatCredits, formatCreditsShortOf } from '../credits.ts';
+import { creditsLacking, creditsPhrase, formatCredits, formatCreditsShortOf } from '../credits.ts';
 export { countWord, titleCountWord } from '../credits.ts';
 import { courseName, hasNoCourseId, isNotreDameInstitution } from '../../data/external.ts';
 import { readParameter } from '../../data/params.ts';
@@ -10,7 +10,7 @@ import { holdAwaitsRuling } from '../allocate.ts';
 import type { TierSums } from '../status.ts';
 import { thresholdStatus } from '../status.ts';
 import { transferRecordedFor } from '../transfer-recorded.ts';
-import { addMonthsIso, compareTerm, conferralTerm, deadlineTermLabel, dueByPhrase, endOfTerm, pastDeadline, startOfTerm, termLabel } from '../term.ts';
+import { addMonthsIso, compareTerm, conferralTerm, deadlineTermLabel, dueByPhrase, endOfTerm, pastDeadline, startOfTerm, termLabel, termOfDate } from '../term.ts';
 import type { Contribution, DetailPart, RequirementResult, Status, Student, Term } from '../types.ts';
 
 export interface Ctx {
@@ -447,6 +447,52 @@ export function graduateSchoolCondition(ctx: Ctx, pick: (p: CourseAllocation) =>
   return awaiting > 0 ? { awaiting, definiteWithout: sumsOf(ctx.withoutWaitingTransfer).definite } : undefined;
 }
 
+/** Whether a semester has begun — this one has (DGS 2026-12-24: “Only when
+ * something is started but not met yet, name that as ‘in progress’”). A course
+ * registered for a later semester is not under way, as the residency rows
+ * count it (residency.ts `notBegun`; red-team RT-002, RT-034). */
+export function hasBegun(term: Term, today: string): boolean {
+  return compareTerm(term, termOfDate(today)) <= 0;
+}
+
+/** The lead of every sentence that names what a row waits for: “In progress:
+ * CSE 60770”, and for a later semester “Registered for Spring 2027: …”. (Not
+ * “now”: a course whose semester has ended keeps the grade until the student
+ * enters the final one.) */
+export const NOW_LEAD = 'In progress: ';
+export const registeredLead = (term: Term): string => `Registered for ${termLabel(term)}: `;
+
+/** “Spring 2027”, or “later semesters” when courses not begun are in several. */
+export function semesterOf(terms: readonly Term[]): string {
+  return terms.every((t) => compareTerm(t, terms[0]!) === 0) ? termLabel(terms[0]!) : 'later semesters';
+}
+
+/** What an open credit row says of the courses that will count toward it once
+ * passed (DGS 2026-12-24): the ones being taken now, how far they get, and the
+ * ones registered for a later semester. `underWay` names the first. */
+function comingCredits(have: number, required: number, contributions: readonly Contribution[]): { parts: string[]; underWay: string[] } {
+  const coming = contributions.filter((c) => c.pending && c.kind === 'in_progress');
+  const parts: string[] = [];
+  let sum = have;
+  const say = (lead: string, list: readonly Contribution[]): string[] => {
+    const names = [...new Set(list.map((c) => c.title ?? c.courseId))];
+    const credits = list.reduce((n, c) => n + c.credits, 0);
+    const before = sum;
+    sum += credits;
+    // A course at another university transfers with a B or better (§5.2).
+    const passed = `once passed${list.some((c) => c.needsB) ? ' with a B or higher' : ''}`;
+    const reach = sum >= required - 1e-6 ? (before >= required - 1e-6 ? '' : ` — enough to meet this ${passed}`) : ` — ${formatCreditsShortOf(sum, required)} of ${formatCredits(required)} ${passed}`;
+    parts.push(`${lead}${names.join(', ')} (${creditsPhrase(credits)})${reach}`);
+    return names;
+  };
+  const now = coming.filter((c) => c.startsIn === undefined);
+  const underWay = now.length > 0 ? say(NOW_LEAD, now) : [];
+  const later = coming.filter((c) => c.startsIn !== undefined).sort((a, b) => compareTerm(a.startsIn!, b.startsIn!));
+  for (const term of later.map((c) => c.startsIn!).filter((t, i, all) => i === 0 || compareTerm(t, all[i - 1]!) !== 0))
+    say(registeredLead(term), later.filter((c) => compareTerm(c.startsIn!, term) === 0));
+  return { parts, underWay };
+}
+
 /** Standard credit-threshold row: "X of N credits complete", with in-progress
  * and pending-approval credits called out, and the provisional courses named
  * whenever the verdict leans on them. */
@@ -477,7 +523,7 @@ export function thresholdRow(args: {
   satisfiedByEntries?: number[];
   pendingByEntries?: number[];
   /** Which courses contribute, and how much (2026-09-22) — `courseContributions`. */
-  contributions?: Contribution[];
+  contributions: Contribution[];
   /** The transfer credit on this row the Graduate School has not approved
    * yet, and the row's definite credits without it — `graduateSchoolCondition`. */
   graduateSchool?: { awaiting: number; definiteWithout: number } | undefined;
@@ -496,6 +542,9 @@ export function thresholdRow(args: {
   const status: Status = onGraduateSchool ? 'needs_dgs_review' : counted;
   const unit = args.unit ?? 'credits';
   const parts: DetailPart[] = [];
+  let underWay: string[] = [];
+  // An open row names what is under way and what is still needed (DGS 2026-12-24).
+  const open = status === 'unmet' || status === 'in_progress';
   if (required === undefined) {
     parts.push(missingParamDetail(args.requiredKey));
   } else {
@@ -511,20 +560,30 @@ export function thresholdRow(args: {
         ? `${n(sums.definite)} ${unit} — the ${n(required)}-${unit.replace(/s$/, '')} minimum is met${onGraduateSchool ? ' if the Graduate School approves your transfer credit' : ''}`
         : `${unit === 'credits' ? formatCreditsShortOf(sums.definite, required) : String(sums.definite)} of ${required} ${unit} complete`,
     );
+    // A row whose own credits reach the minimum needs none of the courses still
+    // to come (DGS 2026-12-24): the page's fold lists them, and the emails, which
+    // have none, say them after the fact.
+    const coming = comingCredits(sums.definite, required, args.contributions);
+    if (counted === 'met') parts.push(...coming.parts.map((note): DetailPart => ({ note, summary: true })));
+    if (open) {
+      underWay = coming.underWay;
+      if (coming.parts.length === 0) parts[0] = `${parts[0] as string} — ${creditsLacking(sums.definite, required)} more needed`;
+    }
     if (onGraduateSchool) {
       parts.push(`${awaiting >= sums.definite - 1e-6 ? `All ${n(awaiting)}` : `${n(awaiting)} of them`} are transfer credit the Graduate School has not approved yet`);
       parts.push({ note: 'Transfer credit is final only once the Graduate School has approved it and the Grad Admin has recorded it (§5.2, criterion 5): send the Grad Admin the credit transfer request when Next steps offers it, then tick “The Graduate School approved my transfer credit” under Approvals' });
     }
-    if (sums.in_progress > 0) parts.push(`${n(sums.in_progress)} in progress`);
-    if (sums.provisional > 0) parts.push(`${n(sums.provisional)} pending review/approval`);
+    if (counted !== 'met') parts.push(...coming.parts);
+    const reached = (v: number) => v >= required - 1e-6;
+    // The courses that wait, by name — unless the sentence after names them.
+    const waitingNeeded = !reached(sums.definite + sums.in_progress) && reached(sums.definite + sums.in_progress + sums.provisional);
+    const dependsOn = (status === 'needs_dgs_review' || waitingNeeded) && args.provisionalCourses?.length ? args.provisionalCourses : undefined;
+    const waiting = [...new Set(args.contributions.filter((x) => x.pending && x.kind !== 'in_progress').map((x) => x.title ?? x.courseId))];
+    if (sums.provisional > 0) parts.push(`${n(sums.provisional)} pending review/approval${dependsOn === undefined && waiting.length > 0 ? `: ${waiting.join(', ')}` : ''}`);
     // Said on a Conditionally met row, and on an In progress one whose
     // waiting credits are needed as well as its in-progress ones (red-team
     // RT-059, 2026-12-10).
-    const reached = (v: number) => v >= required - 1e-6;
-    const waitingNeeded = !reached(sums.definite + sums.in_progress) && reached(sums.definite + sums.in_progress + sums.provisional);
-    if ((status === 'needs_dgs_review' || waitingNeeded) && args.provisionalCourses?.length) {
-      parts.push(`Meeting this depends on courses that still need review: ${args.provisionalCourses.join(', ')}`);
-    }
+    if (dependsOn !== undefined) parts.push(`Meeting this depends on courses that still need review: ${dependsOn.join(', ')}`);
   }
   // Advice about what to register for belongs to a row that is not yet met:
   // a finished student was still being told "Register for CSE 68902 (project)
@@ -543,6 +602,7 @@ export function thresholdRow(args: {
     ...(args.shortTitle ? { shortTitle: args.shortTitle } : {}),
     status,
     ...(onGraduateSchool ? { statusLabel: GRADUATE_SCHOOL_CONDITION_LABEL } : {}),
+    ...(underWay.length > 0 ? { underWay } : {}),
     ...joinedDetail(parts),
     ...(required === undefined ? {} : { progress: { have: sums.definite, need: required, unit } }),
     citation: { section: args.section, quote: args.quote },
@@ -584,7 +644,7 @@ export function courseFeeds(ctx: Ctx, pick: (p: CourseAllocation) => number): { 
 export function courseContributions(ctx: Ctx, pick: (p: CourseAllocation) => number): Contribution[] {
   return ctx.alloc.perCourse
     .filter((p) => pick(p) > 0 && countsHere(p.course))
-    .map((p) => ({ courseId: p.course.entry.courseId, ...(hasNoCourseId(p.course.entry.courseId) && p.course.entry.title?.trim() ? { title: p.course.entry.title.trim() } : {}), ...(ctx.student.courses.indexOf(p.course.entry) >= 0 ? { entryIndex: ctx.student.courses.indexOf(p.course.entry) } : {}), credits: pick(p), ...(p.course.tier === 'definite' ? {} : { pending: true as const, kind: p.course.tier === 'in_progress' ? ('in_progress' as const) : p.course.dualPlanOnly ? ('plan' as const) : ('waiting' as const) }) }));
+    .map((p) => ({ courseId: p.course.entry.courseId, ...(hasNoCourseId(p.course.entry.courseId) && p.course.entry.title?.trim() ? { title: p.course.entry.title.trim() } : {}), ...(ctx.student.courses.indexOf(p.course.entry) >= 0 ? { entryIndex: ctx.student.courses.indexOf(p.course.entry) } : {}), credits: pick(p), ...(p.course.tier === 'definite' ? {} : { pending: true as const, kind: p.course.tier === 'in_progress' ? ('in_progress' as const) : p.course.dualPlanOnly ? ('plan' as const) : ('waiting' as const) }), ...(p.course.tier === 'in_progress' && p.course.entry.origin !== 'nd' && !isNotreDameInstitution(p.course.entry.institution) ? { needsB: true as const } : {}), ...(p.course.tier === 'in_progress' && !hasBegun(p.course.entry.term, ctx.today) ? { startsIn: p.course.entry.term } : {}) }));
 }
 
 /** The last requirement completed, for the time-limit rows: its date, and —

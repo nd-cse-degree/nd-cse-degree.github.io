@@ -182,16 +182,16 @@ export const BADGE_STYLE: Record<StandingColor, string> = {
 };
 const isNear = (alert: DeadlineAlert): boolean => alert === 'this' || alert === 'next';
 /** The pill's look, with a deadline in this semester or the next as the page
- * has it (.pill.s-duesoon): "In progress" turns orange, "Conditionally met"
+ * has it (.pill.s-duesoon): "In progress" and "Not met" turn orange, "Conditionally met"
  * keeps its blue, both with the orange line around them; the outline of what
  * cannot be evaluated stays as it is. */
 function badgeStyle(color: StandingColor, alert: DeadlineAlert): string {
   if (!isNear(alert) || color === 'hollow') return BADGE_STYLE[color];
-  return `${color === 'amber' ? `background:${LOOK.dueBg};color:${LOOK.dueInk}` : BADGE_STYLE[color]};border:1px solid ${LOOK.dueLine}`;
+  return `${color === 'amber' || color === 'grey' ? `background:${LOOK.dueBg};color:${LOOK.dueInk}` : BADGE_STYLE[color]};border:1px solid ${LOOK.dueLine}`;
 }
 const inkOf = (style: string): string => /(?:^|;)color:([^;]+)/.exec(style)![1]!;
 
-/** The status word as a pill: "Met", "In progress", "Not started" … */
+/** The status word as a pill: "Met", "In progress", "Not met" … */
 export function htmlBadge(word: string, color: StandingColor, alert?: DeadlineAlert): string {
   return `<span style="display:inline-block;padding:2px 10px;border-radius:99px;font-weight:bold;font-size:13px;line-height:1.4;${badgeStyle(color, alert)}">${esc(word)}</span>`;
 }
@@ -217,9 +217,8 @@ export function htmlMessage(inner: string): string {
 
 /** The mark at the head of a row, as the app's (style-app.css .req::before):
  * a tick on green, a half disc while it is in progress, an exclamation mark on
- * red, three dots while it waits for someone, an empty ring for what has not
- * started or is only a meter, a dashed one for what cannot be evaluated. A
- * near deadline turns it orange, whatever it is. Smaller for a part. */
+ * red, three dots while it waits for someone, an empty ring for what is not met
+ * with nothing under way, a dashed one for what cannot be evaluated. A near deadline turns it orange, whatever it is. Smaller for a part. */
 export function htmlMark(color: StandingColor, alert?: DeadlineAlert, part = false): string {
   const size = part ? 16 : 20;
   const level = part ? ';margin-top:2px' : ''; // level with its title, as the full-size one
@@ -231,9 +230,12 @@ export function htmlMark(color: StandingColor, alert?: DeadlineAlert, part = fal
   if (color === 'green') return disc(LOOK.ok, '&#10003;');
   if (color === 'red') return disc(LOOK.bad, '!');
   if (color === 'blue') return disc(near ? LOOK.dueMark : LOOK.info, '&middot;&middot;&middot;');
-  if (near || color === 'amber') return ring(near ? LOOK.dueMark : LOOK.warnMark, 'solid', true);
-  return color === 'hollow' ? ring(LOOK.grey, 'dashed', false) : ring(LOOK.controlLine, 'solid', false);
+  if (color === 'amber') return ring(near ? LOOK.dueMark : LOOK.warnMark, 'solid', true);
+  return color === 'hollow' ? ring(LOOK.grey, 'dashed', false) : ring(near ? LOOK.dueMark : LOOK.controlLine, 'solid', false);
 }
+/** An allowance's mark: a short dash. It is a meter with nothing to meet, and the
+ * empty ring says “Not met” (2026-12-24). */
+const HTML_METER_MARK = `<span style="display:inline-block;width:12px;height:2px;margin:9px 4px 0;background:${LOOK.controlLine};font-size:0;line-height:0;vertical-align:top"></span>`;
 /** The date lines' mark, the app's small calendar: a sheet with a thick top. */
 export const HTML_DATE_MARK = `<span style="display:inline-block;width:14px;height:10px;margin:2px 0 0 1px;border:2px solid ${LOOK.navy};border-top-width:5px;border-radius:2px;font-size:0;line-height:0;vertical-align:top">&nbsp;</span>`;
 
@@ -298,7 +300,7 @@ export function htmlRequirementBlock(opts: { word: string; color: StandingColor;
   const status = opts.meter ? htmlMeter(opts.word) : opts.part ? htmlWord(opts.word, opts.color, alert) : htmlBadge(opts.word, opts.color, alert);
   const long = opts.word.length > PILL_AT_END;
   return row({
-    mark: htmlMark(opts.color, alert, opts.part),
+    mark: opts.meter ? HTML_METER_MARK : htmlMark(opts.color, alert, opts.part),
     title: opts.title,
     section: opts.section,
     beneath: [

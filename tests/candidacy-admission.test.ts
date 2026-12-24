@@ -405,14 +405,14 @@ describe('why the exam’s coursework is not ready yet', () => {
     assert.notEqual(r.courseworkReady, true);
     assert.match(
       r.detail,
-      /^Coursework for the exam: Regular-course credits: 18 of 24 complete, 6 in progress — complete at the end of Spring 2027 \(transferred regular-course credits count\); Core knowledge: 1 of 3 areas done — Operating Systems: in progress \(CSE 60641, Fall 2026\), Algorithms: no course yet; Specialization courses: done\. The OCE can be scheduled in the semester your coursework is complete or in its last semester — still needed: an Algorithms core-knowledge course\./,
+      /^Coursework for the exam: Regular-course credits: 18 of 24 complete, 3 in progress, 3 registered for Spring 2027 — complete at the end of Spring 2027 \(transferred regular-course credits count\); Core knowledge: 1 of 3 areas done — Operating Systems: in progress \(CSE 60641, Fall 2026\), Algorithms: no course yet; Specialization courses: done\. The OCE can be scheduled in the semester your coursework is complete or in its last semester — still needed: an Algorithms core-knowledge course\./,
     );
   });
 
   it('every component under way, the last one next semester: the line names that semester', () => {
     const st = printout([ndCourse('CSE 60111', { term: spring27, grade: 'IP' })]);
     const r = oce(st, '2026-10-05');
-    assert.match(r.detail, /Core knowledge: 1 of 3 areas done — Operating Systems: in progress \(CSE 60641, Fall 2026\), Algorithms: in progress \(CSE 60111, Spring 2027\);/);
+    assert.match(r.detail, /Core knowledge: 1 of 3 areas done — Operating Systems: in progress \(CSE 60641, Fall 2026\), Algorithms: registered \(CSE 60111, Spring 2027\);/);
     assert.match(r.detail, /\. The OCE can be scheduled in Spring 2027 at the earliest, the semester your coursework is expected to be complete\./);
     assert.notEqual(r.courseworkReady, true);
     // …and in that semester it is ready.

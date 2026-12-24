@@ -72,6 +72,6 @@ describe('CSE 50502 and the along-the-way MSCSE, by the sheet’s dated rows (DG
     assert.equal(line.mark, 'excluded');
     assert.match(line.text, /^not counted — the course rules say it does not count toward the Ph\.D\./);
     assert.match(along.detail, /Earned at Notre Dame: 21 of 24 regular-course credits/);
-    assert.match(total.detail, /^27 of 60 credits complete\./);
+    assert.match(total.detail, /^27 of 60 credits complete — 33 more needed\./);
   });
 });

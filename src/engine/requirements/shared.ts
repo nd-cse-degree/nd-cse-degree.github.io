@@ -2,13 +2,13 @@
 import { GPA_RANGE, formatValue, inRange, rangeSpan } from '../ranges.ts';
 import { coursesNeedingDgsReviewFor } from '../review.ts';
 import { openDeadline } from '../status.ts';
-import { endOfTerm, normalizeEntryTerm, termLabel } from '../term.ts';
+import { compareTerm, endOfTerm, normalizeEntryTerm, termLabel } from '../term.ts';
 import type { DetailPart, RequirementResult, Student } from '../types.ts';
-import { GRADE_POINTS, passesCreditFloor } from '../grades.ts';
+import { GRADE_POINTS, isInProgress, passesCreditFloor } from '../grades.ts';
 import { courseName, isNotreDameInstitution } from '../../data/external.ts';
 import type { Ctx } from './context.ts';
 import { DUAL_DEGREE_SHARED_CREDITS_MAX, bachelorsSixSpent } from '../allocate.ts';
-import { capRow, gpaMinText, joinedDetail, missingParamDetail } from './context.ts';
+import { NOW_LEAD, capRow, gpaMinText, hasBegun, joinedDetail, missingParamDetail } from './context.ts';
 
 /** The first group's heading. Since 2026-10-27 it also holds each program's
  * residency row (DGS: "Move this under 'Basic Requirements'"; there is no
@@ -78,14 +78,18 @@ export function gpaRow(ctx: Ctx): RequirementResult {
   let status: RequirementResult['status'];
   // The GPA is the fact; what a low one means is a note (DGS 2026-10-03).
   const parts: DetailPart[] = [];
+  const underWay: string[] = [];
   const none = noGpaYet(ctx.student, ctx.today);
   if (min === undefined) {
     status = 'cannot_evaluate';
     parts.push(missingParamDetail('gpa_min'));
   } else if (none) {
-    // Nothing to check until the first grades post — not a missing entry.
+    // Nothing to check until the first grades post — not a missing entry. The
+    // semester that brings them is what is under way (DGS 2026-12-24).
     status = 'in_progress';
-    parts.push('No GPA yet');
+    const first = ctx.student.courses.filter((c) => c.origin === 'nd' && isInProgress(c.grade) && hasBegun(c.term, ctx.today)).map((c) => c.term).sort(compareTerm)[0];
+    if (first !== undefined) underWay.push(termLabel(first));
+    parts.push(first !== undefined ? `${NOW_LEAD}${termLabel(first)} — your GPA comes with its grades` : 'No GPA yet — it comes with your first grades');
   } else if (gpa === undefined) {
     status = 'cannot_evaluate';
     // The graduate career's figure (P1-gpa-c4, DGS 2026-10-03): the label and this line say so.
@@ -133,6 +137,7 @@ export function gpaRow(ctx: Ctx): RequirementResult {
     // (P4-data-5).
     title: `Cumulative GPA of at least ${gpaMinText(min ?? 3)}`,
     status,
+    ...(underWay.length > 0 ? { underWay } : {}),
     ...joinedDetail(parts),
     citation: { section: '§2.2', quote },
   };
@@ -341,7 +346,7 @@ export function advisorRow(ctx: Ctx): RequirementResult {
     // may be subject to dismissal from the program"; DGS Handbook §3.17: "If
     // the student and the DGS are unable to find an adviser, the student may
     // be dismissed from the program." A note; the decision is the DGS's.
-    if (ms && ctx.today <= end) parts.push({ note: 'Identify a thesis or project advisor by the end of your first semester (§2.3)', summary: 'No advisor entered yet' });
+    if (ms && ctx.today <= end) parts.push('No advisor entered yet', { note: 'Identify a thesis or project advisor by the end of your first semester (§2.3)' });
     else
       parts.push(
         'No advisor entered yet',
@@ -525,6 +530,8 @@ export function approvalsRow(ctx: Ctx): RequirementResult {
   // advisor-summary.ts REWRITES re-voices the first sentence; keep in step.
   const instructions: DetailPart[] = [];
   if (planUnconfirmed) {
+    // Nothing waits on anyone else: the row says what is missing (DGS 2026-12-24).
+    if (groups.size === 0) instructions.push('Not ticked yet under Approvals: “My advisor approved my coursework”');
     // "coursework", not "plan of study" (DGS 2026-10-08); advisor-summary.ts reads this sentence.
     instructions.push({ note: `Confirm your advisor approved your coursework (${ctx.student.program === 'mscse' ? '§3.2' : '§4.2'}) and tick the box below the milestones` });
   }
@@ -546,6 +553,8 @@ export function approvalsRow(ctx: Ctx): RequirementResult {
     title: 'Courses still to be approved or processed',
     status,
     informational: true,
+    // The approvals asked for are under way, and the row names their courses.
+    ...(status === 'in_progress' && groups.size > 0 ? { underWay: pending.map((c) => courseName(c.entry)) } : {}),
     ...joined,
     ...(pageNotes.length > 0 ? { shortDetailParts: pageParts } : {}),
     citation: {

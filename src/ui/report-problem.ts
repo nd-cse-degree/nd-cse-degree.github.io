@@ -38,7 +38,9 @@ export function requirementProblemHref(r: RequirementResult, pill: string, check
     'The degree self-check shows something that looks wrong to me.',
     '',
     `${r.deadlineOnly ? 'Date' : 'Requirement'}: ${r.title} (${r.citation.section}) — ${r.id}`,
-    r.deadlineOnly ? `The page shows: ${pill} — a date the page shows and does not check` : `The page shows: ${pill} (${verdictOf(r)})`,
+    // The page's own word, then the engine's code on a line of its own: “Not met
+    // (in_progress …)” contradicted itself (DGS 2026-12-24 split the two words).
+    ...(r.deadlineOnly ? [`The page shows: ${pill} — a date the page shows and does not check`] : [`The page shows: ${pill}`, `Result code, for the DGS: ${verdictOf(r)}`]),
     checkedWith,
     '',
     'What looks wrong, and what I expected instead:',

@@ -11,7 +11,7 @@ import { decisionWording, decisionWordingDeep } from './decider.ts';
 import { beforeProgramStart } from './early-start.ts';
 import { normalizeEntryTerm, termIndex, termLabel, compareTerm, termOfDate, semesterSeq, startOfTerm } from './term.ts';
 import type { AuditReport, CourseEntry, CourseLine, GlossaryNumbers, Grade, MarkedLine, RequirementResult, Student, Term, TermGpa } from './types.ts';
-import { awaitsGraduateSchool, countWord, isCovidCohort, priorRulesQualifierHeld, type Ctx } from './requirements/context.ts';
+import { awaitsGraduateSchool, countWord, hasBegun, isCovidCohort, priorRulesQualifierHeld, type Ctx } from './requirements/context.ts';
 import { uncoveredRegistrationGaps } from './registration-gaps.ts';
 import { fullTimeTermRecords, graduateLevelFlag, sameTermDuplicate } from './requirements/residency.ts';
 import { transferCourseChecks } from '../data/course-checks.ts';
@@ -859,6 +859,8 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
   // counts in progress toward §4.4.2, while its credits still count once, on
   // the earlier attempt (red-team RT-029; DGS 2026-12-11, Q4 option 1).
   const specializationRetakes = student.program === 'phd' ? specializationRetakesInProgress(ctx) : new Map<CourseEntry, CourseEntry>();
+  /** No grade yet because its semester has not begun: registered, not in progress (DGS 2026-12-24). */
+  const startsLater = (p: (typeof alloc.perCourse)[number]): boolean => isInProgress(p.course.entry.grade) && !hasBegun(p.course.entry.term, today);
   const qualifierFromFeeds = (p: (typeof alloc.perCourse)[number], counts: { id: string; long: string; when: 'now' | 'later' }[]): CourseLine['qualifier'] => {
     const roles = counts.filter((x) => x.id.startsWith('phd.qualifier.core.') || x.id === 'phd.qualifier.categories');
     const grade = p.course.entry.grade;
@@ -882,7 +884,7 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
         say(when === 'now' ? 'counts' : later, x.id === 'phd.qualifier.categories' ? 'specialization course (§4.4.2)' : `${x.long.replace(/^Core knowledge:\s*/, '')} core knowledge (§4.4.1)`);
       }
     }
-    if (replaces !== undefined) say('in_progress', `specialization course (§4.4.2): in progress — counts with a ${categoryFloor} or higher, replacing the ${termLabel(replaces.term)} grade`);
+    if (replaces !== undefined) say('in_progress', `specialization course (§4.4.2): ${startsLater(p) ? `registered for ${termLabel(p.course.entry.term)}` : 'in progress'} — counts with a ${categoryFloor} or higher, replacing the ${termLabel(replaces.term)} grade`);
     if (belowFloor) say('excluded', `specialization course (§4.4.2): not counted — ${grade} is below the ${categoryFloor} floor`);
     const [first, ...also] = lines;
     return { ...first!, ...(also.length > 0 ? { also } : {}) };
@@ -963,7 +965,7 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
         p.course.effectiveCredits ?? p.course.ndEquivalent,
         p.course.effectiveCredits !== undefined && p.course.ndPosting !== undefined && p.course.effectiveCredits === p.course.ndPosting.credits ? 'as your Notre Dame record shows them' : p.course.ndEquivalentHow,
       ),
-      text: p.explanation,
+      text: startsLater(p) ? p.explanation.replace(/^in progress —/, `registered for ${termLabel(p.course.entry.term)} —`) : p.explanation,
       mark: p.mark,
       ...(p.also ? { also: p.also } : {}),
       // Its only wait is the Graduate School's (RT-173).

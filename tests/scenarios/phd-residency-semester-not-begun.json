@@ -157,8 +157,8 @@
     "phd.residency": {
       "status": "in_progress",
       "detailIncludes": [
-        "3 of 4 semesters (Fall 2025, Spring 2026, Fall 2026)",
-        "Not begun yet: Spring 2027 (9 credits registered)"
+        "3 of 4 semesters (Fall 2025, Spring 2026, Fall 2026, in progress)",
+        "Registered for Spring 2027: 9 credits"
       ],
       "detailExcludes": [
         "restarts the run"

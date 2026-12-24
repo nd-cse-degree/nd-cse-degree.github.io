@@ -1,10 +1,10 @@
 // §4 — Requirements for the Doctor of Philosophy Degree.
 // Every builder quotes the handbook sentence it implements.
-import { exactCredits, formatCredits } from '../credits.ts';
+import { creditsLacking, exactCredits, formatCredits, formatCreditsShortOf } from '../credits.ts';
 import { canonicalCourseId } from '../../data/course-id.ts';
 import { PHD_TOTAL_CREDITS_FLOOR } from '../../data/params.ts';
 import { courseName, courseNameWithTitle, isNotreDameInstitution } from '../../data/external.ts';
-import type { ClassifiedCourse } from '../allocate.ts';
+import type { ClassifiedCourse, CourseAllocation } from '../allocate.ts';
 import { coreTitleMatchesArea } from '../core-title.ts';
 import { isInProgress, isPassed, meetsGradeFloor, passesCreditFloor } from '../grades.ts';
 import { matchDistinctGroups, type GroupCandidate } from '../matching.ts';
@@ -14,7 +14,7 @@ import { combineAll, openDeadline } from '../status.ts';
 import { addMonthsIso, compareIso, dueByPhrase, endOfNextSemester, endOfTerm, maxConsecutiveFullTime, normalizeEntryTerm, nthSemester, pastDeadline, semesterNumber, semesterSeq, shiftFallSpringSemesters, startOfTerm, termIndex, termLabel, termOfDate, compareTerm } from '../term.ts';
 import type { ConditionMark, CourseEntry, DetailPart, Grade, RequirementResult, Status, Student, Term, DeadlineInfo } from '../types.ts';
 import type { Ctx } from './context.ts';
-import { capRow, heldForMissingParams, priorRulesQualifierHeld, clockShiftNote, forfeitFact, forfeitNote, forfeitPart, courseContributions, graduateSchoolCondition, courseFeeds, creditsReachedAt, joinedDetail, lastCompletion, missingParamDetail, provisionalCourseIds, thresholdRow, timeLimitLine, dateLine, DATES_GROUP, defenseConditionNotes, titleCount, titleCountWord, countWord, ordinalWord, gpaMinText } from './context.ts';
+import { NOW_LEAD, capRow, hasBegun, heldForMissingParams, registeredLead, semesterOf, priorRulesQualifierHeld, clockShiftNote, forfeitFact, forfeitNote, forfeitPart, courseContributions, graduateSchoolCondition, courseFeeds, creditsReachedAt, joinedDetail, lastCompletion, missingParamDetail, provisionalCourseIds, thresholdRow, timeLimitLine, dateLine, DATES_GROUP, defenseConditionNotes, titleCount, titleCountWord, countWord, ordinalWord, gpaMinText } from './context.ts';
 import { fullTimeTermRecords, graduateLevelParts, longestFullTimeRun, ongoingFullTimeRun } from './residency.ts';
 import { BASIC_GROUP, gpaText, msCandidacyApplicationRow, otherDegreeCapRow } from './shared.ts';
 import { transferRow } from './transfer.ts';
@@ -454,6 +454,7 @@ function seminarRow(ctx: Ctx): RequirementResult {
   const parts: DetailPart[] = [];
   const satisfied: string[] = [];
   const seminarInProgress: string[] = [];
+  const underWay: string[] = []; // …this semester (DGS 2026-12-24)
   let deadline: DeadlineInfo | undefined;
   // Passed after the first year and nothing else in question: done late, as a
   // late OCE or a late qualifier component is — the row keeps its question for
@@ -526,6 +527,8 @@ function seminarRow(ctx: Ctx): RequirementResult {
       // The semester it was taken (DGS 2026-09-22, for the advisor summary):
       // "CSE 63801: done (Fall 2026)".
       const taken = passedEntry ?? entries.find((c) => isInProgress(c.entry.grade) && counts(c));
+      const begun = ip && !passedEntry && taken !== undefined && hasBegun(taken.entry.term, ctx.today);
+      if (begun) underWay.push(id);
       // Taken — passed or in progress — but its credit refused by a cap (the
       // semester's maximum): said as such, never "not yet", and the remedy is
       // that cap's, not retaking it (review of the fix, 2026-10-29).
@@ -543,7 +546,7 @@ function seminarRow(ctx: Ctx): RequirementResult {
         parts.push(`${id}: Incomplete past its deadline (${termLabel(lapsedEntry.entry.term)})`);
       } else
         parts.push(
-          `${id}: ${passedEntry ? (heldHere ? 'passed' : 'done') : ip ? 'in progress' : 'not yet'}${taken ? ` (${termLabel(taken.entry.term)})` : ''}${
+          `${id}: ${passedEntry ? (heldHere ? 'passed' : 'done') : ip ? (begun ? 'in progress' : 'registered') : 'not yet'}${taken ? ` (${termLabel(taken.entry.term)})` : ''}${
             heldHere ? ` — its credit waits for ${passedEntry.dualPlanOnly ? 'the Graduate School’s approval of your dual-degree plan' : 'the DGS'}` : ''
           }`,
         );
@@ -618,6 +621,7 @@ function seminarRow(ctx: Ctx): RequirementResult {
     shortTitle: 'Research seminar (2 cr)',
     status,
     ...(completedLate ? { completedLate: true as const } : {}),
+    ...(underWay.length > 0 && (status === 'unmet' || status === 'in_progress') ? { underWay } : {}),
     ...joinedDetail(parts),
     ...(deadline ? { deadline } : {}),
     ...(satisfied.length > 0 ? { satisfiedBy: satisfied } : {}),
@@ -639,6 +643,7 @@ function residencyRow(ctx: Ctx): RequirementResult {
   const parts: DetailPart[] = [];
   let satisfied: string[] = [];
   let consecutiveRun: RequirementResult['consecutiveRun'];
+  const underWay: string[] = [];
   if (required === undefined || floor === undefined) {
     status = 'cannot_evaluate';
     parts.push(missingParamDetail(required === undefined ? 'phd_residency_semesters' : 'fulltime_credits_min'));
@@ -652,15 +657,33 @@ function residencyRow(ctx: Ctx): RequirementResult {
       satisfied = runTerms;
     } else {
       status = 'in_progress';
-      parts.push(`Longest consecutive full-time run so far: ${run} of ${required} semesters${run > 0 ? ` (${runTerms.join(', ')})` : ''}`);
       consecutiveRun = { ongoing: ongoingFullTimeRun(records, ctx.today), need: required };
+      // The semester that extends the run is what is under way (DGS 2026-12-24),
+      // while a course of it has no final grade — or, between two semesters, the
+      // run itself.
+      const now = termOfDate(ctx.today);
+      const inIt = consecutiveRun.ongoing > 0 && records.some((r) => r.fullTime && !r.notBegun && compareTerm(r.term, now) === 0);
+      const graded = inIt && !ctx.classified.some((c) => c.entry.origin === 'nd' && compareTerm(c.entry.term, now) === 0 && isInProgress(c.entry.grade));
+      const current = inIt && !graded ? termLabel(now) : undefined;
+      parts.push(`Longest consecutive full-time run so far: ${run} of ${required} semesters${run > 0 ? ` (${runTerms.map((t) => (t === current ? `${t}, in progress` : t)).join(', ')})` : ''}`);
+      if (current !== undefined) {
+        underWay.push(current);
+        // A run shorter than an earlier one has a sentence of its own.
+        if (!runTerms.includes(current)) parts.push(`${NOW_LEAD}${current}, semester ${consecutiveRun.ongoing} of ${required} in a row`);
+      } else if (consecutiveRun.ongoing > 0) {
+        const next = now.season === 'summer' || (inIt && now.season === 'spring') ? { season: 'fall' as const, year: now.year } : inIt ? { season: 'spring' as const, year: now.year + 1 } : now;
+        underWay.push('full-time run');
+        parts.push(`Your full-time run is still going: ${termLabel(next)} would be semester ${consecutiveRun.ongoing + 1} of ${required}`);
+      } else if (run > 0) {
+        parts.push(`That run has ended: ${required} semesters in a row are needed again`);
+      }
       // A semester registered for (or ticked) that has not begun is named,
       // not counted (red-team RT-002, residency.ts `notBegun`): §4.3 asks for
       // full-time status held. Only one that would count once it begins — a
       // part-time registration ahead is promised nothing.
       const ahead = records.filter((r) => r.notBegun && r.term.season !== 'summer' && !r.fullTime && (r.tickedAhead || r.credits + (r.registeredAhead ?? 0) >= floor));
       if (ahead.length > 0)
-        parts.push(`Not begun yet: ${ahead.map((r) => `${termLabel(r.term)} (${r.tickedAhead ? 'ticked full-time' : `${r.credits + (r.registeredAhead ?? 0)} credits registered`})`).join(', ')}`, { note: 'A semester counts toward the run once it begins' });
+        parts.push(ahead.map((r) => (r.tickedAhead ? `${termLabel(r.term)}: ticked full-time, not begun yet` : `${registeredLead(r.term)}${formatCredits(r.credits + (r.registeredAhead ?? 0))} credits`)).join('. '), { note: 'A semester counts toward the run once it begins' });
     }
     // A semester of nothing but withdrawals is a full withdrawal, not a
     // semester of residence — and a missed fall or spring needs readmission
@@ -721,6 +744,7 @@ function residencyRow(ctx: Ctx): RequirementResult {
     ...joinedDetail(parts),
     ...(satisfied.length > 0 ? { satisfiedBy: satisfied } : {}),
     ...(consecutiveRun ? { consecutiveRun } : {}),
+    ...(underWay.length > 0 && status === 'in_progress' ? { underWay } : {}),
     citation: { section: '§4.3', quote },
   };
 }
@@ -964,8 +988,12 @@ function withQualifierDeadline(ctx: Ctx, c: RequirementResult, due: QualifierDea
     const parts: DetailPart[] = [...(c.detailParts ?? [c.detail.replace(/\.$/, '')])];
     const firstNote = parts.findIndex((p) => typeof p !== 'string');
     parts.splice(firstNote < 0 ? parts.length : firstNote, 0, fact);
-    parts.push({ note: 'Ask the DGS about extending the deadline now (§4.4)' });
-    return { ...c, ...joinedDetail(parts), deadline: due.deadline, endsAfterDeadline: c.completesIn };
+    const ask: DetailPart = { note: 'Ask the DGS about extending the deadline now (§4.4)' };
+    parts.push(ask);
+    // The card draws the short parts where a row has them (the specialization's
+    // group names): the same two sentences there (review 2026-12-24).
+    const short = c.shortDetailParts ? { shortDetailParts: [...c.shortDetailParts, fact, ask] } : {};
+    return { ...c, ...joinedDetail(parts), ...short, deadline: due.deadline, endsAfterDeadline: c.completesIn };
   }
   return { ...c, ...(due.passed ? { status: 'unmet' as const } : {}), deadline: due.deadline };
 }
@@ -1042,12 +1070,24 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
     { note: 'Counts the course components — core knowledge, specialization and nine Notre Dame credits. The research component is your advisor’s to decide; its date is under “Dates to keep in mind” (§4.4.3)' },
   ];
   if (ndCredits && ndCredits.status !== 'met') {
+    // With every part done these credits are all that is missing: a fact then,
+    // or the card would say "2 of 2 parts done" and not why it is open (DGS 2026-12-24).
+    if (open.length === 0 && (ndCredits.status === 'unmet' || ndCredits.status === 'in_progress')) {
+      const left = ndCredits.progress && creditsLacking(ndCredits.progress.have, ndCredits.progress.need);
+      parts.splice(1, 0, `Still needed: ${left ?? countWord(ctx.params.number('phd_nd_credits_min'), 9)} more ${left === '1' ? 'credit' : 'credits'} of regular courses taken at Notre Dame`);
+    }
     // §4.2: "all Ph.D. students must take at least nine (9) credits of regular
     // courses at Notre Dame in order to satisfy the qualifying examination". Said once (trim
     // review 2026-09-18, P-24); the tail is the credits row's own first sentence.
     // The number is the credits row's own (red-team RT-141).
-    parts.push({ note: `§4.2 also requires at least ${countWord(ctx.params.number('phd_nd_credits_min'), 9)} credits of regular courses taken at Notre Dame before the examination — ${ndCredits.detail.split('.')[0]}`, ...(openParts.length === 0 || ndCredits.status === 'cannot_evaluate' ? { summary: true as const } : {}) }); // with every part done, it is what is missing
+    parts.push({ note: `§4.2 also requires at least ${countWord(ctx.params.number('phd_nd_credits_min'), 9)} credits of regular courses taken at Notre Dame before the examination${ndCredits.progress ? ` — ${formatCreditsShortOf(ndCredits.progress.have, ndCredits.progress.need)} of ${formatCredits(ndCredits.progress.need)} credits complete` : ''}`, ...(ndCredits.status === 'cannot_evaluate' || (openParts.length === 0 && ndCredits.status === 'needs_dgs_review') ? { summary: true as const } : {}) }); // with every part done and nothing said above, it is what is missing
   }
+  // The courses taken now for the parts still open, by name (DGS 2026-12-24) —
+  // those for the nine credits only once these are all that is missing: a
+  // course that fills no part would make the card “In progress” over parts that
+  // all read “Not met”.
+  const underWay = [...new Set((open.length > 0 ? open : ndCredits && (ndCredits.status === 'unmet' || ndCredits.status === 'in_progress') ? [ndCredits] : []).flatMap((c) => c.underWay ?? []))];
+  if (underWay.length > 0) parts.splice(1, 0, `${NOW_LEAD}${underWay.join(', ')}`);
   let deadline: RequirementResult['deadline'];
   if (due === undefined) {
     status = 'cannot_evaluate';
@@ -1136,6 +1176,7 @@ function qualifierUmbrellaRow(ctx: Ctx, children: RequirementResult[], ndCredits
     status,
     ...(completedLate ? { completedLate: true as const } : {}),
     ...(courseComponentsDone ? { qualifierCourseComponentsDone: true as const } : {}),
+    ...(underWay.length > 0 && (status === 'unmet' || status === 'in_progress') ? { underWay } : {}),
     ...joinedDetail(parts),
     deadline,
     citation: { section: '§4.4', quote },
@@ -1163,6 +1204,7 @@ function coreRows(ctx: Ctx): RequirementResult[] {
     let confirmed: string | undefined;
     let ip: string | undefined;
     let pending: string | undefined;
+    let elsewhereNow: ClassifiedCourse | undefined;
     // Passed only before a readmission after five years or more (Academic
     // Code §5.5; P3-ac-5a-3, DGS 2026-10-05): the DGS rules on it.
     let forfeited: string | undefined;
@@ -1240,6 +1282,11 @@ function coreRows(ctx: Ctx): RequirementResult[] {
         confirmed ??= named(c, ` (${c.entry.institution ?? c.external.university})`);
         if (c.entry.fromNdTranscript === true && c.entry.origin === 'transfer') byBlockRow = true;
         else doneIn(c.entry.term);
+      } else if (c.external?.satisfiesCoreArea === area.code && isInProgress(c.entry.grade) && !c.incompleteLapsed) {
+        // Still being taken elsewhere: it meets the area once passed, and the
+        // row names it (DGS 2026-12-24); it read “No … course yet” beside a
+        // course line that said it satisfies the area.
+        elsewhereNow ??= c;
       } else if (isNotreDameInstitution(c.entry.institution) && c.rule?.coreArea === area.code) {
         // Prior Notre Dame coursework (2026-09-05): the Courses tab's core
         // area applies to a Notre Dame course whenever it was taken — an
@@ -1272,18 +1319,22 @@ function coreRows(ctx: Ctx): RequirementResult[] {
       : confirmed
         ? [`Satisfied by ${confirmed} — confirmed in the DGS’s course rules`, { note: '§4.4.1 allows a course from a previous institution' }]
         : ip
-          ? [`${ip} is in progress`]
+          ? [`${hasBegun(ipTerm!, ctx.today) ? NOW_LEAD : registeredLead(ipTerm!)}${ip} — meets this area once passed`]
           : forfeited
             ? [`Satisfied by ${forfeited} — taken ${forfeitFact(ctx)}`, forfeitPart(ctx)]
             : pending
               ? [`Pending review: ${pending}`, { note: `Its title suggests ${area.name}, and the DGS can confirm it (§4.4.1) via the review request` }]
-              : [`No ${area.name} course yet`];
+              : elsewhereNow
+                ? [`${hasBegun(elsewhereNow.entry.term, ctx.today) ? NOW_LEAD : registeredLead(elsewhereNow.entry.term)}${courseName(elsewhereNow.entry)} (${elsewhereNow.entry.institution ?? elsewhereNow.external!.university}) — meets this area once passed`]
+                : [`No ${area.name} course yet`];
     return {
       id: `phd.qualifier.core.${area.code}`,
       group: QUALIFIER,
       title: `Core knowledge: ${area.name}`,
       shortTitle: `Core: ${shortName(area.name)}`,
       status,
+      ...(status === 'in_progress' && ip && hasBegun(ipTerm!, ctx.today) ? { underWay: [nameOf.get(ip) ?? bareId(ip)] } : {}),
+      ...(status === 'unmet' && elsewhereNow && hasBegun(elsewhereNow.entry.term, ctx.today) ? { underWay: [courseName(elsewhereNow.entry)] } : {}),
       ...joinedDetail(detailParts),
       citation: { section: '§4.4.1', quote },
       ...(status === 'met' ? { satisfiedBy: [bareId((done ?? confirmed)!)] } : {}),
@@ -1547,6 +1598,22 @@ function categoriesRow(ctx: Ctx): RequirementResult {
   // The courses in progress the in-progress verdict counts on (the OCE gate, 2026-10-05).
   let completing: string[] = [];
   let placedInProgress: string[] = [];
+  // What the row says of the courses it waits for (DGS 2026-12-24): the ones
+  // taken now, then the ones registered for a later semester, by name.
+  let underWay: string[] = [];
+  const comingLine = (cands: readonly GroupCandidate[], outcome: string): void => {
+    if (cands.length === 0) return;
+    const now = cands.filter((c) => hasBegun(termOfCand.get(c)!, ctx.today));
+    const later = cands.filter((c) => !now.includes(c)).sort((a, b) => compareTerm(termOfCand.get(a)!, termOfCand.get(b)!));
+    const terms = later.map((c) => termOfCand.get(c)!).filter((t, i, all) => i === 0 || compareTerm(t, all[i - 1]!) !== 0);
+    const names = (list: readonly GroupCandidate[]): string => list.map((c) => courseName(c)).join(', ');
+    const said = [
+      ...(now.length > 0 ? [`${NOW_LEAD}${names(now)}`] : []),
+      ...terms.map((t) => `${registeredLead(t)}${names(later.filter((c) => compareTerm(termOfCand.get(c)!, t) === 0))}`),
+    ];
+    add(`${said.map((x, i) => (i === 0 ? x : x.charAt(0).toLowerCase() + x.slice(1))).join('; ')} — ${outcome} with a ${floor} or higher`);
+    underWay = now.map((c) => courseName(c));
+  };
   // The semester they would complete it: the last of them (red-team RT-256).
   let completesIn: Term | undefined;
   // The semester the requirement was FIRST met: the earliest term by which the
@@ -1596,7 +1663,9 @@ function categoriesRow(ctx: Ctx): RequirementResult {
       const head = `${courseNameWithTitle(cand)} → ${g ? nameOf(g) : cand.groups.map(nameOf).join(' or ')}`;
       const flex = g && cand.groups.length > 1 ? flexSuffix(cand, g) : '';
       if (done) return g ? `${head}${flex}` : `${head} — that group is already covered`;
-      return g ? `${head}${flex} — in progress; counts with a ${floor} or higher` : `${head} — in progress; that group is already covered`;
+      const t = termOfCand.get(cand)!;
+      const state = hasBegun(t, ctx.today) ? 'in progress' : `registered for ${termLabel(t)}`;
+      return g ? `${head}${flex} — ${state}; counts with a ${floor} or higher` : `${head} — ${state}; that group is already covered`;
     };
     const items = (short: boolean) => [...qualifying.map((c) => item(short, c, true)), ...inProgress.map((c) => item(short, c, false))];
     // The course-by-course list behind a selector on the card (DGS
@@ -1637,13 +1706,13 @@ function categoriesRow(ctx: Ctx): RequirementResult {
       }
       completing = neededCourses.map((c) => courseName(c));
       completesIn = neededCourses.map((c) => termOfCand.get(c)!).sort(compareTerm).pop();
-      const needed = completing.length;
       // Groups covered, not courses passed (policy review round 3,
       // P3-cse-4a-5): two passed courses in one group are one group toward
       // the three — "3 of 3 done, in 2 different groups" read as done.
       withItems(
-        `${Math.min(def.distinctCount, groupsReq)} of ${groupsReq} groups covered (${qualifying.length} ${qualifying.length === 1 ? 'course' : 'courses'} passed); ${needed === inProgress.length ? `the ${inProgress.length === 1 ? 'course' : `${inProgress.length} courses`} in progress would complete it` : `${needed} of the ${inProgress.length} courses in progress would complete it`}`,
+        `${Math.min(def.distinctCount, groupsReq)} of ${groupsReq} groups covered (${qualifying.length} ${qualifying.length === 1 ? 'course' : 'courses'} passed)`,
       );
+      comingLine(neededCourses, neededCourses.length === 1 ? 'completes this' : 'together they complete this, each');
     } else {
       status = 'unmet';
       // What is covered, and which groups are still open, are the facts; the
@@ -1652,12 +1721,16 @@ function categoriesRow(ctx: Ctx): RequirementResult {
       // distinct groups"; "Still open" starts its own sentence (2026-10-07,
       // shortened without losing meaning).
       withItems(qualifying.length === 0 ? 'No qualifying course yet' : `${qualifying.length} qualifying course${qualifying.length === 1 ? '' : 's'} covering ${def.distinctCount} distinct group${def.distinctCount === 1 ? '' : 's'}`);
-      if (def.missingGroups.length > 0) {
-        add(
-          `Still open: ${def.missingGroups.map(groupName).join(', ')}`,
-          `Still open: ${def.missingGroups.map((g) => shortName(groupName(g))).join(', ')}`,
-        );
-      }
+      // The ones that would cover a group the passed courses do not.
+      const coming = inProgress.filter((c) => display.assignment.has(c.courseId));
+      const reached = Math.min(combined.distinctCount, groupsReq);
+      comingLine(coming, `${reached} of ${groupsReq} groups once passed`);
+      // The groups still open — after those courses, where there are any: the
+      // list used to name the very groups they fill (review 2026-12-24).
+      const filled = new Set(coming.map((c) => display.assignment.get(c.courseId)));
+      const stillOpen = def.missingGroups.filter((g) => !filled.has(g));
+      const lead = coming.length > 0 ? (reached < groupsReq ? `${groupsReq - reached} more needed after that, from` : undefined) : 'Still open';
+      if (stillOpen.length > 0 && lead !== undefined) add(`${lead}: ${stillOpen.map(groupName).join(', ')}`, `${lead}: ${stillOpen.map((g) => shortName(groupName(g))).join(', ')}`);
       add({ note: `${groupsReq} distinct groups and ${coursesReq} courses with a grade of ${floor} or higher are required (§4.4.2)` });
     }
     setAsideNotes(display.assignment, [...qualifying, ...inProgress]);
@@ -1670,7 +1743,10 @@ function categoriesRow(ctx: Ctx): RequirementResult {
     const retaking = belowFloor.filter((b) => retakeTerm.has(b.id));
     if (open.length > 0) add({ note: `${open.map((b) => b.text).join(', ')} ${open.length === 1 ? 'is' : 'are'} below the ${floor} floor — retake ${open.length === 1 ? 'it' : 'them'} or take another course (§4.4.2)` });
     // A retake already on the record (red-team RT-029).
-    for (const b of retaking) add({ note: `${b.text} is below the ${floor} floor — your retake in ${termLabel(retakeTerm.get(b.id)!)} is in progress (§4.4.2)`, summary: true });
+    for (const b of retaking) {
+      const t = retakeTerm.get(b.id)!;
+      add({ note: `${b.text} is below the ${floor} floor — ${hasBegun(t, ctx.today) ? `your retake in ${termLabel(t)} is in progress` : `you are registered to retake it in ${termLabel(t)}`} (§4.4.2)`, summary: true });
+    }
   }
   // "The approved course list is on the course rules page" left the row on
   // 2026-09-26 (clarity review): the "See the specialization categories →"
@@ -1725,6 +1801,7 @@ function categoriesRow(ctx: Ctx): RequirementResult {
     title,
     shortTitle,
     status,
+    ...(underWay.length > 0 && (status === 'unmet' || status === 'in_progress') ? { underWay } : {}),
     ...(forfeitReview ? { forfeitReview: true as const } : {}),
     ...joinedDetail(parts),
     // Only when the two actually differ, so a row with no group name in it
@@ -2090,13 +2167,19 @@ function oceReadiness(ctx: Ctx, rows: RequirementResult[]): OceReadiness {
         .filter((p) => !p.course.superseded && p.course.tier === 'in_progress' && p.countedRegular > 0)
         .sort((a, b) => compareTerm(a.course.entry.term, b.course.entry.term));
       let counted = 0;
+      // Registered for a later semester: not in progress yet (DGS 2026-12-24).
+      let registered = 0;
+      const registeredTerms: Term[] = [];
       let last: Term | undefined;
       for (const p of inProgress) {
         if (counted >= need) break;
         counted = exactCredits(counted + p.countedRegular);
         last = p.course.entry.term;
+        if (hasBegun(last, ctx.today)) continue;
+        registered = exactCredits(registered + p.countedRegular);
+        registeredTerms.push(last);
       }
-      const ipText = counted > 0 ? `, ${formatCredits(counted)} in progress` : '';
+      const ipText = `${counted > registered ? `, ${formatCredits(exactCredits(counted - registered))} in progress` : ''}${registered > 0 ? `, ${formatCredits(registered)} registered for ${semesterOf(registeredTerms)}` : ''}`;
       // Credits waiting for the DGS's decision (policy review round 3,
       // P3-chg-phd-1; DGS 2026-10-06): they do not open the gate (2026-10-05),
       // but they are not credits to take either — the card used to say "3 more
@@ -2170,7 +2253,7 @@ function oceReadiness(ctx: Ctx, rows: RequirementResult[]): OceReadiness {
         const terms = (r.completingCourses ?? []).map(inProgressTerm).filter((t): t is Term => t !== undefined).sort(compareTerm);
         completes.push(...terms);
         const lastTerm = terms[terms.length - 1];
-        areas.push({ mark: 'in_progress', open: `${area}: in progress${r.completingCourses?.[0] ? ` (${r.completingCourses[0]}${lastTerm ? `, ${termLabel(lastTerm)}` : ''})` : ''}` });
+        areas.push({ mark: 'in_progress', open: `${area}: ${r.underWay ? 'in progress' : 'registered'}${r.completingCourses?.[0] ? ` (${r.completingCourses[0]}${lastTerm ? `, ${termLabel(lastTerm)}` : ''})` : ''}` });
         continue;
       }
       missing.push(coreCourseNoun(r));
@@ -2181,7 +2264,7 @@ function oceReadiness(ctx: Ctx, rows: RequirementResult[]): OceReadiness {
       const late = lateCourse !== undefined ? `${lateCourse}${lateTerm ? `, ${termLabel(lateTerm)}` : ''}` : undefined;
       areas.push({
         mark: 'not_yet',
-        open: r.status === 'cannot_evaluate' ? `${area}: cannot be checked — ${r.detail.replace(/\.$/, '')}` : late !== undefined ? `${area}: in progress (${late}) after the qualifier deadline` : `${area}: no course yet`,
+        open: r.status === 'cannot_evaluate' ? `${area}: cannot be checked — ${r.detail.replace(/\.$/, '')}` : late !== undefined ? `${area}: ${lateTerm !== undefined && !hasBegun(lateTerm, ctx.today) ? 'registered' : 'in progress'} (${late}) after the qualifier deadline` : `${area}: no course yet`,
       });
     }
     if (areas.length > 0) {
@@ -2208,7 +2291,7 @@ function oceReadiness(ctx: Ctx, rows: RequirementResult[]): OceReadiness {
         const terms = (r.completingCourses ?? []).map(inProgressTerm).filter((t): t is Term => t !== undefined).sort(compareTerm);
         completes.push(...terms);
         const lastTerm = terms[terms.length - 1];
-        item('in_progress', `${name}: in progress${lastTerm ? ` — complete at the end of ${termLabel(lastTerm)}` : ''}`);
+        item('in_progress', `${name}: ${r.underWay ? 'in progress' : 'registered'}${lastTerm ? ` — complete at the end of ${termLabel(lastTerm)}` : ''}`);
         continue;
       }
       if (r.status === 'cannot_evaluate') {
@@ -2218,7 +2301,10 @@ function oceReadiness(ctx: Ctx, rows: RequirementResult[]): OceReadiness {
       }
       missing.push('the specialization courses');
       const lead = (r.detailParts ?? []).map((p) => (typeof p === 'string' ? p : 'lead' in p ? p.lead : '')).filter((t) => t !== '');
-      item('not_yet', `${name}: ${lead.length > 0 ? lead.join('; ') : 'not complete yet'}`);
+      // The row's first fact and the courses that are coming; the groups still
+      // open are on its own card.
+      const said = lead.filter((t, i) => i === 0 || /^(?:In progress|Registered for)\b/.test(t));
+      item('not_yet', `${name}: ${said.length > 0 ? said.map((t) => t.replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase())).join('; ') : 'not complete yet'}`);
     }
   }
   // The advisor is not among these since 2026-12-19: the advisor card checks
@@ -2553,6 +2639,7 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
           ? [{ note: 'Credits transferred from another university count toward the Ph.D., not toward this award' }]
           : [];
   let statusLabel: string | undefined;
+  let underWay: string[] = [];
   // The award is a degree conferral, so it needs what every degree needs
   // (policy review 2026-10-03): the 3.0 cumulative GPA (§2.2; Academic Code
   // §6.1.6 for master's candidacy), and — through the master's candidacy the
@@ -2578,6 +2665,8 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
   // which each count first reached its number. Credits finished after the
   // five years hold the award for the DGS, as a late OCE does (policy review
   // round 4, P4-mscse-3; DGS 2026-10-11: "apply the suggested handling").
+  /** What a course adds to the award's research credits. */
+  const researchCredits = (a: CourseAllocation): number => (a.course.entry.origin === 'nd' && (a.course.rule?.courseType === 'research' || a.course.rule?.courseType === 'project') ? a.countedOther - (a.overCapToTotal ?? 0) : 0);
   const lateCredits =
     msLimit === undefined
       ? undefined
@@ -2585,7 +2674,7 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
           creditsReachedAt(ctx, (a) => a.ndRegularCredits ?? 0, reqReg, `the ${reqReg} regular-course credits at Notre Dame`),
           creditsReachedAt(
             ctx,
-            (a) => (a.course.entry.origin === 'nd' && (a.course.rule?.courseType === 'research' || a.course.rule?.courseType === 'project') ? a.countedOther - (a.overCapToTotal ?? 0) : 0),
+            researchCredits,
             reqRes,
             `the ${reqRes} research credits at Notre Dame`,
           ),
@@ -2650,13 +2739,16 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
     ];
   } else if (passed) {
     status = 'in_progress';
-    parts = [`Oral Candidacy Exam (OCE) passed ${passed}, as you entered it`, earnedLine, whatCounts, ...countNotes, ...transferNotes];
+    // The courses taken now that the short count waits for (DGS 2026-12-24).
+    const coming = [...(doneReg < reqReg ? courseContributions(ctx, (a) => a.ndRegularCredits ?? 0) : []), ...(doneRes < reqRes ? courseContributions(ctx, researchCredits) : [])];
+    underWay = [...new Set(coming.filter((c) => c.kind === 'in_progress' && c.startsIn === undefined).map((c) => c.title ?? c.courseId))];
+    parts = [`Oral Candidacy Exam (OCE) passed ${passed}, as you entered it`, earnedLine, ...(underWay.length > 0 ? [`${NOW_LEAD}${underWay.join(', ')}`] : []), whatCounts, ...countNotes, ...transferNotes];
   } else {
     // Before the OCE, for every student the row covers — a master's from
     // another university included since 2026-10-03 (above).
     status = 'not_applicable';
-    statusLabel = 'Not started';
-    parts = [earnedLine, { note: 'Pass the Oral Candidacy Exam (OCE) and you can also receive the MSCSE (§4.5)' }, whatCounts, ...countNotes, ...transferNotes];
+    statusLabel = 'Not met'; // “Not started” until 2026-12-24 (DGS: what has not started is “not met”)
+    parts = [earnedLine, `${doneReg >= reqReg && doneRes >= reqRes ? 'Still' : 'Also'} needed: the Oral Candidacy Exam (OCE)`, { note: 'Pass the Oral Candidacy Exam (OCE) and you can also receive the MSCSE (§4.5)' }, whatCounts, ...countNotes, ...transferNotes];
   }
   return {
     id: 'phd.msAlongTheWay',
@@ -2665,6 +2757,7 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
     title: 'MSCSE awarded along the way',
     status,
     informational: true,
+    ...(underWay.length > 0 ? { underWay } : {}),
     ...joinedDetail(parts),
     citation: { section: '§4.5', quote },
   };

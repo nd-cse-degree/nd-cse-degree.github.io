@@ -48,7 +48,7 @@
   "expect": {
     "ms.credits.total": {
       "status": "unmet",
-      "detailIncludes": ["3 of 30 credits complete. 3 in progress."]
+      "detailIncludes": ["3 of 30 credits complete. In progress: CSE 60641 (3 credits) — 6 of 30 once passed."]
     },
     "ms.timeLimit": { "status": "not_applicable", "dueLabel": "Due before Fall 2031 — the 5-year limit (approximate)" },
     "ms.residency": {

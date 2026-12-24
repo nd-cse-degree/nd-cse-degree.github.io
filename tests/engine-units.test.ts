@@ -742,14 +742,14 @@ describe('undergraduate Notre Dame coursework', () => {
   it('a 60000-level course the transcript still registers UG waits for the DGS — the UG→GR move is not shown', () => {
     const s = student([{ ...ug('CSE 60641', 'neither'), registeredLevel: 'undergraduate' }]);
     assert.match(lineFor(s, 'CSE 60641'), /^waiting for the DGS — would count toward regular courses \(3 cr\) once approved; .*moved from undergraduate \(UG\) to graduate \(GR\) registration/);
-    assert.match(detail(s, 'phd.credits.regular'), /0 of 24 credits complete\. 3 pending review\/approval/);
+    assert.match(detail(s, 'phd.credits.regular'), /0 of 24 credits complete — 24 more needed\. 3 pending review\/approval/);
     assert.ok(coursesNeedingDgsReview(s, rules).some((p) => p.course.entry.courseId === 'CSE 60641' && p.ask.decide.some((d) => /UG to GR/.test(d))), 'in the review request');
   });
 
   it('a regular bachelor’s (not a 4+1) is routed to the DGS for the same course on the Ph.D. tab — the Academic Code (§4.6) allows it with the program’s advance approval (2026-10-03); it still serves §4.4.1 and §4.4.2', () => {
     const s = student([ug('CSE 60641', 'neither'), ug('CSE 60111', 'neither')], { integratedBsMs: undefined });
     assert.match(lineFor(s, 'CSE 60641'), /^waiting for the DGS — would count toward regular courses \(3 cr\) once approved; not used by an earlier degree; taken as an undergraduate outside the Integrated 4\+1 program — the Academic Code \(§4\.6\) lets it meet Ph\.D\. requirements only with the program’s advance approval; the DGS decides\. If you were in the 4\+1, say so in the earlier-degrees questions in the Transcripts card/);
-    assert.match(detail(s, 'phd.credits.regular'), /0 of 24 credits complete\. 6 pending review\/approval/);
+    assert.match(detail(s, 'phd.credits.regular'), /0 of 24 credits complete — 24 more needed\. 6 pending review\/approval/);
     assert.match(detail(s, 'phd.qualifier.core.os'), /Satisfied by CSE 60641 \(Notre Dame, before entering the program\)/);
     assert.match(detail(s, 'phd.qualifier.categories'), /2 qualifying courses covering 2 distinct groups/);
     const answeredNo = student([ug('CSE 60641', 'neither')], { integratedBsMs: false });
@@ -794,7 +794,7 @@ describe('undergraduate Notre Dame coursework', () => {
     assert.match(lineFor(three, 'CSE 60641'), /^not counted — over the 6-credit allowance for coursework counted toward two degrees \(Graduate School\)/);
     assert.match(detail(three, 'phd.cap.sharedbs'), /6 of the 6 credits that may still count toward both your bachelor’s degree and the Ph\.D\. used/);
     assert.equal(report(three).requirements.find((r) => r.id === 'phd.cap.sharedbs')?.status, 'needs_dgs_review');
-    assert.match(detail(three, 'phd.credits.regular'), /0 of 24 credits complete\. 6 pending review\/approval/);
+    assert.match(detail(three, 'phd.credits.regular'), /0 of 24 credits complete — 24 more needed\. 6 pending review\/approval/);
     // No course draws on the allowance → no row.
     assert.equal(report(student([ug('CSE 60641', 'neither')])).requirements.find((r) => r.id === 'phd.cap.sharedbs'), undefined);
   });
@@ -969,7 +969,7 @@ describe('suspect course entries the report warns about', () => {
     // row is pending the DGS, and both are there.
     assert.match(
       report.requirements.find((r) => r.id === 'phd.credits.regular')!.detail,
-      /3 of 24 credits complete\. 3 pending/,
+      /3 of 24 credits complete — 21 more needed\. 3 pending/,
     );
   });
 

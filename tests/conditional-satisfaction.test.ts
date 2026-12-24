@@ -141,7 +141,7 @@ describe('pill overrides: only the rows that are meant to carry one do', () => {
     // …and, since 2026-09-27 (DGS, clarity proposal 4): the transfer row reads
     // "Waiting for the DGS" (ADGS on the M.S. tab) while a course is
     // unreviewed — an allowance has nothing to "meet" — and the along-the-way
-    // MSCSE reads "Not started" until the OCE.
+    // MSCSE reads "Not met" ("Not started" before 2026-12-24) until the OCE.
     // …and, since 2026-10-03 (policy review): "Graduate School approval
     // pending" on the transfer row once the DGS has decided and only §5.2's
     // criterion 5 is left.
@@ -153,10 +153,10 @@ describe('pill overrides: only the rows that are meant to carry one do', () => {
     // School has not approved yet reaches the minimum.
     // (Gone on 2026-12-19: "Eligibility at risk", and "Waiting for the DGS" on
     // the research component and on the qualifier card it held, RT-011.)
-    const allowed = ['Not started', 'Not used yet', 'Waiting for the ADGS', 'Waiting for the DGS', 'Graduate School approval pending', 'Qualifies', 'Met if the Graduate School approves'];
+    const allowed = ['Not met', 'Not used yet', 'Waiting for the ADGS', 'Waiting for the DGS', 'Graduate School approval pending', 'Qualifies', 'Met if the Graduate School approves'];
     assert.deepEqual([...overridden.keys()].sort(), [...allowed].sort());
     for (const id of overridden.get('Not used yet') ?? []) assert.match(id, /\.cap\./, id);
-    for (const id of overridden.get('Not started') ?? []) assert.equal(id, 'phd.msAlongTheWay');
+    for (const id of overridden.get('Not met') ?? []) assert.equal(id, 'phd.msAlongTheWay');
     for (const id of overridden.get('Qualifies') ?? []) assert.equal(id, 'phd.msAlongTheWay');
     for (const id of [...(overridden.get('Waiting for the DGS') ?? []), ...(overridden.get('Waiting for the ADGS') ?? []), ...(overridden.get('Graduate School approval pending') ?? [])]) assert.match(id, /\.transfer$/, id);
     for (const id of overridden.get('Met if the Graduate School approves') ?? []) assert.match(id, /^(phd|ms)\.credits\.(total|regular)$/, id);

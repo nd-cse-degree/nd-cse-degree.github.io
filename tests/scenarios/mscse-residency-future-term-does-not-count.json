@@ -25,7 +25,7 @@
   "expect": {
     "ms.residency": {
       "status": "in_progress",
-      "detailIncludes": ["No full-time semester yet", "Not begun yet: Spring 2027 (9 credits registered)"],
+      "detailIncludes": ["No full-time semester yet", "Registered for Spring 2027: 9 credits"],
       "detailExcludes": ["Full-time in Spring 2027"]
     }
   }

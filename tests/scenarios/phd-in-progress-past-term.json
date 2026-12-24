@@ -23,6 +23,6 @@
   "expect": {
     "phd.seminar": { "status": "in_progress" },
     "phd.qualifier.core.os": { "status": "met" },
-    "phd.credits.total": { "status": "unmet", "detailIncludes": ["4 of 60 credits complete", "10 in progress"] }
+    "phd.credits.total": { "status": "unmet", "detailIncludes": ["4 of 60 credits complete", "In progress: CSE 60770, CSE 60876, CSE 60111, CSE 63802 (10 credits) — 14 of 60 once passed"] }
   }
 }

@@ -29,7 +29,7 @@ function marked(parts: DetailPart[] | undefined): [string, ConditionMark][] {
 
 describe('a wait for the plan of study names the Graduate School (RT-173)', () => {
   it('the sentence under the score names the Graduate School for the shared course', () => {
-    const sentence = courseworkSentence(run(scenario.student as Student)) ?? '';
+    const sentence = courseworkSentence(run(scenario.student as Student), [], '2030-01-01') ?? '';
     assert.ok(sentence.includes('1 is waiting for the Graduate School (CSE 60641)'), sentence);
     assert.ok(!sentence.includes('waiting for the DGS'), sentence);
   });
@@ -37,7 +37,7 @@ describe('a wait for the plan of study names the Graduate School (RT-173)', () =
   it('a course the DGS decides beside it is still waiting for the DGS', () => {
     const s = structuredClone(scenario.student) as Student;
     s.courses.push({ courseId: 'CSE 60999', title: 'Invented Topics', credits: 3, term: { season: 'spring', year: 2026 }, grade: 'A', origin: 'nd' });
-    const sentence = courseworkSentence(run(s)) ?? '';
+    const sentence = courseworkSentence(run(s), [], '2030-01-01') ?? '';
     assert.ok(sentence.includes('1 is waiting for the DGS (CSE 60999), 1 is waiting for the Graduate School (CSE 60641)'), sentence);
   });
 

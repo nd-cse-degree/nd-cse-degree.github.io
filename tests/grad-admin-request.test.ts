@@ -188,7 +188,7 @@ describe('processingItems', () => {
     const { rows, courses } = requirementTables(report, s, rules, ['phd.qualifier.core.os', 'phd.qualifier.core.algorithms', 'phd.seminar']);
     assert.deepEqual(rows.map((t) => [t.heading, t.word, t.lines]), [
       ['Core knowledge: Operating Systems (§4.4.1)', 'Met', ['Evidence: CSE 60641 (in the course table above).']],
-      ['Core knowledge: Algorithms (§4.4.1)', 'In progress', ['Progress: No Algorithms course yet.']],
+      ['Core knowledge: Algorithms (§4.4.1)', 'Not met', ['Progress: No Algorithms course yet.']],
       ['2 credits of Research Seminar in year one (§4.2)', 'Met', ['Evidence: CSE 63801, CSE 63802 (in the course table above).']],
     ]);
     // ONE course table, each course with every row it feeds (DGS 2026-09-28).

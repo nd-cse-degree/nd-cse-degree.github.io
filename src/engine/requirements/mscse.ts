@@ -4,12 +4,12 @@ import { isNotreDameInstitution } from '../../data/external.ts';
 import { BS_SHARED_CREDITS_MAX } from '../allocate.ts';
 import { isInProgress, isPassed } from '../grades.ts';
 import { compareTerm, termLabel, termOfDate } from '../term.ts';
-import { exactCredits } from '../credits.ts';
+import { exactCredits, formatCredits } from '../credits.ts';
 import type { DetailPart, RequirementResult, Status } from '../types.ts';
 import type { Ctx } from './context.ts';
 import { BASIC_GROUP, msCandidacyApplicationRow, otherDegreeCapRow } from './shared.ts';
 import { usableGpa } from '../ranges.ts';
-import { joinedDetail, capRow, courseContributions, graduateSchoolCondition, courseFeeds, missingParamDetail, provisionalCourseIds, thresholdRow, titleCount, timeLimitLine, DATES_GROUP, defenseConditionNotes } from './context.ts';
+import { joinedDetail, capRow, courseContributions, graduateSchoolCondition, courseFeeds, missingParamDetail, provisionalCourseIds, registeredLead, thresholdRow, titleCount, timeLimitLine, DATES_GROUP, defenseConditionNotes } from './context.ts';
 import { fullTimeTermRecords, graduateLevelParts } from './residency.ts';
 import { transferRow } from './transfer.ts';
 
@@ -281,7 +281,7 @@ function residencyRow(ctx: Ctx): RequirementResult {
       return (summerFloor !== undefined && registered >= summerFloor) || (registered > 0 && records.some((o) => o.term.year === r.term.year && o.term.season !== 'summer' && o.fullTime));
     });
     if (ahead.length > 0)
-      parts.push(`Not begun yet: ${ahead.map((r) => `${termLabel(r.term)} (${r.tickedAhead ? 'ticked full-time' : `${r.credits + (r.registeredAhead ?? 0)} credits registered`})`).join(', ')}`, { note: 'A semester counts toward residence once it begins' });
+      parts.push(ahead.map((r) => (r.tickedAhead ? `${termLabel(r.term)}: ticked full-time, not begun yet` : `${registeredLead(r.term)}${formatCredits(r.credits + (r.registeredAhead ?? 0))} credits`)).join('. '), { note: 'A semester counts toward residence once it begins' });
   }
   const withdrawnOnly = records.filter((r) => r.withdrawnOnly).map((r) => termLabel(r.term));
   if (withdrawnOnly.length > 0) parts.push(`${withdrawnOnly.join(', ')}: every course withdrawn — not counted`, { note: 'If you were registered full-time at census, tick the semester under Full-time terms; if you withdrew from the University and returned, enter your readmission under Your standing (Academic Code §5.5); otherwise ask the DGS' });

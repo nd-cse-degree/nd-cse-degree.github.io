@@ -22,15 +22,15 @@ describe('one credit is “1 credit” (RT-019)', () => {
     assert.equal(creditsPhrase(2.6666), '2.67 credits');
     assert.equal(creditsPhrase(0), '0 credits');
   });
-  it('the fold line: counted, in progress, waiting for the DGS, waiting for the Graduate School', () => {
+  it('the fold line: counted, to come, waiting for the DGS, waiting for the Graduate School', () => {
     assert.equal(contribSummary([c('CSE 63801', 1)]), 'Courses counted (1 · 1 credit)');
     assert.equal(
       contribSummary([c('CSE 60641', 3), c('CSE 63801', 1), c('CSE 63802', 1, { pending: true, kind: 'in_progress' })]),
-      'Courses counted (2 · 4 credits) · 1 in progress (1 credit)',
+      'Courses counted (2 · 4 credits) · 1 to come (1 credit)',
     );
     assert.equal(contribSummary([c('CSE 60641', 3), c('CSE 63801', 1, { pending: true, kind: 'waiting' })]), 'Courses counted (1 · 3 credits) · 1 waiting for the DGS (1 credit)');
     assert.equal(contribSummary([c('CSE 60641', 3), c('CSE 63801', 1, { pending: true, kind: 'plan' })]), 'Courses counted (1 · 3 credits) · 1 waiting for the Graduate School (1 credit)');
-    assert.equal(contribSummary([c('CSE 60641', 3), c('CSE 60111', 3, { pending: true, kind: 'in_progress' })]), 'Courses counted (1 · 3 credits) · 1 in progress (3 credits)');
+    assert.equal(contribSummary([c('CSE 60641', 3), c('CSE 60111', 3, { pending: true, kind: 'in_progress' })]), 'Courses counted (1 · 3 credits) · 1 to come (3 credits)');
   });
   it('a one-credit overflow of the non-CSE allowance “counts toward” the total', () => {
     const T = (season: Term['season'], year: number): Term => ({ season, year });

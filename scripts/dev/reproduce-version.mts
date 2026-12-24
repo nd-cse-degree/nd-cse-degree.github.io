@@ -70,12 +70,16 @@ export const ROWS_REMOVED_2026_12_19: readonly string[] = ['phd.rcr', 'phd.disse
 
 const isDateLine = (verdict: string | undefined): boolean => verdict !== undefined && verdict.startsWith('date {');
 
+/** A saved verdict in today's words. “Not started” became “Not met” on
+ * 2026-12-24 (DGS): the row did not change, only its word. */
+const inTodaysWords = (verdict: string | undefined): string | undefined => verdict?.replace('“Not started”', '“Not met”');
+
 /** The ids whose saved verdict differs from the re-run's, split in two: the
  * rows the page no longer checks (a status then; a date line or no row now),
  * and every other difference. A date line saved as a date line and re-run with
  * another date is an ordinary difference. */
 export function splitDifferences(saved: Readonly<Record<string, string>>, now: Readonly<Record<string, string>>): { noLongerChecked: string[]; other: string[] } {
-  const ids = [...new Set([...Object.keys(saved), ...Object.keys(now)])].filter((id) => saved[id] !== now[id]);
+  const ids = [...new Set([...Object.keys(saved), ...Object.keys(now)])].filter((id) => inTodaysWords(saved[id]) !== now[id]);
   const stopped = (id: string): boolean => saved[id] !== undefined && !isDateLine(saved[id]) && (isDateLine(now[id]) || (now[id] === undefined && ROWS_REMOVED_2026_12_19.includes(id)));
   return { noLongerChecked: ids.filter(stopped), other: ids.filter((id) => !stopped(id)) };
 }

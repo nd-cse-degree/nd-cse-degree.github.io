@@ -2001,7 +2001,7 @@ export function classify(student: Student, rules: Rules, today?: string): {
         // (2026-09-11).
         ineligibleReason: countedIsLater && isInProgress(countedAttempt.grade) && c.dgsHoldApproved !== true && interruptedCourse(c)
           ? // Held by a readmission, set aside for the live retake (DGS 2026-10-30, question 3).
-            `not counted — the ${termLabel(countedAttempt.term)} retake in progress counts instead: this attempt was taken ${forfeiture!.fromTranscript ? `before your return in ${termLabel(forfeiture!.term)} after five years or more away` : `before your readmission (${termLabel(forfeiture!.term)})`}, so its credit is held (Academic Code §5.5); if the retake is not passed, the DGS is asked about this attempt`
+            `not counted — the ${termLabel(countedAttempt.term)} retake counts instead: this attempt was taken ${forfeiture!.fromTranscript ? `before your return in ${termLabel(forfeiture!.term)} after five years or more away` : `before your readmission (${termLabel(forfeiture!.term)})`}, so its credit is held (Academic Code §5.5); if the retake is not passed, the DGS is asked about this attempt`
           : countedIsLater
           ? `superseded by the ${termLabel(countedAttempt.term)} retake — its credits count once${program === 'phd' && rule?.categoryGroups && rule.categoryGroups.length > 0 ? ', and for the category specialization the retake grade replaces this one (§4.4.2)' : ''}`
           : countedAttempt && compareTerm(countedAttempt.term, c.term) === 0

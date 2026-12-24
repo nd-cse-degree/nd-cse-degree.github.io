@@ -72,6 +72,7 @@ import { draftForProgram, mergeReading } from './background-read.ts';
 import { DEGREE_SLOTS, importsBusy, ndTranscriptSkippable, priorTranscriptSection, resetPriorImports } from './external-rows.ts';
 import { statusMark } from './marks.ts';
 import { courseCellLines } from '../engine/course-lines.ts';
+import { hasBegun } from '../engine/requirements/context.ts';
 import { type NdUploadArgs, ndPreviewOpen, ndTranscriptPreviewBlock, ndTranscriptUpload, resetNdImport } from './nd-row.ts';
 import { forgetCachedOcrModel } from '../transcript/ocr-start.ts';
 import { abandonReads, busyNote, readingTranscript } from './reads-in-flight.ts';
@@ -1321,7 +1322,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // 2026-10-08): which degrees they already counted toward.
     const needsAnswer = audited.courses.filter((c) => c.countedToward === undefined && asksWhichDegrees(c, audited, rules)).map((c) => c.courseId);
     const next = {
-      sentence: courseworkSentence(report, needsAnswer),
+      sentence: courseworkSentence(report, needsAnswer, todayIso()),
       steps: nextSteps({
         report,
         student: audited,
@@ -2721,7 +2722,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         el('span', { class: 'mark-counts' }, '✓'),
         ' counts · ',
         el('span', { class: 'mark-in_progress' }, '◐'),
-        ' in progress · ',
+        ' counts once passed · ', // …being taken, or registered for later: the line says which (DGS 2026-12-24)
         el('span', { class: 'mark-pending' }, '●'),
         ' pending approval · ',
         el('span', { class: 'x-glyph mark-excluded' }, '✕'), // the table's own ✕ (style-app.css)
@@ -3611,8 +3612,9 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     });
     // A grade this page does not know (a hand-edited file) stays what the row says.
     if (!GRADES.includes(c.grade)) sel.append(option(c.grade, c.grade, true));
-    // Credit on the Notre Dame record has no grade there, and is not in progress.
-    for (const g of GRADES) sel.append(option(g, g === 'IP' && ndPostingOf(c) !== undefined ? '—' : gradeLabel(g), g === c.grade));
+    // Credit on the Notre Dame record has no grade there, and is not in progress;
+    // nor is a course whose semester has not begun (DGS 2026-12-24).
+    for (const g of GRADES) sel.append(option(g, g === 'IP' ? (ndPostingOf(c) !== undefined ? '—' : hasBegun(c.term, todayIso()) ? gradeLabel(g) : 'Registered') : gradeLabel(g), g === c.grade));
     // The mark as printed, where the DGS's table or the student read a letter from it.
     return [sel, ...(c.gradeRead !== undefined ? [el('div', { class: 'grade-read' }, `Transcript: ${c.transcriptMark ?? gradeLabel(c.gradeRead)}`)] : [])];
   }

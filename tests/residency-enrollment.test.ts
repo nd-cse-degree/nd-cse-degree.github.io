@@ -207,8 +207,8 @@ describe('a registered semester counts toward residence once it begins (red-team
     const r = audit(s, rules, '2026-12-10');
     const res = row(r, 'phd.residency');
     assert.equal(res.status, 'in_progress');
-    assert.match(res.detail, /Longest consecutive full-time run so far: 3 of 4 semesters \(Fall 2025, Spring 2026, Fall 2026\)/);
-    assert.match(res.detail, /Not begun yet: Spring 2027 \(9 credits registered\)/);
+    assert.match(res.detail, /Longest consecutive full-time run so far: 3 of 4 semesters \(Fall 2025, Spring 2026, Fall 2026, in progress\)/);
+    assert.match(res.detail, /Registered for Spring 2027: 9 credits\./);
     assert.equal(res.satisfiedBy, undefined);
     assert.doesNotMatch(res.detail, /restarts the run/);
   });
@@ -235,7 +235,7 @@ describe('a registered semester counts toward residence once it begins (red-team
     const res = row(r, 'phd.residency');
     assert.equal(res.status, 'met');
     assert.deepEqual(res.satisfiedBy, ['Fall 2025', 'Spring 2026', 'Fall 2026', 'Spring 2027']);
-    assert.doesNotMatch(res.detail, /Not begun yet/);
+    assert.doesNotMatch(res.detail, /Registered for|not begun yet/);
     assert.equal(row(r, 'phd.candidacyAdmission').detail, row(audit(s, rules, '2026-12-10'), 'phd.candidacyAdmission').detail);
     assert.doesNotMatch(row(r, 'phd.candidacyAdmission').detail, /Every condition is met|apply now/);
     const ga = gradAdminAll(r, s, rules, { todayIso: '2027-01-15', entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 3.6 });
@@ -245,7 +245,7 @@ describe('a registered semester counts toward residence once it begins (red-team
   it('a full-time tick on a semester not begun waits for it in the same way', () => {
     const s = record([], { fullTimeTermOverrides: [spring(2027)] });
     assert.equal(row(audit(s, rules, '2026-12-10'), 'phd.residency').status, 'in_progress');
-    assert.match(row(audit(s, rules, '2026-12-10'), 'phd.residency').detail, /Not begun yet: Spring 2027 \(ticked full-time\)/);
+    assert.match(row(audit(s, rules, '2026-12-10'), 'phd.residency').detail, /Spring 2027: ticked full-time, not begun yet\./);
     assert.equal(row(audit(s, rules, '2027-01-15'), 'phd.residency').status, 'met');
   });
 
@@ -253,7 +253,7 @@ describe('a registered semester counts toward residence once it begins (red-team
     const r = audit(record(nextSpring(3)), rules, '2026-12-10');
     const res = row(r, 'phd.residency');
     assert.equal(res.status, 'in_progress');
-    assert.doesNotMatch(res.detail, /restarts the run|Not begun yet/);
+    assert.doesNotMatch(res.detail, /restarts the run|Registered for|not begun yet/);
   });
 
   it('a final grade dated after today still counts its semester (DECISIONS 2026-09-13), with its warning', () => {
@@ -341,7 +341,7 @@ describe('the M.S. residency: a registered semester counts once it begins (red-t
     const r = audit(ms([...partTimeFall, ...springIp]), rules, '2026-12-10');
     const res = row(r, 'ms.residency');
     assert.equal(res.status, 'in_progress');
-    assert.match(res.detail, /Not begun yet: Spring 2027 \(9 credits registered\)/);
+    assert.match(res.detail, /Registered for Spring 2027: 9 credits\./);
     assert.doesNotMatch(res.detail, /Full-time in Spring 2027/);
     assert.equal(res.satisfiedBy, undefined);
   });
@@ -366,6 +366,6 @@ describe('the M.S. residency: a registered semester counts once it begins (red-t
     );
     const res = row(audit(s, rules, '2026-07-15'), 'ms.residency');
     assert.equal(res.status, 'in_progress');
-    assert.match(res.detail, /Not begun yet: Fall 2026 \(9 credits registered\)/);
+    assert.match(res.detail, /Registered for Fall 2026: 9 credits\./);
   });
 });

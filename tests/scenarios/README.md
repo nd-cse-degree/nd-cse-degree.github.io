@@ -23,7 +23,8 @@ found (file names describe the case, e.g. `phd-two-distinct-groups.json`). The k
 
 A fixture's `expect` pins the rows it was written about. `tests/verdicts.json` pins all the
 others too: for every scenario, every row's status, the pill's own wording, its credit count and
-its deadline state, one row per line. `tests/verdicts.test.ts` compares the engine with it, so an
+its deadline state, one row per line (the words “In progress” and “Not met” are the page's, and
+`tests/under-way.test.ts` checks them). `tests/verdicts.test.ts` compares the engine with it, so an
 engine change that moves ANY row of ANY scenario fails `npm test` with the list:
 
 ```

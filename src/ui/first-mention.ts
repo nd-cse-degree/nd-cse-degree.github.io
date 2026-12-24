@@ -53,6 +53,9 @@ export function shortenAfterFirst(text: string, re: RegExp = OCE_RE, short: stri
  * a date line's title (2026-12-19: the exam's line stands under "Dates to
  * keep in mind", with no heading over it that names the exam any more — its
  * title is that label now, and would otherwise read "OCE" alone),
+ * the MSCSE along the way's facts (2026-12-24: "Also needed: the Oral
+ * Candidacy Exam (OCE)" says what that row waits for, and is read there on
+ * its own),
  * the line under an all-met dial that says what the page does not check
  * (`.not-checked-line`, 2026-12-19: the dial is drawn twice — in the report
  * and, first in the document, in the summary a phone shows at the top — and
@@ -99,7 +102,7 @@ export function applyFirstMentionRule(root: ParentNode, re: RegExp = OCE_RE, sho
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const value = node.nodeValue;
     if (!value || !test.test(value)) continue;
-    if (node.parentElement?.closest('details.glossary, .group-head, .req-date .req-title, .not-checked-line, .print-header, select, textarea, script, style')) continue;
+    if (node.parentElement?.closest('details.glossary, .group-head, .req-date .req-title, .not-checked-line, #req-phd-msAlongTheWay .req-detail, .print-header, select, textarea, script, style')) continue;
     if (seen) {
       node.nodeValue = value.replace(every, short);
     } else {

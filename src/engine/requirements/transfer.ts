@@ -12,7 +12,7 @@ import { compareTerm, termLabel } from '../term.ts';
 import type { DetailPart, RequirementResult, Status } from '../types.ts';
 import type { Ctx } from './context.ts';
 import { conferralWindow, earlierTransferPrograms, firstSemesterComplete, outsideIncompleteNote, transferWindowClosedText, unfinishedPhdEarlier } from '../allocate.ts';
-import { countWord, joinedDetail, missingParamDetail, countedCourseIds } from './context.ts';
+import { countWord, countedCourseIds, hasBegun, joinedDetail, missingParamDetail } from './context.ts';
 import { transferRecordedFor } from '../transfer-recorded.ts';
 
 /** The Parameters keys of the sheet-set caps (the non-CSE nine, the
@@ -72,6 +72,7 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
   // (question 14's reading (3), DGS 2026-11-03): nothing is with the Graduate
   // School yet, so the pill does not say so.
   let onlyRetakesLeft = false;
+  let retakesNow: string[] = [];
   // Which courses are counted, waiting or refused, against how much, are the
   // facts; the allowance's basis, the reasons and the instructions are notes
   // (DGS 2026-10-03).
@@ -298,7 +299,9 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
     // Credit still in progress elsewhere is not counted yet — it waits for its
     // final grade (credit-transfer review 2026-10-28, #19).
     const inProgress = ctx.alloc.transfer.in_progress;
-    parts.push(`${formatCredits(Math.max(0, counted - inProgress - outsideCap))} of the ${cap} credits you may transfer are counted${inProgress > 0 ? `; ${formatCredits(inProgress)} in progress` : ''}${provisional > 0 ? `; ${formatCredits(provisional)} more pending review` : ''}${outsideCap > 0 ? `, besides ${formatCredits(outsideCap)} on your Notre Dame record, counted in full` : ''}`, {
+    // …and what has not begun is registered, not in progress (DGS 2026-12-24).
+    const ahead = Math.min(inProgress, ctx.alloc.perCourse.filter((p) => p.course.tier === 'in_progress' && p.course.caps.includes('transfer') && !hasBegun(p.course.entry.term, ctx.today)).reduce((sum, p) => sum + p.countedRegular + p.countedOther, 0));
+    parts.push(`${formatCredits(Math.max(0, counted - inProgress - outsideCap))} of the ${cap} credits you may transfer are counted${inProgress - ahead > 1e-9 ? `; ${formatCredits(inProgress - ahead)} in progress` : ''}${ahead > 0 ? `; ${formatCredits(ahead)} registered for a later semester` : ''}${provisional > 0 ? `; ${formatCredits(provisional)} more pending review` : ''}${outsideCap > 0 ? `, besides ${formatCredits(outsideCap)} on your Notre Dame record, counted in full` : ''}`, {
       note: capNote,
       // A number no document states must not read as a rule in the summary either.
       ...(capNote.includes('this page’s working limit') ? { summary: capNote.replace('this page’s working limit', 'the self-check’s working limit').replace(/ \(DGS [^()]*\)$/, '') } : {}),
@@ -369,6 +372,7 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
     // 2026-11-03, question 14's reading (3): option (b)): the attempt counts,
     // and its credit transfer request waits for the retake's grade.
     const retakeHeld = transfers.filter((c) => !c.superseded && c.retakeHold !== undefined && c.ineligibleReason === undefined && c.approvalPending === undefined && c.ndPosting === undefined && admitted(c) > 0);
+    retakesNow = retakeHeld.filter((c) => hasBegun(c.retakeHold!, ctx.today)).map((c) => courseName(c.entry));
     for (const c of retakeHeld) {
       parts.push(`${courseName(c.entry)}: its credit transfer request waits for your ${termLabel(c.retakeHold!)} retake’s grade`, {
         note: 'A passing retake replaces this attempt, so no transfer is needed; if the retake is not passed, send the credit transfer request then',
@@ -444,6 +448,9 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
       : status === 'in_progress' && transfers.length > 0 && !transfers.some((c) => !c.superseded && c.approvalPending) && !onlyRetakesLeft
         ? { statusLabel: 'Graduate School approval pending' }
         : {}),
+    // A request that waits only for a retake's grade: the retake is what is
+    // under way, and the row names it (DGS 2026-12-24).
+    ...(status === 'in_progress' && onlyRetakesLeft && retakesNow.length > 0 ? { underWay: retakesNow } : {}),
     ...joinedDetail(parts),
     citation: { section: opts.section, quote },
   };

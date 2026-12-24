@@ -53,6 +53,13 @@ export function formatCreditsShortOf(n: number, limit: number): string {
   return n < limit - 1e-6 && Number(s) >= limit ? formatCredits(Math.floor(n * 100) / 100) : s;
 }
 
+/** What a sum still lacks of `limit`: the rest of the figure printed beside it,
+ * so the two add up (2.67 of 24 lacks 21.33) — and never nothing while the sum
+ * is short: 23.997 of 24 is printed as 23.99 and lacks “0.01”. */
+export function creditsLacking(n: number, limit: number): string {
+  return formatCredits(exactCredits(limit - Number(formatCreditsShortOf(n, limit))));
+}
+
 /** "Four" for 4 — a title that spells its number (§4.3's residency). Digits
  * past ten. */
 export function titleCountWord(n: number | undefined, handbook: number): string {

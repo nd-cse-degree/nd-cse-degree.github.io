@@ -63,7 +63,8 @@
     "phd.qualifier.categories": {
       "status": "in_progress",
       "detailIncludes": [
-        "2 of 3 groups covered (3 courses passed); the course in progress would complete it"
+        "2 of 3 groups covered (3 courses passed)",
+        "In progress: CSE 60535 — completes this with a B or higher"
       ],
       "detailExcludes": [
         "3 of 3 done"

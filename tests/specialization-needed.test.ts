@@ -33,7 +33,7 @@ describe('the specialization row needs only the courses that complete it (P3-cse
     const r = row(s);
     assert.equal(r.status, 'in_progress');
     assert.deepEqual(r.completingCourses, ['CSE 60111']);
-    assert.match(r.detail, /the course in progress would complete it/);
+    assert.match(r.detail, /In progress: CSE \d+ — completes this with a B or higher/);
   });
   it('the earliest semester that completes it is the one counted', () => {
     const sc = loadScenario('phd-specialization-extra-group-next-semester');
@@ -44,6 +44,6 @@ describe('the specialization row needs only the courses that complete it (P3-cse
     const sc = loadScenario('phd-specialization-extra-group-same-term');
     const report = audit(sc.student, buildRules(sc.rules.patch), sc.today);
     const { text } = advisorSummary(report, { todayIso: sc.today, entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 3.6 });
-    assert.match(text, /1 of the 2 courses in progress would complete it/);
+    assert.match(text, /In progress: CSE \d+ — completes this with a B or higher/);
   });
 });

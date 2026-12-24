@@ -314,7 +314,7 @@ last edit (see "Sync" below).
   `data/snapshot.json`, and the dev server serves the same two paths (2026-10-22).
 - **Size**: after a change that could move a lot of code (a new dependency, a moved module, a lazy
   chunk), run `npm run build && npm run bundle-report` and paste the “first load” totals into the
-  commit message — 2026-12-24: self-check 676 KB / 204 KB gz, courses.html 185 / 61, the other two
+  commit message — 2026-12-24: self-check 683 KB / 207 KB gz, courses.html 185 / 61, the other two
   course pages 165 / 54 (835 / 253 and 208 / 67 before that round). What comes with a page and what
   later is a table in docs/CLAUDE-HANDOFF.md, “What loads when”.
 - **Styles are four sheets**: since 2026-10-22 `src/style-base.css` (both pages), `src/style-app.css`
@@ -430,8 +430,9 @@ last edit (see "Sync" below).
   generator rewrites the others byte for byte, so a new fixture shows up in `git status` alone.
   When a student finds a
   wrong verdict: add a scenario JSON reproducing it, fix, keep the scenario forever.
-  Since 2026-10-11 `tests/verdicts.json` pins every row of every scenario (status, the pill's
-  words, credit count, deadline state): an engine change that moves any of them fails `npm test`
+  Since 2026-10-11 `tests/verdicts.json` pins every row of every scenario (status, a pill's
+  own words such as “Qualifies”, credit count, deadline state; whether an open row reads “In progress” or
+  “Not met” is checked by `tests/under-way.test.ts`): an engine change that moves any of them fails `npm test`
   with the list of changed rows. Show that list to the DGS; once approved, `npm run verdicts --
   --update` rewrites the file, and it is committed with the change (`tests/scenarios/README.md`).
   The scenarios run on `tests/fixtures/rules/`, whose Courses, Categories and Parameters tabs must

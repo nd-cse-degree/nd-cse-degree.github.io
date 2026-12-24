@@ -214,15 +214,15 @@ function standingTable(r: RequirementResult, student: Student, countedEntries?: 
   // card shows them first (DGS 2026-10-28: "there are too many texts").
   const why = whyFor(r, false, true);
   const lines: string[] = [];
-  if (courseIds.length > 0) lines.push(`${lead}: ${met ? '' : why ? `${why} ` : ''}${courseIds.join(', ')} (in the course table above).`);
+  if (courseIds.length > 0) lines.push(`${lead}: ${met ? '' : why ? `${why} Counted: ` : ''}${courseIds.join(', ')} (in the course table above).`);
   else if (table.columns[0] === 'What') {
     const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
     const facts = table.rows.filter((row) => row[1] !== 'not entered' && row[1] !== 'name not entered').map((row) => `${lower(row[0]!)} ${row[1]}`);
     if (facts.length > 0) lines.push(`${lead}: ${facts.join('; ')}.`);
-    else if (!met && why && !/^Not started\b/.test(why)) lines.push(`${lead}: ${why}`);
+    else if (!met && why) lines.push(`${lead}: ${why}`);
   } else if (table.columns[0] === 'Semester') {
     // kept as a table below
-  } else if (why && why.toLowerCase() !== `${statusWord(r).toLowerCase()}.` && !/^Not started\b/.test(why)) lines.push(`${lead}: ${why}`);
+  } else if (why && why.toLowerCase() !== `${statusWord(r).toLowerCase()}.`) lines.push(`${lead}: ${why}`);
   const rows = table.columns[0] === 'Semester' ? table.rows : [];
   return { ...table, id: r.id, rows, word: statusWord(r), color: standingColor(r), ...(deadline ? { deadline } : {}), lines, courseIds, courseEntries: courseIds.length > 0 ? (tableEntries ?? []) : [] };
 }

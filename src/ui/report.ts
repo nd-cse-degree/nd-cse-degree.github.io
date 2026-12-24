@@ -4,7 +4,7 @@
 import { creditsPhrase, formatCredits, formatCreditsShortOf } from '../engine/credits.ts';
 import type { DeadlineAlert, StandingColor } from './email-html.ts';
 import type { AuditReport, ConditionMark, Contribution, DetailPart, GlossaryNumbers, RequirementResult, Status } from '../engine/types.ts';
-import { countWord, gpaMinText, ordinalWord, titleCount, titleCountWord } from '../engine/requirements/context.ts';
+import { NOW_LEAD, countWord, gpaMinText, ordinalWord, semesterOf, titleCount, titleCountWord } from '../engine/requirements/context.ts';
 import { sourceName, withoutCitations } from './citations.ts';
 import { courseName } from '../data/external.ts';
 import { DONE_SEMINAR_RE } from './words.ts';
@@ -63,13 +63,8 @@ let problemHrefOf: ((r: RequirementResult, pill: string) => string | undefined) 
 // Plain words in sentence case (usability review 2026-09-05, item 16): no
 // abbreviations — "N/A" became "Does not apply" — and the pill CSS no longer
 // upper-cases them.
-const STATUS_LABEL: Record<Status, string> = {
+const STATUS_LABEL: Record<Exclude<Status, 'unmet' | 'in_progress'>, string> = {
   met: 'Met',
-  in_progress: 'In progress',
-  // "Not yet" and "In progress" merged (DGS 2026-09-22: "If they are the
-  // same, choose 'In progress'"); an unmet row whose deadline has passed is
-  // the one that is not the same, and its pill reads "Overdue" (pillLabel).
-  unmet: 'In progress',
   // "Conditionally met", not "Needs DGS review" (W-CS1, DGS 2026-09-18): the
   // student's POSITION, not the errand. The sub-line still names who must
   // approve, so nothing is lost by dropping the actor — and the pill no longer
@@ -79,19 +74,21 @@ const STATUS_LABEL: Record<Status, string> = {
   not_applicable: 'Does not apply',
 };
 
-/** An unmet row whose deadline has passed: the one "not yet" that is not
- * simply "in progress" (DGS 2026-09-22). */
+/** An open row whose deadline has passed (DGS 2026-09-22): it says so, and
+ * neither “In progress” nor “Not met”. */
 export function isOverdue(r: RequirementResult): boolean {
   return r.status === 'unmet' && r.deadline?.state === 'overdue';
 }
-/** An unmet row whose stage has not begun — the engine leads its detail with
- * "Not started" (DGS 2026-09-22). No row does since 2026-12-19: the stages
- * that waited for an earlier one — the exam, admission to candidacy, the
- * defense, the submissions — are date lines or gone, and the MSCSE along the
- * way says "Not started" through `statusLabel` on a row that does not apply
- * yet. Kept for a checked stage that may come. */
-export function isNotStarted(r: RequirementResult): boolean {
-  return r.status === 'unmet' && /^Not started\b/.test(r.detail);
+/** An open row is “In progress” only when something that counts toward it has
+ * begun, and its facts name it; otherwise it is “Not met” (DGS 2026-12-24:
+ * “When something is not started yet, do not name that as ‘in progress’, and
+ * change it to ‘not met’ … If something is truly ‘in progress’, I would expect
+ * to see what current item (course, or something else) will meet the
+ * requirement when complete”). The engine says what has begun (`underWay`).
+ * From 2026-09-22 until then every open row that was not late read “In
+ * progress”, and a stage waiting for an earlier one “Not started”. */
+export function isNotMet(r: RequirementResult): boolean {
+  return (r.status === 'unmet' || r.status === 'in_progress') && !isOverdue(r) && r.statusLabel === undefined && r.underWay === undefined;
 }
 /** An open row whose deadline falls in this semester or the next (DGS
  * 2026-09-28: "students need to see the alert … the deadline is next
@@ -105,8 +102,8 @@ export function isDueSoon(r: RequirementResult): boolean {
 export function dueWording(r: RequirementResult): string | undefined {
   return isDueSoon(r) ? `due ${r.deadline!.horizon} semester` : undefined;
 }
-/** The pill's word: the engine's override, else "Overdue" / "Not started",
- * else the status word — with " · due next semester" (or "this") appended
+/** The pill's word: the engine's override, else "Overdue", "Not met" or "In
+ * progress" for an open row, else the status word — with " · due next semester" (or "this") appended
  * while the row's deadline is that close (DGS 2026-09-28). */
 export function pillLabel(r: RequirementResult): string {
   const due = dueWording(r);
@@ -115,17 +112,19 @@ export function pillLabel(r: RequirementResult): string {
 /** The pill's word without the deadline suffix — what the copied messages
  * print as the row's standing (DGS 2026-09-28). */
 export function statusWord(r: RequirementResult): string {
-  return r.statusLabel ?? (isOverdue(r) ? 'Overdue' : isNotStarted(r) ? 'Not started' : STATUS_LABEL[r.status]);
+  if (r.statusLabel !== undefined) return r.statusLabel;
+  if (r.status === 'unmet' || r.status === 'in_progress') return isOverdue(r) ? 'Overdue' : isNotMet(r) ? 'Not met' : 'In progress';
+  return STATUS_LABEL[r.status];
 }
 /** The pill's colour, named, for the copied messages (style-app.css is the
- * source: overdue red, met green, conditional blue, not started grey, cannot
- * evaluate an outline without a fill, everything open amber). */
+ * source: overdue red, met green, conditional blue, not met grey, cannot
+ * evaluate an outline without a fill, in progress amber). */
 export function standingColor(r: RequirementResult): StandingColor {
   if (isOverdue(r)) return 'red';
   if (r.status === 'met') return 'green';
   if (r.status === 'needs_dgs_review') return 'blue';
   if (r.status === 'cannot_evaluate') return 'hollow';
-  if (isNotStarted(r) || r.status === 'not_applicable') return 'grey';
+  if (isNotMet(r) || r.status === 'not_applicable') return 'grey';
   return 'amber';
 }
 /** A row's deadline as the copied messages flag it: this semester, next
@@ -136,10 +135,10 @@ export function deadlineAlert(r: RequirementResult): DeadlineAlert | null {
   if (!d || d.state === 'done' || r.status === 'met') return null;
   return isOverdue(r) ? 'passed' : isDueSoon(r) ? d.horizon : undefined;
 }
-/** Extra pill classes for the display-only states: overdue, not started, and
+/** Extra pill classes for the display-only states: overdue, not met, and
  * the deadline alert (s-duesoon, which colours the pill whatever its word). */
 function pillState(r: RequirementResult): string {
-  return `${isOverdue(r) ? ' s-overdue' : isNotStarted(r) ? ' s-notstarted' : ''}${isDueSoon(r) ? ' s-duesoon' : ''}`;
+  return `${isOverdue(r) ? ' s-overdue' : isNotMet(r) ? ' s-notmet' : ''}${isDueSoon(r) ? ' s-duesoon' : ''}`;
 }
 
 /** The rows the headline counts: informational rows (the per-course sign-off
@@ -151,7 +150,7 @@ function allowanceCount(report: AuditReport): number {
 /** A row whose pill would read "Does not apply" (DGS 2026-10-05: "When
  * something is 'does not apply', hide it and do not show it"): no card. An
  * unused allowance draws a meter ("0 of 6 used") and a row with its own label
- * ("Not started") says something else, so both stay. The headline already
+ * (the MSCSE along the way's "Not met") says something else, so both stay. The headline already
  * leaves these rows out (scoredRows). */
 export function doesNotApply(r: RequirementResult): boolean {
   // A date line is `not_applicable` too — never scored — and has a card of
@@ -202,23 +201,32 @@ export function reqAnchorId(id: string): string {
  * (2026-12-23; the summary counted a passed deadline under "in progress" too,
  * so its numbers did not add up to its total).
  *
- * "In progress" and "not yet" are one count since 2026-09-22 (DGS: the two
- * words meant the same thing to the reader); a passed deadline is counted
- * apart, in red. Conditional satisfaction stands as its own count (R2,
+ * "In progress" and "not met" are two counts since 2026-12-24 (DGS), as the
+ * pills are two words; from 2026-09-22 they were one. A passed deadline is
+ * counted apart, in red. Conditional satisfaction stands as its own count (R2,
  * 2026-09-18) and so does "cannot evaluate". */
-export type HeadlineClass = 's-met' | 's-needs_dgs_review' | 's-in_progress' | 's-unmet' | 's-notstarted' | 's-cannot_evaluate';
+/** The scored rows still open, by the word each pill says. A transfer only the
+ * Graduate School has still to approve has a word of its own (“Graduate School
+ * approval pending”) and is no longer counted as in progress: no card says it
+ * is (review 2026-12-24). */
+export function openCounts(report: AuditReport): { inProgress: number; notMet: number; overdue: number; graduateSchool: number } {
+  const open = scoredRows(report).filter((r) => r.status === 'unmet' || r.status === 'in_progress');
+  const [overdue, notMet] = [open.filter(isOverdue).length, open.filter(isNotMet).length];
+  const graduateSchool = open.filter((r) => !isOverdue(r) && r.statusLabel !== undefined).length;
+  return { overdue, notMet, graduateSchool, inProgress: open.length - overdue - notMet - graduateSchool };
+}
+export type HeadlineClass = 's-met' | 's-needs_dgs_review' | 's-in_progress' | 's-notmet' | 's-unmet' | 's-cannot_evaluate';
 export function headlineCounts(report: AuditReport): { cls: HeadlineClass; label: string }[] {
   const { met, conditional, scored } = report.summary;
-  const overdue = scoredRows(report).filter(isOverdue).length;
-  const notStarted = scoredRows(report).filter(isNotStarted).length;
+  const { overdue, notMet, inProgress, graduateSchool } = openCounts(report);
   const cannot = scoredRows(report).filter((r) => r.status === 'cannot_evaluate').length;
-  const inProgress = scored - met - conditional - overdue - notStarted - cannot;
   return [
     { cls: 's-met', label: `${met} of ${scored} met` },
     ...(conditional > 0 ? [{ cls: 's-needs_dgs_review' as const, label: `${conditional} conditionally met` }] : []),
+    ...(graduateSchool > 0 ? [{ cls: 's-needs_dgs_review' as const, label: `${graduateSchool} waiting for the Graduate School` }] : []),
     ...(inProgress > 0 ? [{ cls: 's-in_progress' as const, label: `${inProgress} in progress` }] : []),
+    ...(notMet > 0 ? [{ cls: 's-notmet' as const, label: `${notMet} not met` }] : []),
     ...(overdue > 0 ? [{ cls: 's-unmet' as const, label: `${overdue} overdue` }] : []),
-    ...(notStarted > 0 ? [{ cls: 's-notstarted' as const, label: `${notStarted} not started` }] : []),
     ...(cannot > 0 ? [{ cls: 's-cannot_evaluate' as const, label: `${cannot} cannot be evaluated` }] : []),
   ];
 }
@@ -534,9 +542,9 @@ function requirementCard(r: RequirementResult): HTMLElement {
   return el(
     'div',
     // The pill's display state on the card too (req-overdue, req-duesoon,
-    // req-notstarted), so the mark's colour needs no :has() — which
+    // req-notmet), so the mark's colour needs no :has() — which
     // Firefox before 121 (ESR 115) lacks (cross-browser review, 2026-10-10).
-    { class: `req s-${r.status}${r.allowance ? ' req-allowance' : pillState(r).replace(/ s-/g, ' req-')}`, id: reqAnchorId(r.id) },
+    { class: `req s-${r.status}${r.allowance ? ' req-allowance' : pillState(r).replace(/ s-/g, ' req-')}${r.unscored ? ' req-unscored' : ''}`, id: reqAnchorId(r.id) },
     head,
     chips.childElementCount > 0 ? chips : null,
     detailNode,
@@ -597,9 +605,14 @@ function behindRank(r: RequirementResult): number {
 
 /** The row furthest from done — the one whose pill a card speaking for
  * several rows shows (the core-knowledge card, DGS 2026-10-27). The first of
- * equals wins, so the areas' own order breaks ties. */
+ * equals wins, so the areas' own order breaks ties. What is under way in any
+ * of the rows still open is under way for the card: a course being taken for
+ * one area makes it “In progress”, though nothing has begun for another (DGS
+ * 2026-12-24). */
 export function furthestBehind(rows: readonly RequirementResult[]): RequirementResult {
-  return rows.reduce((a, b) => (behindRank(b) < behindRank(a) ? b : a));
+  const lead = rows.reduce((a, b) => (behindRank(b) < behindRank(a) ? b : a));
+  const underWay = [...new Set(rows.flatMap((r) => r.underWay ?? []))];
+  return underWay.length > 0 && (lead.status === 'unmet' || lead.status === 'in_progress') ? { ...lead, underWay } : lead;
 }
 
 /** §4.4.1's areas as ONE card with a sub-row each (DGS 2026-10-27: "Wrap
@@ -680,12 +693,14 @@ function allowanceFold(rows: readonly RequirementResult[]): HTMLElement {
 }
 
 /** "Courses counted (4 · 12 credits)", plus the pending ones when there are
- * any, named by kind — "2 in progress", "1 waiting for the DGS" (UI review
- * item 6; DGS 2026-10-08: option (b); "pending" meant in-progress courses
- * here and DGS-waiting ones in the score head). */
+ * any, named by kind — "2 to come" (being taken or registered for later, as
+ * the card's facts say; "2 in progress" until 2026-12-24), "1 waiting for the
+ * DGS" (UI review item 6; DGS 2026-10-08: option (b)). */
 export function contribSummary(contrib: readonly Contribution[], need?: number): string {
   const counted = contrib.filter((c) => !c.pending);
-  const inProgress = contrib.filter((c) => c.pending && c.kind !== 'waiting' && c.kind !== 'plan');
+  // Being taken, or registered for a later semester: the card's facts and the
+  // open list say which (DGS 2026-12-24).
+  const coming = contrib.filter((c) => c.pending && c.kind !== 'waiting' && c.kind !== 'plan');
   const waiting = contrib.filter((c) => c.pending && c.kind === 'waiting');
   // A dual-degree shared course waits for the Graduate School, not the DGS
   // (policy review round 4, P4-ac-5; DGS 2026-10-11).
@@ -696,7 +711,7 @@ export function contribSummary(contrib: readonly Contribution[], need?: number):
   const countedSum = counted.reduce((n, c) => n + c.credits, 0);
   const countedText = need === undefined ? formatCredits(countedSum) : formatCreditsShortOf(countedSum, need);
   const parts = [counted.length > 0 ? `Courses counted (${counted.length} · ${countedText} ${countedText === '1' ? 'credit' : 'credits'})` : 'Courses counted (none yet)'];
-  if (inProgress.length > 0) parts.push(`${inProgress.length} in progress (${credits(inProgress)})`);
+  if (coming.length > 0) parts.push(`${coming.length} to come (${credits(coming)})`);
   if (waiting.length > 0) parts.push(`${waiting.length} waiting for the DGS (${credits(waiting)})`);
   if (plan.length > 0) parts.push(`${plan.length} waiting for the Graduate School (${credits(plan)})`);
   return parts.join(' · ');
@@ -1095,8 +1110,7 @@ const ALLOWANCE_METER = String.raw`\d+(?:\.\d+)? of the \d+(?:\.\d+)? (?:Ph\.D\.
 export const ALLOWANCE_METER_ONLY = new RegExp(`^${ALLOWANCE_METER}\\.?$`);
 export const ALLOWANCE_METER_LEAD = new RegExp(`^${ALLOWANCE_METER}\\.\\s*`);
 
-/** A fact that only repeats the pill — "Not started." under "Not started",
- * an allowance's "0 of the 6 … used." beside its "0 of 6 used" meter — is
+/** A fact that only repeats the pill, such as an allowance's "0 of the 6 … used." beside its "0 of 6 used" meter, is
  * not shown (DGS 2026-10-07: "see any texts can be shortened without losing
  * its meaning"). The copied emails keep the engine's words; they have no
  * pill beside them, and the advisor email already drops the meter sentence.
@@ -1153,6 +1167,12 @@ export function attentionText(r: RequirementResult): string {
   let text = withoutCitations(r.detail);
   for (let done; DONE_SEMINAR_RE.test(text) && (done = /^[^.!?]*[.!?](?:\s+|$)/.exec(text)); ) text = text.slice(done[0].length);
   const sentence = firstSentence(text);
+  // A row that reads “In progress” names what is (DGS 2026-12-24): its own
+  // sentence for that, where the first one does not.
+  if (r.underWay?.length && !r.underWay.some((name) => sentence.includes(name))) {
+    const now = (r.detailParts ?? []).find((p): p is string => typeof p === 'string' && p.startsWith(NOW_LEAD));
+    if (now !== undefined) return fact(now);
+  }
   return sentence === '' || repeatsPill(r, sentence) ? '' : sentence;
 }
 
@@ -1177,16 +1197,13 @@ export function glossaryEntries(program: 'mscse' | 'phd', summerFullTimeCredits?
     // The pill words, defined once (clarity review 2026-09-26); no pill is
     // renamed. The decider's title is the tab's own (P-60).
     ['Met', 'Satisfied by what you have entered.', ''],
-    ['In progress', 'Not satisfied yet; nothing is late.', ''],
+    // Two words again since 2026-12-24 (DGS): what is under way, and what is not.
+    ['In progress', 'Not satisfied yet, but something under way counts toward it, such as a course you are taking now. The row names it.', ''],
+    ['Not met', 'Not satisfied yet, and nothing under way counts toward it; a course registered for a later semester has not started. The row says what is needed. It is not late.', ''],
     ['Conditionally met', 'Satisfied once the approval the row names is recorded.', ''],
     ['Overdue', `The handbook’s deadline has passed — talk to the ${program === 'mscse' ? 'ADGS' : 'DGS'}.`, ''],
     // The deadline alert (DGS 2026-09-28): one semester's notice, in the pill's own colour.
     ['Due this semester · Due next semester', 'The handbook’s deadline for that row falls in the current semester or the one after — plan for it now.', ''],
-    // The one row that still reads it (DGS 2026-12-19): the Ph.D.'s MSCSE
-    // along the way before the Oral Candidacy Exam is dated. The MSCSE tab has
-    // none since its thesis and project rows went, so no entry there (the
-    // dissertation and the final thesis submission were the examples until then).
-    ...(program === 'phd' ? ([['Not started', 'A stage that begins after an earlier one, such as the MSCSE along the way after the Oral Candidacy Exam.', '']] as [string, string, string][]) : []),
     // "Does not apply" rows are not shown since 2026-10-05 (DGS), so only the allowance's word is left.
     ['Not used yet', 'An allowance you have not drawn on yet.', ''],
     // Which document a section is from (DGS 2026-10-03) — the masthead says

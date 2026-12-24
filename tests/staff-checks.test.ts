@@ -109,7 +109,7 @@ describe('the review and credit transfer requests carry the checks for a student
     // until 2026-10-04) — and no row of the standing: a credit transfer
     // request carries its own tables only (DGS 2026-12-19; until then every
     // requirement followed, "Admitted to doctoral candidacy" among them).
-    assert.doesNotMatch(text, /Admitted to doctoral candidacy|\[NOT STARTED\]|\[IN PROGRESS\]/);
+    assert.doesNotMatch(text, /Admitted to doctoral candidacy|\[NOT MET\]|\[IN PROGRESS\]/);
     assert.doesNotMatch(text, /\(\)/);
     assert.doesNotMatch(text, /§/);
   });

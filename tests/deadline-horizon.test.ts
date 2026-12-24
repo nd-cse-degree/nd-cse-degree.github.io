@@ -47,14 +47,14 @@ describe('the alert on the page and in the Grad Admin request', () => {
     const third = qualifier('2026-09-28');
     assert.equal(third.deadline?.state, 'due_soon');
     assert.equal(third.deadline?.horizon, 'next');
-    assert.equal(pillLabel(third), 'In progress · due next semester');
+    assert.equal(pillLabel(third), 'Not met · due next semester');
     assert.equal(dueWording(third), 'due next semester');
     const fourth = qualifier('2027-02-01');
     assert.equal(fourth.deadline?.horizon, 'this');
-    assert.equal(pillLabel(fourth), 'In progress · due this semester');
+    assert.equal(pillLabel(fourth), 'Not met · due this semester');
     const second = qualifier('2026-02-01');
     assert.equal(second.deadline?.state, 'upcoming');
-    assert.equal(pillLabel(second), 'In progress');
+    assert.equal(pillLabel(second), 'Not met');
     assert.equal(isDueSoon(second), false);
   });
 
@@ -72,7 +72,7 @@ describe('the alert on the page and in the Grad Admin request', () => {
     // Before the deadline the components carry the same open chip — and the same alert.
     const third = rows('2026-09-28').find((x) => x.id === 'phd.qualifier.core.os')!;
     assert.equal(third.deadline?.state, 'due_soon');
-    assert.equal(pillLabel(third), 'In progress · due next semester');
+    assert.equal(pillLabel(third), 'Not met · due next semester');
     // The research component keeps its own, earlier, §4.4.3 date — as a date
     // the page shows and does not check (DGS 2026-12-19): no alert, no state.
     const research = rows('2026-09-28').find((x) => x.id === 'phd.qualifier.research')!;
@@ -87,7 +87,7 @@ describe('the alert on the page and in the Grad Admin request', () => {
     const arch = withOs.find((x) => x.id === 'phd.qualifier.core.architecture')!;
     assert.notEqual(arch.status, 'met', 'still open');
     assert.equal(arch.deadline?.state, 'due_soon', 'the extension runs to the end of Fall 2027 — this semester');
-    assert.equal(pillLabel(arch), 'In progress · due this semester');
+    assert.equal(pillLabel(arch), 'Not met · due this semester');
   });
 
   it('a passed deadline reads Overdue, never "due this semester"', () => {

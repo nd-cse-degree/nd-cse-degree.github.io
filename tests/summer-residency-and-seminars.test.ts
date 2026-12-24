@@ -83,7 +83,7 @@ describe('seminar course lines (P1-sheet-40)', () => {
     const s = ms([ndCourse('CSE 60641', { term: fall(2025) }), ndCourse('CSE 63801', { term: fall(2025), credits: 1 })]);
     assert.match(line(s, 'CSE 63801', adgs), /^waiting for the ADGS — would count toward the total-credit requirement only \(1 cr\) once approved/);
     assert.doesNotMatch(line(s, 'CSE 63801', adgs), /seminar requirement/);
-    assert.match(row(s, 'ms.credits.total', adgs).detail, /3 of 30 credits complete\. 1 pending review\/approval/);
+    assert.match(row(s, 'ms.credits.total', adgs).detail, /3 of 30 credits complete — 27 more needed\. 1 pending review\/approval/);
   });
   it('MSCSE: approved, it counts toward the 30 and never the 24', () => {
     const s = ms([ndCourse('CSE 60641', { term: fall(2025) }), ndCourse('CSE 63801', { term: fall(2025), credits: 1, dgsApproved: true })]);

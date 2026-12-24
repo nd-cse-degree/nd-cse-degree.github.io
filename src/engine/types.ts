@@ -735,6 +735,13 @@ export interface Contribution {
    * plan of study — not the DGS (policy review round 4, P4-ac-5; DGS
    * 2026-10-11; DGS Handbook §2.9). */
   kind?: 'in_progress' | 'waiting' | 'plan';
+  /** Registered for a semester that has not begun: that semester (DGS
+   * 2026-12-24). Such a course carries the grade “In progress” like any other
+   * without a final one, but nothing is under way yet. */
+  startsIn?: Term;
+  /** In progress at another university: §5.2 transfers it with a B or better,
+   * not with a pass. */
+  needsB?: true;
 }
 
 export interface RequirementResult {
@@ -742,6 +749,15 @@ export interface RequirementResult {
   group: string; // display group heading, e.g. "Coursework — §4.2"
   title: string;
   status: Status;
+  /** What has begun and will count toward this row once it is complete, by
+   * name — the courses in progress this semester, or the semester that extends
+   * a full-time run (DGS 2026-12-24: “If something is truly ‘in progress’, I
+   * would expect to see what current item (course, or something else) will
+   * meet the requirement when complete”). The page and the emails call an open
+   * row “In progress” only when this names something, and “Not met” otherwise
+   * (report.ts statusWord); the row's own facts name the same items
+   * (tests/under-way.test.ts). Absent on a row that is not open. */
+  underWay?: string[];
   /** Overrides the pill's WORDING for this row only — the status, the score and
    * the dashboard counts are untouched (W-CS2, DGS 2026-09-18): e.g. the
    * MSCSE along the way reads "Qualifies" until the student asks for it. */

@@ -495,7 +495,7 @@ table.courses .feeds-hidden .counts-toward.now { display: none; }
 .headline .s-in_progress .key-dot { background: var(--warn); }
 .headline .s-unmet .key-dot { background: var(--bad); }
 .headline .s-cannot_evaluate .key-dot { background: transparent; box-shadow: inset 0 0 0 2px var(--muted); } /* hollow, as its pill (U17) */
-.headline .s-notstarted .key-dot { background: var(--line); }
+.headline .s-notmet .key-dot { background: var(--control-line); }
 /* A detail line about something the student is LOSING (over-cap credits): not
    the grey prose the rest of the detail is in. */
 .req-detail .detail-warn { color: var(--warn-ink); }
@@ -539,14 +539,15 @@ table.courses .feeds-hidden .counts-toward.now { display: none; }
 .req::before { content: ''; position: absolute; left: 0; top: 14px; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--line); background: center / 16px no-repeat; }
 .req-sub { margin-left: 34px; }
 /* A part of a requirement is quieter than a requirement: a smaller mark, and its
-   status as a word without a fill, so the filled pills count what the score counts. */
+   status as a word without a fill, so the filled pills count what the score counts —
+   nor has a row the score leaves out one (DGS 2026-12-24: it reads “Not met” too). */
 .req-sub::before { width: 18px; height: 18px; left: 2px; top: 16px; background-size: 13px; }
-.req-sub > .req-head .pill, .req-area > .req-area-head .pill { background: none; box-shadow: none; padding-left: 0; padding-right: 0; }
+.req-sub > .req-head .pill, .req-area > .req-area-head .pill, .req-unscored > .req-head .pill { background: none; box-shadow: none; padding-left: 0; padding-right: 0; }
 /* Nothing entered yet: what the degree asks for, without a verdict's colours. */
 .audit.untouched .req::before { border-color: var(--control-line); background: none; }
 .audit.untouched .req-date::before { border: 0; background: var(--i-cal) center / 22px no-repeat; }
 .audit.untouched .pill { background: var(--neutral-bg-2); color: var(--muted); box-shadow: none; }
-.audit.untouched .req-sub > .req-head .pill, .audit.untouched .req-area .pill { background: none; }
+.audit.untouched .req-sub > .req-head .pill, .audit.untouched .req-area .pill, .audit.untouched .req-unscored > .req-head .pill { background: none; }
 /* "Relevant Policies" closes the facts' own line, at the right under the status
    (DGS 2026-12-22): it took a line of its own on every card. Open, it is a
    block of its own under that line, before the courses counted. */
@@ -688,18 +689,19 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
 .pill.s-met { background: var(--ok-bg); color: var(--ok); }
 .req.s-in_progress::before, .req.s-unmet::before { border-color: var(--warn-mark); background-image: linear-gradient(90deg, var(--warn-mark) 50%, var(--card) 0); background-size: 100% 100%; }
 .pill.s-in_progress { background: var(--warn-bg); color: var(--warn); }
-/* "Not yet" reads "In progress" since 2026-09-22, in the same amber; only an
-   unmet row past its deadline (.s-overdue) keeps the red. */
+/* In progress is amber whether what is under way will be enough (.s-in_progress)
+   or not (.s-unmet). Nothing under way is "Not met" (DGS 2026-12-24): grey, not
+   amber, and red only once its deadline has passed (.s-overdue). Before the
+   deadline alert, whose orange wins over both. */
 .pill.s-unmet { background: var(--warn-bg); color: var(--warn); }
+.pill.s-notmet { background: var(--neutral-bg-2); color: var(--muted); }
 .pill.s-duesoon { background: var(--due-bg); color: var(--due-ink); box-shadow: inset 0 0 0 1px var(--due-line); }
 .pill.s-overdue { background: var(--bad-bg); color: var(--bad); }
-/* A stage that has not begun (the dissertation rows before the OCE, DGS 2026-09-22): grey, not amber. */
-.pill.s-notstarted { background: var(--neutral-bg-2); color: var(--muted); }
 .req.s-needs_dgs_review::before { border-color: var(--info); background-color: var(--info); background-image: var(--i-dots); }
 .pill.s-needs_dgs_review { background: var(--sched-next-bg); color: var(--sched-next-ink); } /* by day --info on its tint; at night that tint is the card's own colour, and a word without a fill means a part (2026-12-22) */
 /* "Cannot evaluate" — a missing input only the student can supply — is a
    HOLLOW grey mark (blue-team review 2026-10-17, U17): its filled grey pill
-   was indistinguishable from "Not started" (nothing to do yet). A ring
+   was indistinguishable from "Not started" (since 2026-12-24 "Not met"). A ring
    instead of a fill, a dashed mark instead of a solid one, in the same
    grey, so no other status's colour is borrowed (navy would read as "waiting
    for the DGS"). The emails draw it so too since 2026-12-23 (`hollow`). */
@@ -710,7 +712,7 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
 .req.s-not_applicable .req-title { color: var(--muted); }
 .pill.s-not_applicable { background: var(--neutral-bg-4); color: var(--muted); }
 /* The mark follows the card's pill (report.ts puts the pill's state on the
-   card as req-overdue / req-duesoon / req-notstarted). These were :has() rules
+   card as req-overdue / req-duesoon / req-notmet). These were :has() rules
    until 2026-10-10, which Firefox before 121 (ESR 115) drops: an overdue card
    lost its red (cross-browser review). After the status rules above, so the
    deadline alert still wins over them, as the :has() rule's weight made it. */
@@ -718,10 +720,12 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
 .req.req-duesoon::before { border-color: var(--due-mark); background-image: linear-gradient(90deg, var(--due-mark) 50%, var(--card) 0); background-size: 100% 100%; }
 /* Conditionally met, and due soon: still the three dots, in the deadline's orange. */
 .req.s-needs_dgs_review.req-duesoon::before { background: var(--due-mark) var(--i-dots) center / 16px no-repeat; }
-.req.s-unmet.req-notstarted::before { border-color: var(--control-line); background-image: none; }
+/* Not met: an empty ring, orange when the deadline is near — the half disc is for what is under way. */
+.req.req-notmet::before { border-color: var(--control-line); background-image: none; }
+.audit:not(.untouched) .req.req-notmet.req-duesoon::before { border-color: var(--due-mark); }
 /* An allowance is a meter, not a verdict (DGS 2026-09-27): used up, it read as a
-   requirement met. */
-.req.req-allowance::before { border-color: var(--control-line); border-style: solid; background: none; }
+   requirement met, and an empty ring now reads as “Not met” (DGS 2026-12-24). */
+.req.req-allowance::before, .audit.untouched .req.req-allowance::before { border: 0; background: linear-gradient(var(--control-line), var(--control-line)) center / 12px 2px no-repeat; }
 /* A date the page shows and does not check (DGS 2026-12-19): no pill and no
    state colour — a small calendar, so the line reads as a note beside the
    checked ones — and the group's one-sentence introduction under its heading. */

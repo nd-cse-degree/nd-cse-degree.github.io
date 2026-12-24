@@ -8,7 +8,7 @@
 // (§2.2–2.3, §4.2, §4.3, §4.4, §4.5, §4.7; §3.x for the M.S.), each row
 // in the page's own colour — the Grad Admin requests' style, since 2026-09-28
 // (DGS: "Use the same style as in the texts for Grad Admin"): a badge in HTML,
-// a [WORD] tag in text (green met, amber in progress, grey not started, red
+// a [WORD] tag in text (green met, amber in progress, grey not met, red
 // overdue, blue conditionally met — email-html.ts), with its "why" and its
 // deadline (semesters, DGS 2026-09-05) on a line of its own, highlighted when
 // it falls in this semester or the next, or has passed; then three TO-DO lists derived from
@@ -29,6 +29,7 @@
 // email-why.ts since 2026-10-26: the requests to the Grad Admin need it too,
 // while this file loads only when "Send summary to advisor" is
 // clicked — app.ts imports it at that click).
+import { semesterOf } from '../engine/requirements/context.ts';
 import type { AuditReport, DetailPart, RequirementResult, Status, Student } from '../engine/types.ts';
 import type { PendingDgsReview } from '../engine/review.ts';
 import { exactCredits, formatCredits } from '../engine/credits.ts';
@@ -41,7 +42,7 @@ import { DUAL_PLAN_REASON, gpaText } from '../engine/requirements/shared.ts';
 import { ACTION_HEADING, LOOK, STUDENT_LINE, esc, htmlCallout, htmlDateBlock, htmlHeading, htmlMessage, htmlPanel, htmlParts, htmlRequirementBlock, htmlSmallPrint, plural, programLabel, programShort, studentLineHtml, textRequirementBlock, type DeadlineAlert, type PanelCount, type StandingColor, upperHeading } from './email-html.ts';
 import { BETA_NOTICE, HANDBOOK_URL, formatYmdLong } from './handbook.ts';
 import type { ProgramHistory } from './program-history.ts';
-import { ALLOWANCE_METER_LEAD, coreArea, creditMeters, deadlineAlert, furthestBehind, headlineCounts, isNotStarted, mastersApplicationOpen, meterText, scoredRows, standingColor, statusWord, type HeadlineClass } from './report.ts';
+import { ALLOWANCE_METER_LEAD, coreArea, creditMeters, deadlineAlert, furthestBehind, headlineCounts, mastersApplicationOpen, meterText, openCounts, scoredRows, standingColor, statusWord, type HeadlineClass } from './report.ts';
 import { msLimitPassedClause, whyFor, flatten, splitStatements, firstPerson, withoutPageForm } from './email-why.ts';
 export { msLimitPassedClause, whyFor };
 export { FILL_IN_STEP, unofficialTranscriptNote } from './email-html.ts'; // for the button, which loads this file and nothing else of the emails (app.ts advisorSummaryButton)
@@ -121,25 +122,21 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
   const n = {
     met: report.summary.met,
     scored: report.summary.scored,
-    unmet: count('unmet'),
-    inProgress: count('in_progress'),
     waiting: count('needs_dgs_review'),
     overdue: scored.filter((r) => r.status === 'unmet' && r.deadline?.state === 'overdue').length,
   };
 
-  // One number for what is still open (DGS 2026-09-22: "Not yet" and "In
-  // progress" merged into "in progress"); a passed deadline is said apart.
-  const notStarted = scored.filter(isNotStarted).length;
-  // …and is no longer counted under "in progress" as well (2026-12-23): the
-  // subject's number is the one in the line of counts below it.
-  const open = n.unmet + n.inProgress - notStarted - n.overdue;
+  // What is still open, by the page's two words (DGS 2026-12-24): under way,
+  // or not met; a passed deadline is said apart. The subject's numbers are the
+  // ones in the line of counts below it (2026-12-23).
+  const { notMet, inProgress: open, graduateSchool } = openCounts(report);
   const headlineFact =
     n.scored > 0 && n.met === n.scored
       ? mastersApplicationOpen(report) // not every requirement while it is open (red-team RT-307)
         ? 'all counted requirements met, master’s candidacy application open'
         : 'all checked requirements met'
-      : open > 0 || n.overdue > 0
-        ? [...(open > 0 ? [`${plural(open, 'requirement')} in progress`] : []), ...(n.overdue > 0 ? [`${plural(n.overdue, 'deadline')} passed`] : [])].join(', ')
+      : open > 0 || notMet > 0 || graduateSchool > 0 || n.overdue > 0
+        ? [...(open > 0 ? [`${plural(open, 'requirement')} in progress`] : []), ...(notMet > 0 ? [`${open > 0 ? notMet : plural(notMet, 'requirement')} not met`] : []), ...(graduateSchool > 0 ? [`${open + notMet > 0 ? graduateSchool : plural(graduateSchool, 'requirement')} waiting for the Graduate School`] : []), ...(n.overdue > 0 ? [`${plural(n.overdue, 'deadline')} passed`] : [])].join(', ')
         : `${n.met} of ${n.scored} met${n.waiting > 0 ? `, ${n.waiting} conditionally met` : ''}`;
   const subject = `Degree self-check — ${opts.history?.compact ?? `${programShort(report.program)}, entered ${opts.entryTerm}`} — ${headlineFact}`;
   const earlier = opts.history?.earlier ?? '';
@@ -363,7 +360,7 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
 }
 
 /** The colour of each count of the headline. */
-const DOT: Record<HeadlineClass, StandingColor> = { 's-met': 'green', 's-needs_dgs_review': 'blue', 's-in_progress': 'amber', 's-unmet': 'red', 's-notstarted': 'grey', 's-cannot_evaluate': 'hollow' };
+const DOT: Record<HeadlineClass, StandingColor> = { 's-met': 'green', 's-needs_dgs_review': 'blue', 's-in_progress': 'amber', 's-unmet': 'red', 's-notmet': 'grey', 's-cannot_evaluate': 'hollow' };
 
 /** A row of the summary: a requirement, or the core-knowledge row with its
  * three areas beneath. */
@@ -451,23 +448,40 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
         : ` ${dueTermPhrase(r.deadline.date)}`
       : '';
   const overdue = (r: RequirementResult | undefined) => r?.deadline?.state === 'overdue' && r.status !== 'met';
-  /** "14 of 60 credits complete" → 46 remaining (in-progress credits included). */
-  const remaining = (r: RequirementResult): { left: number; total: number; inProgress: number } | undefined => {
+  /** "14 of 60 credits complete" → 46 remaining, the ones being taken now and
+   * the ones registered for a later semester included. Those two come from the
+   * row's courses, not from its sentence (DGS 2026-12-24: it names them). */
+  interface Remaining {
+    left: number;
+    total: number;
+    inProgress: number;
+    registered: number;
+    registeredFor: string;
+  }
+  const remaining = (r: RequirementResult): Remaining | undefined => {
     const d = textOf(r);
     const m = /^(\d+(?:\.\d+)?) of (\d+(?:\.\d+)?) (?:credits|semesters)/.exec(d) ?? /: (\d+(?:\.\d+)?) of (\d+(?:\.\d+)?) semesters/.exec(d);
     if (!m) return undefined;
-    const ip = /(\d+(?:\.\d+)?) in progress/.exec(d);
+    const coming = (r.contributions ?? []).filter((c) => c.pending && c.kind === 'in_progress');
+    const later = coming.filter((c) => c.startsIn !== undefined);
+    const sum = (list: typeof coming): number => exactCredits(list.reduce((n, c) => n + c.credits, 0));
     // The printed figures are decimals: subtract on the credits' own grid
     // ("1.44 more", not "1.4399999999999977 more"; credit-transfer review
     // 2026-10-28).
-    return { left: exactCredits(Number(m[2]) - Number(m[1])), total: Number(m[2]), inProgress: ip ? Number(ip[1]) : 0 };
+    return { left: exactCredits(Number(m[2]) - Number(m[1])), total: Number(m[2]), inProgress: sum(coming.filter((c) => c.startsIn === undefined)), registered: sum(later), registeredFor: later.length > 0 ? semesterOf(later.map((c) => c.startsIn!)) : '' };
   };
   const cr = (k: number) => `${formatCredits(k)} more ${k === 1 ? 'credit' : 'credits'}`;
   // In progress covering everything left: "(all in progress)", not "6 more
   // credits (9 of them in progress)" — the row's in-progress sum is not
   // capped at what is left (red-team RT-190, 2026-12-10).
-  const ipNote = (x: { left: number; inProgress: number }) =>
-    x.inProgress <= 0 ? '' : x.inProgress >= x.left ? ' (all in progress)' : ` (${formatCredits(x.inProgress)} of them in progress)`;
+  const ipNote = (x: Remaining): string => {
+    if (x.inProgress >= x.left) return ' (all in progress)';
+    const rest = exactCredits(x.left - x.inProgress);
+    const registered = Math.min(x.registered, rest);
+    if (registered > 0 && registered >= x.left) return ` (all registered for ${x.registeredFor})`;
+    const said = [...(x.inProgress > 0 ? [`${formatCredits(x.inProgress)} of them in progress`] : []), ...(registered > 0 ? [`${formatCredits(registered)}${x.inProgress > 0 ? '' : ' of them'} registered for ${x.registeredFor}`] : [])];
+    return said.length > 0 ? ` (${said.join(', ')})` : '';
+  };
   const section = (r: RequirementResult) => `(${r.citation.section})`;
 
   // Basic requirements.
@@ -630,16 +644,19 @@ export function actionItems(report: AuditReport, transfers?: AdvisorTransfers, r
   if (categories && isOpen(categories.status)) {
     // "CSE 60111 (B-) is below the B floor — retake it …" (2026-09-26); the
     // older "below the B floor: CSE 60111 (B-) — …" still parses. A retake
-    // under way (phd.ts: "… — your retake in Fall 2026 is in progress") is
-    // passed, not arranged again (2026-12-23).
+    // under way or registered for later (phd.ts: "… — your retake in Fall 2026
+    // is in progress", "… — you are registered to retake it in Spring 2027")
+    // is passed, not arranged again (2026-12-23).
     const text = textOf(categories);
-    const retakes = [...text.matchAll(/(?:^|\. )([^.(]+?) \([^()]*\) is below the ([A-Z][+-]?) floor — your retake in ([A-Z][a-z]+ \d{4}) is in progress/g)];
-    for (const m of retakes) out.student.push(`Pass my ${m[3]} retake of ${m[1]!.trim()} with a ${m[2]} or higher ${section(categories)}.`);
-    const below = /(?:^|\. )([^.]+?) (?:is|are) below the [A-Z][+-]? floor — (?!your retake)/.exec(text) ?? /below the [A-Z][+-]? floor: ([^—]+)/.exec(text);
+    const retakes = [...text.matchAll(/(?:^|\. )([^.(]+?) \([^()]*\) is below the ([A-Z][+-]?) floor — (?:your retake in ([A-Z][a-z]+ \d{4}) is in progress|you are registered to retake it in ([A-Z][a-z]+ \d{4}))/g)];
+    for (const m of retakes) out.student.push(`Pass my ${m[3] ?? m[4]} retake of ${m[1]!.trim()} with a ${m[2]} or higher ${section(categories)}.`);
+    const below = /(?:^|\. )([^.]+?) (?:is|are) below the [A-Z][+-]? floor — (?!your retake|you are registered)/.exec(text) ?? /below the [A-Z][+-]? floor: ([^—]+)/.exec(text);
     if (below) out.student.push(`Retake or replace ${below[1]!.trim()} — a specialization course below the grade floor ${section(categories)}.`);
     // The card's own title, which reads the sheet's numbers (item 30 (b)) —
-    // beside a retake too, when the courses in progress would not complete it.
-    else if (retakes.length === 0 || !/would complete it/.test(text)) out.student.push(`Complete ${categories.title.charAt(0).toLowerCase()}${categories.title.slice(1)} ${section(categories)}.`);
+    // beside a retake too, unless the courses in progress or registered complete
+    // it (`completingCourses`, the row's own answer; its words were read until
+    // 2026-12-24).
+    else if (retakes.length === 0 || categories.completingCourses === undefined) out.student.push(`Complete ${categories.title.charAt(0).toLowerCase()}${categories.title.slice(1)} ${section(categories)}.`);
   }
   // Processing — the Grad Admin's side (2026-09-06 evening): the MSCSE along
   // the way once its row is met, and the qualifier's completion once its

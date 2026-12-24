@@ -114,16 +114,16 @@
     "phd.credits.nd": {
       "status": "in_progress",
       "detailIncludes": [
-        "6 of 9 credits complete. 3 in progress."
+        "6 of 9 credits complete. In progress: CSE 60535 (3 credits) — enough to meet this once passed."
       ]
     },
     "phd.credits.regular": {
       "status": "unmet",
       "detailIncludes": [
-        "12 of 24 credits complete."
+        "12 of 24 credits complete — 12 more needed."
       ],
       "detailExcludes": [
-        "in progress"
+        "In progress: "
       ]
     },
     "phd.qualifier": {

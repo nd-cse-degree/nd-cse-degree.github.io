@@ -7,6 +7,7 @@
 // the dial and in the phone summary. Every "DGS" here is a bare token so the
 // page's ADGS rewrite applies on the M.S. tab.
 import { termLabel } from '../engine/term.ts';
+import { hasBegun, semesterOf } from '../engine/requirements/context.ts';
 import type { AuditReport, CourseLine, Student, Term } from '../engine/types.ts';
 import { courseName } from '../data/external.ts';
 import { plural } from './words.ts'; // the one plural (W9, 2026-10-22): this file had a copy
@@ -166,15 +167,20 @@ function reasonOf(line: CourseLine): string {
 
 /** "Your coursework: 5 courses count now, 1 is in progress, 4 are waiting for
  * the DGS (…), 1 does not count (…)." — from the course lines' marks. */
-export function courseworkSentence(report: AuditReport, needsAnswer: readonly string[] = []): string | undefined {
+export function courseworkSentence(report: AuditReport, needsAnswer: readonly string[], todayIso: string): string | undefined {
   const lines = report.courseLines;
   if (lines.length === 0) return undefined;
   const by = (mark: CourseLine['mark']) => lines.filter((l) => l.mark === mark);
   const parts: string[] = [];
   const counts = by('counts').length;
   if (counts > 0) parts.push(`${plural(counts, 'course')} count${counts === 1 ? 's' : ''} now`);
-  const inProgress = by('in_progress').length;
+  // A course registered for a later semester has not begun, so it is not “in
+  // progress” here either, as on the cards (DGS 2026-12-24).
+  const coming = by('in_progress');
+  const later = coming.filter((l) => !hasBegun(l.term, todayIso));
+  const inProgress = coming.length - later.length;
   if (inProgress > 0) parts.push(`${inProgress} ${inProgress === 1 ? 'is' : 'are'} in progress`);
+  if (later.length > 0) parts.push(`${later.length} ${later.length === 1 ? 'is' : 'are'} registered for ${semesterOf(later.map((l) => l.term))}`);
   // A pending course that waits for the student's answer says so (UI review,
   // 2026-10-08: "waiting for the DGS" left the student waiting).
   const pendingAll = by('pending');

@@ -37,7 +37,7 @@ describe('the DGS’s example: the MSCSE finished Spring 2019, the Ph.D. begun F
   });
   it('every MSCSE course waits for the DGS and the Graduate School; nothing counts in full yet', () => {
     const { report, find } = run(s);
-    assert.match(find('phd.credits.regular').detail, /^0 of 24 credits complete\. 18 pending review\/approval/);
+    assert.match(find('phd.credits.regular').detail, /^0 of 24 credits complete — 24 more needed\. 18 pending review\/approval/);
     assert.equal(find('phd.qualifier.core.os').status, 'needs_dgs_review');
     assert.equal(find('phd.qualifier.core.os').forfeitReview, true);
     assert.equal(find('phd.qualifier.categories').forfeitReview, true);
