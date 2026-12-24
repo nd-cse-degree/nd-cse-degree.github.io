@@ -4,11 +4,11 @@
 // clause both name beside the master's candidacy item.
 //
 // Moved verbatim out of advisor-summary.ts in the efficiency round
-// (2026-10-26): the Grad Admin request is built on every render and needs
-// only these, while the rest of the advisor summary — most of that file — is
-// needed only when "Send summary to advisor" is clicked, so it now loads
-// then. advisor-summary.ts imports these back and re-exports `whyFor` and
-// `msLimitPassedClause`, so existing imports of them keep working.
+// (2026-10-26): the requests to the Grad Admin need these too, and nothing else
+// of that file. advisor-summary.ts imports these back and re-exports `whyFor`
+// and `msLimitPassedClause`, so existing imports of them keep working. Since
+// 2026-12-24 the requests' emails load at their buttons' click as well
+// (request-emails.ts), so this file is no longer in the first load.
 import type { DetailPart, RequirementResult } from '../engine/types.ts';
 // The page needs these three at every render (words.ts, 2026-12-24); given on for the messages' own files.
 import { DONE_SEMINAR_RE, firstPerson } from './words.ts';

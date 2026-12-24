@@ -181,9 +181,10 @@ describe('every request’s popup marks the transcripts step (DGS 2026-12-19)', 
   });
   // The page has no node-side DOM: read from the source, as simulation.test.ts does. The browser drivers check the dialog itself.
   it('the review dialog and each Grad Admin dialog pass it marked; the advisor summary’s asks for none (W-CL878)', () => {
+    const emails = readFileSync(new URL('../src/ui/request-emails.ts', import.meta.url), 'utf8'); // the buttons' messages, out of request-cards.ts since 2026-12-24
+    assert.equal((emails.match(/\{ text: attachAllTranscriptsStep\(`[^`]*`\), highlight: true \}/g) ?? []).length, 2, 'the review card’s dialog, and the one the three Grad Admin buttons share');
+    assert.equal((emails.match(/attachTranscripts: true/g) ?? []).length, 2);
     const cards = readFileSync(new URL('../src/ui/request-cards.ts', import.meta.url), 'utf8');
-    assert.equal((cards.match(/\{ text: attachAllTranscriptsStep\(`[^`]*`\), highlight: true \}/g) ?? []).length, 2, 'the review card’s dialog, and the one the three Grad Admin buttons share');
-    assert.equal((cards.match(/attachTranscripts: true/g) ?? []).length, 2);
     assert.match(cards, /'data-key': key \}/, 'one button per request, keyed gradadmin.<kind>');
     const app = readFileSync(new URL('../src/ui/app.ts', import.meta.url), 'utf8');
     assert.match(app, /attachTranscripts: false/);

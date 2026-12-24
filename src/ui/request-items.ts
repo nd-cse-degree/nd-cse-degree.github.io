@@ -47,11 +47,30 @@ export function reviewCardLine(p: PendingDgsReview, where: string | undefined): 
   return { courseId: p.course.entry.courseId, ...(title !== undefined ? { title } : {}), rest };
 }
 
+/** The review request's notes that are not about one course: the audit's
+ * review flags (a 4+1 with many undergraduate graduate-level courses counted,
+ * 2026-09-12; a full-time semester without three graduate-level credits,
+ * Academic Code §4.1, 2026-10-03 — whose warning says it is in this request)
+ * and the checks on a `yes` the DGS may not have meant (2026-10-04,
+ * P1-sheet-48 / -c2). Read from the report, so the page and the request say
+ * the same. */
+export function reviewNotes(report: AuditReport): string[] {
+  return [...(report.reviewFlags ?? []), ...(report.staffChecks ?? [])];
+}
+
 // ---------- the requests to the Grad Admin ----------
 
 /** The three errands, one request each (DGS 2026-12-19). */
 export type GradAdminRequestKind = 'transfer' | 'qualifier' | 'masters';
 export const GRAD_ADMIN_REQUEST_KINDS: readonly GradAdminRequestKind[] = ['transfer', 'qualifier', 'masters'];
+
+/** A request's button on a card: which request it opens, the name the copy
+ * window gives it, and the button's own data-key (focus returns there). */
+export interface RequestButton {
+  kind: 'review' | GradAdminRequestKind;
+  what: string;
+  key: string;
+}
 
 export interface ProcessingTransfer {
   courseId: string;

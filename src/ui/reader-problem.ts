@@ -9,8 +9,7 @@
 //
 // Its own file since 2026-12-24: both previews use it, and a preview exists
 // only after a transcript was chosen.
-import { DGS, type Contact } from './contacts.ts';
-import { MAILTO_BODY_LIMIT } from './contacts.ts';
+import { DGS, MAILTO_BODY_LIMIT, type Contact } from './contacts.ts';
 import { el } from './dom.ts';
 import { problemHref } from './report-problem.ts';
 import { wellFormed } from '../data/unicode.ts';
@@ -62,7 +61,7 @@ export interface TranscriptProblem {
 }
 
 /** At most this many changed rows' shapes, so the link stays under the length
- * every email app takes whole (copy-dialog.ts MAILTO_BODY_LIMIT). */
+ * every email app takes whole (contacts.ts MAILTO_BODY_LIMIT). */
 export const PROBLEM_SHAPES_MAX = 8;
 
 /** What the shapes' marks stand for: A/a and 9 always; ? and ¤ only when a

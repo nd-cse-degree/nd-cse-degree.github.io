@@ -26,8 +26,8 @@
 // Kept from the morning's design: the subject line with the headline facts,
 // the one standing paragraph, the deadline footnote and the alpha notice; the
 // re-voicing of the engine's student-facing details (`whyFor`, in
-// email-why.ts since 2026-10-26: the Grad Admin request needs it on every
-// render, while this file loads only when "Send summary to advisor" is
+// email-why.ts since 2026-10-26: the requests to the Grad Admin need it too,
+// while this file loads only when "Send summary to advisor" is
 // clicked — app.ts imports it at that click).
 import type { AuditReport, DetailPart, RequirementResult, Status, Student } from '../engine/types.ts';
 import type { PendingDgsReview } from '../engine/review.ts';
@@ -44,6 +44,7 @@ import type { ProgramHistory } from './program-history.ts';
 import { ALLOWANCE_METER_LEAD, coreArea, creditMeters, deadlineAlert, furthestBehind, headlineCounts, isNotStarted, mastersApplicationOpen, meterText, scoredRows, standingColor, statusWord, type HeadlineClass } from './report.ts';
 import { msLimitPassedClause, whyFor, flatten, splitStatements, firstPerson, withoutPageForm } from './email-why.ts';
 export { msLimitPassedClause, whyFor };
+export { FILL_IN_STEP, unofficialTranscriptNote } from './email-html.ts'; // for the button, which loads this file and nothing else of the emails (app.ts advisorSummaryButton)
 
 export interface AdvisorSummaryOptions {
   todayIso: string;

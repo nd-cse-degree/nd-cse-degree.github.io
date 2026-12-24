@@ -4,39 +4,31 @@
 // out of src/ui/app.ts on 2026-10-22 (blue-team review 2026-10-17, W11) with
 // their bodies unchanged: neither calls update, render or persist — the copy
 // dialogs do the work — so each takes what it reads in one args object, built
-// by render() per call (the handoff's 2026-09-20 rule: never captured).
-import { normalizeUniversity, universityCreditFactor, universityCreditSystem } from '../data/external.ts';
-import type { Rules } from '../data/types.ts';
-import { deciderTitle } from '../engine/decider.ts';
+// by render() per call (the handoff's 2026-09-20 rule: never captured). Since
+// 2026-12-24 a button only says which request it opens (`openRequest`): the
+// email and the copy window load at that click (request-emails.ts).
+import { deciderTitle, decisionWording } from '../engine/decider.ts';
 import { termLabel } from '../engine/term.ts';
 import { alongTheWayWanted } from '../engine/requirements/phd.ts';
 import { reviewRequestSummary, type PendingDgsReview } from '../engine/review.ts';
 import type { AuditReport, Student } from '../engine/types.ts';
 import { GRAD_ADMIN, deciderContact, mailto } from './contacts.ts';
-import { copyDialog } from './copy-dialog.ts';
 import { el, inactiveButton, simulationSendNote } from './dom.ts';
-import { FILL_IN_STEP, NEXT_LABEL, OFFICIAL_TRANSCRIPT_STEP, attachAllTranscriptsStep, plural, unofficialTranscriptNote, unofficialTranscriptSlots } from './email-html.ts';
-import { DEGREE_SLOTS } from './external-rows.ts';
 import { formatYmdLong } from './handbook.ts';
-import { type GradAdminRequests } from './grad-admin-request.ts';
-import { priorStudyLabel, programHistory } from './program-history.ts';
-import { qualifierCourseComponents, reviewCardLine, type GradAdminRequestKind } from './request-items.ts';
-import { buildCombinedReviewRequest, reviewRequestCourses } from './review-request.ts'; // the DGS review request's builder — its own small module since W3 (2026-10-22), no longer the transcript parser's tail
-import { type ResultStamp, checkedWithLine } from './stamp.ts';
+import { qualifierCourseComponents, reviewCardLine, reviewNotes, type GradAdminRequestKind, type RequestButton, type RequestItems } from './request-items.ts';
+import { NEXT_LABEL, plural, unofficialTranscriptSlots } from './words.ts';
 
-/** What both cards read from the page: the record and the rules, the toast
- * (the inactive buttons' explanation), whether simulation mode is on, the
- * result stamp and the Simulation chip builder (null outside the mode). */
+/** What both cards read from the page: the record, the toast (the inactive
+ * buttons' explanation), whether simulation mode is on, and the Simulation
+ * chip builder (null outside the mode). */
 export interface RequestCardArgs {
   student: Student;
-  rules: Rules;
   toast: (msg: string) => void;
   inSimulation: boolean;
-  stamp: ResultStamp;
   simulationChip: () => HTMLElement | null;
-  /** True (and said) when the page was opened on an earlier day: the request
-   * would carry that date (red-team RT-013). */
-  refusedAsNewDay?: () => boolean;
+  /** Opens a request's email in the copy window (app.ts): builds it from what
+   * the page shows, or says why it cannot. */
+  openRequest: (button: RequestButton) => void;
 }
 
 // ---------- ask the DGS (ONE review request, 2026-09-03) ----------
@@ -48,7 +40,7 @@ export interface RequestCardArgs {
 // student MUST email the request to the DGS and the Graduate Program
 // Administrator; the page itself sends nothing.
 export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsReview[], report: AuditReport): HTMLElement {
-  const { student, rules, toast, stamp, simulationChip } = args;
+  const { student, toast, simulationChip } = args;
   const simulation = args.inSimulation; // the mode flag, under the name app.ts's state has, so the body below reads as it did there
   // Which courses need a DGS decision, and why, is the engine's call
   // (src/engine/review.ts, 2026-09-06 evening — with the test matrix that
@@ -58,13 +50,7 @@ export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsRe
   // read (blue-team review 2026-10-17, W6: the card's own classify() had no
   // date, so an Incomplete past its deadline never reached this request).
   const n = pending.length;
-  // Notes that are not about one course: the audit's review flags (a 4+1
-  // with many undergraduate graduate-level courses counted, 2026-09-12; a
-  // full-time semester without three graduate-level credits, Academic Code
-  // §4.1, 2026-10-03 — whose warning says it is in this request) and the
-  // checks on a `yes` the DGS may not have meant (2026-10-04, P1-sheet-48 /
-  // -c2). Read from the report, so the page and the request say the same.
-  const notes = [...(report.reviewFlags ?? []), ...(report.staffChecks ?? [])];
+  const notes = reviewNotes(report); // what is not about one course
   // Shown all the time, its button inactive until a course needs a decision
   // or a note needs the DGS (DGS 2026-10-16: "Apply it similarly to
   // 'Initiate Review' for ADGS/DGS. Show it all the time, but the button is
@@ -74,15 +60,11 @@ export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsRe
   const label = idle ? 'Initiate the review request' : `Initiate the review request for ${what}`;
   const who = deciderTitle(student.program);
   const decider = deciderContact(student.program);
-  // The two course lists — Courses-tab rows and ExternalCourses rows
-  // (review-request.ts reviewRequestCourses — in transcript/external.ts until W3, 2026-10-22; P3-dh-10-2).
-  const slotOf = (p: PendingDgsReview): string | undefined =>
-    p.course.entry.degreeLevel ? (DEGREE_SLOTS.find((sl) => sl.level === p.course.entry.degreeLevel)?.label ?? p.course.entry.degreeLevel) : undefined;
   const where = (p: PendingDgsReview): string =>
     p.kind === 'nd' ? 'Notre Dame' : p.kind === 'priorNd' ? 'Notre Dame, before entry' : (p.course.entry.institution ?? 'other university');
   // One line per course: its number and its title (DGS 2026-12-07), where it
   // was taken and why it waits; "— no title entered" on a Notre Dame course
-  // with no title to show (U14) — review-request.ts `reviewCardLine`.
+  // with no title to show (U14) — request-items.ts `reviewCardLine`.
   const line = (p: PendingDgsReview) => {
     const l = reviewCardLine(p, where(p));
     return el('div', { class: 'review-line', 'data-keep-dgs': '' }, el('span', { class: 'cid' }, l.courseId), ...(l.title !== undefined ? [' ', el('span', { class: 'ctitle' }, l.title)] : []), l.rest);
@@ -175,34 +157,8 @@ export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsRe
           // about, as "Save to a file" is its card's (2026-12-22).
           class: 'btn primary',
           'data-key': 'review.copy',
-          onclick: () => {
-            if (args.refusedAsNewDay?.()) return; // RT-013
-            // Copy, then the check-before-you-send dialog (DGS request 2026-09-06 evening).
-            // (A plain call since W3, 2026-10-22: the builder is src/ui/review-request.ts,
-            // in the first load; the `import()` this replaced had resolved to code that
-            // was already loaded, because the parser it named was in the first load too.)
-            const { nd: ndReq, external: extReq } = reviewRequestCourses(pending, slotOf);
-            const built = buildCombinedReviewRequest({ priorStudy: priorStudyLabel(student), nd: ndReq, external: extReq, notes, history: programHistory(student), unofficial: unofficialTranscriptNote(student.courses, 'review'), decider: deciderTitle(student.program), stamp: checkedWithLine(stamp), transfers: pending.some((p) => p.decidesTransfer === true), universityRow: (u) => (universityCreditSystem(rules.universityCreditSystems, u) !== undefined || universityCreditFactor(rules.universities, u) !== undefined ? 'set' : rules.universities.some((r) => r.universityKey === normalizeUniversity(u)) ? 'blank' : 'absent') });
-            void copyDialog({
-              what: 'Review request',
-              // Step 1's short name for an unusable address (red-team RT-193).
-              recipient: { role: decider.role, name: decider.name, email: decider.email, addressPhrase: `the ${deciderTitle(student.program)}’s email address` },
-              subject: built.subject,
-              text: built.text,
-              html: built.html,
-              steps: [
-                { text: FILL_IN_STEP },
-                // Every transcript, each time — the marked step (DGS
-                // 2026-12-19); until then "Attach copies of your transcripts
-                // as PDFs (Bachelor’s / Master’s / Ph.D. — whichever apply) …".
-                { text: attachAllTranscriptsStep(`the ${deciderTitle(student.program)} reviews`), highlight: true },
-                { text: OFFICIAL_TRANSCRIPT_STEP }, // DGS 2026-10-04, P1-page-text-ui-5
-              ],
-              attachTranscripts: true, // RT-191: step 3 always asks for them
-              verbatim: built.verbatim, // the sheet rows stay as they are (RT-194)
-              returnFocusKey: 'review.copy',
-            });
-          },
+          // Copy, then the check-before-you-send dialog (DGS request 2026-09-06 evening).
+          onclick: () => args.openRequest({ kind: 'review', what: 'Review request', key: 'review.copy' }),
         },
         `Initiate the review request for ${what}`,
       ),
@@ -225,15 +181,12 @@ export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsRe
 // all the time and inactive, with its reason, until the record has something
 // for it (DGS 2026-10-15); the student, who knows what is already on the
 // Notre Dame record, sends only the ones still needed.
-export function askGradAdminCard(args: RequestCardArgs, built: GradAdminRequests, report: AuditReport): HTMLElement {
+export function askGradAdminCard(args: RequestCardArgs, items: RequestItems, report: AuditReport): HTMLElement {
   const { student, toast, simulationChip } = args;
   const simulation = args.inSimulation; // as in askDgsCard
-  const { items, requests } = built;
   const n = items.count;
-  const decider = deciderContact(student.program);
   // A tooltip and a toast leave the render root the MSCSE tab's "DGS → ADGS"
-  // rewrite covers, and so does the dialog: those name the decider themselves
-  // (red-team RT-144).
+  // rewrite covers: those name the decider themselves (red-team RT-144).
   const who = deciderTitle(student.program);
   const phd = student.program === 'phd';
   // Transfer credit to submit from a transcript marked unofficial waits for
@@ -335,56 +288,31 @@ export function askGradAdminCard(args: RequestCardArgs, built: GradAdminRequests
   ];
 
   const block = (b: Block): HTMLElement => {
-    const request = requests[b.kind];
+    const ready = items.ready[b.kind];
     const key = `gradadmin.${b.kind}`;
     const attrs = { class: 'btn', 'data-key': key };
     const button = simulation
       ? // In the mode nothing is sent (D7): inactive with its reason, ready or not.
         // ("the credit transfer request"; a name that opens with an acronym keeps it — "the MSCSE along the way request".)
         inactiveButton(attrs, simulationSendNote(`the ${/^[A-Z]{2}/.test(b.what) ? b.what : b.what.charAt(0).toLowerCase() + b.what.slice(1)}`), toast, b.label)
-      : request === undefined
+      : !ready
         ? inactiveButton(attrs, b.idle, toast, b.label)
         : el(
             'button',
             {
               ...attrs,
               class: 'btn primary', // ready to send, as the review request's
-              onclick: () => {
-                if (args.refusedAsNewDay?.()) return; // RT-013
-                void copyDialog({
-                  what: b.what,
-                  recipient: {
-                    role: GRAD_ADMIN.role,
-                    name: GRAD_ADMIN.name,
-                    email: GRAD_ADMIN.email,
-                    addressPhrase: 'the Grad Admin’s email address', // RT-193
-                    cc: { role: decider.role, name: decider.name, email: decider.email, addressPhrase: `the ${who}’s address` },
-                  },
-                  subject: request.subject,
-                  text: request.text,
-                  html: request.html,
-                  steps: [
-                    { text: FILL_IN_STEP },
-                    // Every transcript with every request (DGS 2026-12-19) —
-                    // until then only with transfer credit (P-45, RT-191).
-                    { text: attachAllTranscriptsStep(`the Grad Admin and the ${who} review`), highlight: true },
-                    ...(b.kind === 'transfer' ? [{ text: OFFICIAL_TRANSCRIPT_STEP }] : []), // DGS 2026-10-04, P1-page-text-ui-5
-                  ],
-                  attachTranscripts: true,
-                  returnFocusKey: key,
-                });
-              },
+              onclick: () => args.openRequest({ kind: b.kind, what: b.what, key }),
             },
             b.label,
           );
-    const ready = request !== undefined;
     return el(
       'div',
       { class: `ga-request${ready ? ' is-ready' : ''}`, 'data-request': b.kind },
       el('h3', {}, b.heading),
       // What the request asks for (the over-cap courses under the transfer
       // button are shown, never submitted).
-      ...items.lines[b.kind].map((text) => el('div', { class: 'review-line', 'data-keep-dgs': '' }, text)),
+      ...items.lines[b.kind].map((text) => el('div', { class: 'review-line', 'data-keep-dgs': '' }, decisionWording(student.program, text))),
       ...(b.kind === 'transfer' && ready && unofficialSlots !== undefined
         ? [
             el(

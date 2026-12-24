@@ -70,16 +70,21 @@ export const APP_UPDATED_MESSAGE =
 // and "Send summary to advisor" the builder (efficiency round E3, 2026-10-26;
 // DGS 2026-11-22). After a deploy, or offline, the load failed unhandled and
 // the click did nothing at all. Now it says why, the same check deciding which
-// sentence (DGS 2026-12-05).
+// sentence (DGS 2026-12-05). The request buttons load their email's builder and
+// the copy window the same way since 2026-12-24.
 
 /** What a button whose file could not load says: `replaced` from
  * `appWasReplaced`. Offline that check is false, so the other sentence asks
  * for the connection first rather than promise a reload fixes it. */
-export function clickLoadMessage(action: 'print' | 'summary', replaced: boolean): string {
+export function clickLoadMessage(action: 'print' | 'summary' | 'request', replaced: boolean): string {
   if (action === 'print')
     return replaced
       ? 'This page was updated since you opened it, so Print could not start. Reload the page — your record stays in this browser — and print again.'
       : 'Print could not start — the page could not load a file it needs. Check your connection, then reload the page — your record stays in this browser.';
+  if (action === 'request')
+    return replaced
+      ? 'This page was updated since you opened it, so the email for this request could not be made. Reload the page — your record stays in this browser — and click the button again.'
+      : 'The email for this request could not be made — the page could not load a file it needs. Check your connection, then reload the page — your record stays in this browser.';
   return replaced
     ? 'This page was updated since you opened it, so the summary for your advisor could not be made. Reload the page — your record stays in this browser — and send it again.'
     : 'The summary for your advisor could not be made — the page could not load a file it needs. Check your connection, then reload the page — your record stays in this browser.';

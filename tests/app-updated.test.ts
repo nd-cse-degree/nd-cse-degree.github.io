@@ -63,6 +63,9 @@ describe('a file loaded at a click that cannot load', () => {
     assert.equal(clickLoadMessage('print', false), 'Print could not start — the page could not load a file it needs. Check your connection, then reload the page — your record stays in this browser.');
     assert.equal(clickLoadMessage('summary', true), 'This page was updated since you opened it, so the summary for your advisor could not be made. Reload the page — your record stays in this browser — and send it again.');
     assert.equal(clickLoadMessage('summary', false), 'The summary for your advisor could not be made — the page could not load a file it needs. Check your connection, then reload the page — your record stays in this browser.');
+    // The request buttons, whose emails load at the click since 2026-12-24.
+    assert.equal(clickLoadMessage('request', true), 'This page was updated since you opened it, so the email for this request could not be made. Reload the page — your record stays in this browser — and click the button again.');
+    assert.equal(clickLoadMessage('request', false), 'The email for this request could not be made — the page could not load a file it needs. Check your connection, then reload the page — your record stays in this browser.');
   });
 });
 

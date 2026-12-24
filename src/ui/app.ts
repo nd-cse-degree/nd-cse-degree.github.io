@@ -80,9 +80,7 @@ import { isEarlyStartCourse } from '../engine/early-start.ts';
 import { applyDeciderRule, applyFirstMentionRule } from './first-mention.ts';
 import { labelCitations, labelCitationsIn } from './citations.ts';
 import { canonicalUniversityName, knownUniversities } from './university-name.ts';
-import { copyDialog } from './copy-dialog.ts';
-import { confirmDialog, openModal, returnFocusTo } from './dialogs.ts';
-import { FILL_IN_STEP, unofficialTranscriptNote } from './email-html.ts';
+import { confirmDialog, openModal, returnFocusTo } from './dialogs.ts'; // not copy-dialog.ts, which loads at a click (2026-12-24)
 import { plural } from './words.ts';
 import { policyFold, rareFold, clearInvalid, errorLine, field, fieldset, labelWrap, markInvalid, radios } from './form-helpers.ts';
 import { sectionRef } from './section-ref.ts';
@@ -90,8 +88,8 @@ import { createFocusKeeper } from './focus-keeper.ts';
 import { type RefusedValues, applyRefusals, earlyYearRefusal, longYearRefusal, notADateRefusal, rangedNumber } from './refusals.ts';
 import { ownValue } from './own.ts';
 import { createToasts } from './toasts.ts';
-import { advisorTransferList, gradAdminRequests, processingItems } from './grad-admin-request.ts';
-import { buildCombinedReviewRequest, reviewRequestCourses } from './review-request.ts'; // the DGS review request's builder — its own small module since W3 (2026-10-22), no longer the transcript parser's tail
+import type { ShownRecord } from './request-emails.ts'; // a type: the emails themselves load at a request's click (openRequest)
+import { advisorTransferList, requestItems, type RequestButton } from './request-items.ts';
 import { priorStudyLabel, programHistory } from './program-history.ts';
 import { ndUndergraduateClause, notFinishedSentence, totalCreditsWord, transferRuleText } from './coursework-text.ts';
 import { alongTheWayBox, applyCourseTick, examsTickOffered, mscseInterruptionTickOffered } from './page-decisions.ts';
@@ -725,6 +723,11 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     rememberStored();
   };
 
+  /** What the page shows, set at every render: a request's email is built from
+   * it when its button is clicked (openRequest, 2026-12-24) — the same report,
+   * record and classification the cards were drawn from. */
+  let shown: ShownRecord | undefined;
+
   /** What the page asks the student for, read after every render, and the
    * Next steps list it was read with (next-step.ts) — what a change is
    * measured against. */
@@ -1298,12 +1301,12 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // The courses waiting for a DGS decision, computed once from it (W6): the
     // next-steps counts and the review card list the same courses.
     const pending = coursesNeedingDgsReviewFor(classified, audited, rules.parameters);
-    // The requests to the Grad Admin, built once per render (efficiency,
-    // 2026-10-07): the next-steps list reads which are ready, and the Grad
-    // Admin card shows and copies them. What is ready comes from
-    // processingItems, which `history` does not touch, so this one call (the
-    // card's, with history) serves both. One per errand since 2026-12-19.
-    const gaRequest = gradAdminRequests(report, audited, rules, { todayIso: todayIso(), entryTerm: termLabel(student.entryTerm), priorStudy: priorStudyLabel(student), gpa: student.gpa, history: programHistory(student), stamp: checkedWithLine(stamp) }, classified);
+    // What the record has for the Grad Admin, read once per render (efficiency,
+    // 2026-10-07): the next-steps list reads which requests are ready, and the
+    // Grad Admin card shows them. One per errand since 2026-12-19. The emails
+    // were built here too until 2026-12-24; now each is built at its click.
+    const gaRequest = requestItems(report, audited, rules, classified, todayIso());
+    shown = { student: audited, rules, report, classified, pending, todayIso: todayIso(), stamp };
     // What the record calls for next (DGS 2026-09-27): read once here, drawn
     // under the dial, in the phone summary and as the numbered list.
     // The courses waiting for the STUDENT's answer, not the DGS (UI review,
@@ -1318,14 +1321,14 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         review: { unlisted: pending.filter((p) => p.unlisted).length, caseByCase: pending.filter((p) => !p.unlisted).length, earlierOnly: pending.length > 0 && pending.every((p) => p.kind !== 'nd'), transfers: pending.filter((p) => p.decidesTransfer === true).length },
         // A credit transfer held for the first semester (DGS 2026-12-20) is
         // still a step: it waits, and says when (`firstSemesterDone` below).
-        requests: { transfer: gaRequest.items.ready.transfer || gaRequest.items.firstSemester !== undefined ? gaRequest.items.transfers.filter((t) => t.recorded !== true).length : 0, qualifier: gaRequest.items.ready.qualifier, masters: gaRequest.items.ready.masters },
+        requests: { transfer: gaRequest.ready.transfer || gaRequest.firstSemester !== undefined ? gaRequest.transfers.filter((t) => t.recorded !== true).length : 0, qualifier: gaRequest.ready.qualifier, masters: gaRequest.ready.masters },
         ...(conferralWindow(audited, todayIso()).closed !== undefined ? { transferWindowClosed: conferralWindow(audited, todayIso()).closed } : {}),
         // §5.2's opening side, as the transfer row and the advisor summary read it (RT-036).
         firstSemesterDone: firstSemesterComplete(audited, normalizeEntryTerm(student.entryTerm).term, todayIso()).done,
         simulation: simulation !== undefined, // the sending steps fold into one "nothing is sent" step (D7)
       }),
       nearest: nearestDeadline(report),
-      requestCount: gaRequest.items.count, // the all-met line names a request only then (RT-040)
+      requestCount: gaRequest.count, // the all-met line names a request only then (RT-040)
     };
     root.replaceChildren(); // one call, not a removal per child: a change fired by a removed box cannot unsettle it (RT-133)
     root.append(
@@ -1514,9 +1517,25 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   }
 
   /** What the two request cards (request-cards.ts) read, built per call —
-   * the record and the rules as they are now, never captured. */
+   * the record as it is now, never captured. */
   function requestCardArgs(): RequestCardArgs {
-    return { student, rules, toast, inSimulation: simulation !== undefined, stamp, simulationChip, refusedAsNewDay };
+    return { student, toast, inSimulation: simulation !== undefined, simulationChip, openRequest: (button) => void openRequest(button) };
+  }
+
+  /** A request's button: its email's builder and the copy window load at this
+   * click, not with the page (DGS 2026-12-24; as the advisor summary's do since
+   * 2026-10-26). The email is built from what the page shows once they are here:
+   * a change made meanwhile, or by the click itself as it left a box, is drawn
+   * first, so the email and the page behind it cannot differ. */
+  async function openRequest(button: RequestButton): Promise<void> {
+    if (refusedAsNewDay()) return; // RT-013
+    const loaded = await loadAtClick(() => Promise.all([import('./request-emails.ts'), import('./copy-dialog.ts')]), (replaced) => cannotLoad('request', replaced)); // RT-161
+    if (loaded === undefined) return;
+    if (renderPending()) draw();
+    if (simulation || shown === undefined) return; // no request leaves a plan (D7)
+    const [{ requestMessage }, { copyDialog }] = loaded;
+    const message = requestMessage(button, shown);
+    if (message !== undefined) void copyDialog(message);
   }
 
   // ---------- standing ----------
@@ -3864,7 +3883,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
           if (v) {
             const covered = new Set(s.attestations.transferRecordedCourses ?? []);
             // Each item's key comes from its own record row (red-team RT-046).
-            for (const t of processingItems(report, student, rules, classified).transfers) covered.add(t.key);
+            for (const t of requestItems(report, student, rules, classified).transfers) covered.add(t.key);
             s.attestations.transferRecordedCourses = [...covered];
           } else delete s.attestations.transferRecordedCourses;
         }),
@@ -4145,17 +4164,18 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         onclick: async () => {
           if (refusedAsNewDay()) return; // RT-013
           // The summary's builder loads at this click, not with the page
-          // (efficiency round, 2026-10-26): ~20 KB nobody needs until now.
-          const loaded = await loadAtClick(() => import('./advisor-summary.ts'), (replaced) => cannotLoad('summary', replaced)); // RT-161
+          // (efficiency round, 2026-10-26): ~20 KB nobody needs until now —
+          // and since 2026-12-24 the copy window with it.
+          const loaded = await loadAtClick(() => Promise.all([import('./advisor-summary.ts'), import('./copy-dialog.ts')]), (replaced) => cannotLoad('summary', replaced)); // RT-161
           if (loaded === undefined) return;
-          const { advisorSummary, reviewForSummary } = loaded;
+          const [{ FILL_IN_STEP, advisorSummary, reviewForSummary, unofficialTranscriptNote }, { copyDialog }] = loaded;
           const advisors = [student.milestones.advisorName, student.milestones.advisorName2].filter((n): n is string => typeof n === 'string' && n !== ''); // text only (RT-181)
           // The credit transfer request's list (P3-emails-1), with the part
           // of a course that transfers when a cap cut the rest (DGS 2026-10-27).
           // The render's own classification, read against today (credit-
           // transfer review 2026-10-28, #53: a lapsed Incomplete was listed).
           const { classified } = classify(student, rules, todayIso());
-          const toProcess = advisorTransferList(processingItems(report, student, rules, classified));
+          const toProcess = advisorTransferList(requestItems(report, student, rules, classified));
           // The review request's courses, as the review card and Next steps
           // list them (red-team RT-185).
           const review = reviewForSummary(coursesNeedingDgsReviewFor(classified, student, rules.parameters), student, report);
@@ -4381,7 +4401,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
 
   /** A file a button loads at its click could not load (red-team RT-161):
    * said, with a way to reload — a toast that stays a while, as an Undo does. */
-  function cannotLoad(action: 'print' | 'summary', replaced: boolean): void {
+  function cannotLoad(action: 'print' | 'summary' | 'request', replaced: boolean): void {
     toastWithAction(clickLoadMessage(action, replaced), 'Reload the page', () => location.reload(), { ttlMs: 20000 });
   }
 
