@@ -1,7 +1,7 @@
 // A Notre Dame transcript's major cells (insideND prints each term's college
 // and major): which name CSE, which name another department, and which name
 // nothing a reader can rely on. Shared by the earlier-degrees reading
-// (src/ui/background-read.ts) and the entry-term rule (parse.ts). Pure.
+// (src/ui/background-from-transcript.ts) and the entry-term rule (parse.ts). Pure.
 
 /** CSE's majors as insideND prints them — Computer Science, Computer
  * Engineering, Computer Science & Engineering (or "and") — and their usual

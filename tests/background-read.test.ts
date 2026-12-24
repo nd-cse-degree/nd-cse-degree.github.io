@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Term } from '../src/engine/types.ts';
 import type { TranscriptTerm } from '../src/transcript/parse.ts';
-import { isCseMajor, readBackgroundFromNdTerms, readBackgroundFromPriorBachelors, readBackgroundFromPriorGraduate } from '../src/ui/background-read.ts';
+import { isCseMajor } from '../src/transcript/majors.ts';
+import { readBackgroundFromNdTerms, readBackgroundFromPriorBachelors, readBackgroundFromPriorGraduate } from '../src/ui/background-from-transcript.ts';
 
 const T = (season: Term['season'], year: number, level: TranscriptTerm['level'], major?: string, college = 'College of Engineering'): TranscriptTerm => ({ term: { season, year }, ...(level ? { level } : {}), college, ...(major ? { major } : {}) });
 const CSE = 'Computer Science & Engineering';
@@ -219,7 +220,7 @@ describe('the emails, before the earlier degrees are answered (review of Option 
   });
 });
 
-import { isOtherDepartmentMajor } from '../src/ui/background-read.ts';
+import { isOtherDepartmentMajor } from '../src/transcript/majors.ts';
 
 describe('only a positive reading is evidence (review of Option 1)', () => {
   it('a wrapped or placeholder major cell is no department at all', () => {
@@ -245,7 +246,8 @@ describe('only a positive reading is evidence (review of Option 1)', () => {
 });
 
 // Blue/red-team review of Option 1 (2026-10-08): transcripts of every kind.
-import { forgetReadings, sameUniversityReading } from '../src/ui/background-read.ts';
+import { sameUniversityReading } from '../src/ui/background-from-transcript.ts';
+import { forgetReadings } from '../src/ui/background-read.ts';
 import { parseExternalTranscript } from '../src/transcript/external.ts';
 import { looksLikeNotreDameTranscript } from '../src/transcript/nd-markers.ts';
 import { isNotreDameInstitution } from '../src/data/external.ts';

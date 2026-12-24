@@ -26,7 +26,8 @@ import { conferralTerm, termIndex, termLabel, termOfDate, termShort } from '../e
 import type { CourseEntry, Student, Term, TermGpa } from '../engine/types.ts';
 // The reader itself loads at the Import click, with pdf.js (2026-10-26): types only here.
 import type { DegreeAwarded, EntryTermInference, ParsedCourse, TranscriptTerm } from '../transcript/parse.ts';
-import { mergeReading, readBackgroundFromNdTerms, type ReadingResult } from './background-read.ts';
+import { readBackgroundFromNdTerms } from './background-from-transcript.ts';
+import { mergeReading, type ReadingResult } from './background-read.ts';
 import { el, longRun } from './dom.ts';
 import { endRead, readIsCurrent } from './reads-in-flight.ts';
 import { plural } from './email-html.ts';
