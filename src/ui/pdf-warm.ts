@@ -4,8 +4,8 @@
 // the chunk by the change handler's `import('../transcript/pdf.ts')`, the
 // worker by pdfjs on its first getDocument — so a first import waited behind
 // "Reading the transcript…" for both, when the seconds spent in the picker
-// could have covered them. The two Import buttons (nd-upload.ts,
-// external-upload.ts) call this in their onclick, before the picker opens:
+// could have covered them. The Import buttons (nd-row.ts, external-rows.ts)
+// call this in their onclick, before the picker opens:
 // nothing fires before a click, and nothing leaves the browser — both are
 // this app's own bundled, same-origin assets (DECISIONS 2026-09-01: pdfjs
 // bundled, no CDN). src/transcript/pdf.ts is untouched: it still sets

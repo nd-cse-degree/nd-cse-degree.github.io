@@ -72,7 +72,7 @@ import { draftForProgram, mergeReading } from './background-read.ts';
 import { DEGREE_SLOTS, importsBusy, ndTranscriptSkippable, priorTranscriptSection, resetPriorImports } from './external-rows.ts';
 import { statusMark } from './marks.ts';
 import { courseCellLines } from '../engine/course-lines.ts';
-import { type NdUploadArgs, ndPreviewOpen, ndTranscriptPreviewBlock, ndTranscriptUpload, resetNdImport } from './nd-upload.ts';
+import { type NdUploadArgs, ndPreviewOpen, ndTranscriptPreviewBlock, ndTranscriptUpload, resetNdImport } from './nd-row.ts';
 import { forgetCachedOcrModel } from '../transcript/ocr-start.ts';
 import { abandonReads, busyNote, readingTranscript } from './reads-in-flight.ts';
 import { deriveNdMasters, derivePriorMs, isNotreDameCourse, reclassifyNotreDameCourses } from './prior-nd.ts';

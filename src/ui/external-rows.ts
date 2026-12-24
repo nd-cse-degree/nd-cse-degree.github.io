@@ -395,7 +395,7 @@ function slotRow(slot: { level: DegreeLevel; label: string }, args: ExternalCard
   const pickFile = (): void => {
     // The pdfjs chunk and its worker download while the picker is open
     // (W8, 2026-10-22); pdf-warm.ts is loaded here, not at the top — see
-    // the Notre Dame row's button (nd-upload.ts).
+    // the Notre Dame row's button (nd-row.ts).
     void import('./pdf-warm.ts').then((m) => m.warmTranscriptReader()).catch(() => undefined); // a failure is the change handler's to report
     void loadImporter().catch(() => undefined); // …and so is this one's
     (fileInput as HTMLInputElement).click();
