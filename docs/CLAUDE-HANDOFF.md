@@ -3111,8 +3111,9 @@ DECISIONS 2026-12-22 (four rows) says what was decided; this is how it is built.
   `stampLine` / `checkedWithLine` is the ONE wording — footers (`.legal-stamp`), print header
   (`.print-stamp`), the three emails' `stamp` option, and `savedStamp(stamp, auditDate, rows)` in
   the saved and simulation files (`stamp` between `savedAt` and `student`; `validateStudent` reads
-  only `student`). `src/ui/build-info.ts` reads Vite's `__APP_BUILD__` with a `typeof` guard so
-  node runs. `src/engine/verdict.ts` `verdictOf` is shared by the saved file and the approved
+  only `student`). `src/ui/build-info.ts` reads the page's `<meta name="app-build">`, which the build
+  writes (since 2026-12-24; it was Vite's `__APP_BUILD__`, compiled into the script both pages share,
+  and every deploy renamed every script), with a `typeof` guard so node runs. `src/engine/verdict.ts` `verdictOf` is shared by the saved file and the approved
   verdicts. `npm run reproduce` (`scripts/dev/reproduce.mts`) is tested end to end in
   `tests/stamp.test.ts`; the e2e checks the footer, print header, saved file, simulation file,
   the qualifier request and the review request.

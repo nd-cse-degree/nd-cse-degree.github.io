@@ -13,6 +13,7 @@ import { rulesFingerprint } from '../src/data/fingerprint.ts';
 import { sameCsvContent } from '../src/data/rules-date.ts';
 import { audit } from '../src/engine/audit.ts';
 import { advisorSummary } from '../src/ui/advisor-summary.ts';
+import { type AppBuild, buildFromMeta, buildMetaText } from '../src/ui/build-info.ts';
 import { gradAdminAll } from './helpers/grad-admin.ts';
 import { checkedWithLine, resultStamp, savedStamp, stampLine } from '../src/ui/stamp.ts';
 import { validateStudent } from '../src/ui/state.ts';
@@ -157,5 +158,23 @@ describe('the saved file and npm run reproduce', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+// The commit's name stays out of the scripts (2026-12-24): inside one, it renamed every script
+// at every deploy, and a page left open could no longer load its transcript reader.
+describe('the build’s stamp is in the page, not in a script', () => {
+  it('the build writes what the page reads back', () => {
+    const builds: AppBuild[] = [APP, { ...APP, modified: true }, { commit: 'unknown', date: '', modified: false }, { commit: 'abc1234', date: '', modified: true }];
+    for (const b of builds) assert.deepEqual(buildFromMeta(buildMetaText(b)), b);
+    assert.equal(buildMetaText(APP), 'abc1234 2026-10-11');
+    // No page (tests, scripts), or a page without the line.
+    for (const none of [undefined, null, '']) assert.deepEqual(buildFromMeta(none), { commit: 'dev', date: '', modified: false });
+  });
+
+  it('vite.config.ts compiles nothing into the scripts, and stamps the pages', () => {
+    const config = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8');
+    assert.doesNotMatch(config, /^\s*define\s*:/m, 'a value compiled into a script renames it at every deploy that changes the value');
+    assert.match(config, /plugins: \[[^\]]*appBuildStamp\(\)/);
   });
 });

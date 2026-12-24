@@ -437,8 +437,9 @@ last edit (see "Sync" below).
 - **Stamps and `npm run reproduce`** (2026-10-11). Every result says what it was checked with:
   the rules' fingerprint (`src/data/fingerprint.ts` — eight hex characters from the five tabs'
   text, normalized as the rules' dating normalizes it), live or saved copy, the rules' date, the
-  handbook edition (`src/ui/handbook-text.ts`) and the build (`vite.config.ts` puts the git
-  commit and its date into `__APP_BUILD__`; tests and scripts read "dev"). One line,
+  handbook edition (`src/ui/handbook-text.ts`) and the build (`vite.config.ts` writes the git
+  commit and its date into each page's `<head>`, `<meta name="app-build">`, never into a script, so a
+  deploy renames only the scripts that changed; tests and scripts read "dev"). One line,
   `src/ui/stamp.ts`, on both footers, the print header, the three emails and the saved file —
   which also records the date checked and every row's verdict. `npm run reproduce -- <saved
   file>` walks `git log -- data/snapshot.json` for the matching fingerprint (also without an
