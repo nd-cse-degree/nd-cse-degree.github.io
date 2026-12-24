@@ -18,10 +18,21 @@ describe('the page’s typefaces', () => {
     for (const f of faces) {
       const urls = [...f.matchAll(/url\('([^']+)'\)/g)].map((m) => m[1]!);
       assert.equal(urls.length, 1, f);
-      assert.match(urls[0]!, /^\.\/fonts\/[a-z-]+\.woff2$/, 'a file of ours, never another host');
+      assert.match(urls[0]!, /^\.\/fonts\/[a-z0-9-]+\.woff2$/, 'a file of ours, never another host');
       assert.ok(statSync(new URL(`../src/${urls[0]!.slice(2)}`, import.meta.url)).size > 4096, `${urls[0]} would be inlined as data:, which the policy refuses`);
       assert.match(f, /font-display:\s*swap/);
     }
+  });
+
+  // Lora's file holds one weight since 2026-12-24 (22 KB, not 38): a heading set in
+  // another would be drawn in this one, or thickened by the browser.
+  it('ask Lora only for the one weight its file holds', () => {
+    const lora = faces.find((f) => /font-family:\s*'Lora'/.test(f))!;
+    assert.match(lora, /font-weight:\s*600;/);
+    const sheets = ['src/style-base.css', 'src/style-app.css', 'src/style-courses.css', 'src/ui/results-page.ts'].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
+    const uses = sheets.flatMap((text) => [...text.matchAll(/[^;{]*var\(--serif\)/g)].map((m) => m[0].trim()));
+    assert.ok(uses.length > 10, 'the headings');
+    for (const use of uses) assert.match(use, /^font: 600 /, use);
   });
 
   it('carry their open licence beside them', () => {
