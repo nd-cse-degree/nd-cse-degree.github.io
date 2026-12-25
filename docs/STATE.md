@@ -2,6 +2,11 @@
 
 Last updated: 2026-12-25
 
+2026-12-25, later (DGS: “first sync with GitHub's latest repo, and then look them up”) — **nine more universities have their credit system in the rules sheet:** seven on semesters, and the University of Washington and UC Santa Barbara on quarters. DECISIONS 2026-12-25 (nine more universities' credit systems). No code change, no new wording.
+- **Checked:** the snapshot was synced the same day (`54bdd211`) with no error. An invented record with a course from each no longer says its credits wait for the DGS to convert them; 3 credits from either quarter university count as 1.98, as they already did when the import sees the quarters itself; no status moved.
+- **For the DGS to say:** (1) a university that prints UK credits needs a `credit_factor`; (2) the Changelog tab has no row yet for these edits, nor for those of 2026-12-24.
+- **Found, not changed:** the ten Georgia Tech courses the DGS has ruled on stand under the longer name one of its transcripts prints (“… OFFICIAL DOCUMENT INFORMATION”). A transcript that prints “Georgia Institute of Technology” does not find them, and the student is told that they are not in the course rules yet. Names in the ExternalCourses tab are never altered, so the place to mend it is the matching (`normalizeUniversity`, `src/data/names.ts`).
+
 2026-12-25, after that (DGS: “In both app and the course rule page, remove ‘Source: the CSE-Degree-Checking-Rules Google Spreadsheet — the DGS’s rules sheet; accessible by faculty only.’”) — **the “Source” line is gone from the header of the app and of the three course rules pages.** The app's footer still names the sheet inside “Where the rules come from”, and stays (DGS: “Keep the footer”). DECISIONS 2026-12-25 (the “Source” line); W-CL1116.
 
 2026-12-25 (DGS: “Use red font for ‘Not Met’”) — **the words “Not met” are red wherever they are a requirement's status**: the cards and their parts, the Next steps box, an empty record, the Print file, the advisor summary and the Grad Admin's emails. Only the words; the pill and the ring stay grey, and “Overdue” is still the one row that is red as a whole. DECISIONS 2026-12-25 (“Not met” in red). No wording and no verdict moved.
@@ -31,7 +36,7 @@ Last updated: 2026-12-25
 
 2026-12-24, last (DGS: “Look them up”) — **four more universities have their credit system in the rules sheet:** Central South University, JNTU Hyderabad, Universidade Federal do Pará and, in a new row, George Washington University, all `semester`. DECISIONS 2026-12-24 (four more universities' credit systems). No code change, no new wording.
 - **Checked:** the snapshot was synced the same day (`2aabd810`) with no error. An invented record with a course from each no longer says its credits wait for the DGS to convert them; no status moved.
-- **Not done:** the Changelog tab has no row yet for these edits, nor for the two edits of Anna University's row. Every row of the Universities tab now has a `credit_system`, but some universities the DGS's transcript folder has records from have no row at all; the folder's own log lists them.
+- **Not done:** the Changelog tab has no row yet for these edits, nor for the two edits of Anna University's row. Every row of the Universities tab now has a `credit_system`; the universities that had no row followed on 2026-12-25 (above).
 
 2026-12-24, later still (DGS: “when sweep transcript skill is used, if needed, search online to find grade scale and credit system … find and fill the credit system of anna university, chennai. Leave values blank only when uncertain”) — **the sweep skill looks up what the rules sheet lacks about a university, and Anna University is on semesters there.** DECISIONS 2026-12-24 (a university's published rules). No code change, no new wording.
 - **The sheet:** Anna University's `credit_system` is `semester`; the row's notes say which clauses of its own regulations it and the grade O rest on. The snapshot was synced the same day (`f5594294`).
