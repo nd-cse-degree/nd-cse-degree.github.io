@@ -1705,7 +1705,8 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   description was dropped — don't bring it back).
   page-frame.ts wraps it in `details.legal-source` ("Where the rules come from"); the course rules
   dropped theirs (trim review P-12). The "Source: the … Google Spreadsheet" line under every page's
-  dated line went on 2026-12-25 (DGS): the footer fold is the one place that names the sheet.
+  dated line went on 2026-12-25 (DGS): the footer fold is the one place that names the sheet, and it
+  stays (DGS the same day: “Keep the footer”).
   `tests/sheet-source.test.ts` pins the URL to the JSON and rejects published-CSV shapes; e2e
   `checkSheetLink()` in drive-app.mjs asserts one footer link in the self-check (sheet-name text,
   "faculty only" nearby, new-tab rel), none in any header, and no mention on the course rules.

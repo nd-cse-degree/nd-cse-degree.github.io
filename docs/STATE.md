@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-25
 
-2026-12-25, after that (DGS: “In both app and the course rule page, remove ‘Source: the CSE-Degree-Checking-Rules Google Spreadsheet — the DGS’s rules sheet; accessible by faculty only.’”) — **the “Source” line is gone from the header of the app and of the three course rules pages.** The app's footer still names the sheet inside “Where the rules come from” (told to the DGS). DECISIONS 2026-12-25 (the “Source” line); W-CL1116.
+2026-12-25, after that (DGS: “In both app and the course rule page, remove ‘Source: the CSE-Degree-Checking-Rules Google Spreadsheet — the DGS’s rules sheet; accessible by faculty only.’”) — **the “Source” line is gone from the header of the app and of the three course rules pages.** The app's footer still names the sheet inside “Where the rules come from”, and stays (DGS: “Keep the footer”). DECISIONS 2026-12-25 (the “Source” line); W-CL1116.
 
 2026-12-25 (DGS: “Use red font for ‘Not Met’”) — **the words “Not met” are red wherever they are a requirement's status**: the cards and their parts, the Next steps box, an empty record, the Print file, the advisor summary and the Grad Admin's emails. Only the words; the pill and the ring stay grey, and “Overdue” is still the one row that is red as a whole. DECISIONS 2026-12-25 (“Not met” in red). No wording and no verdict moved.
 
