@@ -398,8 +398,8 @@ Nothing you enter in the app is stored anywhere but that browser.
 
 The published-CSV links change, and the links in `data/sheet-urls.json` in this repository
 must be updated — the published-CSV ones the app reads and `sheet_edit_url`, the spreadsheet's
-own link shown on both pages as "accessible by faculty only" (so keep the new sheet shared with
-faculty) — that is a ten-minute Track B job (recipe in B4). Until then the app tells
+own link, shown in the self-check's footer as "accessible by faculty only" (so keep the new sheet
+shared with faculty) — that is a ten-minute Track B job (recipe in B4). Until then the app tells
 visitors the sheet has a problem and offers its last saved copy; it recovers by itself once the
 links are fixed.
 

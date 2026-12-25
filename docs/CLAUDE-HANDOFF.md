@@ -1698,16 +1698,17 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   exports `SHEET_NAME`, `SHEET_EDIT_URL` (read from `data/sheet-urls.json` `sheet_edit_url` via a
   JSON import WITH `with { type: 'json' }` — required because `node --test` also loads the module;
   `src/data/load.ts` imports the same file without the attribute and is only ever bundled by
-  Vite), `sheetSourceLine()` (the `p.effective.sheet-source` line under each
-  masthead's dated line — the dated sentence itself is untouched per the 2026-09-01 decision) and
+  Vite) and
   `sheetSourceNote(courseRules)` (the self-check's footer paragraph children — SHORT by DGS decision the same day: the data
   come from the DGS's rules spreadsheet (link), created based on the handbook (`handbookLink()`),
   bold "accessible by faculty only", and a cross-link to the course rules page; the four-tab
   description was dropped — don't bring it back).
   page-frame.ts wraps it in `details.legal-source` ("Where the rules come from"); the course rules
-  dropped theirs (trim review P-12). `tests/sheet-source.test.ts` pins the URL to the JSON
-  and rejects published-CSV shapes; e2e `checkSheetLink()` in drive-app.mjs asserts exactly one
-  masthead + one footer link per page, sheet-name text, "faculty only" nearby, new-tab rel.
+  dropped theirs (trim review P-12). The "Source: the … Google Spreadsheet" line under every page's
+  dated line went on 2026-12-25 (DGS): the footer fold is the one place that names the sheet.
+  `tests/sheet-source.test.ts` pins the URL to the JSON and rejects published-CSV shapes; e2e
+  `checkSheetLink()` in drive-app.mjs asserts one footer link in the self-check (sheet-name text,
+  "faculty only" nearby, new-tab rel), none in any header, and no mention on the course rules.
 - **Sheet-driven contacts + nested detail bullets + PDF caveat** (2026-09-04, DGS): the six
   `contact_*` DISPLAY_PARAMETER_KEYS (data/README.md) feed `applyContactOverrides()` in
   contacts.ts — called at the TOP of startApp() and renderCoursesPage(), before anything renders

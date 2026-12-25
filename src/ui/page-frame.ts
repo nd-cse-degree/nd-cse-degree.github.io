@@ -16,7 +16,7 @@ import { el } from './dom.ts';
 import { isEmbedded, openFullPageLink } from './embed.ts';
 import { BETA_NOTICE, BETA_SCOPE_NOTICE, RULES_ACCURACY_NOTICE, handbookLink, rulesDateLine } from './handbook.ts';
 import { mastheadTop } from './page-band.ts';
-import { sheetSourceLine, sheetSourceNote } from './sheet-source.ts';
+import { sheetSourceNote } from './sheet-source.ts';
 import { diagnosticsContent, tabsNotLoadedNotice } from './sheet-warnings.ts';
 import { siblingAnchorAttrs } from './sibling-links.ts';
 import { type ResultStamp, checkedWithLine } from './stamp.ts';
@@ -89,8 +89,6 @@ export function masthead({ program, rules, realTodayIso, contactHost, simulation
                 // frame (DGS 2026-12-22; style-base.css hides this line there).
                 el('p', { class: 'sub-note' }, 'Every check cites its section: CSE § is that handbook; Academic Code § and DGS Handbook § are the Graduate School’s.'),
                 el('p', { class: 'effective' }, rulesDateLine(rules, termLabel(termOfDate(realTodayIso)), realTodayIso)), // the rules' date is a fact about the sheet: real even in simulation mode (D5)
-                // The rules spreadsheet, linked with its faculty-only note (DGS, 2026-09-04).
-                sheetSourceLine(),
               ]),
           // Framed, this tool is saving into the FRAME's storage, which is not the
           // same store as the tool opened on its own — and Safari blocks it for an

@@ -459,8 +459,6 @@ button[disabled], button.inactive[aria-disabled="true"] { cursor: not-allowed; }
 /* What the results were checked with (DGS 2026-10-11, item 8): one small line,
    last in the footer; the fingerprint and commit wrap like words. */
 .legal-stamp { margin: 10px 0 0; font-size: 12px; overflow-wrap: anywhere; }
-/* the rules-spreadsheet line under the dated line (both mastheads) */
-.masthead .effective.sheet-source { margin-top: 4px; }
 
 /* courses.html's section headings — in the SHARED sheet rather than style-courses.css
    because `.contact-card h2` further down must keep winning over it at equal

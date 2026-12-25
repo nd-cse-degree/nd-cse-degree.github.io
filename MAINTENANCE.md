@@ -526,8 +526,9 @@ last edit (see "Sync" below).
 - **Published-CSV URLs** live in `data/sheet-urls.json` (the only file to edit if the sheet is
   ever re-published or replaced). Since 2026-10-26 the build also writes the five tab links into
   the top of both pages, so the rules start downloading while the app's script does
-  (`src/data/head-start.ts`); every deploy rebuilds, so an edited link reaches both places. Its `sheet_edit_url` is the spreadsheet's own link, shown on
-  both pages with a "faculty only" note (`src/ui/sheet-source.ts`, 2026-09-04) — the sheet is
+  (`src/data/head-start.ts`); every deploy rebuilds, so an edited link reaches both places. Its `sheet_edit_url` is the spreadsheet's own link, shown in the
+  self-check's footer with a "faculty only" note (`src/ui/sheet-source.ts`; the "Source" line at the top
+  of every page went on 2026-12-25) — the sheet is
   shared with faculty, not students, who see the same rules on `courses.html`. Moving the sheet
   between Drive locations changes none of these addresses: the file id, the published `/d/e/…`
   token and the tab gids all survive a move (verified on 2026-09-21, My Drive → the "CSE Department

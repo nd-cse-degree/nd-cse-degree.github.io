@@ -1592,8 +1592,8 @@ async function checkOneTabRefused(s, baseUrl) {
 /** The saved copy chosen, on the MSCSE tab (red-team RT-039, RT-140, RT-171,
  * 2026-12-11): the banner names the day the loading card's button named (Notre
  * Dame's, not the UTC day), and the MSCSE tab's DGS→ADGS rewrite leaves the
- * DGS's own things alone — the rules sheet (masthead source line, footer, the
- * banner's "recent DGS edits") and the feedback address in the alpha notice. */
+ * DGS's own things alone — the rules sheet (the footer, the banner's "recent DGS
+ * edits") and the feedback address in the alpha notice. */
 async function checkSavedCopyOnMscse(s, baseUrl) {
   if (process.env.E2E_BROWSER && process.env.E2E_BROWSER !== 'chrome' && process.env.E2E_BROWSER !== 'opera') return;
   const courses = JSON.parse(readFileSync(new URL('../../data/sheet-urls.json', import.meta.url), 'utf8')).courses;
@@ -1615,7 +1615,6 @@ async function checkSavedCopyOnMscse(s, baseUrl) {
     await s.waitFor(`!document.querySelector('.consent-overlay') && document.querySelector('.program-name')?.textContent.includes('M.S.')`, 20000);
     seen = JSON.parse(await s.evalJs(`JSON.stringify({
       banner: [...document.querySelectorAll('.banner')].map((b) => b.textContent).find((t) => t.startsWith('You chose to continue')) ?? null,
-      source: document.querySelector('.sheet-source')?.textContent ?? null,
       footer: document.querySelector('[data-key="legal.source"]')?.textContent ?? null,
       feedback: document.querySelector('.notice-full.beta')?.textContent ?? null,
       adgsOwner: (document.body.textContent.match(/.{0,30}ADGS(’s rules| edits| [(]tjung).{0,20}/g) ?? []),
@@ -1628,7 +1627,6 @@ async function checkSavedCopyOnMscse(s, baseUrl) {
   const problems = [];
   if (!day || !seen.banner?.includes(`saved on ${day} because`)) problems.push('the banner must name the button’s day (RT-171)');
   if (!seen.banner?.includes('recent DGS edits may be missing')) problems.push('the banner’s edits are the DGS’s (RT-140)');
-  if (!seen.source?.includes('the DGS’s rules sheet')) problems.push('the source line names the DGS’s rules sheet (RT-140)');
   if (!seen.footer?.includes('The data come from the DGS’s rules spreadsheet')) problems.push('the footer names the DGS’s rules spreadsheet (RT-140)');
   if (!/please email the DGS \(tjung@nd\.edu\)\./.test(seen.feedback ?? '')) problems.push('feedback goes to the DGS (RT-039)');
   if (seen.adgsOwner.length) problems.push('the ADGS named as the sheet’s keeper or the feedback address');
@@ -4080,11 +4078,10 @@ async function driveAppEmbed(s, baseUrl) {
   console.log('  the self-check tool without the parameter is unchanged');
 }
 
-// Both pages link the DGS's rules spreadsheet (2026-09-04): in the masthead
-// (under the dated line), saying it is accessible by faculty only, and — on the
-// self-check page — in the footer as well. The course-rules page's footer copy
-// went on 2026-09-18 (trim review P-12): it repeated the masthead's own source
-// line word for word, on the page that IS the spreadsheet's public face. The
+// The DGS's rules spreadsheet is named in one place, the self-check's footer
+// (2026-09-04), which says that only faculty can open it. The "Source: …" line under
+// the dated line of every page went on 2026-12-25 (DGS), the course rules' footer copy
+// on 2026-09-18 (trim review P-12): those pages ARE the spreadsheet's public face. The
 // link must be the sheet's human address, not a published-CSV one.
 async function checkSheetLink(s, page) {
   const found = await s.evalJs(`(() => {
@@ -4098,18 +4095,21 @@ async function checkSheetLink(s, page) {
       name: [...inMast, ...inFoot].every(a => a.textContent === 'CSE-Degree-Checking-Rules'),
       facultyOnly: [...inMast, ...inFoot].every(a => /faculty only/.test(text(a))),
       newTab: [...inMast, ...inFoot].every(a => a.target === '_blank' && /noopener/.test(a.rel)),
+      sourceLine: /Source:|faculty only|CSE-Degree-Checking-Rules/.exec(document.querySelector('.masthead').textContent)?.[0] ?? null,
+      anywhere: /accessible by faculty only|CSE-Degree-Checking-Rules/.test(document.querySelector('#app').textContent) || document.querySelectorAll(sel).length > 0,
     };
   })()`);
   const bad = [];
-  if (found.masthead !== 1) bad.push(`masthead links: ${found.masthead}`);
-  const wantFooter = page === 'courses' ? 0 : 1;
+  if (found.masthead !== 0 || found.sourceLine !== null) bad.push(`the header must not name the spreadsheet: ${found.masthead} links, “${found.sourceLine}”`);
+  if (page !== 'app' && found.anywhere) bad.push('the course rules must not name the spreadsheet');
+  const wantFooter = page === 'app' ? 1 : 0;
   if (found.footer !== wantFooter) bad.push(`footer links: ${found.footer} (expected ${wantFooter})`);
   if (found.csv) bad.push('a link points at a published-CSV address');
   if (!found.name) bad.push('link text is not the sheet name');
   if (!found.facultyOnly) bad.push('a mention lacks the faculty-only note');
   if (!found.newTab) bad.push('link does not open in a new tab safely');
   if (bad.length) throw new Error(`rules-spreadsheet link on the ${page} page: ${bad.join('; ')}`);
-  console.log(`  rules-spreadsheet link present (masthead + footer, faculty-only note) on the ${page} page`);
+  console.log(`  rules spreadsheet: ${page === 'app' ? 'linked in the footer alone, with its faculty-only note' : 'not named'} (${page})`);
 }
 
 // E2E: the public course-rules list (courses.html) — renders the overview and
@@ -5053,6 +5053,7 @@ async function checkThreeLists(s, baseUrl) {
   const second = await read();
   if (second.path !== 'courses-non-cse.html' || second.loads !== 1 || second.here !== NAMES[1] || second.title !== 'ND non-CSE courses — CSE Graduate Course Rules' || second.y !== first.y || second.focus !== 'list.here') throw new Error('a tab goes to its list\'s own address in place: ' + JSON.stringify(second));
   if (second.heading !== 'These are the courses the DGS has reviewed' || second.rows !== second.counts[1] || second.count !== `${second.rows} of ${second.rows} courses shown.`) throw new Error('the second list: what it is, every course, the count: ' + JSON.stringify(second));
+  await checkSheetLink(s, 'the non-CSE courses');
   const ids = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('.reviewed .course-id')].map((t) => t.firstChild.textContent))`));
   if (ids.some((id) => /^CSE /.test(id))) throw new Error('no CSE course on the second list: ' + ids.join(', '));
 
@@ -5060,6 +5061,7 @@ async function checkThreeLists(s, baseUrl) {
   await s.settle(400);
   const third = await read();
   if (third.path !== 'courses-non-nd.html' || third.here !== NAMES[2] || third.heading !== second.heading || third.rows !== third.counts[2] || !/^\d+ courses from \d+ universities\.$/.test(third.count)) throw new Error('the third list: ' + JSON.stringify(third));
+  await checkSheetLink(s, 'the non-ND courses');
   const universities = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('.university')].map((u) => ({ id: u.id, open: u.open, name: u.querySelector('.university-name').textContent })))`));
   if (universities.length < 2 || universities.some((u) => u.open) || !third.count.includes(`from ${universities.length} universities`)) throw new Error('every university on a line of its own, closed: ' + JSON.stringify(universities.slice(0, 3)));
   await s.evalJs(`window.scrollTo(0, 0)`);

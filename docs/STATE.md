@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-25
 
+2026-12-25, after that (DGS: “In both app and the course rule page, remove ‘Source: the CSE-Degree-Checking-Rules Google Spreadsheet — the DGS’s rules sheet; accessible by faculty only.’”) — **the “Source” line is gone from the header of the app and of the three course rules pages.** The app's footer still names the sheet inside “Where the rules come from” (told to the DGS). DECISIONS 2026-12-25 (the “Source” line); W-CL1116.
+
 2026-12-25 (DGS: “Use red font for ‘Not Met’”) — **the words “Not met” are red wherever they are a requirement's status**: the cards and their parts, the Next steps box, an empty record, the Print file, the advisor summary and the Grad Admin's emails. Only the words; the pill and the ring stay grey, and “Overdue” is still the one row that is red as a whole. DECISIONS 2026-12-25 (“Not met” in red). No wording and no verdict moved.
 
 2026-12-24, that evening (DGS: “Rename it”) — **the card “Courses still to be approved or processed” is now “Approval of your courses”**, which reads right beside “Not met”, “In progress” and “Conditionally met”. Only the title changed. DECISIONS 2026-12-24 (the title of the approvals card); W-CL1115.
@@ -854,7 +856,7 @@ and one more staff member as Managers, the Assistant DGS as Content manager, and
 Faculty** group plus one staff member as Viewers. Docs corrected for the new location:
 `data/README.md`, the `_comment` in `data/sheet-urls.json`, `README.md` (intro bullet and handoff
 item 1, which asked for exactly this move) and `MAINTENANCE.md` (which said the sheet is one "you
-own"). **Open, for the DGS to decide:** both pages call the sheet "accessible by faculty only"
+own"). **Open, for the DGS to decide:** the self-check's footer calls the sheet "accessible by faculty only"
 (`src/ui/sheet-source.ts`, and `tests/sheet-source.test.ts` locks the footer's promise), which is
 now slightly narrow — grad-program staff on the drive can open it too. Wording change, so it waits
 for approval. Also still true and unrelated to the move: the sheet's Drive title now carries an

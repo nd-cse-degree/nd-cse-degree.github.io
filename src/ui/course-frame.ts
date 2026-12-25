@@ -14,7 +14,6 @@ import { el } from './dom.ts';
 import { isEmbedded, openFullPageLink, postScrollTo } from './embed.ts';
 import { handbookLink, rulesDateLine } from './handbook.ts';
 import { clockBanner, mastheadTop } from './page-band.ts';
-import { sheetSourceLine } from './sheet-source.ts'; // sheetSourceNote is the self-check page's now (trim review P-12)
 import { coursesPageWarnings, pageSheetIssues, sheetWarningText } from './sheet-warnings.ts';
 import { sectionRef } from './section-ref.ts';
 import { SIBLING_PARAM, allowedHostPage, siblingAnchorAttrs } from './sibling-links.ts';
@@ -296,8 +295,6 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
                   // A sheet warning the DGS asked the pages to show (SheetIssue
                   // `onPage`; DGS 2026-10-12: a university listed twice).
                   ...sheetWarnings('masthead'),
-                  // The rules spreadsheet, linked with its faculty-only note (DGS, 2026-09-04).
-                  sheetSourceLine(),
                 ]),
           ),
           // On a narrow screen this card is not a right-hand column, it is 250 px

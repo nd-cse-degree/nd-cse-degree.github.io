@@ -916,11 +916,6 @@ table.courses .nd-credits { white-space: nowrap; color: var(--muted); cursor: he
      like tabs. A label may shrink and wrap under enlarged text (red-team RT-235). */
   .masthead-tools .tools { width: 100%; padding: 10px; }
   .masthead-tools .btn { flex: 0 1 auto; max-width: 100%; padding: 7px 12px; font-size: 14.5px; }
-  /* The sheet's source line is faculty-facing and is in the footer's "Where the
-     rules come from" fold too; on a phone it was three of the nine lines before
-     the tabs (mobile review 2026-09-19). courses.html keeps it: there it is the
-     only place the sheet is named. */
-  #app:not(.courses-page) .masthead .sheet-source { display: none; }
   /* The year box in the add-a-course row showed "2026" with the spinner on top
      of the last digit at 390 px (mobile review 2026-09-19): no spinner there. */
   .course-form .row2 input[type='number'][data-key='course.new.year'] { appearance: textfield; -moz-appearance: textfield; width: 64px; }
