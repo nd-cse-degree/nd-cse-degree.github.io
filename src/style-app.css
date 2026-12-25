@@ -708,13 +708,19 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
 .req.s-in_progress::before, .req.s-unmet::before { border-color: var(--warn-mark); background-image: linear-gradient(90deg, var(--warn-mark) 50%, var(--card) 0); background-size: 100% 100%; }
 .pill.s-in_progress { background: var(--warn-bg); color: var(--warn); }
 /* In progress is amber whether what is under way will be enough (.s-in_progress)
-   or not (.s-unmet). Nothing under way is "Not met" (DGS 2026-12-24): grey, not
-   amber, and red only once its deadline has passed (.s-overdue). Before the
-   deadline alert, whose orange wins over both. */
+   or not (.s-unmet). Nothing under way is "Not met" (DGS 2026-12-24): a grey
+   pill and an empty grey ring, with the words in red (.not-met, below) — red as a
+   whole only once its deadline has passed (.s-overdue). Before the deadline
+   alert, whose orange wins over both. */
 .pill.s-unmet { background: var(--warn-bg); color: var(--warn); }
 .pill.s-notmet { background: var(--neutral-bg-2); color: var(--muted); }
 .pill.s-duesoon { background: var(--due-bg); color: var(--due-ink); box-shadow: inset 0 0 0 1px var(--due-line); }
 .pill.s-overdue { background: var(--bad-bg); color: var(--bad); }
+/* DGS 2026-12-25: “Use red font for ‘Not Met’”. The words have a span of their own
+   (report.ts pillWords), so they are red on every ground — the grey pill, a near
+   deadline's orange, a part's word without a fill, a page with nothing entered yet —
+   and the deadline's words beside them keep the deadline's colour. */
+.pill .not-met { color: var(--bad); }
 .req.s-needs_dgs_review::before { border-color: var(--info); background-color: var(--info); background-image: var(--i-dots); }
 .pill.s-needs_dgs_review { background: var(--sched-next-bg); color: var(--sched-next-ink); } /* by day --info on its tint; at night that tint is the card's own colour, and a word without a fill means a part (2026-12-22) */
 /* "Cannot evaluate" — a missing input only the student can supply — is a

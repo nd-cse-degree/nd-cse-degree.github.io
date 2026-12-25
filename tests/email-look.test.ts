@@ -39,7 +39,7 @@ describe('the emails’ colours are the app’s (email-html.ts, style-base.css)'
   it('the pills too', () => {
     const pill = (bg: string, ink: string): string => `background:${token(bg)};color:${token(ink)}`;
     const { hollow, ...filled } = BADGE_STYLE;
-    assert.deepEqual(filled, { green: pill('ok-bg', 'ok'), amber: pill('warn-bg', 'warn'), grey: pill('neutral-bg-2', 'muted'), red: pill('bad-bg', 'bad'), blue: pill('info-bg', 'info') });
+    assert.deepEqual(filled, { green: pill('ok-bg', 'ok'), amber: pill('warn-bg', 'warn'), grey: pill('neutral-bg-2', 'muted'), notmet: pill('neutral-bg-2', 'bad'), red: pill('bad-bg', 'bad'), blue: pill('info-bg', 'info') });
     assert.equal(hollow, `background:#ffffff;color:${token('muted')};border:1px solid ${token('muted')}`, 'what cannot be evaluated is an outline');
   });
   it('an empty bar is the app’s track over its navy, as one colour', () => {
@@ -63,10 +63,13 @@ describe('the pieces', () => {
     assert.ok(htmlMark('blue', 'next').includes(`background:${LOOK.dueMark}`) && htmlWords(htmlMark('blue', 'next')) === '···');
     assert.ok(htmlMark('hollow').includes(`border:2px dashed ${LOOK.grey}`), 'cannot be evaluated: a dashed ring');
     // Near its deadline "In progress" turns orange; "Conditionally met" keeps its blue in the orange line, an outline stays one.
-    const badge = (color: 'amber' | 'blue' | 'hollow') => htmlRequirementBlock({ word: 'X', color, title: 'T', section: '', deadline: { text: 'Due', alert: 'next' } });
+    const badge = (color: 'amber' | 'blue' | 'hollow' | 'notmet') => htmlRequirementBlock({ word: 'X', color, title: 'T', section: '', deadline: { text: 'Due', alert: 'next' } });
     assert.ok(badge('amber').includes(`background:${LOOK.dueBg};color:${LOOK.dueInk};border:1px solid ${LOOK.dueLine}">X`));
     assert.ok(badge('blue').includes(`${BADGE_STYLE.blue};border:1px solid ${LOOK.dueLine}">X`));
     assert.ok(badge('hollow').includes(`${BADGE_STYLE.hollow}">X`));
+    // "Not met" keeps its red words on the deadline's orange, and an empty ring for its mark (DGS 2026-12-25).
+    assert.ok(badge('notmet').includes(`background:${LOOK.dueBg};color:${LOOK.bad};border:1px solid ${LOOK.dueLine}">X`));
+    assert.ok(htmlMark('notmet').includes(`border:2px solid ${LOOK.controlLine}`) && htmlMark('notmet', 'this').includes(`border:2px solid ${LOOK.dueMark}`) && htmlWords(htmlMark('notmet')) === '');
     // An allowance is a meter, not a verdict: grey words, no pill.
     assert.doesNotMatch(htmlRequirementBlock({ word: '3 of 9 used', color: 'grey', title: 'T', section: '', meter: true }), /border-radius:99px/);
     // A part of a requirement stands in, its status a word without a fill: the filled pills count what the score counts.
@@ -136,6 +139,17 @@ describe('what a message holds, in every scenario', () => {
       const counts = /^\d+ of \d+ requirements met.*$/m.exec(text)![0].replace(/ · \d+ deadlines? in this semester or the next/, '').replace(/\.$/, '');
       assert.ok(words.replace(/[●○] /g, '').includes(counts), `${at}: ${counts}`);
     }
+  });
+  it('“Not met” is in red wherever it stands, and no other word but “Overdue” is (DGS 2026-12-25)', () => {
+    const seen = new Map<string, number>();
+    for (const { at, html } of messages) {
+      for (const [, style, word] of html.matchAll(/<(?:span|strong) style="([^"]*)">([^<]+)</g)) {
+        const red = new RegExp(`(?:^|;)color:${LOOK.bad}(?:;|$)`).test(style!);
+        assert.equal(red, word === 'Not met' || word === 'Overdue', `${at}: “${word}”`);
+        if (red) seen.set(word!, (seen.get(word!) ?? 0) + 1);
+      }
+    }
+    assert.ok((seen.get('Not met') ?? 0) > 500 && (seen.get('Overdue') ?? 0) > 50, JSON.stringify([...seen]));
   });
   it('the credit bars are the page’s', () => {
     for (const { at, report, html } of messages.filter((m) => m.at.endsWith(': advisor'))) {

@@ -359,8 +359,8 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
   return { text: decisionWording(report.program, shortenAfterFirst(text)), html: decisionWording(report.program, shortenAfterFirst(html)), subject: decisionWording(report.program, subject) };
 }
 
-/** The colour of each count of the headline. */
-const DOT: Record<HeadlineClass, StandingColor> = { 's-met': 'green', 's-needs_dgs_review': 'blue', 's-in_progress': 'amber', 's-unmet': 'red', 's-notmet': 'grey', 's-cannot_evaluate': 'hollow' };
+/** The colour of each count of the headline (“not met” a grey dot, as its ring). */
+const DOT: Record<HeadlineClass, StandingColor> = { 's-met': 'green', 's-needs_dgs_review': 'blue', 's-in_progress': 'amber', 's-unmet': 'red', 's-notmet': 'notmet', 's-cannot_evaluate': 'hollow' };
 
 /** A row of the summary: a requirement, or the core-knowledge row with its
  * three areas beneath. */

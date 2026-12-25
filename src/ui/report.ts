@@ -104,6 +104,9 @@ export function isDueSoon(r: RequirementResult): boolean {
 export function dueWording(r: RequirementResult): string | undefined {
   return isDueSoon(r) ? `due ${r.deadline!.horizon} semester` : undefined;
 }
+/** The words that stand in red wherever they are a row's status (DGS 2026-12-25:
+ * “Use red font for ‘Not Met’”), the optional MSCSE along the way included. */
+const NOT_MET = 'Not met';
 /** The pill's word: the engine's override, else "Overdue", "Not met" or "In
  * progress" for an open row, else the status word — with " · due next semester" (or "this") appended
  * while the row's deadline is that close (DGS 2026-09-28). */
@@ -115,18 +118,28 @@ export function pillLabel(r: RequirementResult): string {
  * print as the row's standing (DGS 2026-09-28). */
 export function statusWord(r: RequirementResult): string {
   if (r.statusLabel !== undefined) return r.statusLabel;
-  if (r.status === 'unmet' || r.status === 'in_progress') return isOverdue(r) ? 'Overdue' : isNotMet(r) ? 'Not met' : 'In progress';
+  if (r.status === 'unmet' || r.status === 'in_progress') return isOverdue(r) ? 'Overdue' : isNotMet(r) ? NOT_MET : 'In progress';
   return STATUS_LABEL[r.status];
 }
+/** The pill's words for the page. “Not met” has a span of its own, so that the
+ * words alone are red (style-app.css `.not-met`): a near deadline beside them
+ * keeps its orange (DGS 2026-09-28), and the pill's ground and the empty ring
+ * stay grey, so a row that is red as a whole is still one that is overdue. */
+function pillWords(r: RequirementResult): (HTMLElement | string | null)[] {
+  const label = pillLabel(r);
+  if (statusWord(r) !== NOT_MET) return [label];
+  return [el('span', { class: 'not-met' }, NOT_MET), label.length > NOT_MET.length ? label.slice(NOT_MET.length) : null];
+}
 /** The pill's colour, named, for the copied messages (style-app.css is the
- * source: overdue red, met green, conditional blue, not met grey, cannot
- * evaluate an outline without a fill, in progress amber). */
+ * source: overdue red, met green, conditional blue, not met red words on grey,
+ * cannot evaluate an outline without a fill, in progress amber). */
 export function standingColor(r: RequirementResult): StandingColor {
   if (isOverdue(r)) return 'red';
+  if (statusWord(r) === NOT_MET) return 'notmet';
   if (r.status === 'met') return 'green';
   if (r.status === 'needs_dgs_review') return 'blue';
   if (r.status === 'cannot_evaluate') return 'hollow';
-  if (isNotMet(r) || r.status === 'not_applicable') return 'grey';
+  if (r.status === 'not_applicable') return 'grey';
   return 'amber';
 }
 /** A row's deadline as the copied messages flag it: this semester, next
@@ -396,7 +409,7 @@ function allowanceMeter(r: RequirementResult): HTMLElement {
 /** A card's status pill — or, for an allowance, its meter: an allowance is a
  * meter, not a verdict (DGS 2026-09-27). */
 function statusPill(r: RequirementResult): HTMLElement {
-  return r.allowance ? allowanceMeter(r) : el('span', { class: `pill s-${r.status}${r.statusLabel ? ' s-alarm' : ''}${pillState(r)}` }, pillLabel(r));
+  return r.allowance ? allowanceMeter(r) : el('span', { class: `pill s-${r.status}${r.statusLabel ? ' s-alarm' : ''}${pillState(r)}` }, ...pillWords(r));
 }
 
 /** Deadlines in readable body-size type, coloured by state (usability review
@@ -1093,7 +1106,7 @@ function attentionList(report: AuditReport, untouched = false): HTMLElement | nu
           // review, 2026-10-10: at 320 px "In progress · due next semester"
           // ran out of the box and the page scrolled sideways).
           ' ',
-          el('span', { class: `pill s-${r.status} small${pillState(r)}` }, pillLabel(r)),
+          el('span', { class: `pill s-${r.status} small${pillState(r)}` }, ...pillWords(r)),
           r.deadline && r.deadline.state === 'overdue' ? el('span', { class: 'attention-overdue' }, ' — deadline passed') : null,
           // The row's first sentence as the card shows it (blue-team review
           // 2026-10-17, U19): without its citations, and not at all when it

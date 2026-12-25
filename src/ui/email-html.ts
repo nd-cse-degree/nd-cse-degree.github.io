@@ -119,8 +119,9 @@ export const MARKER_DIVIDER = '-'.repeat(64);
 /** The page's pill colours, named (DGS 2026-09-28: "green, amber, and gray";
  * red for a passed deadline and blue for a conditional row are the page's
  * own, and so is `hollow`, an outline without a fill for what cannot be
- * evaluated). `standingColor` in report.ts picks one per row. */
-export type StandingColor = 'green' | 'amber' | 'grey' | 'red' | 'blue' | 'hollow';
+ * evaluated; `notmet` is grey with red words, DGS 2026-12-25: “Use red font for
+ * ‘Not Met’”). `standingColor` in report.ts picks one per row. */
+export type StandingColor = 'green' | 'amber' | 'grey' | 'notmet' | 'red' | 'blue' | 'hollow';
 
 // ---------- the app's look in a message (DGS 2026-12-23) ----------
 //
@@ -176,18 +177,20 @@ export const BADGE_STYLE: Record<StandingColor, string> = {
   green: 'background:#e4f2ea;color:#10693f',
   amber: 'background:#fbeedd;color:#8e5108',
   grey: 'background:#eef0f3;color:#55606f',
+  notmet: 'background:#eef0f3;color:#a81e14',
   red: 'background:#fbe9e7;color:#a81e14',
   blue: 'background:#e7eef9;color:#1f4e8c',
   hollow: 'background:#ffffff;color:#55606f;border:1px solid #55606f',
 };
 const isNear = (alert: DeadlineAlert): boolean => alert === 'this' || alert === 'next';
 /** The pill's look, with a deadline in this semester or the next as the page
- * has it (.pill.s-duesoon): "In progress" and "Not met" turn orange, "Conditionally met"
- * keeps its blue, both with the orange line around them; the outline of what
- * cannot be evaluated stays as it is. */
+ * has it (.pill.s-duesoon): "In progress" turns orange, "Not met" stands on the same
+ * orange with its words still red, "Conditionally met" keeps its blue, each with the
+ * orange line around it; the outline of what cannot be evaluated stays as it is. */
 function badgeStyle(color: StandingColor, alert: DeadlineAlert): string {
   if (!isNear(alert) || color === 'hollow') return BADGE_STYLE[color];
-  return `${color === 'amber' || color === 'grey' ? `background:${LOOK.dueBg};color:${LOOK.dueInk}` : BADGE_STYLE[color]};border:1px solid ${LOOK.dueLine}`;
+  const due = color === 'amber' || color === 'grey' || color === 'notmet';
+  return `${due ? `background:${LOOK.dueBg};color:${color === 'notmet' ? LOOK.bad : LOOK.dueInk}` : BADGE_STYLE[color]};border:1px solid ${LOOK.dueLine}`;
 }
 const inkOf = (style: string): string => /(?:^|;)color:([^;]+)/.exec(style)![1]!;
 
@@ -350,7 +353,7 @@ export interface PanelMeter {
   share: number;
   done: boolean;
 }
-const PANEL_DOT: Record<StandingColor, string> = { green: LOOK.panelOk, amber: LOOK.panelWarn, grey: LOOK.bandSoft, red: LOOK.panelBad, blue: LOOK.panelInfo, hollow: LOOK.bandSoft };
+const PANEL_DOT: Record<StandingColor, string> = { green: LOOK.panelOk, amber: LOOK.panelWarn, grey: LOOK.bandSoft, notmet: LOOK.bandSoft, red: LOOK.panelBad, blue: LOOK.panelInfo, hollow: LOOK.bandSoft };
 /** The app's navy panel under its gold line: the counts, a line or two, the
  * credit bars. The ground is on the cell twice (`bgcolor` for Outlook), so no
  * program shows its light words on white. The cell itself names NO text colour:

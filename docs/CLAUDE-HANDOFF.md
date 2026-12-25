@@ -3071,6 +3071,13 @@ DECISIONS 2026-12-22 (four rows) says what was decided; this is how it is built.
   (courses for its open parts; those for the nine credits only once the parts are done), `msAlongTheWayRow`,
   `approvalsRow`, and the transfer row while only a retake holds the request. `furthestBehind` gives the core
   card what any open area has.
+- **“Not met” is in red, the words alone** (DGS 2026-12-25). report.ts `pillWords` puts them in a span of
+  their own, `.not-met`, and style-app.css colours it with `--bad` on every ground: the grey pill, a near
+  deadline's orange, a part's word without a fill, a page with nothing entered yet. The pill and the empty
+  ring keep their grey, since red as a whole means “Overdue”. In the emails the colour is `notmet`
+  (email-html.ts): the grey ground, or the deadline's orange, with red words and the empty ring. A status
+  row that says “Not met” by its own label (the MSCSE along the way) is red too: both ask `statusWord`.
+  Checked by `checkNotMetRed` in drive-app.mjs and tests/email-look.test.ts.
 - **A new row that can be open sets `underWay`, or it reads “Not met”.** Its facts name the same items, and
   start with `NOW_LEAD` (“In progress: ”) or `registeredLead`; tests/under-way.test.ts checks every row of
   every scenario, the Next steps box and the headline's counts (`openCounts`).

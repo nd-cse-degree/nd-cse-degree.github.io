@@ -1,6 +1,8 @@
 # Where things stand (kept current by every session — read after CLAUDE.md and docs/CLAUDE-HANDOFF.md)
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
+
+2026-12-25 (DGS: “Use red font for ‘Not Met’”) — **the words “Not met” are red wherever they are a requirement's status**: the cards and their parts, the Next steps box, an empty record, the Print file, the advisor summary and the Grad Admin's emails. Only the words; the pill and the ring stay grey, and “Overdue” is still the one row that is red as a whole. DECISIONS 2026-12-25 (“Not met” in red). No wording and no verdict moved.
 
 2026-12-24, that evening (DGS: “Rename it”) — **the card “Courses still to be approved or processed” is now “Approval of your courses”**, which reads right beside “Not met”, “In progress” and “Conditionally met”. Only the title changed. DECISIONS 2026-12-24 (the title of the approvals card); W-CL1115.
 

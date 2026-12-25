@@ -1886,6 +1886,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   if (!firstVisit.folded || firstVisit.open !== false || !firstVisit.attentionInside) throw new Error('the attention list must be folded on a first visit: ' + JSON.stringify(firstVisit));
   if (!/checks(, plus \d+ allowances?)?$/.test(firstVisit.summary)) throw new Error('the fold must name what it holds: ' + firstVisit.summary);
   if (firstVisit.dialStroke === 'var(--bad)') throw new Error('an empty record must not paint the dial red');
+  await checkNotMetRed(s, 'nothing entered yet', { least: 10, overdue: false });
   await s.shot('app-initial-phd');
   await checkFormControls(s);
   await checkUndrawableChange(s, baseUrl);
@@ -2113,6 +2114,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await s.waitFor(`!document.querySelector('details.req-more[data-key="${moreKey}"]')?.open`);
   await s.shot('app-example-phd');
   await checkCardStripes(s, ['due']);
+  await checkNotMetRed(s, 'the example', { least: 3, due: true });
 
   // The exam's coursework carries marks (DGS 2026-10-06: "it's hard to
   // see what are met and what are not met"): a met one ✓ and an open one, each
@@ -3422,6 +3424,7 @@ async function checkResultsPage(s) {
   if (look.band !== 'rgb(12, 35, 64)' || !look.bandWide) throw new Error('the file must open under the app’s navy band, edge to edge: ' + JSON.stringify(look));
   if (look.steps !== '3px rgb(225, 232, 242)') throw new Error('Next steps in the file must have the heading of the app’s box: ' + JSON.stringify(look));
   if (look.width > look.view + 1) throw new Error('the file must not scroll sideways: ' + JSON.stringify(look));
+  await checkNotMetRed(s, 'the Print file', { least: 1 });
   // The file printed keeps its Next steps (red-team RT-169): it copies the page's
   // stylesheets, whose print rule hid them.
   await s.send('Emulation.setEmulatedMedia', { media: 'print' });
@@ -3684,6 +3687,7 @@ async function driveSimulation(s, baseUrl) {
   await s.shotElement('simulation-stale-grades', '.warnings');
   console.log('  simulation, ended semester: ' + simStale.lines[0]);
   await checkCardStripes(s, ['bad']); // two years on, the example has overdue cards
+  await checkNotMetRed(s, 'overdue cards', { least: 1, overdue: true });
   // …and the ring a band for each count of the headline: met in green, what is
   // overdue in red after it — never the met band itself (2026-12-22).
   const ring = JSON.parse(await s.evalJs(`JSON.stringify((() => {
@@ -5402,6 +5406,32 @@ async function checkCardStripes(s, need) {
   if (m.wrong.length > 0) throw new Error('a row\'s status mark does not follow its pill: ' + JSON.stringify(m.wrong));
   const n = (k) => m.cards.filter((c) => c.kind === k).length;
   console.log(`  status marks follow the pill: ${n('met')} met, ${n('progress')} in progress, ${n('waiting')} waiting, ${n('due')} due soon, ${n('line')} not met, ${n('bad')} overdue`);
+}
+
+/** “Not met” is in red wherever it is a status (DGS 2026-12-25: “Use red font for
+ * ‘Not Met’”): on a card, a part of one, the optional MSCSE's row and the Next steps
+ * list; the deadline's words beside it keep their own colour, and no other status is
+ * red but Overdue. `least`: how many the page must show; `due`, `overdue`: whether one
+ * near its deadline and an overdue one are (or are not) among them. */
+async function checkNotMetRed(s, where, { least, due, overdue }) {
+  const m = JSON.parse(await s.evalJs(`JSON.stringify((() => {
+    const probe = document.createElement('div');
+    document.body.append(probe);
+    probe.style.color = 'var(--bad)';
+    const red = getComputedStyle(probe).color;
+    probe.remove();
+    return [...document.querySelectorAll('.pill')].map((p) => {
+      const word = p.querySelector('.not-met');
+      return { text: p.textContent, pill: getComputedStyle(p).color === red, word: word === null ? null : { text: word.textContent, red: getComputedStyle(word).color === red } };
+    });
+  })())`));
+  const notMet = m.filter((p) => /^Not met\b/.test(p.text));
+  const wrong = m.filter((p) => (/^Not met( · due (this|next) semester)?$/.test(p.text) ? p.pill || p.word?.text !== 'Not met' || !p.word.red : p.word !== null || p.pill !== (p.text === 'Overdue')));
+  if (wrong.length > 0) throw new Error(`${where}: “Not met” is red, its words alone, and no other status but Overdue: ` + JSON.stringify(wrong.slice(0, 5)));
+  const near = notMet.filter((p) => / · due /.test(p.text)).length;
+  const late = m.filter((p) => p.text === 'Overdue').length;
+  if (notMet.length < least || (due && near === 0) || (overdue !== undefined && overdue !== late > 0)) throw new Error(`${where}: expected other statuses to read “Not met” in red: ` + JSON.stringify(m.map((p) => p.text)));
+  console.log(`  “Not met” in red (${where}): ${notMet.length}, ${near} of them near a deadline; ${late} overdue`);
 }
 
 // E2E: printing from a desk-width window (cross-browser review, 2026-10-10).

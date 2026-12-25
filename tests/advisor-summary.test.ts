@@ -371,7 +371,7 @@ describe('advisor summary: deadlines on the rows that have them', () => {
 
   it('HTML: the deadline inside the row’s block — red when passed, grey when far off', () => {
     assert.ok(html.includes(htmlRequirementBlock({ word: 'Overdue', color: 'red', title: '2 credits of Research Seminar in year one', section: '§4.2', lines: ['CSE 63801: not yet. CSE 63802: not yet.'], deadline: { text: 'was due during Spring 2028', alert: 'passed' } })), html);
-    assert.ok(html.includes(htmlRequirementBlock({ word: 'Not met', color: 'grey', title: 'Qualifying examination — course components', section: '§4.4', deadline: { text: 'Due by the end of Spring 2030', alert: undefined } })), html);
+    assert.ok(html.includes(htmlRequirementBlock({ word: 'Not met', color: 'notmet', title: 'Qualifying examination — course components', section: '§4.4', deadline: { text: 'Due by the end of Spring 2030', alert: undefined } })), html);
     assert.match(html, /<span style="[^"]*background:#f3f5f8;color:#222a35"><strong>Deadline:<\/strong> Due by the end of Spring 2030<\/span>/);
   });
 
@@ -390,7 +390,7 @@ describe('advisor summary: deadlines on the rows that have them', () => {
     const r = advisorSummary(soon, opts);
     assert.match(r.text, /\n1 of 5 requirements met · 1 conditionally met · 2 in progress · 1 not met · 1 deadline in this semester or the next\.\n/);
     assert.match(r.text, /\n  \[NOT MET\] Qualifying examination — course components \(§4\.4\)\n      !! DEADLINE NEXT SEMESTER: Due by the end of Spring 2027\n      Why: 1 of 2 parts done\.\n/);
-    assert.ok(r.html.includes(htmlRequirementBlock({ word: 'Not met', color: 'grey', title: 'Qualifying examination — course components', section: '§4.4', lines: ['1 of 2 parts done.'], deadline: { text: 'Due by the end of Spring 2027', alert: 'next' } })), r.html);
+    assert.ok(r.html.includes(htmlRequirementBlock({ word: 'Not met', color: 'notmet', title: 'Qualifying examination — course components', section: '§4.4', lines: ['1 of 2 parts done.'], deadline: { text: 'Due by the end of Spring 2027', alert: 'next' } })), r.html);
     assert.match(r.html, /<span style="[^"]*background:#ffe3c9;color:#8a3a00"><strong>Deadline next semester:<\/strong> Due by the end of Spring 2027<\/span>/);
     assert.match(htmlWords(r.html), /Qualifying examination — course components \(§4\.4\) Not met Deadline next semester: Due by the end of Spring 2027 1 of 2 parts done\./, 'the deadline right under the title, the why after it, all inside the block');
     assert.match(r.text, /\nNext deadline: Qualifying examination — course components \(§4\.4\) — Due by the end of Spring 2027 \(next semester\)\.\n/);
