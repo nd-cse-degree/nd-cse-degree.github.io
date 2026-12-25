@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-24
 
+2026-12-24, that evening (DGS: “Rename it”) — **the card “Courses still to be approved or processed” is now “Approval of your courses”**, which reads right beside “Not met”, “In progress” and “Conditionally met”. Only the title changed. DECISIONS 2026-12-24 (the title of the approvals card); W-CL1115.
+
 2026-12-24, last of the day (DGS: “Add ‘explainability’ to the app. Use the course rule site as the explanation to the verdicts given in the app. Keep the texts short and simple.”) — **a “Why?” under each course, and on the cards the course rules decide.** DECISIONS 2026-12-24 (“Why?”: the course rules as the explanation); how it is put together: docs/CLAUDE-HANDOFF.md, “Why?”. Wording W-CL1111–W-CL1114.
 - **Under a course:** what its row on the public course rules answers for the student's degree (credit, core knowledge, specialization), and a link to that row, which the page marks.
 - **On a card** (regular credits, total credits, core knowledge, specialization): the student's courses under each heading of the rules, a few words where one does not count or counts in part, and the way to the courses that would fill an open area. The links to the course lists moved there from “Relevant Policies”.
@@ -13,7 +15,7 @@ Last updated: 2026-12-24
 - **What moved:** words, colours and facts. Over the 329 test records 1,925 of 6,236 rows change their word, most from “In progress” to “Not met”; no status, credit count or deadline moved, and `tests/verdicts.json` changed one label (“Not started”) in 205.
 - **A course of a later semester** is “registered for Spring 2027” wherever the page or an email names it.
 - **Checked:** four reviewers read it before it was published; each promise on a card (“6 of 24 once passed”, “completes this”) was tested by passing the courses it names, over more than 12,000 random cases. All unit tests pass, and every browser check in Chrome, Safari's engine and Firefox.
-- **For the DGS to say:** (1) a requirement that is partly done with nothing under way this semester reads “Not met” (told to the DGS); (2) so does the optional MSCSE along the way until the exam; (3) a course being taken now that still waits for an approval does not make its row “In progress”, but is named; (4) the title “Courses still to be approved or processed” reads backwards beside “Not met” (“Approval of your courses” would read right with every word).
+- **For the DGS to say:** (1) a requirement that is partly done with nothing under way this semester reads “Not met” (told to the DGS); (2) so does the optional MSCSE along the way until the exam; (3) a course being taken now that still waits for an approval does not make its row “In progress”, but is named (told to the DGS).
 
 2026-12-24, after that (DGS: “perform code optimization to make the app and the course site more lightweight”) — **the pages download less and draw sooner, and read as before.** DECISIONS 2026-12-24 (a lighter app and course site); how it is put together: docs/CLAUDE-HANDOFF.md, “What loads when”. Two new sentences a student can meet, W-CL1100–W-CL1101.
 - **What a first visit downloads, everything counted:** the self-check 333 → 268 KB; the ND CSE list 147 → 125 KB, the other two lists 147 → 118 KB. A first scan needs 0.4 MB less (4.45 → 4.07 MB). With a record on the page, laying it out takes about half as long on a slow phone.
@@ -1198,7 +1200,8 @@ queue. Recent commits, newest first:
   Prior Notre Dame rows are re-levelled whenever the bachelor's award term changes, so importing the
   transcript and setting that term now give the same result in either order. Standing card: the chip says
   "current semester", the entry-term legend names the program, and "Bachelor's degree awarded" is required.
-  The sign-off row is "Courses still to be approved or processed", grouped by who must act, and says
+  The sign-off row is "Courses still to be approved or processed" ("Approval of your courses" since
+  2026-12-24), grouped by who must act, and says
   "Needs DGS review" only when the DGS actually has a course to decide.
   The Courses tab's `offered_now` / `offered_next` columns drive two cards, "On the schedule", each
   listing its courses with every attribute but "Typically offered", "DGS reviewed" and the notes,

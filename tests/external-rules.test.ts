@@ -540,7 +540,7 @@ describe('the sign-off row names who must act (2026-09-07)', () => {
 
   it('a course the sheet says yes to waits on no one here (2026-09-27) — the processing request carries it to the Grad Admin', () => {
     const row = approvals(withPlanApproved([{ courseId: 'CS 50300' }]));
-    assert.equal(row.title, 'Courses still to be approved or processed');
+    assert.equal(row.title, 'Approval of your courses');
     assert.equal(row.status, 'not_applicable', 'nothing is left for the DGS to decide, and nothing waits on an approval');
     assert.doesNotMatch(row.detail ?? '', /The DGS has still to decide/);
   });

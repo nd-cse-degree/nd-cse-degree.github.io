@@ -32,7 +32,7 @@ const report: AuditReport = {
     req('phd.cap.noncse', 'At most 9 credits at 6xxxx from outside CSE', 'needs_dgs_review', 'needs approval: MATH 60610.'),
     req('phd.transfer', 'Transfer credit from prior graduate study', 'not_applicable', 'No prior M.S.'),
     {
-      ...req('shared.approvals', 'Courses still to be approved or processed', 'needs_dgs_review', '', 'Approvals', '§3.2/§4.2/§5.2'),
+      ...req('shared.approvals', 'Approval of your courses', 'needs_dgs_review', '', 'Approvals', '§3.2/§4.2/§5.2'),
       informational: true,
       detailParts: [{ lead: 'Your advisor and the DGS must both approve these — send the review request', items: ['MATH 60610 (non-CSE course — needs advisor + DGS approval (§3.2/§4.2))'] }],
     },
@@ -64,7 +64,7 @@ describe('advisor summary: sections in handbook order, rows coloured by status',
     assert.match(text, /\n  \[IN PROGRESS\] 24 credit hours of regular courses \(§4\.2\)\n      Why: 12 of 24 credits complete\. In progress: CSE 60535 \(3 credits\) — 15 of 24 once passed\.\n/, 'no course list — the summary is enough (DGS 2026-09-23)');
     assert.match(text, /\n  \[CONDITIONALLY MET\] At most 9 credits at 6xxxx from outside CSE \(§4\.2\)\n      Why: Needs approval: MATH 60610\.\n/);
     assert.doesNotMatch(text, /Transfer credit from prior graduate study/, '"does not apply" rows are left out');
-    assert.doesNotMatch(text, /\nAPPROVALS\n|Courses still to be approved or processed/, 'the sign-off list feeds the to-do lists, not a section');
+    assert.doesNotMatch(text, /\nAPPROVALS\n|Approval of your courses/, 'the sign-off list feeds the to-do lists, not a section');
     assert.doesNotMatch(text, /Courses counted|COURSES COUNTED/, 'no course list (DGS 2026-09-23)');
   });
 
@@ -508,7 +508,7 @@ describe('actionItems: the rest of the rules', () => {
         req('phd.qualifier.core.os', 'Core knowledge: Operating Systems', 'needs_dgs_review', 'CS 50300 (Purdue) — not yet reviewed by the DGS.', 'Qualifying examination — §4.4', '§4.4.1'),
         req('phd.qualifier.core.algorithms', 'Core knowledge: Algorithms', 'unmet', 'No course yet.', 'Qualifying examination — §4.4', '§4.4.1'),
         {
-          ...req('shared.approvals', 'Courses still to be approved or processed', 'needs_dgs_review', '', 'Approvals', '§3.2/§4.2/§5.2'),
+          ...req('shared.approvals', 'Approval of your courses', 'needs_dgs_review', '', 'Approvals', '§3.2/§4.2/§5.2'),
           informational: true,
           detailParts: [
             { lead: 'The DGS has still to decide these — send the review request', items: ['CS 51000 (transfer — not yet reviewed by the DGS; needs DGS + Graduate School approval (§5.2))', 'CSE 60999 (not in the course rules — counted provisionally; needs DGS review)'] },
@@ -589,7 +589,7 @@ describe('actionItems: the rest of the rules', () => {
 describe('whyFor re-voices the engine detail for the advisor', () => {
   it('drops page instructions and "Talk to the DGS", keeps the facts as sentences', () => {
     const r: RequirementResult = {
-      ...req('shared.approvals', 'Courses still to be approved or processed', 'needs_dgs_review'),
+      ...req('shared.approvals', 'Approval of your courses', 'needs_dgs_review'),
       detailParts: [
         { lead: 'Your advisor and the DGS must both approve these — send the review request', items: ['MATH 60610 (non-CSE course — needs advisor + DGS approval (§3.2/§4.2))'] },
         'Confirm your advisor approved your coursework (§3.2/§4.2) and tick the box below the milestones',
@@ -645,7 +645,7 @@ describe('to-dos: the Grad Admin list (2026-09-06 evening)', () => {
         { ...req('phd.qualifier', 'Qualifying examination — course components', 'met', '2 of 2 parts done. Remember to ask the Grad Admin to record the completed course components (§4.4)', 'Qualifying examination — §4.4', '§4.4'), qualifierCourseComponentsDone: true },
         { ...req('phd.msAlongTheWay', 'MSCSE awarded along the way', 'met', 'OCE passed 2029-04-01, as you entered it, with 24 regular course credits and 6 research credits completed at Notre Dame.', 'MSCSE along the way — §4.5', '§4.5'), informational: true },
         {
-          ...req('shared.approvals', 'Courses still to be approved or processed', 'needs_dgs_review', '', 'Approvals', '§3.2/§4.2/§5.2'),
+          ...req('shared.approvals', 'Approval of your courses', 'needs_dgs_review', '', 'Approvals', '§3.2/§4.2/§5.2'),
           detailParts: [
             {
               lead: 'Courses pending approval',

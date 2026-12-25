@@ -550,7 +550,9 @@ export function approvalsRow(ctx: Ctx): RequirementResult {
   return {
     id: 'shared.approvals',
     group: 'Approvals',
-    title: 'Courses still to be approved or processed',
+    // Reads right beside every word the pill can show (DGS 2026-12-24): "Courses
+    // still to be approved or processed" said the opposite beside "Not met".
+    title: 'Approval of your courses',
     status,
     informational: true,
     // The approvals asked for are under way, and the row names their courses.
