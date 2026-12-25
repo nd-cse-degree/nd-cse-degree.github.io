@@ -13,7 +13,7 @@
 //
 // Shared by the engine (which counts the credit) and the two transcript
 // imports (which keep one row per course, whichever transcript came first).
-import { hasNoCourseId, isNotreDameInstitution, normalizeCourseId, normalizeCourseTitle, normalizeUniversity } from '../data/external.ts';
+import { hasNoCourseId, isNotreDameInstitution, normalizeCourseId, normalizeCourseTitle, normalizeUniversity, schoolKey } from '../data/external.ts';
 import { meetsGradeFloor } from './grades.ts';
 import { compareTerm } from './term.ts';
 import type { CourseEntry, NdPosting } from './types.ts';
@@ -72,31 +72,16 @@ export function oneSchool(a: string | undefined, b: string | undefined): boolean
   // never a campus: "GEORGIA INSTITUTE OF TECHNOLOGY OFFICIAL DOCUMENT
   // INFORMATION" is Georgia Tech's name on the sheet (CLAUDE.md), and was
   // counted as a second school (review of the fixes, 2026-10-29) — so they go
-  // first, and a flagship's campus is read on what is left (a final check of
-  // the fixes, the same day).
-  const strip = (name: string): string => {
-    const words = normalizeUniversity(name).split(' ').filter((w) => w !== '');
-    const filler = (w: string): boolean => RECORD_WORDS.has(w) || w === 'of' || w === 'the' || w === 'and';
-    let start = 0;
-    let end = words.length;
-    while (end > start && filler(words[end - 1]!)) end -= 1;
-    while (start < end && filler(words[start]!)) start += 1;
-    const kept = words.slice(start, end);
-    // A name of filler words alone is not stripped to nothing.
-    return kept.length > 0 && words.slice(0, start).concat(words.slice(end)).some((w) => RECORD_WORDS.has(w)) ? kept.join(' ') : words.join(' ');
-  };
-  const x = strip(a ?? '');
-  const y = strip(b ?? '');
+  // first (schoolKey), and a flagship's campus is read on what is left (a final
+  // check of the fixes, the same day).
+  const x = schoolKey(a ?? '');
+  const y = schoolKey(b ?? '');
   if (x === '' || y === '') return false;
   if (x === y) return true;
   const [short, long] = x.length <= y.length ? [x, y] : [y, x];
   if (!long.startsWith(`${short} `)) return false;
   return FLAGSHIP_PLACES[short] === long.slice(short.length + 1).replace(/^(?:at|in) /, '');
 }
-
-/** Words of a transcript's own header, as the reader meets them beside a
- * school's name (stripRecordWords in src/transcript/external.ts). */
-const RECORD_WORDS = new Set(['official', 'unofficial', 'electronic', 'academic', 'student', 'transcript', 'transcripts', 'record', 'records', 'document', 'documents', 'information', 'copy', 'office', 'registrar', 'page']);
 
 /** Two transfer rows that are one course: the same course number from the same
  * other university, whatever term each transcript dates it (P3-import-1 (c)). */

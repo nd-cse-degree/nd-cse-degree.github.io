@@ -198,7 +198,11 @@ paste straight into the sheet. **Never edit a `university` cell** (DGS
 2026-10-07): not to tidy it, shorten it or fix its case, even when it looks like
 a header fragment — Georgia Tech's official transcript reads "GEORGIA INSTITUTE
 OF TECHNOLOGY OFFICIAL DOCUMENT INFORMATION", and every future Georgia Tech
-transcript will read the same, so the rows must keep it to match.
+transcript will read the same, so the rows must keep it to match. A transcript
+that prints the school's name alone finds those rows too (since 2026-12-25): the
+app looks past a transcript's heading words (official, transcript, record,
+document, information, …) before or after a name. If one course stands under both
+names, the row under the name the student's own transcript prints decides it.
 
 | column | values | meaning |
 |---|---|---|
@@ -252,7 +256,8 @@ One row per university (DGS 2026-10-10: "I want to enter the credit system for
 each university" — until then it was a `credit_system` cell on every
 ExternalCourses row; sample: `universities.sample.csv`). The app matches a
 student's course to its row by university name the same way ExternalCourses
-does (case, punctuation, diacritics and spacing ignored).
+does (case, punctuation, diacritics and spacing ignored, and heading words around
+the name looked past, so one row serves both names of such a school).
 
 | column | values | meaning |
 |---|---|---|

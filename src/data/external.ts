@@ -4,17 +4,18 @@
 // 2026-09-01). Matching is deliberately forgiving about spelling: university
 // names are compared case-, punctuation- and diacritic-insensitively, matched
 // on the name exactly as transcripts print it (the aliases column was retired
-// 2026-09-03), and course ids ignore spaces and hyphens — but a course
-// with no matching row is NEVER guessed at; it stays "not yet reviewed".
+// 2026-09-03) and then without the heading words a transcript prints around it
+// (`schoolKey`, DGS 2026-12-25), and course ids ignore spaces and hyphens — but
+// a course with no matching row is NEVER guessed at; it stays "not yet reviewed".
 //
 // How a university's name and a course's number and title are read and compared is in
 // names.ts (since 2026-12-24): the course rules' pages need that and none of the rest.
 import { exactCredits } from '../engine/credits.ts';
 import type { GradeScale } from './grade-scale.ts';
-import { courseIdKey, courseName, hasNoCourseId, isNotreDameInstitution, normalizeCourseTitle, normalizeUniversity, subjectCodes } from './names.ts';
+import { courseIdKey, courseName, hasNoCourseId, isNotreDameInstitution, normalizeCourseTitle, normalizeUniversity, schoolKey, subjectCodes } from './names.ts';
 import type { ExternalRule, Transferable, UniversityRow } from './types.ts';
 
-export { courseIdKey, courseName, expandInstitutionAbbreviations, hasNoCourseId, isCseCourse, isJohnsHopkins, isNotreDameInstitution, normalizeCourseId, normalizeCourseTitle, normalizeUniversity, subjectCodes } from './names.ts';
+export { courseIdKey, courseName, expandInstitutionAbbreviations, hasNoCourseId, isCseCourse, isJohnsHopkins, isNotreDameInstitution, normalizeCourseId, normalizeCourseTitle, normalizeUniversity, schoolKey, subjectCodes } from './names.ts';
 
 /** The institution name given to Notre Dame coursework taken BEFORE the entry
  * term (2026-09-05) — an earlier Notre Dame degree on a combined transcript.
@@ -79,18 +80,27 @@ interface ExternalIndex {
    * courses — a topics number — told apart by the title (DGS 2026-11-07).
    * Rows written with no number ("N/A") are under `''` (`courseIdKey`), and
    * every row is also under its normalized title (DGS 2026-11-22). */
-  byUniversity: Map<string, { byCourse: Map<string, ExternalRule[]>; byTitle: Map<string, ExternalRule[]> }>;
+  byUniversity: Map<string, UniversityRulings>;
+  /** The university keys of each school (`schoolKey`), in sheet order: nearly
+   * always one, two where the sheet has it under two of its names. */
+  bySchool: Map<string, string[]>;
+}
+interface UniversityRulings {
+  byCourse: Map<string, ExternalRule[]>;
+  byTitle: Map<string, ExternalRule[]>;
 }
 const EXTERNAL_INDEX = new WeakMap<readonly ExternalRule[], ExternalIndex>();
 function externalIndex(rules: readonly ExternalRule[]): ExternalIndex {
   let index = EXTERNAL_INDEX.get(rules);
   if (index) return index;
-  index = { byUniversity: new Map() };
+  index = { byUniversity: new Map(), bySchool: new Map() };
   for (const r of rules) {
     let uni = index.byUniversity.get(r.universityKey);
     if (!uni) {
       uni = { byCourse: new Map(), byTitle: new Map() };
       index.byUniversity.set(r.universityKey, uni);
+      const school = schoolKey(r.universityKey);
+      index.bySchool.set(school, [...(index.bySchool.get(school) ?? []), r.universityKey]);
     }
     const id = courseIdKey(r.courseId);
     uni.byCourse.set(id, [...(uni.byCourse.get(id) ?? []), r]);
@@ -112,7 +122,12 @@ function externalIndex(rules: readonly ExternalRule[]): ExternalIndex {
  * when its `course_title` is the course's title (`normalizeCourseTitle`); a
  * row with a BLANK title decides every course with that id. A course with no
  * title (typed by hand without one) is decided by its id alone only when the
- * tab has one row for it — or a blank-title row. First matching row wins. */
+ * tab has one row for it — or a blank-title row. First matching row wins.
+ *
+ * A school the sheet has under another name — with the heading words its
+ * official transcript prints, or without them (`schoolKey`; DGS 2026-12-25) —
+ * is the same school: its rows are read as one list, those of the name asked
+ * for first, and a course ruled on under both names is decided by that one's. */
 export function findExternalRule(
   rules: readonly ExternalRule[],
   university: string,
@@ -121,8 +136,15 @@ export function findExternalRule(
 ): ExternalRule | undefined {
   const uni = normalizeUniversity(university);
   if (uni === '') return undefined;
-  const index = externalIndex(rules).byUniversity.get(uni);
-  if (index === undefined) return undefined;
+  const index = externalIndex(rules);
+  const own = index.byUniversity.get(uni);
+  const others = (index.bySchool.get(schoolKey(uni)) ?? []).filter((key) => key !== uni).map((key) => index.byUniversity.get(key)!);
+  if (own === undefined && others.length === 0) return undefined;
+  const rowsAt = (by: keyof UniversityRulings, key: string): ExternalRule[] => {
+    const first = own?.[by].get(key) ?? [];
+    const sameCourse = (a: ExternalRule, b: ExternalRule): boolean => courseIdKey(a.courseId) === courseIdKey(b.courseId) && normalizeCourseTitle(a.title) === normalizeCourseTitle(b.title);
+    return others.length === 0 ? first : [...first, ...others.flatMap((o) => o[by].get(key) ?? []).filter((r) => !first.some((f) => sameCourse(f, r)))];
+  };
   const want = normalizeCourseTitle(title);
   // No course number on the transcript (DGS 2026-11-22: "use the title to
   // match the courses, instead of the course id"): the title is the course —
@@ -131,18 +153,18 @@ export function findExternalRule(
   // courses, and the page does not guess which).
   if (hasNoCourseId(courseId)) {
     if (want === '') return undefined;
-    const same = index.byTitle.get(want) ?? [];
+    const same = rowsAt('byTitle', want);
     const unnumbered = same.find((r) => hasNoCourseId(r.courseId));
     if (unnumbered) return unnumbered;
     return new Set(same.map((r) => courseIdKey(r.courseId))).size === 1 ? same[0] : undefined;
   }
-  const rows = index.byCourse.get(courseIdKey(courseId));
-  const codeWide = (): ExternalRule | undefined => rows?.find((r) => normalizeCourseTitle(r.title) === '');
-  const byId = rows === undefined ? undefined : want === '' ? (rows.length === 1 ? rows[0] : codeWide()) : (rows.find((r) => normalizeCourseTitle(r.title) === want) ?? codeWide());
+  const rows = rowsAt('byCourse', courseIdKey(courseId));
+  const codeWide = (): ExternalRule | undefined => rows.find((r) => normalizeCourseTitle(r.title) === '');
+  const byId = want === '' ? (rows.length === 1 ? rows[0] : codeWide()) : (rows.find((r) => normalizeCourseTitle(r.title) === want) ?? codeWide());
   if (byId) return byId;
   // A row the DGS wrote with no number ("N/A") decides a course of its title
   // that does print one (DGS 2026-11-22).
-  return want === '' ? undefined : (index.byTitle.get(want) ?? []).find((r) => hasNoCourseId(r.courseId));
+  return want === '' ? undefined : rowsAt('byTitle', want).find((r) => hasNoCourseId(r.courseId));
 }
 
 /** The DGS's ruling on a course of the record taken elsewhere or in an earlier Notre Dame
@@ -176,7 +198,8 @@ export function creditSystemFactorLabel(factor: number): string {
 /** The credit system a university awards in, from the sheet's Universities
  * tab (DGS 2026-10-10; the old per-course ExternalCourses cells only when a
  * sheet has no such tab — `universityCreditSystems` in assemble.ts). It applies
- * to every course from that university, ruled on or not. Undefined when the
+ * to every course from that university, ruled on or not; the name's own entry
+ * first, then the school's other name's, as for the rulings. Undefined when the
  * sheet does not say — credits then count as printed, and the course line says
  * the DGS converts them. */
 export function universityCreditSystem(
@@ -186,18 +209,19 @@ export function universityCreditSystem(
   if (university === undefined) return undefined;
   const key = normalizeUniversity(university);
   if (key === '') return undefined;
-  return systems.get(key);
+  return systems.get(key) ?? [...systems].find(([k]) => schoolKey(k) === schoolKey(key))?.[1];
 }
 
 /** A university's row in the Universities tab, matched by name the way the
  * ExternalCourses rows are (case, punctuation, diacritics and spacing
- * ignored); undefined for a blank name or a university the tab does not list.
+ * ignored, and then a transcript's heading words); undefined for a blank name
+ * or a university the tab does not list.
  * The parser already kept only the last of two rows for one university. */
 export function universityRowFor(universities: readonly UniversityRow[], university: string | undefined): UniversityRow | undefined {
   if (university === undefined) return undefined;
   const key = normalizeUniversity(university);
   if (key === '') return undefined;
-  return universities.find((r) => r.universityKey === key);
+  return universities.find((r) => r.universityKey === key) ?? universities.find((r) => schoolKey(r.universityKey) === schoolKey(key));
 }
 
 /** The DGS's `credit_factor` for a university (DGS 2026-12-05): every credit

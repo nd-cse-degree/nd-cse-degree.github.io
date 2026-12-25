@@ -52,8 +52,9 @@ const universityFolds = new Map<string, string>();
  * The sheet's university names are what the import read from official
  * transcripts and are never altered (DGS 2026-10-07). This folds the same way
  * on both sides — case, punctuation, spacing, spelled-out abbreviations, a
- * leading "The" — and must never drop a word from a name. The fold itself is
- * foldUniversity, below; this remembers its answers. */
+ * leading "The" — and must never drop a word from a name (which school a name
+ * means is `schoolKey`'s question). The fold itself is foldUniversity, below;
+ * this remembers its answers. */
 export function normalizeUniversity(name: string): string {
   let folded = universityFolds.get(name);
   if (folded === undefined) {
@@ -75,6 +76,42 @@ function foldUniversity(name: string): string {
     // "The Johns Hopkins University" and "Johns Hopkins University" are one
     // school; a sheet row written either way must match (2026-09-08).
     .replace(/^the /, '');
+}
+
+/** Words of a transcript's own heading, as the reader meets them beside a
+ * school's name (stripRecordWords in src/transcript/external.ts). */
+const RECORD_WORDS = new Set(['official', 'unofficial', 'electronic', 'academic', 'student', 'transcript', 'transcripts', 'record', 'records', 'document', 'documents', 'information', 'copy', 'office', 'registrar', 'page']);
+
+const schoolKeys = new Map<string, string>(); // remembered per name, and capped, as universityFolds is
+
+/** Which school a name means: the folded name without the heading words a
+ * transcript prints before or after it. "GEORGIA INSTITUTE OF TECHNOLOGY
+ * OFFICIAL DOCUMENT INFORMATION" is what Georgia Tech's official transcript
+ * prints, so its rulings are filed under all of it, for good (DGS 2026-10-07);
+ * its unofficial transcript prints the plain name, and found none of them (DGS
+ * 2026-12-25). For comparing two names only: never shown, never stored, and
+ * asked only after the name itself (external.ts). A campus is not a heading
+ * word, so "Purdue University Fort Wayne" stays a school of its own. */
+export function schoolKey(name: string): string {
+  let key = schoolKeys.get(name);
+  if (key === undefined) {
+    if (schoolKeys.size >= 1000) schoolKeys.clear();
+    key = withoutRecordWords(normalizeUniversity(name));
+    schoolKeys.set(name, key);
+  }
+  return key;
+}
+
+function withoutRecordWords(folded: string): string {
+  const words = folded.split(' ').filter((w) => w !== '');
+  const filler = (w: string): boolean => RECORD_WORDS.has(w) || w === 'of' || w === 'the' || w === 'and';
+  let start = 0;
+  let end = words.length;
+  while (end > start && filler(words[end - 1]!)) end -= 1;
+  while (start < end && filler(words[start]!)) start += 1;
+  // A name of filler words alone is not stripped to nothing, nor one that only
+  // begins or ends with an "of".
+  return start < end && [...words.slice(0, start), ...words.slice(end)].some((w) => RECORD_WORDS.has(w)) ? words.slice(start, end).join(' ') : folded;
 }
 
 /** Every reading of a course id's subject, the whole prefix first (credit-

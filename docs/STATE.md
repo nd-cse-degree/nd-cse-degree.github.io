@@ -2,13 +2,16 @@
 
 Last updated: 2026-12-25
 
+2026-12-25, that evening (DGS: “Yes, fix it”) — **a school's rulings are found under either of its two names.** Georgia Tech's ten stand under the name its official transcript prints, heading words and all; a transcript that prints “Georgia Institute of Technology” now finds them too. No name changed, on the sheet or in the reader. DECISIONS 2026-12-25 (one school under two names); `schoolKey` in docs/CLAUDE-HANDOFF.md. No new wording.
+- **Checked:** every name in the sheet finds what it found before, and today only Georgia Tech's has heading words around it. An invented student whose transcript prints the short name: a course ruled “yes” counts, one ruled “no” does not, one with no row still waits for the DGS. New scenario `phd-transfer-university-heading-words`; no other pinned verdict moved.
+
 2026-12-25, last of the day (DGS: “Add the row”) — **the University of Leeds is in the rules sheet:** each of its UK credits counts as 0.25 here, and its marks are read as letters by its own table of recommended US grades. DECISIONS 2026-12-25 (University of Leeds). No code change, no new wording.
 - **Checked:** the snapshot was synced the same day (`5d48da4b`) with no error. A Leeds transcript imported in the built app with the live rules shows a letter beside each mark, and the preview says what a credit is worth. An invented record with 15-credit courses from there no longer says that they wait for the DGS to convert them; no status moved.
 
 2026-12-25, later (DGS: “first sync with GitHub's latest repo, and then look them up”) — **nine more universities have their credit system in the rules sheet:** seven on semesters, and the University of Washington and UC Santa Barbara on quarters. DECISIONS 2026-12-25 (nine more universities' credit systems). No code change, no new wording.
 - **Checked:** the snapshot was synced the same day (`54bdd211`) with no error. An invented record with a course from each no longer says its credits wait for the DGS to convert them; 3 credits from either quarter university count as 1.98, as they already did when the import sees the quarters itself; no status moved.
 - **For the DGS to say:** the Changelog tab has no row yet for these edits, for the University of Leeds (above), nor for those of 2026-12-24.
-- **Found, not changed:** the ten Georgia Tech courses the DGS has ruled on stand under the longer name one of its transcripts prints (“… OFFICIAL DOCUMENT INFORMATION”). A transcript that prints “Georgia Institute of Technology” does not find them, and the student is told that they are not in the course rules yet. Names in the ExternalCourses tab are never altered, so the place to mend it is the matching (`normalizeUniversity`, `src/data/names.ts`).
+- **Found, and mended that evening (above):** the ten Georgia Tech courses the DGS has ruled on were not found by a transcript that prints the school's short name.
 
 2026-12-25, after that (DGS: “In both app and the course rule page, remove ‘Source: the CSE-Degree-Checking-Rules Google Spreadsheet — the DGS’s rules sheet; accessible by faculty only.’”) — **the “Source” line is gone from the header of the app and of the three course rules pages.** The app's footer still names the sheet inside “Where the rules come from”, and stays (DGS: “Keep the footer”). DECISIONS 2026-12-25 (the “Source” line); W-CL1116.
 

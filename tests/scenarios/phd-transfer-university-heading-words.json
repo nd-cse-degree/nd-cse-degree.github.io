@@ -1,0 +1,113 @@
+{
+  "name": "phd-transfer-university-heading-words",
+  "description": "DGS 2026-12-25 (“Yes, fix it”): a school’s official transcript prints heading words after its name, and the DGS’s rulings are filed under all of it, never altered (DGS 2026-10-07). This student’s transcript prints the plain name (an invented university). The rulings decide the courses all the same; until then both waited for the DGS as not in the course rules yet. A course no row decides still waits.",
+  "today": "2027-06-01",
+  "rules": {
+    "base": "default",
+    "patch": {
+      "universities": [
+        {
+          "university": "EXAMPLE LAKESIDE UNIVERSITY OFFICIAL DOCUMENT INFORMATION",
+          "credit_system": "semester"
+        }
+      ],
+      "external": [
+        {
+          "university": "EXAMPLE LAKESIDE UNIVERSITY OFFICIAL DOCUMENT INFORMATION",
+          "course_id": "QX 7001",
+          "course_title": "Sample Methods",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "EXAMPLE LAKESIDE UNIVERSITY OFFICIAL DOCUMENT INFORMATION",
+          "course_id": "QX 7002",
+          "course_title": "Pretend Studio",
+          "transferable_PhD": "no",
+          "transferable_MSCSE": "no",
+          "is_cse": "yes"
+        }
+      ]
+    }
+  },
+  "student": {
+    "schemaVersion": 1,
+    "program": "phd",
+    "entryTerm": {
+      "season": "fall",
+      "year": 2026
+    },
+    "priorMs": "completed",
+    "gpa": 3.6,
+    "courses": [
+      {
+        "courseId": "QX 7001",
+        "title": "Sample Methods",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2024
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Example Lakeside University",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "QX 7002",
+        "title": "Pretend Studio",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Example Lakeside University",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "QX 7003",
+        "title": "Imaginary Networks",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Example Lakeside University",
+        "degreeLevel": "masters"
+      }
+    ],
+    "milestones": {},
+    "attestations": {},
+    "bachelorsAwarded": {
+      "season": "spring",
+      "year": 2023
+    },
+    "background": {
+      "bachelors": "elsewhere",
+      "graduate": "elsewhere",
+      "samePlace": false,
+      "finished": true
+    }
+  },
+  "expect": {
+    "phd.transfer": {
+      "status": "needs_dgs_review"
+    }
+  },
+  "expectCourseLines": {
+    "QX 7001": [
+      "counts toward regular courses (3 cr)"
+    ],
+    "QX 7002": [
+      "not counted — the DGS decided this Example Lakeside University course does not transfer"
+    ],
+    "QX 7003": [
+      "waiting for the DGS"
+    ]
+  }
+}

@@ -294,9 +294,10 @@ grouped per transcript. Paste the ExternalCourses table straight into that tab
 at a new row's `university` cell — and leave that name exactly as pasted: it is
 what the import read from the official transcript, and the next student's
 transcript from that school must match it, so it is never retyped or tidied
-(DGS 2026-10-07) — then fill in your rulings: which core area each
-satisfies (`satisfies_core_area`, if any), whether its credits can transfer
-(`transferable` — `yes` for a course any student may transfer, `no` for one that
+(DGS 2026-10-07; a transcript that prints only the school's name, without such
+words as "Official Transcript", finds the same rows) — then fill in your
+rulings: which core area each satisfies (`satisfies_core_area`, if any), whether
+its credits can transfer (`transferable` — `yes` for a course any student may transfer, `no` for one that
 never transfers, `dgs_approval` for one you want to decide student by student,
 which keeps it in their review request as an open decision; you and the
 advisor settle whether it serves their research, and the page does not ask

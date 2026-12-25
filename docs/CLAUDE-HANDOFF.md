@@ -341,7 +341,7 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   saved before 2026-10-11) the degree level — so a 4+1 transcript's undergraduate rows stay in its
   one row and go with its Remove. A row's transcripts are `transcriptsInSlot`: its courses grouped by
   `normalizeUniversity(institution)` (deliberately not `sameUniversity`, whose "one name inside the
-  other" would merge two campuses). One sits beside the row's name; several take a `.slot-line` each.
+  other" would merge two campuses, nor `schoolKey`, which is for finding a rule: an import REPLACES rows). One sits beside the row's name; several take a `.slot-line` each.
   Each has its own Remove (`ext.remove.<level>` first, then `ext.another.remove.<level>.<n>`), with
   Undo; the last one gone also forgets the row's readings. Under a row with a transcript:
   `rareFold('ext.another.<level>', 'Another … transcript?')`, open once the row holds two, holding
@@ -923,6 +923,13 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   datalist, and inside `normalizeUniversity` so matching is abbreviation-insensitive. Adding an
   abbreviation means adding one row to `ABBREVIATIONS` — keep it conservative: a bare "Tech" is a
   real name ("Georgia Tech"), and "St." is ambiguous.
+- **One school under two names** (DGS 2026-12-25): `schoolKey` in data/names.ts is a name's fold without the
+  heading words a transcript prints around it (`RECORD_WORDS`: "… OFFICIAL DOCUMENT INFORMATION"). It only ever
+  answers “is this the same school?”, in two places: a row of the sheet is looked for under the name as printed and
+  under the school's other name (`findExternalRule`, `universityRowFor`, `universityCreditSystem`: the printed name's
+  own row first), and `oneSchool` counts a student's earlier programs. `normalizeUniversity` still drops no word: it is
+  the key a record keeps (transfer-recorded.ts) and the one an import replaces rows by (`transcriptsInSlot`), so
+  neither is asked by `schoolKey`. Never add a place or a campus to `RECORD_WORDS`.
 - **Parser fixes of 2026-09-08**: "ID" is a real subject (Georgia Tech industrial design) and is no
   longer a stop-word — only "ID <number>" with no title is refused; the institution pattern accepts
   "Inst. of Technology"; and `prefillLevelsByTerm` takes `bachelorsNamed` and does nothing without
@@ -3172,7 +3179,7 @@ click asks for says so when it cannot load.
 | copy-dialog.ts | dialogs.ts: `openModal`, `returnFocusTo`, `confirmDialog`; contacts.ts: `MAILTO_BODY_LIMIT` |
 | email-html.ts, email-why.ts | words.ts: `plural`, `programShort`, `fullerTitle`, `unofficialTranscriptSlots`, `NEXT_LABEL`, `firstPerson`, `msLimitPassedClause`, `DONE_SEMINAR_RE` |
 | page-frame.ts | page-band.ts: `mastheadTop`, `clockBanner` |
-| data/external.ts | data/names.ts: `normalizeUniversity` and its cache, `isNotreDameInstitution`, `isCseCourse`, `subjectCodes`, `isJohnsHopkins`, `hasNoCourseId`, `courseName`, `courseIdKey`, `normalizeCourseId`, `normalizeCourseTitle`, `expandInstitutionAbbreviations` |
+| data/external.ts | data/names.ts: `normalizeUniversity` and its cache, `isNotreDameInstitution`, `isCseCourse`, `subjectCodes`, `isJohnsHopkins`, `hasNoCourseId`, `courseName`, `courseIdKey`, `normalizeCourseId`, `normalizeCourseTitle`, `expandInstitutionAbbreviations`, `schoolKey` |
 | engine/term.ts | engine/term-name.ts: a semester's name, order and date |
 | transcript/nd-markers.ts | data/other-notre-dames.ts: `otherNotreDameSpans`, `namesOtherNotreDame` |
 

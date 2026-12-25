@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { QUARTER_CREDIT_FACTOR, TRIMESTER_CREDIT_FACTOR, findExternalRule, normalizeCourseId, normalizeUniversity, universityCreditSystem } from '../src/data/external.ts';
+import { QUARTER_CREDIT_FACTOR, TRIMESTER_CREDIT_FACTOR, findExternalRule, normalizeCourseId, normalizeUniversity, universityCreditSystem, universityRowFor } from '../src/data/external.ts';
 import { knownUniversities } from '../src/ui/university-name.ts';
 import { buildCombinedReviewRequest } from '../src/ui/review-request.ts';
 import { parseExternalTab, parseUniversitiesTab } from '../src/data/parse.ts';
@@ -844,5 +844,72 @@ describe('one course id, different titles: different courses (DGS 2026-11-07)', 
     assert.equal((externalTab.match(/CS 598\tText Mining: A New Paradigm/g) ?? []).length, 1, externalTab);
     assert.equal((externalTab.match(/CS 598\tDeep Generative Models/g) ?? []).length, 1, externalTab);
     assert.match(externalTab, /one row per course — a course taken more than once is listed once here/);
+  });
+});
+
+// DGS 2026-12-25 ("Yes, fix it"): the ten Georgia Tech rulings stand under the name its
+// official transcript prints, heading words and all, and that name is never altered (DGS
+// 2026-10-07). Its unofficial transcript prints the plain name, which found none of them.
+describe('one school under two names: the heading words a transcript prints around a name (DGS 2026-12-25)', () => {
+  const LONG = 'GEORGIA INSTITUTE OF TECHNOLOGY OFFICIAL DOCUMENT INFORMATION';
+  const SHORT = 'Georgia Institute of Technology';
+  const tab = (rows: [string, string, string, string][]) =>
+    parseExternalTab([`university,course_id,course_title,transferable_PhD${REST('satisfies_core_area', 'transferable_MSCSE', 'is_cse override', 'nd_credits')}`, ...rows.map(([u, id, title, t]) => `"${u}",${id},"${title}",${t}`)].join('\n'), CORE, []);
+  const universities = (rows: [string, string][]) => {
+    const issues: SheetIssue[] = [];
+    const read = parseUniversitiesTab(['university,credit_system', ...rows.map(([u, c]) => `"${u}",${c}`)].join('\n'), issues);
+    assert.deepEqual(issues, []);
+    return { rows: read, systems: new Map(read.flatMap((r) => (r.creditSystem ? [[r.universityKey, r.creditSystem] as const] : []))) };
+  };
+
+  it('a ruling under either name decides a course whose transcript prints the other', () => {
+    for (const [filed, printed] of [[LONG, SHORT], [SHORT, LONG], [LONG, 'Georgia Inst. of Technology'], [SHORT, 'Official Transcript — Georgia Institute of Technology']] as const) {
+      const rows = tab([[filed, 'QX 7001', 'Sample Methods', 'yes']]);
+      assert.equal(findExternalRule(rows, printed, 'QX 7001', 'Sample Methods')?.transferablePhd, 'yes', `${filed} ← ${printed}`);
+      assert.equal(findExternalRule(rows, printed, 'QX 7002', 'Sample Methods II'), undefined, 'a course no row decides is still not reviewed');
+    }
+  });
+
+  it('a course ruled on under both names is decided by the row of its own transcript’s name', () => {
+    const rows = tab([[LONG, 'QX 7001', 'Sample Methods', 'yes'], [SHORT, 'QX-7001', 'SAMPLE METHODS', 'no']]);
+    assert.equal(rows.length, 2, 'two names are two rows, and neither replaces the other');
+    for (const title of ['Sample Methods', undefined]) {
+      assert.equal(findExternalRule(rows, LONG, 'QX 7001', title)?.transferablePhd, 'yes');
+      assert.equal(findExternalRule(rows, SHORT, 'QX 7001', title)?.transferablePhd, 'no');
+    }
+  });
+
+  it('where the page does not guess between two courses, it does not across the two names either', () => {
+    // A topics number: one title under each name (DGS 2026-11-07).
+    const topics = tab([[LONG, 'QX 7003', 'Topics: Ferns', 'yes'], [SHORT, 'QX 7003', 'Topics: Mosses', 'no']]);
+    assert.equal(findExternalRule(topics, SHORT, 'QX 7003', 'Topics: Ferns')?.transferablePhd, 'yes');
+    assert.equal(findExternalRule(topics, SHORT, 'QX 7003', undefined), undefined, 'no title: the number alone cannot say which');
+    // No number on the transcript (DGS 2026-11-22): two numbers under one title are two courses.
+    const untold = tab([[LONG, 'QX 7004', 'Sample Garden', 'yes'], [SHORT, 'QX 7005', 'Sample Garden', 'yes']]);
+    assert.equal(findExternalRule(untold, SHORT, 'N/A', 'Sample Garden'), undefined);
+    const unnumbered = tab([[LONG, 'N/A', 'Sample Meadow', 'yes']]);
+    assert.equal(findExternalRule(unnumbered, SHORT, 'N/A', 'Sample Meadow')?.transferablePhd, 'yes');
+    assert.equal(findExternalRule(unnumbered, SHORT, 'QX 7006', 'Sample Meadow')?.transferablePhd, 'yes');
+  });
+
+  it('another school is never taken for it: only heading words are looked past', () => {
+    const rows = tab([[LONG, 'QX 7001', 'Sample Methods', 'yes'], ['Purdue University', 'QX 7001', 'Sample Methods', 'yes']]);
+    for (const other of ['Georgia Tech', 'Georgia Institute of Technology Lorraine', 'Georgia State University', 'Institute of Technology', 'Official Document Information', 'Purdue University Fort Wayne', 'Purdue University Northwest Official Transcript'])
+      assert.equal(findExternalRule(rows, other, 'QX 7001', 'Sample Methods'), undefined, other);
+  });
+
+  it('the Universities tab is read the same way, a name’s own row first', () => {
+    const one = universities([[LONG, 'quarter']]);
+    assert.equal(universityRowFor(one.rows, SHORT)?.university, LONG);
+    assert.equal(universityCreditSystem(one.systems, SHORT), 'quarter');
+    assert.equal(universityCreditSystem(one.systems, 'Georgia State University'), undefined);
+    const both = universities([[LONG, 'quarter'], [SHORT, 'semester']]); // no “repeats” warning: two names
+    assert.deepEqual([universityCreditSystem(both.systems, LONG), universityCreditSystem(both.systems, SHORT)], ['quarter', 'semester']);
+    assert.deepEqual([universityRowFor(both.rows, LONG)?.university, universityRowFor(both.rows, SHORT)?.university], [LONG, SHORT]);
+  });
+
+  it('the names themselves keep every word (DGS 2026-10-07)', () => {
+    assert.equal(normalizeUniversity(LONG), 'georgia institute of technology official document information');
+    assert.equal(tab([[LONG, 'QX 7001', 'Sample Methods', 'yes']])[0]!.university, LONG);
   });
 });

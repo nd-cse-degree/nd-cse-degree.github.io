@@ -267,10 +267,11 @@ export interface SlotTranscript {
  * (DGS 2026-12-08: "Students may submit multiple MS and multiple Undergrad
  * transcripts … I don't want those rare cases to bother other vast majority
  * of the students"). Two spellings are one university when they fold to the
- * same name (normalizeUniversity, the fold the DGS's rules match by) — not
- * by sameUniversity's "one name inside the other", which would make
- * "Purdue University Fort Wayne" a copy of "Purdue University" and an
- * import of one replace the other. */
+ * same name (normalizeUniversity) — not by sameUniversity's "one name inside
+ * the other", which would make "Purdue University Fort Wayne" a copy of
+ * "Purdue University" and an import of one replace the other. Nor by schoolKey,
+ * which finds a school's rulings under its other name (DGS 2026-12-25): here a
+ * wrong "same" would take a transcript's courses away. */
 export function transcriptsInSlot(student: Pick<Student, 'courses'>, level: DegreeLevel): SlotTranscript[] {
   const out = new Map<string, SlotTranscript>();
   for (const c of student.courses) {

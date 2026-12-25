@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { rulesFromCsvTexts, type CsvTexts } from '../src/data/assemble.ts';
-import { findExternalRule } from '../src/data/external.ts';
+import { findExternalRule, normalizeUniversity, schoolKey } from '../src/data/external.ts';
 import type { Rules } from '../src/data/types.ts';
 import { parseExternalTranscript } from '../src/transcript/external.ts';
 import { buildRules } from './helpers.ts';
@@ -81,4 +81,17 @@ describe('every university name the ExternalCourses tab lists is read unchanged 
       });
     }
   }
+});
+
+// Georgia Tech's official transcript prints heading words after its name, and its rulings are
+// filed under all of it; its unofficial one prints the plain name (DGS 2026-12-25).
+describe('a ruling filed under a name with heading words is found under the plain name too (DGS 2026-12-25)', () => {
+  for (const [label, rules] of SOURCES)
+    it(label, () => {
+      const plain = new Map(rules.external.map((r) => [r.university, schoolKey(r.university)] as const).filter(([name, key]) => key !== normalizeUniversity(name)));
+      for (const r of rules.external) {
+        const name = plain.get(r.university);
+        if (name !== undefined) assert.ok(findExternalRule(rules.external, name, r.courseId, r.title), `${name}: ${r.courseId} “${r.title}”`);
+      }
+    });
 });
