@@ -209,9 +209,10 @@ table.course-rules tbody th { text-align: left; font-size: inherit; text-transfo
    on the wrapper computes `overflow-y: auto`, which makes the WRAPPER the
    sticky scrollport, and it does not scroll (trim review P-31, 2026-09-18).
    Measured 2,500 px into the 6,413 px table, the header sat at top −2,500 px.
-   Above 1100 px the table fits, so the wrapper does not need to scroll and the
-   heading can pin to the page; below it the wrapper keeps its sideways scroll
-   and its focusable region (WCAG 2.1.1), and below 860 px the table is cards.
+   Above 1100 px the table fits (nine columns by their own rule below), so the
+   wrapper does not need to scroll and the heading can pin to the page; below
+   it the wrapper keeps its sideways scroll and its focusable region
+   (WCAG 2.1.1), and below 860 px the table is cards.
    The second rule is not optional: with the header pinned, a row reached by a
    #CSE-60641 link would land underneath it. */
 @media (min-width: 1100px) {
@@ -238,6 +239,16 @@ table.course-rules td.cell-type, table.course-rules td.cell-ineligible { color: 
 @media screen { @media not all and (min-width: 1100px) { @media not all and (max-width: 860px) {
   table.course-rules { min-width: 0; }
   table.course-rules th, table.course-rules td, table.course-rules tbody th { padding-left: 6px; padding-right: 6px; }
+} } }
+/* Nine columns — "DGS reviewed" comes back while a row awaits the DGS's
+   confirmation (2026-09-18) — need 1,153 px with a wide window's air and
+   one-line cells, more than a 1,100 px frame or page holds. Up to 1279 px they
+   take the band's air above, and those two cells may wrap, so the table still
+   fits and its heading still pins to the page (2026-12-26). */
+@media screen { @media (min-width: 1100px) { @media not all and (min-width: 1280px) {
+  table.course-rules.nine-columns { min-width: 0; }
+  table.course-rules.nine-columns th, table.course-rules.nine-columns td, table.course-rules.nine-columns tbody th { padding-left: 6px; padding-right: 6px; }
+  table.course-rules.nine-columns td.cell-type, table.course-rules.nine-columns td.cell-offered { white-space: normal; }
 } } }
 @media (min-width: 1280px) { table.course-rules th .th-sub { white-space: nowrap; } } /* at 1100 px the embedded list has no room for it */
 /* Zebra rows and a blue-tinted hover on the desk-width table (blue-team review
@@ -345,6 +356,9 @@ table.course-rules tr.deep-linked td, table.course-rules tr.deep-linked th { bac
   /* `tbody th` and the schedule tables' cells too: their own rules outrank a bare `th`. */
   table.course-rules th, table.course-rules td, table.course-rules tbody th, table.course-rules.schedule-table th, table.course-rules.schedule-table td { padding: 4px 5px; }
   table.course-rules .pill { white-space: normal; display: inline-block; border-radius: 8px; }
+  /* Nine columns ("DGS reviewed" while a row awaits the DGS) needed 726 px of
+     A4 portrait's 717 with that air; 3 px a side fits them (2026-12-26). */
+  table.course-rules.nine-columns th, table.course-rules.nine-columns td, table.course-rules.nine-columns tbody th { padding-left: 3px; padding-right: 3px; }
   .count-row .btn { display: none; } /* “Clear search”, “Open all”: nothing to press on paper */
   /* No sheet ends on a name or on headings alone. */
   .university-row, .university thead { break-after: avoid; }

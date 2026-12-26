@@ -149,6 +149,13 @@ step 12), `--skins` the renders, `--fetch` rebuilds missing public PDFs. A mediu
 151 pages, ~12 min) — is the one to trust over `--quick`: two step-12 verdicts reversed between them. The run folder holds every degraded page and PDF
 (`<seed>/<level>/`), the 300-dpi masters, `results.csv`, `results.md` and `results.json`.
 
+Python: the ladder runs `python3 -I degrade.py`, and `-I` ignores packages installed per user, so
+numpy and Pillow live in a virtual environment put first on the PATH (2026-12-26): once,
+`python3 -m venv ~/.venvs/ocr-bench && ~/.venvs/ocr-bench/bin/pip install numpy pillow`; then
+`PATH="$HOME/.venvs/ocr-bench/bin:$PATH" npm run ocr-bench -- …`. The public PDFs are not part of the
+repo: without `~/degree-audit-samples/public-pdfs/` the medium set runs its 13 generator seeds only
+(15 pages) and says so, and `--fetch` downloads the rest.
+
 Adding a seed: a generator PDF is picked up by name in `seeds.mts` (`GENERATOR_PDFS`); a public PDF
 needs its `sources.json` `pdf` entry (URL, SHA-256, bytes) and `expected.json` rows, as for the
 replay; a line-list fixture is rendered automatically under `--families synthetic-render`.
@@ -807,3 +814,10 @@ pinned page as pinned; the e2e's scan fixtures read as before in the browser; th
 scans split as before and give the same rows from their saved OCR lines. On the photographed record
 itself, read in the browser, most rows now come out right where few did; what is left is the
 engine's own misreading of titles and cells, flagged for the student.
+
+Run on 2026-12-26, with numpy and Pillow in a virtual environment (How to run), the code before this
+change (`78f1a38a`) against the code with it: the pinned pages (`ocr-20261226-pinned-before` /
+`-pinned-after`) and the medium set at L2 and L5 (`ocr-20261226-medium-before` / `-medium-after`)
+read identically, row for row, apart from seconds per page: 0 regressions, 0 improvements. The
+medium set ran its 13 generator seeds (15 pages, 39 rows); its 54 public PDFs are not on this Mac
+and were not fetched.

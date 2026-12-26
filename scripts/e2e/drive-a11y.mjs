@@ -14,6 +14,7 @@
 //      text at 200 % on a phone, long words that wrap without splitting
 //      ordinary ones, and names that hold the words a control shows.
 import { readFileSync } from 'node:fs';
+import { parseCsv, serializeCsv } from '../../src/data/csv.ts';
 import { createRequire } from 'node:module';
 import { exampleRecord, loadExampleRecord } from './example-record.mjs';
 import { hideForShot, showAfterShot } from './session-common.mjs';
@@ -155,6 +156,7 @@ export async function driveA11y(s, baseUrl) {
     for (const width of [360, 700, 1100]) await checkPhone(s, `${name}-embed-${width}`, ready, width);
   }
   await checkTabletTap(s, baseUrl);
+  await checkNineColumns(s, baseUrl);
   // Embed mode (?embed=1, DGS 2026-09-16) at the three widths a WordPress
   // content column actually takes: a phone, a laptop, and the widest the
   // sites.nd.edu theme gives us (measured 1082 px on a 1568 px viewport).
@@ -1349,6 +1351,66 @@ async function checkPhone(s, page, readyExpr, width = 390) {
   }
   console.log(`  ${width < 600 ? 'phone' : 'tablet'} width (${width} px), ${page} page: no horizontal scrolling`);
   await s.setViewport({ width: 1400, height: 1900 });
+}
+
+/** The course list's nine columns where eight still fit (2026-12-26): "DGS
+ * reviewed" comes back while a row awaits the DGS's confirmation (2026-09-18),
+ * and the design of 2026-12-22 measured eight — on 2026-12-25 a row of the live
+ * sheet was left unconfirmed and the framed list scrolled sideways at 1100 px
+ * (1153 > 1100). The page is served the snapshot with one CSE row pending, so
+ * this does not wait for the live sheet to have one. From 1100 px, where the
+ * heading pins to the page and so the table must fit, to the wide window's
+ * 1280 px, framed (as checkPhone measures it) and full page with a scroll bar:
+ * nothing scrolls sideways and the table stays inside its box. Chrome serves
+ * its own sheet (the Fetch domain); WebKit and Firefox measure the live sheet's
+ * list when it has a row awaiting the DGS, and say so when it has none. */
+async function checkNineColumns(s, baseUrl) {
+  const serving = typeof s.serveSheetTabs === 'function';
+  let restore = async () => {};
+  if (serving) {
+    const urls = JSON.parse(readFileSync(new URL('../../data/sheet-urls.json', import.meta.url), 'utf8'));
+    const snapshot = JSON.parse(readFileSync(new URL('../../data/snapshot.json', import.meta.url), 'utf8')).csv;
+    const gidOf = (tab) => /gid=([0-9]+)/.exec(urls[tab] ?? '')?.[1];
+    const [head, ...rows] = parseCsv(snapshot.courses);
+    const ID = head.indexOf('course_id'), REVIEWED = head.indexOf('dgs_reviewed');
+    const pending = rows.find((r) => /^CSE [0-9]{5}$/.test(r[ID] ?? ''));
+    if (ID < 0 || REVIEWED < 0 || !pending) throw new Error('the snapshot has no CSE course row with a dgs_reviewed cell to leave pending');
+    pending[REVIEWED] = 'no';
+    const tabs = { ...snapshot, courses: serializeCsv([head, ...rows]) };
+    restore = await s.serveSheetTabs(Object.fromEntries(Object.entries(tabs).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), csv])));
+  }
+  try {
+    for (const framed of [true, false]) {
+      await s.setViewport({ width: 1400, height: 1900 });
+      await s.open(new URL(`courses.html${framed ? '?embed=1' : ''}`, baseUrl).href, '.all-courses table.course-rules');
+      for (const width of [1100, 1140, 1180, 1240, 1279, 1280]) {
+        await s.setViewport({ width, height: 1180, mobile: framed });
+        await s.waitFor(`document.querySelectorAll('.all-courses table.course-rules tbody tr').length > 10`);
+        await s.settle(250);
+        const m = JSON.parse(await s.evalJs(`JSON.stringify((() => {
+          const t = document.querySelector('.all-courses table.course-rules');
+          return { cols: t.querySelectorAll('thead th').length, table: t.getBoundingClientRect().width, box: t.closest('.table-scroll').clientWidth, page: document.documentElement.scrollWidth, client: document.documentElement.clientWidth };
+        })())`));
+        const where = `${framed ? 'framed' : 'on its own page'} at ${width} px`;
+        if (!serving && m.cols !== 9) {
+          console.log('  nine columns: not measured in this browser, the live sheet has no row awaiting the DGS (Chrome serves one)');
+          return;
+        }
+        if (m.cols !== 9) throw new Error(`with a row awaiting the DGS the course list has nine columns, not ${m.cols} (${where})`);
+        if (m.page > m.client) throw new Error(`the nine-column course list scrolls sideways ${where} (${m.page} > ${m.client})`);
+        if (m.table > m.box + 1) throw new Error(`the nine-column course list is wider than its box ${where} (${Math.round(m.table)} > ${m.box})`);
+        if (framed && width === 1100) {
+          await s.evalJs(`document.querySelector('.all-courses table.course-rules').scrollIntoView({ block: 'start' })`);
+          await s.settle(150);
+          await s.shot('tablet-courses-nine-columns-1100');
+        }
+      }
+    }
+    console.log(`  nine columns (a row awaiting the DGS${serving ? '' : ', on the live sheet'}): the course list fits framed and on its own page from 1100 to 1280 px`);
+  } finally {
+    await restore();
+    await s.setViewport({ width: 1400, height: 1900 });
+  }
 }
 
 // 3b'. A tap on a tablet (blue-team review 2026-10-17, U28). An iPad is wider

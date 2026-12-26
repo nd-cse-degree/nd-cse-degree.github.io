@@ -4987,12 +4987,15 @@ async function checkBand(s, page) {
  * the self-check's tab opens, keeps the qualifier's two columns; a search that finds
  * no current course answers with the retired ones; and a CSE course below 60000 says
  * beside its answer that it shares a credit cap. Read off the page's own rows, so any
- * sheet will do. */
+ * sheet will do, one with rows awaiting the DGS included. */
 async function checkListAnswers(s, baseUrl) {
   const list = '.all-courses table.course-rules';
   await s.open(new URL('courses.html?view=phd', baseUrl).href, list);
   const heads = await s.evalJs(`[...document.querySelector('${list}').querySelectorAll('thead th')].filter((t) => t.getClientRects().length > 0).map((t) => t.querySelector('button').firstChild.textContent.trim()).join('|')`);
-  if (heads !== 'Course|Title|Type|Ph.D.|Core knowledge|Specialization|Typically offered') throw new Error('the Ph.D. view shows the Ph.D. columns, the qualifier among them: ' + heads);
+  // "DGS reviewed" comes last while a row awaits the DGS (2026-09-18), as the live sheet's
+  // rows did on 2026-12-26; the page then offers "Only DGS-confirmed rows" too.
+  const pending = await s.evalJs(`[...document.querySelectorAll('label.check')].some((l) => l.textContent.includes('Only DGS-confirmed rows'))`);
+  if (heads !== 'Course|Title|Type|Ph.D.|Core knowledge|Specialization|Typically offered' + (pending ? '|DGS reviewed' : '')) throw new Error('the Ph.D. view shows the Ph.D. columns, the qualifier among them: ' + heads);
   await s.open(new URL('courses.html?retired=1', baseUrl).href, list);
   const rows = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('${list} tbody tr')].map((r) => ({ id: r.querySelector('.course-id').firstChild.textContent, retired: r.classList.contains('retired'), answers: [...r.querySelectorAll('.cell-verdict')].map((c) => ({ pill: c.querySelector('.pill').textContent, cap: c.querySelector('.cap-note')?.textContent ?? null })) })))`));
   // The MSCSE's answer first: CSE 4xxxx shares its cap; for the Ph.D. (§4.2) CSE 5xxxx does too.

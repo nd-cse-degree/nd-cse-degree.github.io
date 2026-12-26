@@ -648,8 +648,11 @@ baseline numbers in `docs/OCR-BENCHMARK.md`). It takes clean documents — the g
 `tests/fixtures/`, the public registrar PDFs kept outside the repo in
 `~/degree-audit-samples/public-pdfs/` (rebuilt from `sources.json` with `--fetch`, each verified by
 SHA-256), optionally line-list fixtures rendered to pages — degrades them down a seeded ladder
-(L0 clean raster … L5 phone photo, L6 rotated, L7 a poor scanner text layer; Pillow + numpy, so
-`python3 -c "import PIL, numpy"` must work), wraps every level as an image-only PDF, runs the
+(L0 clean raster … L5 phone photo, L6 rotated, L7 a poor scanner text layer; Pillow + numpy. The
+bench runs `python3 -I`, which ignores packages installed per user, so they go in a virtual
+environment put first on the PATH: once, `python3 -m venv ~/.venvs/ocr-bench &&
+~/.venvs/ocr-bench/bin/pip install numpy pillow`; then each run as
+`PATH="$HOME/.venvs/ocr-bench/bin:$PATH" npm run ocr-bench -- …`), wraps every level as an image-only PDF, runs the
 app's real path on it (pdfjs at the app's own per-page scale — the scan's resolution between
 216 and 300 dpi since OCR step 12 — → the bundled Tesseract in `public/ocr/` → the word boxes
 through `src/transcript/ocr-lines.ts` and the layout stage → the parser) and scores it with the

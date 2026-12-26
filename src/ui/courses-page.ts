@@ -1686,7 +1686,9 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         { class: 'table-scroll', tabindex: '0', role: 'region', 'aria-label': 'Course rules table (scrolls sideways on narrow screens)' },
         el(
           'table',
-          { class: 'course-rules' },
+          // Nine columns need more room than eight (style-courses.css, 2026-12-26):
+          // "DGS reviewed" is back while a row awaits the DGS, and no view hides one.
+          { class: someRowPending && hidden.size === 0 ? 'course-rules nine-columns' : 'course-rules' },
           el('caption', { class: 'visually-hidden' }, 'Courses and how they count toward the CSE graduate requirements'),
           el('thead', {}, head),
           body,
