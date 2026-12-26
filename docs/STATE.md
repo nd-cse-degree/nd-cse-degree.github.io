@@ -6,6 +6,7 @@ Last updated: 2026-12-26
 - **What the pages show differently today:** “Current semester: Spring 2027” on all three, and in the frame; CSE 50502 is off the Algorithms card, with No for the Ph.D. and for core knowledge in its row; the cards say “Offered this semester” and “next semester”. No other course has a rule that changes with this semester.
 - **The self-check did not change:** a course is judged by the rule of the semester it was taken in. Its own “current semester” stays the calendar's (Fall 2026 until 1 January), because its deadlines count from it.
 - **The “Fall ’27” tags** were neither hidden nor forgotten: no row has `offered_next` = yes since the schedule moved on. The key now says that they will appear once that schedule is entered.
+- **The sheet says the same:** one sentence more under `rules_effective_term` in its README tab, and a Changelog row of this day. No course row changed.
 - **Checked:** `npx tsc --noEmit`; `npm test` (new cases in `tests/schedule-terms.test.ts`, which fail under the old rule; no pinned verdict moved); `npm run build`; `npm run e2e` in Chrome, Safari's engine and Firefox, with one new check in Chrome (`checkRuleOfThePagesSemester`).
 
 2026-12-26, after that (DGS, in Korean: yes, stop one course's date from moving the public schedule) — **the schedule's semester is the one most courses marked as offered now are dated**, both tabs counted together. It was the latest date of any row. DECISIONS 2026-12-26 (which rows date the schedule); W-CL1128; `sheetSemester` in `src/ui/schedule-terms.ts`.
