@@ -1,8 +1,8 @@
 {
-  "name": "nd-cse-degree-audit",
+  "name": "cse-graduate-degree-simulation",
   "private": true,
   "version": "1.0.0",
-  "description": "ND CSE Degree Requirement Progress Simulation — static self-check audit against the CSE Graduate Studies Handbook §3 (MSCSE) and §4 (Ph.D.)",
+  "description": "CSE Graduate Degree Simulation — static self-check audit against the CSE Graduate Studies Handbook §3 (MSCSE) and §4 (Ph.D.)",
   "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "scripts": {

@@ -17,7 +17,7 @@ describe('mailto: behind the copy dialog', () => {
     const href = mailtoHref(dgs, 'S', long, true)!;
     assert.doesNotMatch(href, /xxxxxxxxxx/);
     assert.match(decodeURIComponent(href), /^mailto:tjung@nd\.edu\?subject=S&body=\[DELETE THIS LINE AND PASTE: the full message was automatically copied to your clipboard/);
-    assert.match(decodeURIComponent(mailtoHref(dgs, 'S', long, false)!), /\[DELETE THIS LINE AND PASTE: copy the full message from the degree self-check page/);
+    assert.match(decodeURIComponent(mailtoHref(dgs, 'S', long, false)!), /\[DELETE THIS LINE AND PASTE: copy the full message from the Graduate Degree Simulation page/);
   });
   it('half a character in the message or subject does not throw (red-team RT-288)', () => {
     const href = mailtoHref(dgs, 'Review of Special Topics \ud835', 'CS 59100 Special Topics in Computer Systems \ud835', true);

@@ -315,7 +315,7 @@ export function footer({ program, stamp, contactHost }: { program: Program; stam
     el('p', { class: 'legal-stamp' }, checkedWithLine(stamp)),
     // Embedded, the way out of the frame — and, with the contact card moved
     // off the top, the place the contacts now live (DGS 2026-09-16).
-    isEmbedded() ? el('div', { class: 'embed-exit-line' }, openFullPageLink('Open the full self-check page'), ' — the same tool in its own window.') : null,
+    isEmbedded() ? el('div', { class: 'embed-exit-line' }, openFullPageLink(), ' — the same tool in its own window.') : null,
   );
 }
 

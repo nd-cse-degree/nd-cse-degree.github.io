@@ -744,6 +744,16 @@ a second engine or a bigger model must clear with you first.
   README there says that the same terms cover its files. **A colleague's own repository in `nd-cse`
   has whatever license fits its purpose** (DGS 2026-12-23): never add this one to it, nor to the
   instructions for adding a page.
+- **The software's name, “CSE Graduate Degree Simulation”, stands in more places than this repository**
+  (DGS 2026-12-26). A new name goes into: `src/ui/brand.ts` and `index.html`; `LICENSE.md`, `README.md` and
+  `package.json`; `docs/Notre-Dame-Commercial-License-Model.docx`; the two agreements `LICENSE.md` links to,
+  Google Docs the DGS owns (once in the non-commercial one, three times in the commercial one);
+  `old-address/` and the old repository (next item); `LICENSE.md`, `README.md`, `index.html` and
+  `degree-check/index.html` of `nd-cse/nd-cse.github.io`; the README tab of the rules sheet; and on
+  GitHub, this repository's description and the profile of the organization `nd-cse-degree`.
+  `tests/one-name.test.ts` checks the files of this repository. **The addresses do not follow the name:**
+  never rename a repository or an organization for it, nor the browser storage's keys or the saved files
+  (`cse-degree-audit…`).
 - **The old address keeps a page** (`old-address/`, DGS 2026-12-21):
   https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/ is served by the old
   repository, `tjungND/ND-CSE-Degree-Requirement-Progress-Simulation`, which holds a copy of that folder

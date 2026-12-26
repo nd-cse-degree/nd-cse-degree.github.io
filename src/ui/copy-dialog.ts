@@ -13,6 +13,7 @@
 // the page cannot destroy it.
 import { MAILTO_BODY_LIMIT, looksLikeEmail, mailto } from './contacts.ts';
 import { openModal, returnFocusTo } from './dialogs.ts'; // with confirmDialog, in the first load (2026-12-24)
+import { TOOL_NAME } from './brand.ts';
 import { el } from './dom.ts';
 import { placeInFrame } from './embed.ts';
 import { labelCitations } from './citations.ts';
@@ -185,8 +186,8 @@ export function mailtoHref(
   // until then the DGS's sentence of 2026-09-16, "Then attach your transcript PDFs and send."
   const then = attachTranscripts ? ATTACH_ALL_THEN : 'Then send.';
   const fallback = copied
-    ? `[DELETE THIS LINE AND PASTE: the full message was automatically copied to your clipboard by the degree self-check page. Click here, select this text, and paste (Cmd+V on a Mac, Ctrl+V on Windows) to replace it with the message. ${then}]\n\n`
-    : `[DELETE THIS LINE AND PASTE: copy the full message from the degree self-check page (select it and copy), then paste it here to replace this text. ${then}]\n\n`;
+    ? `[DELETE THIS LINE AND PASTE: the full message was automatically copied to your clipboard by the ${TOOL_NAME} page. Click here, select this text, and paste (Cmd+V on a Mac, Ctrl+V on Windows) to replace it with the message. ${then}]\n\n`
+    : `[DELETE THIS LINE AND PASTE: copy the full message from the ${TOOL_NAME} page (select it and copy), then paste it here to replace this text. ${then}]\n\n`;
   const to = usable(r.email);
   const cc = usable(r.cc?.email);
   const params = [

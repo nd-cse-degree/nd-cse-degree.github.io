@@ -16,7 +16,7 @@ describe('the downloaded results page (DGS 2026-11-22)', () => {
   });
 
   it('is a whole page that fetches nothing: its styles are in it, and no script', () => {
-    const html = resultsPageHtml({ title: 'CSE degree self-check — results, November 22, 2026', css: ':root { --navy: #0c2340; }', bodyHtml: '<p>x</p>' });
+    const html = resultsPageHtml({ title: 'CSE Graduate Degree Simulation — results, November 22, 2026', css: ':root { --navy: #0c2340; }', bodyHtml: '<p>x</p>' });
     assert.match(html, /^<!doctype html>\n<html lang="en">/);
     assert.match(html, /<meta charset="utf-8">/);
     assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1">/);

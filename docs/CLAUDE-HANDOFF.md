@@ -1452,6 +1452,14 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   the edition, the official PDF URL, `handbookLink()` and the `BETA_NOTICE` wording; rendered as
   the `.banner.beta` under the masthead, the `.legal-beta` footer paragraph, and two lines in
   the copied summary. Remove the banner (not the footer) when the DGS declares the app out of beta (renamed from alpha: DGS, 2026-09-03).
+- **The software's name** (DGS 2026-12-26). `TOOL_NAME` (src/ui/brand.ts), “Graduate Degree Simulation”, is
+  the page's heading. `SOFTWARE_NAME`, the same with “CSE” before it, is for wherever nothing around it says
+  whose it is: LICENSE.md, the README, package.json, the browser tab, the pages at the old address, the
+  emails (“… from the CSE Graduate Degree Simulation tool”), the tab of Print's file. In running text it is
+  “the degree simulation tool”. “Self-check” is the word for the check, not for the tool, and stays in the
+  subjects of the requests and of the advisor's summary, where “simulation” would read as one that is not
+  real (the app has a simulation mode). tests/one-name.test.ts refuses the old names, even split over two
+  lines; every place outside this repository is listed in MAINTENANCE.md, Repo peculiarities.
 - **Contacts, feedback address, license line, "untested upload" note** (2026-09-01, DGS
   decision): `src/ui/contacts.ts` holds the DGS / Assistant DGS / Graduate Program Administrator
   entries, the repo + LICENSE URLs, `reportToDgs()` and `contactCard()`; rendered as the

@@ -1,4 +1,4 @@
-# Handbook revisions suggested by the degree audit
+# Handbook revisions suggested by CSE Graduate Degree Simulation
 
 Started 2026-09-09, by the DGS (Taeho Jung), while making the self-check handle a Ph.D.
 student who earned an earlier Notre Dame degree.

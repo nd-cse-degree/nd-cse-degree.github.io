@@ -30,7 +30,7 @@ export function mastheadTop(page: SiblingPage, program?: Program): HTMLElement {
     'div',
     { class: 'masthead-top' },
     embed ? null : brandLockup({ linked: true }),
-    embed ? null : el('nav', { class: 'site-nav', 'aria-label': 'Pages' }, tab('self-check', 'Degree self-check'), tab('course-rules', 'Course rules')),
+    embed ? null : el('nav', { class: 'site-nav', 'aria-label': 'Pages' }, tab('self-check', 'Degree simulation'), tab('course-rules', 'Course rules')),
     themeToggle(),
   );
 }

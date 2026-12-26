@@ -1,4 +1,4 @@
-# ND CSE Degree Requirement Progress Simulation
+# CSE Graduate Degree Simulation
 
 A web page where Notre Dame CSE graduate students self-check, requirement by requirement, where
 they stand against the Graduate Studies Handbook (§3 MSCSE, §4 Ph.D.), with the handbook section
@@ -739,8 +739,8 @@ page is the kinder option.
 
 ### E6. The two WordPress pages link to each other (nothing to do, unless a page moves)
 
-Each page links to the other ("See the course rules page", "The degree self-check tool applies
-these same rules…", the report's "See the courses …" links, and the links behind each "Why?"). In `?embed=1` mode those links
+Each page links to the other ("See the course rules page", "The degree simulation tool applies
+them to your coursework", the report's "See the courses …" links, and the links behind each "Why?"). In `?embed=1` mode those links
 leave the frame and go to the ND page that frames the sibling, in the top window — by default
 the two pages on sites.nd.edu (`DEFAULT_HOST_PAGES` in `src/ui/sibling-links.ts`, DGS
 2026-09-30): `…/csedept/courses-and-rules/` and `…/csedept/degree-requirement-self-checking/`.
@@ -940,7 +940,7 @@ and the sheet sync's log (every warning, A7) are the live truth.
 
 Copyright © 2026 University of Notre Dame du Lac.
 
-**ND CSE Degree Requirement Progress Simulation** is freely available without a fee for
+**CSE Graduate Degree Simulation** is freely available without a fee for
 non-commercial use (academic and research use), and may be redistributed under these conditions.
 For commercial use, a non-exclusive commercial license is required, which carries a
 non-refundable annual fee. For commercial use queries, please contact Notre Dame's IDEA Center at

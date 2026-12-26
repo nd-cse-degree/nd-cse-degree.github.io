@@ -66,7 +66,7 @@ function reachScrollers(host: HTMLElement): void {
 }
 
 const heading = (label: string, sub = ''): HTMLElement => el('th', { scope: 'col' }, label, sub ? el('span', { class: 'th-sub' }, sub) : '');
-const selfCheck = (): HTMLElement => el('a', siblingAnchorAttrs('self-check', window.location.search, isEmbedded()), 'degree self-check tool');
+const selfCheck = (): HTMLElement => el('a', siblingAnchorAttrs('self-check', window.location.search, isEmbedded()), 'degree simulation tool');
 
 function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, list: CourseList, go: GoToList | undefined, body: ListBody): void {
   const frame = courseFrame(rules, today, 'a rule that changes with the semester may be the wrong one');

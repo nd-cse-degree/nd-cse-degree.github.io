@@ -1,6 +1,6 @@
 # This project has moved
 
-**ND CSE Degree Requirement Progress Simulation** is now at:
+**CSE Graduate Degree Simulation** is now at:
 
 - **The tool:** https://nd-cse-degree.github.io/
 - **The course rules:** https://nd-cse-degree.github.io/courses.html

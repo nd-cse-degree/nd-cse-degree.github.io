@@ -90,7 +90,7 @@ export function transcriptProblemHref(p: TranscriptProblem, checkedWith: string,
   // Fewer shapes until the link fits (the subject and address are short).
   let n = Math.min(PROBLEM_SHAPES_MAX, p.changed.length);
   while (n > 0 && encodeURIComponent(wellFormed(lines(n).join('\n'))).length > MAILTO_BODY_LIMIT) n--;
-  return problemHref(to, `Self-check: the transcript reader got my transcript wrong — ${p.university || p.which}`, lines(n));
+  return problemHref(to, `Degree simulation: the transcript reader got my transcript wrong — ${p.university || p.which}`, lines(n));
 }
 
 /** The preview's "Did the reader get this transcript wrong?" link — a mailto

@@ -196,7 +196,7 @@ export function nothingFound(rules: Rules, advice: string, ...search: Parameters
   if (here !== 'non-nd' && outsideBelow60000(query)) return ['A course from outside CSE below the 60000 level earns no credit toward either degree (§3.2, §4.2).'];
   // A search has not looked where the sheet's tab did not load.
   const missed = ([['noncse', 'Notre Dame courses outside CSE'], ['external', 'The courses of other universities']] as const).filter(([tab]) => rules.tabsNotLoaded?.includes(tab)).map(([, which]) => `${which} could not be loaded just now, so they were not searched. `);
-  return [advice, ...missed, 'A course that is on none of the three lists has not been reviewed yet; that is not the same as “does not count”, and the degree self-check tool prepares the review request.'];
+  return [advice, ...missed, 'A course that is on none of the three lists has not been reviewed yet; that is not the same as “does not count”, and the degree simulation tool prepares the review request.'];
 }
 
 // ---------- the frame ----------
@@ -294,7 +294,7 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
                     // the suggested fix; it replaces the 2026-09-01 wording that named the
                     // Grad Admin as a decider): the DGS decides, the Grad Admin processes.
                     '; the DGS (the ADGS for MSCSE students) uses them to decide whether your courses satisfy the degree requirements, and the Grad Admin processes what is decided. The ',
-                    el('a', siblingAnchorAttrs('self-check', window.location.search, isEmbedded()), 'degree self-check tool'),
+                    el('a', siblingAnchorAttrs('self-check', window.location.search, isEmbedded()), 'degree simulation tool'),
                     ' applies them to your coursework.',
                   ),
                   el('p', { class: 'effective' }, rulesDateLine(rules, termLabel(semester.term), todayIso)),

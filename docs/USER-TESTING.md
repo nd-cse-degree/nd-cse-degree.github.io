@@ -1,4 +1,4 @@
-# Trying the self-check tool with real students
+# Trying the degree simulation tool with real students
 
 A short protocol for the DGS (or a student worker) — usability review 2026-09-05, item 32.
 Automated checks (`npm run e2e`) catch layout, contrast, keyboard and focus defects; they cannot

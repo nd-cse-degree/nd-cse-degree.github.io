@@ -25,7 +25,7 @@ describe('the result card’s link', () => {
     assert.equal(cardWord(row), 'Overdue');
     const m = parts(requirementProblemHref(row, 'Overdue', CHECKED)!);
     assert.equal(m.to, DGS.email);
-    assert.equal(m.subject, `Self-check: this looks wrong — ${row.title} (§4.4)`);
+    assert.equal(m.subject, `Degree simulation: this looks wrong — ${row.title} (§4.4)`);
     assert.ok(m.body.includes(`Requirement: ${row.title} (§4.4) — phd.qualifier\nThe page shows: Overdue\nResult code, for the DGS: unmet [overdue]\n${CHECKED}\n`), m.body);
     assert.ok(m.body.endsWith('What looks wrong, and what I expected instead:\n'));
     // Nothing from the record: no course of the student's appears.
@@ -42,7 +42,7 @@ describe('the result card’s link', () => {
     const label = row.dueLine!.label;
     assert.match(label, /^Was due by the end of (?:Spring|Fall) \d{4} — your semester 8 \(approximate\)$/);
     const m = parts(requirementProblemHref(row, label, CHECKED)!);
-    assert.equal(m.subject, 'Self-check: this looks wrong — Oral Candidacy Exam (OCE) (§4.5)');
+    assert.equal(m.subject, 'Degree simulation: this looks wrong — Oral Candidacy Exam (OCE) (§4.5)');
     assert.ok(m.body.includes(`Date: Oral Candidacy Exam (OCE) (§4.5) — phd.candidacy\nThe page shows: ${label} — a date the page shows and does not check\n${CHECKED}\n`), m.body);
     assert.equal(m.body.split(label).length - 1, 1, 'the date is said once');
     assert.doesNotMatch(m.body, /Overdue|unmet|not_applicable|date \{/);
@@ -84,7 +84,7 @@ describe('the transcript preview’s link', () => {
     assert.equal(maskShape('CS 50300 | Operating Systems | 3 | Fall 2024 | B+'), 'AA 99999 | Aaaaaaaaa Aaaaaaa | 9 | Aaaa 9999 | A+');
     assert.equal(maskShape('Ünïversität 12'), 'Aaaaaaaaaaa 99');
     const m = parts(transcriptProblemHref(problem(2), CHECKED)!);
-    assert.equal(m.subject, 'Self-check: the transcript reader got my transcript wrong — PURDUE UNIVERSITY');
+    assert.equal(m.subject, 'Degree simulation: the transcript reader got my transcript wrong — PURDUE UNIVERSITY');
     assert.ok(m.body.includes('Transcript: Previous Master’s Transcript — PURDUE UNIVERSITY\nRead from: the PDF’s text\nRows read: 12; ticked to add: 11; changed by me: 2; typed by me: 1\n'), m.body);
     assert.ok(m.body.includes('  1. AA 99999 | Aaaaaaaaa Aaaaaaa | 9 | Aaaa 9999 | A+ — I changed: credits, term\n'), m.body);
     for (const clear of ['CS 50300', 'Operating Systems', 'B+', '2024']) assert.ok(!m.body.includes(clear), clear);

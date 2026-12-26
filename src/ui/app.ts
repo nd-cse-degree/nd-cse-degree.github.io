@@ -20,7 +20,7 @@ import { transcriptGapSemesters, withdrawalQuestion, withdrawalSemesters } from 
 import { uncoveredRegistrationGaps } from '../engine/registration-gaps.ts';
 import type { AuditReport, CourseEntry, CourseLine, Grade, MilestoneDateKey, MilestoneDeadline, Program, Season, Student, Term } from '../engine/types.ts';
 import { deadlineText } from './milestone-deadline.ts';
-import { TOOL_NAME, cardBrand } from './brand.ts';
+import { SOFTWARE_NAME, TOOL_NAME, cardBrand } from './brand.ts';
 import { setGrade } from './course-grade.ts';
 import { el, inactiveButton, longRun, option, simulationSendNote } from './dom.ts';
 import {
@@ -4456,8 +4456,8 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     const name = await downloadResultsPage(
       document,
       {
-        title: `CSE degree self-check — results, ${on}`,
-        heading: 'CSE degree self-check — your results',
+        title: `${SOFTWARE_NAME} — results, ${on}`,
+        heading: `${TOOL_NAME} — your results`,
         ...(simulation ? { simulation: `SIMULATION — not your real record. Saved on ${on}; the current semester in this simulation is ${termLabel(simulation.term)}.` } : {}),
         // No grade in the file — not even the GPA (DGS 2026-11-22: "to ensure those HTML files do not show sensitive data like grades").
         standing: labelCitations(standingSentence(report, { entryTerm: termLabel(student.entryTerm), priorStudy: priorStudyLabel(student), withoutGpa: true })), // "CSE Handbook §4", as the page names it

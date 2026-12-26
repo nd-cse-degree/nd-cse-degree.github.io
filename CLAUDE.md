@@ -1,4 +1,4 @@
-# CSE Graduate Degree Audit — project instructions for Claude Code
+# CSE Graduate Degree Simulation — project instructions for Claude Code
 
 ## What this is
 A static, client-side web app for Notre Dame CSE graduate students. A student enters the

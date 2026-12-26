@@ -40,6 +40,7 @@ import { ADVISOR_FLAG, graduationSemesterSteps, waitsForEarlierDegrees } from '.
 import { ASK_TO_RECORD_QUALIFIER } from '../engine/requirements/phd.ts';
 import { DUAL_PLAN_REASON, gpaText } from '../engine/requirements/shared.ts';
 import { ACTION_HEADING, LOOK, STUDENT_LINE, esc, htmlCallout, htmlDateBlock, htmlHeading, htmlMessage, htmlPanel, htmlParts, htmlRequirementBlock, htmlSmallPrint, plural, programLabel, programShort, studentLineHtml, textRequirementBlock, type DeadlineAlert, type PanelCount, type StandingColor, upperHeading } from './email-html.ts';
+import { SOFTWARE_NAME } from './brand.ts';
 import { BETA_NOTICE, HANDBOOK_URL, formatYmdLong } from './handbook.ts';
 import type { ProgramHistory } from './program-history.ts';
 import { ALLOWANCE_METER_LEAD, coreArea, creditMeters, deadlineAlert, furthestBehind, headlineCounts, mastersApplicationOpen, meterText, openCounts, scoredRows, standingColor, statusWord, type HeadlineClass } from './report.ts';
@@ -146,7 +147,7 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
   const earlier = opts.history?.earlier ?? '';
   const printed = (opts.printedIso ?? opts.todayIso).slice(0, 10);
   const asOf = formatYmdLong(printed) ?? printed;
-  const intro = `Here is my current standing from the CSE degree self-check tool, as of ${asOf} (current semester: ${termLabel(termOfDate(opts.todayIso))}).`;
+  const intro = `Here is my current standing from the ${SOFTWARE_NAME} tool, as of ${asOf} (current semester: ${termLabel(termOfDate(opts.todayIso))}).`;
   const standing = standingSentence(report, opts);
   // A deadline in this semester or the next is counted in the headline too
   // (DGS 2026-09-28), as the Grad Admin request counts it.

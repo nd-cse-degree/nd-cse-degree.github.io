@@ -14,12 +14,20 @@
 import { el } from './dom.ts';
 import { isEmbedded } from './embed.ts';
 
-/** The self-check's name: its heading, and the head of its loading card and of
+/** The self-check's title: its heading, and the head of its loading card and of
  * its opening dialog (DGS 2026-12-26; “Graduate Degree Requirement Simulation
- * Tool” before). index.html says it with “CSE” before it, in the browser tab and
- * without JavaScript. The software's name in LICENSE.md and the README is another
- * one, and stays (tests/one-name.test.ts holds both). */
+ * Tool” before). */
 export const TOOL_NAME = 'Graduate Degree Simulation';
+/** The software's name, where nothing around it says whose it is: LICENSE.md, the
+ * README, the browser tab and the page without JavaScript (index.html), the emails,
+ * the tab of the file Print makes (DGS 2026-12-26, in Korean: change the software's
+ * name, the license and the rest to the new name; “ND CSE Degree Requirement
+ * Progress Simulation” before). tests/one-name.test.ts holds them together. In
+ * running text it is “the degree simulation tool”. “Self-check” stays the word for
+ * the check itself — “This is a self-check, not an official audit” — and in the
+ * subjects of the emails that ask for something or report a standing, where
+ * “simulation” would read as a request that is not real. */
+export const SOFTWARE_NAME = `CSE ${TOOL_NAME}`;
 
 const ND_URL = 'https://www.nd.edu/';
 /** The two names, for the band and for the file Print makes (results-page.ts). */

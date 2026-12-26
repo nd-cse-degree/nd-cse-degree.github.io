@@ -85,7 +85,7 @@ describe('what stays the calendar’s', () => {
     const { requests } = gradAdminRequests(report, s, rules, { todayIso: COUNTED, printedIso: DAY, entryTerm: 'Fall 2026', priorStudy: 'M.S.', gpa: 3.6 });
     const made = Object.values(requests).filter((r) => r !== undefined);
     for (const r of made) {
-      assert.match(r.text, /Checked with the CSE degree self-check on December 26, 2026/);
+      assert.match(r.text, /Checked with the CSE Graduate Degree Simulation tool on December 26, 2026/);
       assert.doesNotMatch(r.text + r.html, /January 1, 2027|2027-01-01/);
     }
     assert.ok(made.length > 0, 'an invented record with a request to read');

@@ -34,8 +34,8 @@ export function problemHref(to: Contact, subject: string, lines: readonly string
  * the page shows and does not check (DGS 2026-12-19), the date as the card
  * words it, said once: its verdict is that same sentence. */
 export function requirementProblemHref(r: RequirementResult, pill: string, checkedWith: string, to: Contact = DGS): string | undefined {
-  return problemHref(to, `Self-check: this looks wrong — ${r.title} (${r.citation.section})`, [
-    'The degree self-check shows something that looks wrong to me.',
+  return problemHref(to, `Degree simulation: this looks wrong — ${r.title} (${r.citation.section})`, [
+    'The degree simulation tool shows something that looks wrong to me.',
     '',
     `${r.deadlineOnly ? 'Date' : 'Requirement'}: ${r.title} (${r.citation.section}) — ${r.id}`,
     // The page's own word, then the engine's code on a line of its own: “Not met

@@ -2,7 +2,7 @@
 
 Copyright © 2026 University of Notre Dame du Lac. All rights reserved.
 
-**ND CSE Degree Requirement Progress Simulation** is freely available without a fee to academic institutions and non-profit organizations for non-commercial research purposes and may be redistributed only in accordance with the terms and conditions of the applicable [license](https://docs.google.com/document/d/13IOwzCQqiXwnQFA99oASGTkLr-LmEEcagoYCXpBRVEA/edit?usp=sharing). Please see the attached license for further details. For commercial use, the non-exclusive commercial license requires a non-refundable annual fee. For commercial use queries, please contact 
+**CSE Graduate Degree Simulation** is freely available without a fee to academic institutions and non-profit organizations for non-commercial research purposes and may be redistributed only in accordance with the terms and conditions of the applicable [license](https://docs.google.com/document/d/13IOwzCQqiXwnQFA99oASGTkLr-LmEEcagoYCXpBRVEA/edit?usp=sharing). Please see the attached license for further details. For commercial use, the non-exclusive commercial license requires a non-refundable annual fee. For commercial use queries, please contact 
 [softwarelicensing@nd.edu](mailto:softwarelicensing@nd.edu).
 
 ---
@@ -18,8 +18,7 @@ Information required to complete the license:
 - State/country of incorporation
 - Type of corporation
 - Principal address of corporation
-- The "field of use" with which the company plans to use ND CSE Degree Requirement Progress
-  Simulation
+- The "field of use" with which the company plans to use CSE Graduate Degree Simulation
 - Name of the person who will sign the license
 - Title of the person who will sign the license
 - Address for notices, including name and email of person to be notified
@@ -33,6 +32,6 @@ Steps to execute the license:
    where it will be signed by UND.
 - You'll receive an "Approved" email along with a scan of the fully executed document.
 - Pay the license fee per license agreement.
-- Once paid, you may begin using the ND CSE Degree Requirement Progress Simulation software.
+- Once paid, you may begin using the CSE Graduate Degree Simulation software.
 
 This technology may not be exported or reexported to Cuba, Iran, North Korea, Syria, and Sudan.
