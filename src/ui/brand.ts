@@ -14,6 +14,11 @@
 import { el } from './dom.ts';
 import { isEmbedded } from './embed.ts';
 
+/** The self-check's name: its heading, and the head of its loading card and of
+ * its opening dialog (DGS 2026-12-26; “Graduate Degree Requirement Simulation
+ * Tool” before). The browser tab keeps the longer name LICENSE.md uses. */
+export const TOOL_NAME = 'Graduate Degree Simulation';
+
 const ND_URL = 'https://www.nd.edu/';
 /** The two names, for the band and for the file Print makes (results-page.ts). */
 export const UNIVERSITY = 'University of Notre Dame';

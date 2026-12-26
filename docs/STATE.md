@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-26
 
+2026-12-26, evening, the next request (DGS, in Korean: shorten the title) — **the self-check is titled “Graduate Degree Simulation”**, on its heading, its loading card and its opening dialog (`TOOL_NAME`, `src/ui/brand.ts`). The browser tab, LICENSE.md and the department's main page keep their longer names. DECISIONS 2026-12-26 (a shorter title); W-CL1134.
+
 2026-12-26, evening (DGS, in Korean: delete both texts) — **two texts are gone from the pages:** the app's line about the old address (“Used this tool before December 22, 2026? …”, W-CL1043), and the paragraph “Ph.D. students only. Core knowledge and specialization are …” over the qualifier cards of ND CSE courses. DECISIONS 2026-12-26 (two texts removed); W-CL1132–W-CL1133.
 - **The old address still works:** it says that the record is still in that browser and saves it to a file. The link for a student who asks is in MAINTENANCE.md (“The old address keeps a page”).
 - **Checked:** `npx tsc --noEmit`; `npm test`; `npm run build`; `npm run e2e` in Chrome, Safari's engine and Firefox.

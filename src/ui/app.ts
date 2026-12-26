@@ -19,7 +19,7 @@ import { transcriptGapSemesters, withdrawalQuestion, withdrawalSemesters } from 
 import { uncoveredRegistrationGaps } from '../engine/registration-gaps.ts';
 import type { AuditReport, CourseEntry, CourseLine, Grade, MilestoneDateKey, MilestoneDeadline, Program, Season, Student, Term } from '../engine/types.ts';
 import { deadlineText } from './milestone-deadline.ts';
-import { cardBrand } from './brand.ts';
+import { TOOL_NAME, cardBrand } from './brand.ts';
 import { setGrade } from './course-grade.ts';
 import { el, inactiveButton, longRun, option, simulationSendNote } from './dom.ts';
 import {
@@ -424,7 +424,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     el(
       'div',
       { class: 'consent-box' },
-      cardBrand('Graduate Degree Requirement Simulation Tool'),
+      cardBrand(TOOL_NAME),
       el('h2', { id: 'consent-title' }, 'Before you continue'),
       // In red (DGS 2026-09-22): the one sentence a tester must not miss —
       // with the acknowledgement it asks for right under it (DGS 2026-09-29).

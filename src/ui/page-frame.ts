@@ -11,6 +11,7 @@ import type { Rules, SheetIssue } from '../data/types.ts';
 import { ndDateOnly } from '../data/rules-date.ts';
 import { termLabel, termOfDate } from '../engine/term.ts';
 import type { Program } from '../engine/types.ts';
+import { TOOL_NAME } from './brand.ts';
 import { LICENSE_URL, REPO_URL, mailto, reportToDgs } from './contacts.ts';
 import { el } from './dom.ts';
 import { isEmbedded, openFullPageLink } from './embed.ts';
@@ -65,7 +66,7 @@ export function masthead({ program, rules, realTodayIso, contactHost, simulation
         el(
           'div',
           { class: 'masthead-main' },
-          el('h1', embed ? { tabindex: '-1', class: 'visually-hidden' } : { tabindex: '-1' }, 'Graduate Degree Requirement Simulation Tool'),
+          el('h1', embed ? { tabindex: '-1', class: 'visually-hidden' } : { tabindex: '-1' }, TOOL_NAME),
           // Embedded, the WordPress page carries its own introduction: none of
           // the masthead text is shown (DGS 2026-09-16, "get rid of the texts at
           // the top"). The storage warning below stays — it is a safety note.
