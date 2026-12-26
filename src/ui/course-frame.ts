@@ -14,6 +14,7 @@ import { el } from './dom.ts';
 import { isEmbedded, openFullPageLink, postScrollTo } from './embed.ts';
 import { handbookLink, rulesDateLine } from './handbook.ts';
 import { clockBanner, mastheadTop } from './page-band.ts';
+import { pageSemester } from './schedule-terms.ts';
 import { coursesPageWarnings, pageSheetIssues, sheetWarningText } from './sheet-warnings.ts';
 import { sectionRef } from './section-ref.ts';
 import { SIBLING_PARAM, allowedHostPage, siblingAnchorAttrs } from './sibling-links.ts';
@@ -54,7 +55,7 @@ export function versionSentence(rules: Rules, r: RuleCourse, shownFor: Term): st
   if (versions.length <= 1) return undefined;
   return `This course has ${versions.length} rule versions (effective ${versions
     .map((v) => (v.effectiveTerm ? termLabel(v.effectiveTerm) : 'always'))
-    .join(', ')}); the one in effect for ${termLabel(shownFor)} is shown.`;
+    .join(', ')}); the one in effect for ${termLabel(shownFor)} is shown. If you took it in another semester, that semester’s rule applies to you.`;
 }
 export const RETIRED_SENTENCE = 'Retired: no longer offered, still recognized for students who took it.';
 /** The same two facts printed IN the row (red-team RT-201, 2026-12-11): the
@@ -216,6 +217,11 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
    * (DGS 2026-11-08: "show a warning on the webpage") and a course whose rows
    * disagree on its schedule (Q16, 2026-12-11) — dated by today. */
   const pageIssues = pageSheetIssues(rules, currentTerm);
+  /** The semester the lists are for, named beside the title of all three pages
+   * (DGS 2026-12-26). In a frame the title is the host page's: the line heads
+   * the notices instead. */
+  const semester = pageSemester(rules, currentTerm);
+  const semesterLine = (): HTMLElement => el('p', { class: 'semester-line' }, `${semester.coming ? 'Coming' : 'Current'} semester: `, el('strong', {}, termLabel(semester.term)));
 
   // The contact card lives in one of two places by width (trim review P-21).
   // Two empty hosts and one node moved between them, so there is only ever one
@@ -269,7 +275,7 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
           el(
             'div',
             { class: 'masthead-main' },
-            el('h1', embed ? { tabindex: '-1', class: 'visually-hidden' } : { tabindex: '-1' }, 'Graduate Course Rules'),
+            embed ? el('h1', { tabindex: '-1', class: 'visually-hidden' }, 'Graduate Course Rules') : el('div', { class: 'title-line' }, el('h1', { tabindex: '-1' }, 'Graduate Course Rules'), semesterLine()),
             // Embedded, the WordPress page carries its own introduction: none of
             // the masthead text is shown (DGS 2026-09-16, "get rid of the texts at
             // the top"); the contact card and the dated line live in the footer.
@@ -291,7 +297,7 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
                     el('a', siblingAnchorAttrs('self-check', window.location.search, isEmbedded()), 'degree self-check tool'),
                     ' applies them to your coursework.',
                   ),
-                  el('p', { class: 'effective' }, rulesDateLine(rules, termLabel(currentTerm), todayIso)),
+                  el('p', { class: 'effective' }, rulesDateLine(rules, termLabel(semester.term), todayIso)),
                   // A sheet warning the DGS asked the pages to show (SheetIssue
                   // `onPage`; DGS 2026-10-12: a university listed twice).
                   ...sheetWarnings('masthead'),
@@ -323,6 +329,7 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
 
   function notices(): HTMLElement[] {
     const out: HTMLElement[] = [
+      ...(isEmbedded() ? [semesterLine()] : []),
       ...sheetWarnings('notices'),
       // Two sentences, at the DGS's request (2026-09-18): the caveats about
       // Pending rows, "typically offered" and the retired switch were cut —

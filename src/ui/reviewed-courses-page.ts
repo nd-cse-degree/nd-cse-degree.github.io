@@ -19,6 +19,7 @@ import { type GoToList, OFFERED_LABEL, coreAnswer, countsPill, courseFrame, land
 import { type UniversityCourses, beyondOutsideCap, found, listCounter, ndCourses, searchableExternal, searchableNd, universityCourses, wordsOf } from './course-lists.ts';
 import { clear, el } from './dom.ts';
 import { isEmbedded, notifyEmbedHeight, startAnchorScrollRelay } from './embed.ts';
+import { pageSemester } from './schedule-terms.ts';
 import { siblingAnchorAttrs } from './sibling-links.ts';
 import { sliceWhole } from '../data/unicode.ts';
 
@@ -69,7 +70,7 @@ const selfCheck = (): HTMLElement => el('a', siblingAnchorAttrs('self-check', wi
 
 function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, list: CourseList, go: GoToList | undefined, body: ListBody): void {
   const frame = courseFrame(rules, today, 'a rule that changes with the semester may be the wrong one');
-  const countIn = listCounter(rules, termOfDate(today.iso));
+  const countIn = listCounter(rules, pageSemester(rules, termOfDate(today.iso)).term);
   const tabs = listTabs(list, countIn, go);
   let query = sliceWhole(new URLSearchParams(window.location.search).get('q')?.trim() ?? '', 80);
 
@@ -242,9 +243,9 @@ function transferLimits(rules: Rules): [string, string][] {
 
 export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDameNow, go?: GoToList): void {
   applyContactOverrides(rules.parameters);
-  const term = termOfDate(today.iso);
+  const { term } = pageSemester(rules, termOfDate(today.iso));
   const loaded = !rules.tabsNotLoaded?.includes('noncse');
-  // Current courses first, then the retired; each with the rule in effect this term.
+  // Current courses first, then the retired; each with the rule of the semester the band names.
   const rows = (loaded ? ndCourses(rules, term) : [])
     .filter((r) => !isCseNumber(r.courseId))
     .sort((a, b) => Number(b.active) - Number(a.active));

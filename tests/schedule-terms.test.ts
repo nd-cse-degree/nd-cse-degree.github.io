@@ -22,7 +22,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import type { Term } from '../src/engine/types.ts';
-import { afterTeachingTerm, emptyScheduleCardText, latestDatable, rowSchedule, scheduleTerms, sheetSemester, teachingTermOf } from '../src/ui/schedule-terms.ts';
+import { resolveRuleRow, rulesFromCsvTexts } from '../src/data/assemble.ts';
+import { serializeCsv } from '../src/data/csv.ts';
+import { listCounter, ndCourses } from '../src/ui/course-lists.ts';
+import { afterTeachingTerm, emptyScheduleCardText, latestDatable, pageSemester, rowSchedule, scheduleTerms, sheetSemester, teachingTermOf } from '../src/ui/schedule-terms.ts';
+import { fixtureCsvTexts } from './helpers.ts';
 
 const fall = (year: number): Term => ({ season: 'fall', year });
 const spring = (year: number): Term => ({ season: 'spring', year });
@@ -106,6 +110,64 @@ describe('with no course marked as offered now, the latest fall or spring in las
   it('with no fall or spring date at all, the date’s own semester', () => {
     assert.deepEqual(sheetSemester(dated(undefined, summer(2026)), fall(2026)), { term: fall(2026), fromSheet: false });
     assert.deepEqual(sheetSemester([], summer(2027)), { term: fall(2027), fromSheet: false });
+  });
+});
+
+describe('the semester the course pages call current, and show the rules of (DGS 2026-12-26)', () => {
+  /** What the pages name on a day in `today`, with a sheet that has moved on to `scheduled`. */
+  const on = (scheduled: Term, today: Term) => {
+    const courses = new Map([['CSE 60111', rowsOf(1, scheduled, { offeredNow: true })]]);
+    return pageSemester({ courses } as unknown as Parameters<typeof pageSemester>[0], today);
+  };
+
+  it('the sheet’s, in the weeks between the end of the fall and the new year', () => {
+    assert.deepEqual(on(spring(2027), fall(2026)), { scheduled: spring(2027), term: spring(2027), behind: false, coming: false });
+    assert.deepEqual(on(spring(2027), spring(2027)), { scheduled: spring(2027), term: spring(2027), behind: false, coming: false });
+  });
+  it('the calendar’s own once that has passed the sheet’s: a replaced rule is not shown for a sheet nobody has moved on', () => {
+    assert.deepEqual(on(fall(2026), spring(2027)), { scheduled: fall(2026), term: spring(2027), behind: true, coming: false });
+    assert.deepEqual(on(spring(2027), summer(2027)), { scheduled: spring(2027), term: summer(2027), behind: true, coming: false });
+    assert.deepEqual(on(spring(2027), fall(2027)), { scheduled: spring(2027), term: fall(2027), behind: true, coming: false });
+  });
+  it('a fall the sheet has moved on to in the spring’s last weeks or in the summer is the coming semester, not this one', () => {
+    for (const today of [spring(2027), summer(2027)]) assert.deepEqual(on(fall(2027), today), { scheduled: fall(2027), term: fall(2027), behind: false, coming: true });
+  });
+  it('with no date on the sheet, the calendar’s', () => {
+    const none = (today: Term) => pageSemester({ courses: new Map() }, today);
+    assert.deepEqual(none(fall(2026)), { scheduled: fall(2026), term: fall(2026), behind: false, coming: false });
+    assert.deepEqual(none(summer(2027)), { scheduled: fall(2027), term: fall(2027), behind: false, coming: true });
+  });
+
+  it('a course that satisfied an area in Fall 2026 only: gone from the pages with Spring 2027, and still right for who took it', () => {
+    // As CSE 50502 is on the sheet, on a course of the test's own, in a sheet moved on to Spring 2027.
+    const OWN = 'CSE 69992';
+    const texts = fixtureCsvTexts();
+    const cols = texts.courses.split('\n')[0]!.split(',');
+    const usual = { credit_min: '3', credit_max: '3', credits_default: '3', course_type: 'regular', counts_toward_mscse: 'no', active: 'yes', dgs_reviewed: 'yes' };
+    const rows: Record<string, string>[] = [
+      { course_id: 'CSE 69993', title: 'Example Course', counts_toward_phd: 'yes', last_offered: 'Spring 2027', offered_now: 'yes', rules_effective_term: 'Fall 2026' },
+      { course_id: OWN, title: 'Example Bridge Course', counts_toward_phd: 'yes', core_area: 'algorithms', last_offered: 'Fall 2026', rules_effective_term: 'Fall 2026' },
+      { course_id: OWN, title: 'Example Bridge Course', counts_toward_phd: 'no', last_offered: 'Fall 2026', rules_effective_term: 'Spring 2027' },
+    ];
+    const rules = rulesFromCsvTexts({ ...texts, courses: serializeCsv([cols, ...rows.map((r) => cols.map((c) => ({ ...usual, ...r })[c as keyof typeof usual] ?? ''))]) }, { source: 'snapshot', syncedAt: '2026-12-26T00:00:00Z' });
+    const { term } = pageSemester(rules, fall(2026));
+    assert.deepEqual(term, spring(2027));
+    const shown = ndCourses(rules, term).find((r) => r.courseId === OWN)!;
+    assert.deepEqual([shown.countsTowardPhd, shown.coreArea], ['no', undefined]);
+    // The search counts what the lists show: no Algorithms course by this title.
+    assert.equal(listCounter(rules, term)('Example Bridge Algorithms').cse, 0);
+    assert.equal(listCounter(rules, fall(2026))('Example Bridge Algorithms').cse, 1);
+    // The self-check reads the rule of the semester the course was taken in.
+    assert.equal(resolveRuleRow(rules, OWN, fall(2026))?.coreArea, 'algorithms');
+    assert.equal(resolveRuleRow(rules, OWN, spring(2027))?.coreArea, undefined);
+  });
+
+  it('every course page asks for it: none reads its rules by the date', () => {
+    for (const file of ['courses-page.ts', 'reviewed-courses-page.ts', 'course-frame.ts']) {
+      const src = readFileSync(new URL(`../src/ui/${file}`, import.meta.url), 'utf8');
+      assert.match(src, /\bpageSemester\(rules, /, file);
+      assert.doesNotMatch(src, /\b(ndCourses|listCounter|rowNotes)\([^;]*\b(currentTerm|termOfDate)\b(?![^;]*\)\.term)/, file);
+    }
   });
 });
 

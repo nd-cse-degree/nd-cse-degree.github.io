@@ -11,8 +11,8 @@ import type { NotreDameNow } from '../data/clock.ts';
 import { isCseNumber } from '../data/course-id.ts';
 import type { CourseType, RuleCourse, Rules } from '../data/types.ts';
 import type { Term } from '../engine/types.ts';
-import { semesterSeq, termLabel, termOfDate } from '../engine/term.ts';
-import { cardReading, emptyScheduleCardText, latestDatable, rowSchedule, sameTeachingTerm, scheduleTerms, sheetSemester, teachingTermOf, type CardReading, type ScheduleCard } from './schedule-terms.ts';
+import { termLabel, termOfDate } from '../engine/term.ts';
+import { cardReading, emptyScheduleCardText, latestDatable, pageSemester, rowSchedule, scheduleTerms, type CardReading, type ScheduleCard } from './schedule-terms.ts';
 
 // (A local `afterTeachingTermBack` lived here until 2026-09-18 — a second copy
 // of schedule-terms.ts's own arithmetic, kept only for a sentence about
@@ -243,39 +243,31 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   applyContactOverrides(rules.parameters); // sheet-driven contacts (2026-09-04)
   const todayIso = today.iso; // Notre Dame's date, settled on the loading card (2026-09-07)
   const currentTerm = termOfDate(todayIso);
-  // Which semesters the two schedule cards stand for: the sheet's own — the
-  // fall or spring in `last_offered` on most of the rows marked `offered_now` =
-  // yes, in the two course tabs together (DGS 2026-11-08, 2026-12-26) — and the
-  // one after it. src/ui/schedule-terms.ts has the rule. The rule versions
-  // shown, the dates and everything else on the page still go by Notre Dame's date.
-  const sheetTerm = sheetSemester([...rules.courses.values()].flat(), currentTerm);
+  // The semester this page is for. The two schedule cards stand for the sheet's
+  // own — the fall or spring in `last_offered` on most of the rows marked
+  // `offered_now` = yes, in the two course tabs together (DGS 2026-11-08,
+  // 2026-12-26) — and the one after it. Each course's rule is the one for
+  // `semester.term`, the same semester unless the calendar has passed it (DGS
+  // 2026-12-26). src/ui/schedule-terms.ts has both rules. Only the typo guard on
+  // `last_offered` and the dates printed on the page go by Notre Dame's date.
+  const semester = pageSemester(rules, currentTerm);
   /** The band, the notices, the contacts and the footer, as on the other two pages. */
   const frame = courseFrame(rules, today, 'the semester named on the schedule cards is wrong too');
   /** A tab for each of the three lists, with what the search finds in it. */
-  const countIn = listCounter(rules, currentTerm);
+  const countIn = listCounter(rules, semester.term);
   const tabs = listTabs('cse', countIn, go);
-  const { thisTerm: thisTeachingTerm, nextTerm: nextTeachingTerm } = scheduleTerms(sheetTerm.term);
-  /** The sheet describes the date's own semester: the cards may say "this
-   * semester" and "next semester". Otherwise — the sheet rolled over ahead of
-   * the calendar, or not yet — they name their semesters and nothing more. */
-  const sheetIsNow = sameTeachingTerm(thisTeachingTerm, currentTerm);
-  /** The sheet still describes a semester the calendar has left. */
-  const sheetBehind = sheetTerm.fromSheet && !sheetIsNow && semesterSeq(thisTeachingTerm) < semesterSeq(teachingTermOf(currentTerm));
+  const { thisTerm: thisTeachingTerm, nextTerm: nextTeachingTerm } = scheduleTerms(semester.scheduled);
   /** "Fall 2026" → "Fall '26", the tag on a qualifier-card course (2026-09-17). */
   const termShortLabel = (t: Term): string => `${t.season[0]!.toUpperCase()}${t.season.slice(1)} ’${String(t.year).slice(-2)}`;
-  /** In the summer neither fall/spring semester is running, so the cards name
-   * the one that is COMING (schedule-terms.ts). Calling it "this semester" in
-   * June told a reader that classes they cannot register for yet are under way
-   * (review R-18, 2026-09-18). */
-  const inSummer = currentTerm.season === 'summer';
-  const thisSemesterPhrase = inSummer ? 'this coming semester' : 'this semester';
-  const nextSemesterPhrase = inSummer ? 'the semester after' : 'next semester';
-  /** "Offered this semester — Fall 2026" while the sheet describes the date's
-   * semester; "Offered in Spring 2027" when it does not (DGS 2026-11-08). */
+  const thisSemesterPhrase = semester.coming ? 'this coming semester' : 'this semester';
+  const nextSemesterPhrase = semester.coming ? 'the semester after' : 'next semester';
+  /** "Offered this semester — Spring 2027": the semester the band calls current
+   * (DGS 2026-12-26). Once the calendar has left the sheet's semester the cards
+   * name theirs and nothing more: "Offered in Fall 2026" (DGS 2026-11-08). */
   const scheduleLabel = (which: 'this' | 'next', form: 'heading' | 'option' | 'key'): string => {
     const term = termLabel(which === 'this' ? thisTeachingTerm : nextTeachingTerm);
     const phrase = which === 'this' ? thisSemesterPhrase : nextSemesterPhrase;
-    if (!sheetIsNow) return form === 'key' ? ` offered in ${term}` : `Offered in ${term}`;
+    if (semester.behind) return form === 'key' ? ` offered in ${term}` : `Offered in ${term}`;
     return form === 'heading' ? `Offered ${phrase} — ${term}` : form === 'option' ? `Offered ${phrase} (${term})` : ` offered ${phrase}`;
   };
   /** What a course's sheet cells say about a card: its row in effect in the
@@ -325,11 +317,11 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     return out;
   };
 
-  // One row per course: the rule in effect this term (older/newer versions are
-  // mentioned in the hover text so nothing is hidden). Every Notre Dame course: the
+  // One row per course: the rule of the semester the band names (the older and
+  // newer versions are mentioned in the row, so nothing is hidden). Every Notre Dame course: the
   // qualifier cards may name another department's (red-team RT-207), and the
   // schedule's semester is read from every row. The list below shows CSE's.
-  const rows: RuleCourse[] = ndCourses(rules, currentTerm);
+  const rows: RuleCourse[] = ndCourses(rules, semester.term);
   /** Each course's reading for each card (schedule-terms.ts `cardReading`),
    * taken once: the filter, both cards, the tags, the key line and the note
    * under the cards all ask for it, and it is pure. Keyed by course, so any of
@@ -487,7 +479,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     const c = program === 'mscse' ? r.countsTowardMscse : r.countsTowardPhd;
     return c === 'yes' || c === 'dgs_approval' || c === 'adgs_approval';
   };
-  const hoverText = (r: RuleCourse, shownFor: Term = currentTerm): string => {
+  const hoverText = (r: RuleCourse, shownFor: Term = semester.term): string => {
     const parts: string[] = [];
     const versions = versionSentence(rules, r, shownFor);
     if (versions) parts.push(versions);
@@ -762,9 +754,9 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       // all — a yes or a no. Until then the list is not empty, it is unknown.
       const said = which === 'this' ? saidThis : saidNext;
       // A course whose rule changes between the two semesters is shown as it
-      // will be in the semester the card is about — the table below is
-      // explicitly "the rule in effect this term", but a card headed Spring
-      // 2027 must not print Fall 2026's credit rules (2026-09-09). Since Q16
+      // will be in the semester the card is about — the table below shows the
+      // rule of the current semester, but a card headed Spring 2027 must not
+      // print Fall 2026's credit rules (2026-09-09). Since Q16
       // (DGS 2026-12-11) that row also decides WHETHER it is listed: its
       // schedule cells, and whether it is active.
       // CSE courses only (DGS 2026-09-21): the DGS does not track which
@@ -800,7 +792,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       // The sheet still describes a semester the calendar has left (DGS
       // 2026-11-08: the schedule's semester is the sheet's own): said, so the
       // cards' named semesters are not read as an oversight of the page.
-      ...(sheetBehind ? [el('p', { class: 'muted small sched-behind' }, `The schedule in the course rules was last updated for ${termLabel(thisTeachingTerm)}.`)] : []),
+      ...(semester.behind ? [el('p', { class: 'muted small sched-behind' }, `The schedule in the course rules was last updated for ${termLabel(thisTeachingTerm)}.`)] : []),
       el(
         'div',
         { class: 'ov-grid two' },
@@ -916,8 +908,9 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         if (anyNow && anyNext) bits.push(' · ');
         if (anyNext) bits.push(el('span', { class: 'pill small sched-next' }, termShortLabel(nextTeachingTerm)), scheduleLabel('next', 'key'));
         // Without the second half, say why it is missing rather than leaving
-        // its absence to be read as "nothing runs next semester".
-        if (anyNow && !anyNext) bits.push(`. ${termLabel(nextTeachingTerm)} is not on the sheet yet.`);
+        // its absence to be read as "nothing runs next semester" — nor, as the
+        // DGS asked on 2026-12-26, as tags the page forgot to draw.
+        if (anyNow && !anyNext) bits.push(`. “${termShortLabel(nextTeachingTerm)}” tags will appear once the ${termLabel(nextTeachingTerm)} schedule is entered.`);
         return [el('p', { class: 'muted small sched-key' }, ...bits)];
       })(),
       el(
@@ -1600,7 +1593,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       'tr',
       { id: rowAnchorId(r), class: r.active ? '' : 'retired' },
       el('th', { scope: 'row', class: colClass(hidden, 1, 'course-id') }, r.courseId, r.active ? '' : el('span', { class: 'pill retired' }, 'Retired')),
-      el('td', { class: colClass(hidden, 2, 'cell-title') }, r.title, ...rowNotes(rules, r, currentTerm)),
+      el('td', { class: colClass(hidden, 2, 'cell-title') }, r.title, ...rowNotes(rules, r, semester.term)),
       el('td', { class: colClass(hidden, 3, typeClass(r)), 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
       el('td', { class: colClass(hidden, 4, 'cell-verdict'), 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, ...verdict(r, 'mscse')),
       el('td', { class: colClass(hidden, 5, 'cell-verdict'), 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, ...verdict(r, 'phd')),

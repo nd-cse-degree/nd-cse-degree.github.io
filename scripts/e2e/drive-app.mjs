@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseCsv, serializeCsv } from '../../src/data/csv.ts';
 import { SHEET_TABS } from '../../src/data/types.ts';
-import { termOfDate } from '../../src/engine/term.ts';
+import { semesterSeq, termLabel, termOfDate } from '../../src/engine/term.ts';
 import { afterTeachingTerm, sameTeachingTerm, teachingTermOf } from '../../src/ui/schedule-terms.ts';
 import { applyPatch, fixtureCsvTexts } from '../../tests/helpers.ts';
 import { STAMP_RE } from './session-common.mjs';
@@ -4562,15 +4562,21 @@ export async function driveCourses(s, baseUrl) {
   })())`));
   if (!cards.present) throw new Error('the two "On the schedule" cards are missing');
   if (cards.headings.length !== 2) throw new Error('expected two schedule cards: ' + JSON.stringify(cards.headings));
-  // Their words (DGS 2026-11-08): “Offered this semester — Fall 2026” while the sheet's semester is the
-  // date's own, “Offered in Spring 2027” while it is not — the DGS rolls the schedule over when a
-  // semester ends, weeks before the calendar does (2026-12-26). The second card is the semester after.
-  const calendar = teachingTermOf(termOfDate(localToday()));
+  // Their words: “Offered this semester — Spring 2027”, the semester the page calls current, which is
+  // the sheet's — the DGS moves it on when a semester ends, weeks before the calendar does (DGS
+  // 2026-12-26). Once the calendar has passed it, “Offered in Fall 2026” (DGS 2026-11-08). The second
+  // card is the semester after.
+  const date = termOfDate(localToday());
   const cardTerms = cards.headings.map((h) => { const [, season, year] = /(Fall|Spring) ([0-9]{4})$/.exec(h) ?? []; return season && { season: season.toLowerCase(), year: Number(year) }; });
   if (!cardTerms[0] || !cardTerms[1] || !sameTeachingTerm(cardTerms[1], afterTeachingTerm(cardTerms[0]))) throw new Error('the schedule cards must name a semester and the one after it: ' + JSON.stringify(cards.headings));
-  const sheetIsNow = sameTeachingTerm(cardTerms[0], calendar);
-  const headingForm = sheetIsNow ? [/^Offered this (coming )?semester — /, /^Offered (next semester|the semester after) — /] : [/^Offered in (Fall|Spring) [0-9]{4}$/, /^Offered in (Fall|Spring) [0-9]{4}$/];
+  const sheetBehind = semesterSeq(cardTerms[0]) < semesterSeq(teachingTermOf(date));
+  const headingForm = !sheetBehind ? [/^Offered this (coming )?semester — /, /^Offered (next semester|the semester after) — /] : [/^Offered in (Fall|Spring) [0-9]{4}$/, /^Offered in (Fall|Spring) [0-9]{4}$/];
   if (!cards.headings.every((h, i) => headingForm[i].test(h))) throw new Error('schedule card headings: ' + JSON.stringify(cards.headings));
+  // The semester beside the title (DGS 2026-12-26): the cards' own, or the date's once that has passed it.
+  const semesterLine = JSON.parse(await s.evalJs(`JSON.stringify((() => { const e = document.querySelector('.masthead .semester-line'); return e && { text: e.textContent, width: e.getBoundingClientRect().width }; })())`));
+  const wantLine = `${/^Offered this coming/.test(cards.headings[0]) ? 'Coming' : 'Current'} semester: ${termLabel(sheetBehind ? date : cardTerms[0])}`;
+  if (semesterLine?.text !== wantLine || !(semesterLine.width > 100)) throw new Error(`the band must show “${wantLine}”: ` + JSON.stringify(semesterLine));
+  console.log(`  beside the title: “${semesterLine.text}”`);
   for (let i = 0; i < 2; i++) {
     // Either the sheet has spoken and the card lists courses (or says none is
     // listed), or it has not and the card says so — never a bare empty card.
@@ -4618,7 +4624,7 @@ export async function driveCourses(s, baseUrl) {
     if (sched.options[0] !== '' || sched.options.length < 2 || sched.options.slice(1).some((o) => o !== 'now' && o !== 'next')) {
       throw new Error('schedule filter options: ' + JSON.stringify(sched.options));
     }
-    if (!sched.labels.slice(1).every((l) => (sheetIsNow ? /^Offered (this semester|next semester|this coming semester|the semester after) \((Fall|Spring) [0-9]{4}\)$/ : /^Offered in (Fall|Spring) [0-9]{4}$/).test(l))) {
+    if (!sched.labels.slice(1).every((l) => (!sheetBehind ? /^Offered (this semester|next semester|this coming semester|the semester after) \((Fall|Spring) [0-9]{4}\)$/ : /^Offered in (Fall|Spring) [0-9]{4}$/).test(l))) {
       throw new Error('the schedule options must name their semesters: ' + JSON.stringify(sched.labels));
     }
     const before = await s.evalJs(`document.querySelectorAll('.all-courses table.course-rules tbody tr:not(.note-row)').length`);
@@ -4779,7 +4785,87 @@ export async function driveCourses(s, baseUrl) {
   await checkScheduleVersionNote(s, baseUrl);
   await checkScheduleRowPerCard(s, baseUrl);
   await checkOneDateMovesNothing(s, baseUrl);
+  await checkRuleOfThePagesSemester(s, baseUrl);
   await driveCoursesEmbed(s, baseUrl);
+}
+
+/** The lists show each course's rule for the semester the page calls current, and the page names
+ * that semester (DGS 2026-12-26: CSE 50502 satisfied the Algorithms area in Fall 2026 only, and
+ * still stood under it with the sheet on Spring 2027). The page is served the committed snapshot
+ * plus an invented course that satisfies Algorithms in the semesters before and after the sheet's,
+ * and not in the sheet's own — on a day before that semester, as on 26 December, and on a day after
+ * it, with a sheet nobody has moved on. Chrome only (the Fetch domain). */
+async function checkRuleOfThePagesSemester(s, baseUrl) {
+  if (typeof s.serveSheetTabs !== 'function') return;
+  const page = (file) => new URL(file, baseUrl).href;
+  const now = JSON.parse(await s.evalJs(`JSON.stringify((document.querySelector('.schedule-overview .ov-card h3').textContent.match(/(Fall|Spring) [0-9]{4}/) ?? [])[0] ?? '')`));
+  const [, season, y] = /^(Fall|Spring) ([0-9]{4})$/.exec(now) ?? [];
+  if (!season) throw new Error('the first schedule card does not name its semester: ' + JSON.stringify(now));
+  const year = Number(y);
+  const [before, after] = season === 'Spring' ? [`Fall ${year - 1}`, `Fall ${year}`] : [`Spring ${year}`, `Spring ${year + 1}`];
+  const urls = JSON.parse(readFileSync(new URL('../../data/sheet-urls.json', import.meta.url), 'utf8'));
+  const snapshot = JSON.parse(readFileSync(new URL('../../data/snapshot.json', import.meta.url), 'utf8')).csv;
+  const gidOf = (tab) => /gid=([0-9]+)/.exec(urls[tab] ?? '')?.[1];
+  const base = parseCsv(snapshot.courses);
+  const head = base[0];
+  const ID = 'CSE 69991'; // invented: on no sheet
+  const rowOf = (effective, satisfies) => {
+    const cells = { course_id: ID, title: 'Invented Bridge Course', level: '6', credit_min: '3', credit_max: '3', credits_default: '3', course_type: 'regular', counts_toward_mscse: 'no', counts_toward_phd: satisfies ? 'yes' : 'no', core_area: satisfies ? 'algorithms' : '', typically_offered: 'fall', active: 'yes', last_offered: before, rules_effective_term: effective, dgs_reviewed: 'yes' };
+    return head.map((h) => cells[h] ?? '');
+  };
+  const tabs = { ...snapshot, courses: serializeCsv([...base, rowOf(before, true), rowOf(now, false), rowOf(after, true)]) };
+  const seen = async (instant) => {
+    const restore = await s.serveSheetTabs(Object.fromEntries(Object.entries(tabs).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), csv])), instant);
+    try {
+      await s.open(page('courses.html'), '.all-courses table.course-rules');
+      const cse = JSON.parse(await s.evalJs(`JSON.stringify((() => {
+        const card = [...document.querySelectorAll('#qualifier .ov-card')].find((c) => c.querySelector('h3').textContent === 'Algorithms');
+        const row = document.getElementById('CSE-69991');
+        return {
+          headings: [...document.querySelectorAll('.schedule-overview .ov-card h3')].map((h) => h.textContent),
+          behind: document.querySelector('.sched-behind')?.textContent ?? '',
+          listed: [...card.querySelectorAll('.cid')].some((e) => e.textContent === 'CSE 69991'),
+          core: [...row.cells].find((c) => /Core/.test(c.dataset.short ?? ''))?.textContent ?? '',
+          note: row.querySelector('.row-note')?.textContent ?? '',
+        };
+      })())`));
+      const lines = {};
+      for (const [file, ready] of [['courses.html', '.all-courses table.course-rules'], ['courses-non-cse.html', 'table.course-rules'], ['courses-non-nd.html', 'main h2'], ['courses.html?embed=1', '.all-courses table.course-rules']]) {
+        await s.open(page(file), ready);
+        lines[file] = await s.evalJs(`[...document.querySelectorAll('.semester-line')].filter((e) => e.getBoundingClientRect().width > 100).map((e) => e.textContent).join(' | ')`);
+      }
+      return { ...cse, lines };
+    } finally {
+      await restore();
+    }
+  };
+  const check = (what, got, want) => {
+    const { lines, note, core, ...rest } = got;
+    const { line, shown, ...wantRest } = want;
+    if (JSON.stringify(rest) !== JSON.stringify(wantRest)) throw new Error(`${what}: ` + JSON.stringify({ got: rest, want: wantRest }));
+    if (core !== (want.listed ? 'Yes Algorithms' : 'No')) throw new Error(`${what}: the row's core knowledge must be the rule of ${shown}: ` + JSON.stringify(core));
+    if (!note.includes(`the one in effect for ${shown} is shown. If you took it in another semester, that semester’s rule applies to you.`)) throw new Error(`${what}: the row must say whose rule it shows: ` + JSON.stringify(note));
+    if (Object.values(lines).some((l) => l !== line)) throw new Error(`${what}: every course page, embedded too, must show “${line}” once: ` + JSON.stringify(lines));
+  };
+  const spring = season === 'Spring';
+  const ahead = await seen(spring ? `${year - 1}-12-26T17:00:00Z` : `${year}-07-15T17:00:00Z`);
+  check(`the sheet has moved on to ${now} ahead of the calendar`, ahead, {
+    headings: spring ? [`Offered this semester — ${now}`, `Offered next semester — ${after}`] : [`Offered this coming semester — ${now}`, `Offered the semester after — ${after}`],
+    behind: '',
+    listed: false,
+    shown: now,
+    line: `${spring ? 'Current' : 'Coming'} semester: ${now}`,
+  });
+  const late = await seen(spring ? `${year}-10-15T17:00:00Z` : `${year + 1}-02-15T17:00:00Z`);
+  check(`the calendar has passed the sheet's ${now}`, late, {
+    headings: [`Offered in ${now}`, `Offered in ${after}`],
+    behind: `The schedule in the course rules was last updated for ${now}.`,
+    listed: true,
+    shown: after,
+    line: `Current semester: ${after}`,
+  });
+  console.log(`  each course's rule is the page's semester's: “${ahead.lines['courses.html']}” before the calendar gets there, “${late.lines['courses.html']}” once it has passed the sheet; on all three pages and in a frame`);
+  await s.open(page('courses.html'), '.all-courses table.course-rules');
 }
 
 /** The date of ONE course does not move the schedule (DGS 2026-12-26): that day two courses dated

@@ -32,9 +32,13 @@
 // line under the cards, and the pages warn while the rows disagree
 // (sheet-warnings.ts `scheduleRowsDisagree`).
 //
+// The pages show each course's rule for that semester too, and name it beside
+// their title (`pageSemester`, DGS 2026-12-26).
+//
 // DOM-free so the rule has a test matrix (tests/schedule-terms.test.ts).
 import { ruleRowIn } from '../data/assemble.ts';
 import { semesterSeq } from '../engine/term.ts';
+import type { Rules } from '../data/types.ts';
 import type { Season, Term } from '../engine/types.ts';
 
 /** Schedules are kept for FALL and SPRING. Summer is not a graduate teaching
@@ -205,4 +209,40 @@ export function emptyScheduleCardText(answered: number, termText: string): strin
 export function scheduleTerms(semester: Term): { thisTerm: Term; nextTerm: Term } {
   const thisTerm = teachingTermOf(semester);
   return { thisTerm, nextTerm: afterTeachingTerm(thisTerm) };
+}
+
+/** The semester the three course-rules pages call current, and how the sheet's
+ * schedule stands to the calendar. */
+export interface PageSemester {
+  /** The semester the sheet's schedule describes (`sheetSemester`). */
+  scheduled: Term;
+  /** The one the pages name, and whose rules their lists show: the schedule's,
+   * or the calendar's own once that has passed it — a sheet nobody has moved on
+   * must not go on showing a rule that a newer one has replaced. */
+  term: Term;
+  /** The calendar has left the schedule's semester. */
+  behind: boolean;
+  /** The sheet has moved on to a fall before the spring or the summer is over.
+   * “This semester” would tell a reader in June that classes they cannot
+   * register for yet are under way (review R-18, 2026-09-18). */
+  coming: boolean;
+}
+
+/** DGS 2026-12-26, with the fall over and the sheet moved on to Spring 2027:
+ * CSE 50502 satisfied the Algorithms area in Fall 2026 only, so the page should
+ * no longer list it there. Until that day the schedule followed the sheet, but
+ * each course's rule followed the calendar, which calls 26 December Fall 2026:
+ * two semesters on one page, and neither named as the current one.
+ *
+ * Only what the PAGES show follows this. The self-check judges a course by the
+ * rule of the semester it was taken in, and its dates by the calendar. */
+export function pageSemester(rules: Pick<Rules, 'courses'>, today: Term): PageSemester {
+  const scheduled = teachingTermOf(sheetSemester([...rules.courses.values()].flat(), today).term);
+  const behind = compareTeaching(scheduled, teachingTermOf(today)) < 0;
+  return {
+    scheduled,
+    term: behind ? today : scheduled,
+    behind,
+    coming: today.season !== 'fall' && compareTeaching(scheduled, today) > 0,
+  };
 }
