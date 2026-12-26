@@ -24,7 +24,9 @@
 //              DGS 2026-12-07) read part by part — the strip above, each table, the strip
 //              below, each copied onto an image of its own — and laid out part by part
 //              (ocrRegionsLayout) → --panels (the default); --no-panels reads every page whole,
-//              the app before that change
+//              the app before that change. A photographed page's tables (DGS 2026-12-25) come
+//              with keep ranges: each part's pixels outside its own slanted lines, and a pen's
+//              marks, painted paper before it is read (maskOutsideKeep), as ocr.ts does
 //   ocr.ts     a page that is a ruled grid and still read poorly (ocr-grid.ts, DGS
 //              2026-12-09) read again cell by cell — the title column as a strip, every
 //              other cell grown, turned black and white and read as one line — kept when
@@ -110,7 +112,7 @@ import { paintTableCrop, reviewPageTables, reviewTable, tableHeading } from '../
 import { eraseCrossingRules, REREAD_PSM, rereadBox, rereadTasks, rereadWords, withRereadWords } from '../../../src/transcript/ocr-reread.ts';
 import { columnTables, paintPieces, PIECE_PSM, printOf, readColumnTables, readsCourses } from '../../../src/transcript/ocr-columns.ts';
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines } from '../../../src/transcript/ocr-grid.ts';
-import { linesFromBlocks as engineLinesFromBlocks, meanWordConfidence, OCR_CLEAN_PART_MARGIN, OCR_CLEAN_RETRY_BELOW, OCR_DARK_INK_RETRY_BELOW, OCR_ENGINE_PARAMETERS, OCR_LINE_CONFIDENCE, OCR_ORIENTATION_TRIAL_MARGIN, OCR_ORIENTATION_TRIAL_SKIP_ABOVE, OCR_TRIAL_TURNS, ocrKeepSpaces, ocrLineText, ocrPageLayout, ocrRegionsLayout, ocrRenderScale, ruledPanelRegions } from '../../../src/transcript/ocr-lines.ts';
+import { linesFromBlocks as engineLinesFromBlocks, maskOutsideKeep, meanWordConfidence, OCR_CLEAN_PART_MARGIN, OCR_CLEAN_RETRY_BELOW, OCR_DARK_INK_RETRY_BELOW, OCR_ENGINE_PARAMETERS, OCR_LINE_CONFIDENCE, OCR_ORIENTATION_TRIAL_MARGIN, OCR_ORIENTATION_TRIAL_SKIP_ABOVE, OCR_TRIAL_TURNS, ocrKeepSpaces, ocrLineText, ocrPageLayout, ocrRegionsLayout, ocrRenderScale, ruledPanelRegions } from '../../../src/transcript/ocr-lines.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -346,7 +348,13 @@ async function readPartsOf(worker, input, regions, options, border) {
     const w = region.x1 - region.x0;
     const h = region.y1 - region.y0;
     const part = createCanvas(w, h);
-    part.getContext('2d').drawImage(img, region.x0, region.y0, w, h, 0, 0, w, h);
+    const partCtx = part.getContext('2d');
+    partCtx.drawImage(img, region.x0, region.y0, w, h, 0, 0, w, h);
+    if (region.keep !== undefined) {
+      const image = partCtx.getImageData(0, 0, w, h);
+      maskOutsideKeep(image.data, w, h, region.keep);
+      partCtx.putImageData(image, 0, 0);
+    }
     const t0 = process.hrtime.bigint();
     const { data } = await worker.recognize(part.toBuffer('image/png'), options, { blocks: true, text: false });
     seconds += Number(process.hrtime.bigint() - t0) / 1e9;

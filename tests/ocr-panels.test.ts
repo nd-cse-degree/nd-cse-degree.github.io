@@ -7,7 +7,7 @@
 // with black ruled lines where each case puts them — no scan of anything.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { lineGeometry, ocrRegionsLayout, ruledPanelRegions, type OcrBlockLike } from '../src/transcript/ocr-lines.ts';
+import { lineGeometry, maskOutsideKeep, ocrRegionsLayout, ruledPanelRegions, type OcrBlockLike } from '../src/transcript/ocr-lines.ts';
 
 const W = 1000;
 const H = 800;
@@ -65,6 +65,76 @@ describe('ruledPanelRegions: the parts of a page with tables side by side (DGS 2
     const px = page([350, 650]);
     for (let y = 0; y < H; y++) for (let x = 0; x < 40; x++) px.fill(0, (y * W + x) * 4, (y * W + x) * 4 + 3);
     assert.equal(ruledPanelRegions(px, W, H), undefined);
+  });
+});
+
+describe('a photographed page: tables side by side found against its own paper (DGS 2026-12-25)', () => {
+  /** A grey page (a photograph's paper) with 2-px lines of a darker grey —
+   * lighter than a scan's half brightness — each moving `slant` px sideways
+   * down its length, as a turned page's lines do; and boxes in a pen's red. */
+  function photo(lines: { x: number; top: number; bottom: number; slant?: number }[], boxes: { x0: number; y0: number; x1: number; y1: number }[] = []): Uint8ClampedArray {
+    const px = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) {
+      px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = 200;
+      px[i * 4 + 3] = 255;
+    }
+    const paint = (x: number, y: number, [r, g, b]: [number, number, number]) => {
+      const i = (y * W + x) * 4;
+      px[i] = r;
+      px[i + 1] = g;
+      px[i + 2] = b;
+    };
+    for (const l of lines) for (let y = l.top; y <= l.bottom; y++) for (const dx of [0, 1]) paint(lineX(l, y) + dx, y, [130, 130, 130]);
+    for (const b of boxes) {
+      for (let x = b.x0; x <= b.x1; x++) for (const y of [b.y0, b.y0 + 1, b.y1 - 1, b.y1]) paint(x, y, [220, 40, 40]);
+      for (let y = b.y0; y <= b.y1; y++) for (const x of [b.x0, b.x0 + 1, b.x1 - 1, b.x1]) paint(x, y, [220, 40, 40]);
+    }
+    return px;
+  }
+  const lineX = (l: { x: number; top: number; bottom: number; slant?: number }, y: number) => l.x + Math.round(((l.slant ?? 0) * (y - l.top)) / (l.bottom - l.top));
+  const FRAME_LEFT = { x: 50, top: 200, bottom: 700, slant: 8 };
+  const MIDDLE = { x: 500, top: 200, bottom: 700, slant: 8 };
+  const FRAME_RIGHT = { x: 940, top: 200, bottom: 700, slant: 8 };
+  it('two tables between turned lines lighter than a scan’s: each read between its own lines, row by row', () => {
+    const regions = ruledPanelRegions(photo([FRAME_LEFT, MIDDLE, FRAME_RIGHT]), W, H);
+    assert.equal(regions?.length, 4);
+    assert.deepEqual(regions![0], { x0: 0, y0: 0, x1: W, y1: 200 });
+    assert.deepEqual(regions![3], { x0: 0, y0: 701, x1: W, y1: H });
+    for (const [table, left, right] of [[regions![1]!, FRAME_LEFT, MIDDLE], [regions![2]!, MIDDLE, FRAME_RIGHT]] as const) {
+      assert.equal(table.keep?.length, table.y1 - table.y0);
+      // On every row the kept columns start a few pixels right of the left
+      // line and end a few pixels left of the right one, wherever it lies.
+      table.keep!.forEach(([from, to], k) => {
+        const y = table.y0 + k;
+        const start = table.x0 + from;
+        const end = table.x0 + to;
+        assert.ok(start > lineX(left, y) + 1 && start <= lineX(left, y) + 5, `row ${y}: kept from ${start}, the line at ${lineX(left, y)}`);
+        assert.ok(end < lineX(right, y) && end >= lineX(right, y) - 4, `row ${y}: kept to ${end}, the line at ${lineX(right, y)}`);
+      });
+    }
+  });
+  it('a pen’s box drawn across the line between them divides nothing more', () => {
+    const regions = ruledPanelRegions(photo([FRAME_LEFT, MIDDLE, FRAME_RIGHT], [{ x0: 440, y0: 380, x1: 620, y1: 420 }]), W, H);
+    assert.equal(regions?.length, 4);
+  });
+  it('a page read whole: the line between the tables breaks and goes on — tables stacked down the page, a memo’s year blocks', () => {
+    const regions = ruledPanelRegions(photo([FRAME_LEFT, { x: 500, top: 200, bottom: 440, slant: 4 }, { x: 504, top: 460, bottom: 700, slant: 4 }, FRAME_RIGHT]), W, H);
+    assert.equal(regions, undefined);
+  });
+  it('a page read whole: tables of unequal widths, or one line down a grey page', () => {
+    assert.equal(ruledPanelRegions(photo([FRAME_LEFT, { x: 250, top: 200, bottom: 700, slant: 8 }, FRAME_RIGHT]), W, H), undefined);
+    assert.equal(ruledPanelRegions(photo([MIDDLE]), W, H), undefined);
+  });
+  it('maskOutsideKeep: each row’s pixels outside its kept columns, and a pen’s red inside them, painted white', () => {
+    const px = new Uint8ClampedArray([
+      // row 0: grey, grey, black, grey — kept 1 ≤ x < 3
+      100, 100, 100, 255, 100, 100, 100, 255, 0, 0, 0, 255, 100, 100, 100, 255,
+      // row 1: black, red, black, grey — kept whole
+      0, 0, 0, 255, 220, 40, 40, 255, 0, 0, 0, 255, 100, 100, 100, 255,
+    ]);
+    maskOutsideKeep(px, 4, 2, [[1, 3], [0, 4]]);
+    const grey = (i: number) => px[i * 4];
+    assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(grey), [255, 100, 0, 255, 0, 255, 0, 100]);
   });
 });
 

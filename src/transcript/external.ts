@@ -518,6 +518,12 @@ interface LegendHints {
    * an F); `transfer`: the row is another school's credit. Only letters that
    * are no grade of their own. */
   gradePrefixes?: Record<string, 'mark' | 'transfer'>;
+  /** The marks the key prints before a row's grade to say how the course was
+   * given (DGS 2026-12-25: a record whose key gives one mark for a course
+   * taught in another language and one for a course taught at a distance —
+   * invented: "#: taught in French", "$: online learning"). They say nothing
+   * of the grade: "#A-" is an A-. One character each. */
+  courseMarks?: string;
   /** The University of Illinois Urbana-Champaign's honors suffix (DGS
    * 2026-12-05): "An H immediately following the letter grade denotes honors
    * credit" (Office of the Registrar, Explanation of grades,
@@ -563,6 +569,12 @@ function readLegend(lines: string[]): LegendHints {
     // 65-74%"): the pass is a band of the scale the legend spells out.
     if (/\bpass\s*[:=–-]?\s*\(?\s*\d{1,3}(?:[.,]\d+)?\s*%?\s*[-–]\s*\d{1,3}(?:[.,]\d+)?\s*%/i.test(l) && /\b(?:excellent|very\s+good|good|fair|distinction|merit)\s*[:=–-]?\s*\(?\s*\d{1,3}(?:[.,]\d+)?\s*%?\s*[-–]\s*\d{1,3}/i.test(l)) hints.passFailBands = true;
     if (/^UNIVERSITY\s+OF\s+ILLINOIS\s+(?:AT\s+)?URBANA\s*-?\s*CHAMPAIGN\b/i.test(l.trim()) || /\bgo\.illinois\.edu\/transcript\b/i.test(l)) hints.honorsSuffix = true;
+    // A course mark of the key ("#: taught in French", "$= online learning",
+    // invented): a "#" or a "$" said to mean the language a course was taught
+    // in, or that it was taught at a distance (`courseMarks`).
+    for (const m of l.matchAll(/(?:^|[\s.,;(\d])([#$])\s*[=:]\s*(?:(?:lectured|taught|delivered|given)\s+in\s+\p{L}+|(?:distance|online|remote)\s+(?:learning|education|teaching))/giu)) {
+      if (!(hints.courseMarks ?? '').includes(m[1]!)) hints.courseMarks = (hints.courseMarks ?? '') + m[1]!;
+    }
     // A letter, a star and what it stands for ("Q*   <a grade replaced>",
     // "T*   <transfer credit>") — never on a course row.
     if (!/^[A-Z]{2,10}\s+\d{2,5}\b/.test(l)) {
@@ -650,6 +662,12 @@ const creditUnitAfter = (value: string | undefined, unit: string, next: string |
 
 function mapGrade(token: string, legend: LegendHints = {}, inGradePosition = true): Grade | undefined {
   const t = token.toUpperCase().replace(/\s+/g, '');
+  // A grade behind the key's course marks ("#A-", "$#B+") is that grade.
+  if (inGradePosition && legend.courseMarks) {
+    let k = 0;
+    while (k < t.length - 1 && legend.courseMarks.includes(t[k]!)) k++;
+    if (k > 0) return mapGrade(t.slice(k), legend, true);
+  }
   // A grade behind the key's own prefix ("QF": an F under the grade
   // replacement policy) is that grade; a transfer prefix's is no grade of
   // this record's (`transferMarked`).
@@ -3790,7 +3808,10 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
     // "11/XQA00003", "171XQC00004" for "17" and the rule, "1 XQA00003 |",
     // invented) — the serial is its own cell and the rule no part of the
     // code, as on a text layer ("1   XQA00003   …"). OCR lines only.
-    const flat = ocrLines ? printedFlat.replace(OCR_SERIAL_RULE_RE, (_m, serial: string | undefined) => (serial !== undefined ? `${serial}  ` : '')) : printedFlat;
+    // A quote mark the engine set before a row's code ("‘XQ 501000", invented;
+    // DGS 2026-12-25: a photographed page's margin read as one) is no part
+    // of it. OCR lines only.
+    const flat = ocrLines ? printedFlat.replace(OCR_SERIAL_RULE_RE, (_m, serial: string | undefined) => (serial !== undefined ? `${serial}  ` : '')).replace(/^(\s*)[‘’'`"“”]+(?=\p{Lu})/u, '$1') : printedFlat;
     // A stray 1–2-letter security mark merged onto the row's start ("XK ITWS
     // 1882 …", 2026-09-05) is skipped when a real code follows it. Three
     // letters are a college prefix that belongs to the code — BU's "CAS CS
@@ -5498,7 +5519,9 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
    *    grade, and prints three such cells at least (`pointedCreditValues`);
    *  - a "t" after a letter is its plus (`ocrCellCorrection`), and a star is
    *    only on a record that prints that letter with a plus — "A*" is a grade
-   *    of its own on another scale.
+   *    of its own on another scale;
+   *  - an H or an S before a letter is a course mark the key gives ("#", "$")
+   *    read as a letter of its shape (`courseMarks`, DGS 2026-12-25).
    * The reading is kept only when its credits and grade come from those cells
    * and it takes no other value from the raw reading: the raw reading's
    * credits may have come only from a cell after the grade (the grade point),
@@ -5509,7 +5532,23 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
   const ocrCellPlacesScan = (tokens: string[], raw: LeadScan, headerGradesBefore: { letters: number; numbers: number; letterGrades: number }): { scan: LeadScan; read: { credits?: string; grade?: string } } | undefined => {
     const plusFix = (t: string): string | undefined => {
       const m = /^([A-D])([t*])$/.exec(t);
-      return m && (m[2] === 't' || plusLettersOnRecord().has(m[1]!)) ? `${m[1]}+` : undefined;
+      if (m && (m[2] === 't' || plusLettersOnRecord().has(m[1]!))) return `${m[1]}+`;
+      // A course mark of the key (`courseMarks`) read as a letter of its
+      // shape (DGS 2026-12-25: "#A" read "HA", "$A-" read "SA-", "#A+"
+      // "#HA+"): the grade after it, on a record whose key gives that mark.
+      if (legend.courseMarks) {
+        const k = /^([#$HS§]{1,3})([A-E][+-]?)$/.exec(t);
+        if (k && /[HS§]/.test(k[1]!) && [...k[1]!].every((ch) => legend.courseMarks!.includes(ch) || (ch === 'H' && legend.courseMarks!.includes('#')) || ((ch === 'S' || ch === '§') && legend.courseMarks!.includes('$')))) return k[2]!;
+      }
+      return undefined;
+    };
+    // A record printing a score column after the grade (DGS 2026-12-25): with
+    // the grade misread, the raw reading took the score for the grade and the
+    // misread cell for its band ("51.20 HA", invented) — no other value of the
+    // row.
+    const rawMarkAndBand = (rawGrade: string, cellText: string): boolean => {
+      const parts = rawGrade.split(' ');
+      return parts.length === 2 && parts[1] === cellText && numericToken(parts[0]!) && tokens.indexOf(parts[0]!) > tokens.indexOf(cellText);
     };
     const cells = tokens.map((t, i) => ({ t, i })).filter(({ t }) => !RULE_MARK_TOKEN_RE.test(t));
     for (let k = cells.length - 2; k >= 0; k--) {
@@ -5542,10 +5581,10 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
       const creditsOk =
         restored !== undefined
           ? b.creditsText === restored && (a.credits === undefined || rawCreditsAt > next.i || a.creditsText === cell.t)
-          : b.credits === a.credits;
+          : b.credits === a.credits || (b.creditsText === cell.t && a.credits !== undefined && rawCreditsAt > next.i);
       const gradeOk =
         gradeFix !== undefined
-          ? b.gradeText === gradeFix && b.grade !== undefined && a.grade === undefined && (a.rawGrade === undefined || numericToken(a.rawGrade) || a.rawGrade === next.t)
+          ? b.gradeText === gradeFix && b.grade !== undefined && a.grade === undefined && (a.rawGrade === undefined || numericToken(a.rawGrade) || a.rawGrade === next.t || rawMarkAndBand(a.rawGrade, next.t))
           : (b.grade === a.grade && b.rawGrade === a.rawGrade) || (a.gradeText === cell.t && b.gradeText === next.t);
       // (A rule mark the raw reading kept in the title — "4.00 | At" — is no
       // word of it.)
@@ -5608,13 +5647,20 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
       /\bterm\s+summary\s*:/i.test(l) ||
       BANNER_TABLE_HEADER_RE.test(l) ||
       // …and a term closed by "ATT 6.0 EARNED 6.0 GPAHRS 6.0 GPAPTS 23.00 GPA …".
-      /^\s*ATT\s+\d+(?:\.\d+)?\s+EARNED\s+\d/i.test(l),
+      /^\s*ATT\s+\d+(?:\.\d+)?\s+EARNED\s+\d/i.test(l) ||
+      // Since 2026-12-25 (DGS, a record closing each term with a line "Subtotal
+      // of Credits Earned:" and its figure, then "Cumulative Credits:" and its).
+      /^\W*subtotal\s+of\s+credits\s+\w+\s*:?\s*\d+(?:\.\d+)?\s+cumulative\s+credits\b/i.test(l),
   );
   const CONTINUATION_NOT_RE =
     /\b(?:standing|totals?|gpa|semester|page|program|major|minor|concentration|degrees?|credits?|record|continued|end\s+of|issued|registrar|transcript|probation|suspension|warning|dismiss\w*|repeat(?:ed)?|excluded|included|replace(?:d|ment)|forgiv\w*|attributes?|honou?rs?\s+(?:list|roll)|(?:first|second|third)\s+honou?rs|(?:dean|chancellor|president|provost)'?s\s+list|ehrs|qpts|gpa-?hrs)\b|^\(?(?:under)?graduate\)?$|^(?:first|second|third)$|^-|-$/i;
+  // A record printing each row's rank in its class on the line under the row
+  // (DGS 2026-12-25: a "Relative Grade" header, rows' "12/47", invented): the
+  // rank is the last cell of a wrapped title's next line, no part of it.
+  const rankLineRecord = lines.some((l) => /^\s*relative\s+grade\s*$|\s{2,}relative\s+grade\b/i.test(l));
   const titleContinuation = (raw: string | undefined): string | undefined => {
     if (raw === undefined || !bannerTotalsRecord) return undefined;
-    const cell = raw.trim();
+    const cell = (rankLineRecord ? raw.replace(/\s{2,}\d{1,3}\s*\/\s*\d{1,4}\s*$/, '') : raw).trim();
     // One cell (the layout joins a line's cells with wide gaps), no wider than
     // a title column.
     if (cell === '' || /\s{2,}/.test(cell) || cell.length > 48) return undefined;
@@ -5947,6 +5993,11 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
     const unreadable = into.titleParts.length > 0 && (into.titleParts.join(' ').match(/[\p{L}]/gu) ?? []).length < 4;
     let titleAbove = false;
     let titleBelow = false;
+    /** The line below was taken because the title ended on a joining word:
+     * on a record whose titles wrap, it may go on further (DGS 2026-12-25, a
+     * title over three lines, invented: "Survey of the" / "Pottery of the" /
+     * "Delta"). */
+    let joinedBelow = false;
     // A Chinese title (DGS 2026-12-05, the three-line bilingual rows): its
     // English title is the plain line under the row; a continuation that
     // printed English words beside the values keeps those words alone.
@@ -5996,6 +6047,7 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
       if (below !== undefined) {
         into.titleParts.push(...below.split(' '));
         titleBelow = true;
+        joinedBelow = true;
         lineIndex += 1; // consumed as a title, never as a row
         titleLineTaken = belowAt;
       }
@@ -6095,7 +6147,7 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
     // goes on in the lines below it (wrapped titles, 2026-12-04) — and may go
     // on after a page break.
     openTitleRow = undefined;
-    if (!usedContinuation && !titleAbove && !titleBelow && into.titleParts.length > 0 && into.credits !== undefined) {
+    if (!usedContinuation && !titleAbove && (!titleBelow || joinedBelow) && into.titleParts.length > 0 && into.credits !== undefined) {
       lineIndex += takeTitleLines(courses[courses.length - 1]!, lineIndex + 1);
       openTitleRow = courses.length - 1;
     }
@@ -6300,8 +6352,9 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
   // one fits (one term for each such block between them, in order) — and a
   // misread header only when that term has the season it reads. Otherwise
   // its rows take no term, the student enters it. Never at the record's ends
-  // (nothing bounds the term there), never on a record whose other headers do
-  // not run oldest first (newest first, a transfer block's earlier terms), and
+  // (nothing bounds the term there), never where the other headers do not run
+  // oldest first (newest first, a transfer block's earlier terms) — since
+  // 2026-12-25 judged run by run, below, for a file holding two records — and
   // a lost header only on a record closing two of its terms at least, and
   // half, with totals. Each row moved is flagged.
   if (ocrLines && !memo) {
@@ -6347,16 +6400,31 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
       if (p !== undefined && nx !== undefined && b.read !== undefined && p < nx && (b.read < p || b.read > nx)) misread.add(b);
     });
     const trusted = heads.filter((b) => !misread.has(b));
-    const inOrder = trusted.length >= 3 && trusted.every((b, j) => b.read !== undefined && (j === 0 || b.read >= trusted[j - 1]!.read!));
-    for (let j = 0; inOrder && j < kept.length; j++) {
+    // Each run of headers going oldest first is a record of its own (DGS
+    // 2026-12-25: a file printing the master's record first, then the
+    // bachelor's): the rule works inside one, between two headers of the same
+    // run, three headers long at least — never across the break between two.
+    const segmentOf = new Map<TermBlock, number>();
+    const segmentSize: number[] = [];
+    trusted.forEach((b, j) => {
+      const prev = trusted[j - 1]?.read;
+      const seg = j === 0 ? 0 : b.read === undefined || prev === undefined || b.read < prev ? segmentSize.length : segmentSize.length - 1;
+      segmentOf.set(b, seg);
+      segmentSize[seg] = (segmentSize[seg] ?? 0) + 1;
+    });
+    for (let j = 0; j < kept.length; j++) {
       if (!kept[j]!.lost && !misread.has(kept[j]!)) continue;
       let end = j;
       while (end + 1 < kept.length && (kept[end + 1]!.lost || misread.has(kept[end + 1]!))) end++;
       const run = kept.slice(j, end + 1);
-      const before = kept[j - 1]?.read;
-      const after = kept[end + 1]?.read;
+      const left = kept[j - 1];
+      const right = kept[end + 1];
+      const before = left?.read;
+      const after = right?.read;
       j = end;
       if (before === undefined || after === undefined) continue;
+      const seg = segmentOf.get(left!);
+      if (seg === undefined || seg !== segmentOf.get(right!) || segmentSize[seg]! < 3) continue;
       const fits = Array.from({ length: Math.max(0, after - before - 1) }, (_, k) => before + 1 + k);
       const settled = fits.length === run.length && run.every((b, k) => b.lost || b.read! % 3 === fits[k]! % 3);
       run.forEach((b, k) => {

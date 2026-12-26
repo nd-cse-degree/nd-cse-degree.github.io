@@ -12,7 +12,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'; // the build pdf.ts us
 import './pdf.ts'; // configures pdfjs's bundled worker (side effect)
 import { pageContext } from './ocr-canvas.ts';
 import { cleanScanImage, RULED_PAGE_MIN_RULES, withoutRuleMarks } from './ocr-clean.ts';
-import { meanWordConfidence, type OcrBox, OCR_CLEAN_PART_MARGIN, OCR_CLEAN_RETRY_BELOW, OCR_DARK_INK_RETRY_BELOW, OCR_ENGINE_PARAMETERS, OCR_ORIENTATION_TRIAL_MARGIN, OCR_ORIENTATION_TRIAL_SKIP_ABOVE, OCR_TARGET_DPI, OCR_TRIAL_TURNS, ocrPageLayout, ocrRegionsLayout, ocrRenderScale, ocrScaleReduced, paintedImageSizes, ruledPanelRegions, scanResolution, type ColumnHint, type OcrBlockLike, type OcrLine, type OcrRegion, startupProgress } from './ocr-lines.ts';
+import { maskOutsideKeep, meanWordConfidence, type OcrBox, OCR_CLEAN_PART_MARGIN, OCR_CLEAN_RETRY_BELOW, OCR_DARK_INK_RETRY_BELOW, OCR_ENGINE_PARAMETERS, OCR_ORIENTATION_TRIAL_MARGIN, OCR_ORIENTATION_TRIAL_SKIP_ABOVE, OCR_TARGET_DPI, OCR_TRIAL_TURNS, ocrPageLayout, ocrRegionsLayout, ocrRenderScale, ocrScaleReduced, paintedImageSizes, ruledPanelRegions, scanResolution, type ColumnHint, type OcrBlockLike, type OcrLine, type OcrRegion, startupProgress } from './ocr-lines.ts';
 import { forgetCachedOcrModel, ocrDownloadError, wasmSimdSupported } from './ocr-start.ts';
 import { ocrWorkerUrl } from './ocr-worker.ts';
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines, type GridEngine, type RuledTable } from './ocr-grid.ts';
@@ -429,6 +429,13 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
           if (!partCtx) throw new Error('no canvas 2d context');
           try {
             partCtx.drawImage(from, region.x0, region.y0, part.width, part.height, 0, 0, part.width, part.height);
+            // A photographed page's table: what lies outside its own slanted
+            // lines, and a pen's marks, painted paper (`OcrRegion.keep`).
+            if (region.keep !== undefined) {
+              const image = partCtx.getImageData(0, 0, part.width, part.height);
+              maskOutsideKeep(image.data, part.width, part.height, region.keep);
+              partCtx.putImageData(image, 0, 0);
+            }
             const { data: out } = await worker.recognize(part, {}, { blocks: true });
             parts.push({ region, blocks: out.blocks });
           } finally {

@@ -787,3 +787,23 @@ either way, and repeats its readings too.
 
 The pinned pages were not run for this change (`npm run ocr-bench` needs numpy and Pillow, which this Mac
 does not have).
+
+## A photographed page's tables side by side (DGS 2026-12-25)
+
+A change to how a page is cut into parts (ocr-lines.ts `photographedPanelRegions`, the fallback of
+`ruledPanelRegions`): a phone's photographs of a ruled record with two tables side by side — grey,
+uneven paper, faint slanted lines, a coloured pen's boxes across the table — had no panels under the
+strict test of 2026-12-07, so each page was read whole and the two tables' rows ran together. Where
+the strict test finds none, the page is now looked at again against its own paper (DECISIONS
+2026-12-25, night): ink darker than 0.7 of the page's median pixel and neutral in colour, each line
+followed as it slants, the panels checked as a scan's are, a page of stacked tables read whole. Each
+part keeps only the pixels between its own lines, and the pen's colour inside them is painted paper.
+The runner mirrors it: `readPartsOf` paints `OcrRegion.keep` with `maskOutsideKeep`, as ocr.ts does.
+
+Not run: `npm run ocr-bench` needs numpy and Pillow, which this Mac does not have. Checked instead:
+the pinned pages split exactly as before (each read whole, at its own size and doubled, by the old
+and the new `ruledPanelRegions` on the same pixels); `tests/ocr-lines.test.ts` still reads every
+pinned page as pinned; the e2e's scan fixtures read as before in the browser; the folder's other
+scans split as before and give the same rows from their saved OCR lines. On the photographed record
+itself, read in the browser, most rows now come out right where few did; what is left is the
+engine's own misreading of titles and cells, flagged for the student.

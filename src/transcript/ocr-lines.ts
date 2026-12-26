@@ -456,6 +456,34 @@ export interface OcrRegion {
   y0: number;
   x1: number;
   y1: number;
+  /** A photographed page's table (`photographedPanelRegions`): for each row of
+   * the part, the columns from ≤ x < to (in the part's own pixels) inside the
+   * table's slanted lines; every pixel outside them is painted paper before
+   * the part is read (`maskOutsideKeep`). Absent: the whole rectangle is read. */
+  keep?: readonly (readonly [number, number])[];
+}
+
+/** A pixel whose colour channels differ by this much or more, inside a
+ * photographed page's table, is a pen's mark drawn over the print (a box
+ * drawn round a row in red): painted paper before the part is read, so its
+ * strokes are never read as letters. Print is black or grey (DGS 2026-12-25). */
+export const OCR_PEN_TINT = 80;
+
+/** A part's pixels (four bytes each, as a canvas's ImageData) outside its
+ * keep ranges, and its pen marks (`OCR_PEN_TINT`), painted white. A row with
+ * no range is kept whole. */
+export function maskOutsideKeep(data: Uint8ClampedArray, width: number, height: number, keep: readonly (readonly [number, number])[]): void {
+  for (let y = 0; y < height; y++) {
+    const range = keep[y];
+    const from = range === undefined ? 0 : Math.max(0, range[0]);
+    const to = range === undefined ? width : Math.min(width, range[1]);
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const r = data[i]!, g = data[i + 1]!, b = data[i + 2]!;
+      if (x >= from && x < to && Math.max(r, g, b) - Math.min(r, g, b) < OCR_PEN_TINT) continue;
+      data[i] = data[i + 1] = data[i + 2] = 255;
+    }
+  }
 }
 
 /** A ruled line between tables runs down at least this share of the page. */
@@ -477,11 +505,12 @@ export const OCR_PANEL_WIDTH_RATIO = 1.35;
  * between two neighbouring lines, as tall as both run together, and the
  * tables must line up: all of them `OCR_PANEL_MIN_WIDTH_SHARE` of the page
  * wide or more, within `OCR_PANEL_WIDTH_RATIO` of each other, and starting and
- * ending within 2 % of the page's height of each other. Anything else — a
- * page with no such lines, one line down the middle, a grid's columns, a
- * frame alone — is read whole, as before. The parts come back in reading
- * order: the strip above the tables, each table (a few pixels inside its
- * lines), the strip below — an empty strip left out. */
+ * ending within 2 % of the page's height of each other. A page those lines do
+ * not cut so may be a photograph of one (`photographedPanelRegions`). Anything
+ * else — a page with no such lines, one line down the middle, a grid's
+ * columns, a frame alone — is read whole, as before. The parts come back in
+ * reading order: the strip above the tables, each table (a few pixels inside
+ * its lines), the strip below — an empty strip left out. */
 export function ruledPanelRegions(rgba: ArrayLike<number>, width: number, height: number): OcrRegion[] | undefined {
   if (!(width >= 200 && height >= 200) || rgba.length < width * height * 4) return undefined;
   // The longest dark run down each column, read row by row (memory order).
@@ -518,11 +547,345 @@ export function ruledPanelRegions(rgba: ArrayLike<number>, width: number, height
       last.bottom = Math.max(last.bottom, bestTo[x]!);
     } else rules.push({ x0: x, x1: x, top: bestFrom[x]!, bottom: bestTo[x]! });
   }
-  if (rules.length < 3 || rules.some((r) => r.x1 - r.x0 + 1 > maxRuleWidth)) return undefined;
+  if (rules.length < 3 || rules.some((r) => r.x1 - r.x0 + 1 > maxRuleWidth)) return photographedPanelRegions(rgba, width, height);
   const panels = rules.slice(1).map((r, k) => {
     const left = rules[k]!;
     return { x0: left.x1 + 1, x1: r.x0, top: Math.max(left.top, r.top), bottom: Math.min(left.bottom, r.bottom) };
   });
+  return panelRegions(panels, width, height) ?? photographedPanelRegions(rgba, width, height);
+}
+
+// ---------------------------------------------------------------------------
+// A photographed page (DGS 2026-12-25: a phone's photographs of a record
+// printing each page's courses in two tables side by side, read as one
+// table, most rows lost). On a photograph the paper is grey, not white, so
+// its ruled lines are often lighter than the scan's half brightness; the
+// page is turned a little, so a line drifts sideways down its length; the
+// photo's own edges are lines too; and a pen's box drawn round a row in red
+// crosses a line. So, where `ruledPanelRegions` finds no tables, the lines are
+// looked for again against the photograph's own paper:
+//  - ink is a pixel darker than `OCR_PHOTO_INK_SHARE` of the paper (the
+//    median of the page's pixels), and neutral — its channels within
+//    `OCR_PHOTO_INK_TINT` of each other; a coloured pixel (the pen) carries a
+//    line's run across it, never starts one;
+//  - a line may move one column per row, and in all at most 2 % of its
+//    length sideways (a page turned under about a degree);
+//  - lines outside the tables (the photo's edges, a margin) may be left over
+//    only beside the outermost table's frame line, near the page's edge;
+//  - the tables then line up as on a scan (`panelRegions`), and a dividing
+//    line may not go on above or below them (`OCR_PANEL_STACKED_SHARE`): a
+//    line ruling one of several tables stacked down the page (a memo's year
+//    blocks) divides no page into panels.
+// Each table is read as the rectangle around it with every pixel outside its
+// own lines, row by row, painted paper (`OcrRegion.keep`): a turned page's
+// line would otherwise cut into the first letters of the column beside it.
+// ---------------------------------------------------------------------------
+
+/** On a photographed page, a pixel darker than this share of the paper's
+ * brightness is ink. */
+export const OCR_PHOTO_INK_SHARE = 0.7;
+/** Ink whose colour channels differ by less than this is print (black or
+ * grey); more, a pen's colour. */
+export const OCR_PHOTO_INK_TINT = 48;
+/** A dividing line that goes on, above or below its tables, for this share of
+ * the page's height rules a table stacked on them: the page is read whole. */
+export const OCR_PANEL_STACKED_SHARE = 0.08;
+
+/** The tables side by side of a photographed page (above), each with its
+ * keep ranges, or undefined. */
+function photographedPanelRegions(rgba: ArrayLike<number>, width: number, height: number): OcrRegion[] | undefined {
+  const gap = Math.max(2, Math.round(height * 0.003));
+  // The paper's brightness: the median of a sample of the page's pixels.
+  const sample: number[] = [];
+  for (let k = 0; k < width * height; k += 97) sample.push(rgba[k * 4]! + rgba[k * 4 + 1]! + rgba[k * 4 + 2]!);
+  sample.sort((p, q) => p - q);
+  const paper = sample[sample.length >> 1] ?? 765;
+  const darkBelow = paper * OCR_PHOTO_INK_SHARE;
+  // The longest run down the page through each column, a run passing from a
+  // column to its neighbour as a turned line does: each ink pixel carries on
+  // the earliest-started run of the three columns above it (within the gap).
+  const last = new Int32Array(width).fill(-(1 << 30));
+  const runStart = new Int32Array(width);
+  const runStartX = new Int32Array(width);
+  const nextStart = new Int32Array(width);
+  const nextStartX = new Int32Array(width);
+  const kind = new Uint8Array(width); // 0 paper, 1 print, 2 a pen's colour carrying a run
+  const bestLen = new Int32Array(width);
+  const bestFrom = new Int32Array(width);
+  const bestTo = new Int32Array(width);
+  const bestX0 = new Int32Array(width);
+  for (let y = 0; y < height; y++) {
+    let i = y * width * 4;
+    for (let x = 0; x < width; x++, i += 4) {
+      const r = rgba[i]!, g = rgba[i + 1]!, b = rgba[i + 2]!;
+      kind[x] = 0;
+      if (r + g + b >= darkBelow) continue;
+      if (Math.max(r, g, b) - Math.min(r, g, b) >= OCR_PHOTO_INK_TINT) {
+        // A pen's stroke across a line carries on that column's own run only.
+        if (y - last[x]! <= gap + 1) {
+          kind[x] = 2;
+          nextStart[x] = runStart[x]!;
+          nextStartX[x] = runStartX[x]!;
+        }
+        continue;
+      }
+      kind[x] = 1;
+      let s = y;
+      let sx = x;
+      // Straight down first: a wide band of ink (a photocopy's dark edge)
+      // carries each column's own run, and drifts nowhere.
+      for (const c of [x, x - 1, x + 1]) {
+        if (c < 0 || c >= width || y - last[c]! > gap + 1) continue;
+        if (runStart[c]! < s) {
+          s = runStart[c]!;
+          sx = runStartX[c]!;
+        }
+      }
+      nextStart[x] = s;
+      nextStartX[x] = sx;
+    }
+    for (let x = 0; x < width; x++) {
+      if (kind[x] === 0) continue;
+      runStart[x] = nextStart[x]!;
+      runStartX[x] = nextStartX[x]!;
+      last[x] = y;
+      if (kind[x] === 2) continue;
+      const len = y - runStart[x]! + 1;
+      if (len > bestLen[x]!) {
+        bestLen[x] = len;
+        bestFrom[x] = runStart[x]!;
+        bestTo[x] = y;
+        bestX0[x] = runStartX[x]!;
+      }
+    }
+  }
+  // Neighbouring columns of such runs are one line; how far it drifts
+  // sideways is part of how wide it may be.
+  const minLen = height * OCR_PANEL_RULE_SHARE;
+  const maxRuleWidth = Math.max(6, Math.round(width * 0.008));
+  const rules: { x0: number; x1: number; minX: number; maxX: number; drift: number; top: number; bottom: number; best: number }[] = [];
+  for (let x = 0; x < width; x++) {
+    const len = bestLen[x]!;
+    const drift = Math.abs(x - bestX0[x]!);
+    if (len < minLen || drift > len * 0.02) continue;
+    const r = rules[rules.length - 1];
+    if (r !== undefined && x - r.x1 <= 2) {
+      // The line runs where its longest run does: a second run beside it
+      // (the line going on after a break, a little aside) is not its extent.
+      if (len > bestLen[r.best]!) {
+        r.best = x;
+        r.top = bestFrom[x]!;
+        r.bottom = bestTo[x]!;
+      }
+      r.x1 = x;
+      r.minX = Math.min(r.minX, x, bestX0[x]!);
+      r.maxX = Math.max(r.maxX, x, bestX0[x]!);
+      r.drift = Math.max(r.drift, drift);
+    } else rules.push({ x0: x, x1: x, minX: Math.min(x, bestX0[x]!), maxX: Math.max(x, bestX0[x]!), drift, top: bestFrom[x]!, bottom: bestTo[x]!, best: x });
+  }
+  // The widest run of neighbouring lines that cuts the page into tables.
+  const n = rules.length;
+  for (let span = n - 1; span >= 2; span--) {
+    for (let i = 0; i + span < n; i++) {
+      const j = i + span;
+      const chosen = rules.slice(i, j + 1);
+      if (chosen.some((r) => r.x1 - r.x0 + 1 > maxRuleWidth + r.drift)) continue;
+      // Lines left over only beside the frame, near the page's edge.
+      if (i > 0 && chosen[0]!.minX >= width * OCR_PANEL_MIN_WIDTH_SHARE) continue;
+      if (j < n - 1 && width - chosen[span]!.maxX >= width * OCR_PANEL_MIN_WIDTH_SHARE) continue;
+      const panels = chosen.slice(1).map((r, k) => {
+        const left = chosen[k]!;
+        return { x0: left.maxX + 1, x1: r.minX, top: Math.max(left.top, r.top), bottom: Math.min(left.bottom, r.bottom) };
+      });
+      const out = panelRegions(panels, width, height);
+      if (out === undefined) continue;
+      const tablesTop = out.find((r) => r.x0 > 0)!.y0;
+      const tablesEnd = out.find((r) => r.x0 > 0)!.y1;
+      const stacked = chosen.slice(1, -1).some((r) => {
+        const above = bandRun(rgba, width, darkBelow, gap, r.minX - 4, r.maxX + 4, 0, Math.max(0, tablesTop - 4 * gap));
+        const below = bandRun(rgba, width, darkBelow, gap, r.minX - 4, r.maxX + 4, Math.min(height, tablesEnd + 4 * gap), height);
+        return Math.max(above, below) >= height * OCR_PANEL_STACKED_SHARE;
+      });
+      if (stacked) continue;
+      // Each table between its two lines as they lie on each row.
+      const paths = chosen.map((r) => linePath(rgba, width, height, darkBelow, r.minX - 4, r.maxX + 4, tablesTop, tablesEnd));
+      const rows = tablesEnd - tablesTop;
+      const tables: OcrRegion[] = [];
+      for (let k = 0; k + 1 < paths.length; k++) {
+        const left = paths[k]!;
+        const right = paths[k + 1]!;
+        let x0 = width;
+        let x1 = 0;
+        for (let y = 0; y < rows; y++) {
+          x0 = Math.min(x0, left.right[y]! + 1);
+          x1 = Math.max(x1, right.left[y]!);
+        }
+        const keep: [number, number][] = [];
+        for (let y = 0; y < rows; y++) keep.push([left.right[y]! + 1 - x0, right.left[y]! - x0]);
+        tables.push({ x0, y0: tablesTop, x1, y1: tablesEnd, keep });
+      }
+      const above = out.find((r) => r.x0 === 0 && r.y1 === tablesTop);
+      const below = out.find((r) => r.x0 === 0 && r.y0 === tablesEnd);
+      return [...(above ? [above] : []), ...tables, ...(below ? [below] : [])];
+    }
+  }
+  return undefined;
+}
+
+/** The longest line of print (`photographedPanelRegions`' ink, neutral) down
+ * the band x0 ≤ x ≤ x1, y0 ≤ y < y1 — moving a column a row at most, breaks
+ * of `gap` rows bridged. Text makes no such line longer than a few of its
+ * own rows. */
+function bandRun(rgba: ArrayLike<number>, width: number, darkBelow: number, gap: number, x0: number, x1: number, y0: number, y1: number): number {
+  const lo = Math.max(0, x0);
+  const hi = Math.min(width - 1, x1);
+  if (hi < lo || y1 <= y0) return 0;
+  const n = hi - lo + 1;
+  const last = new Int32Array(n).fill(-(1 << 30));
+  const runStart = new Int32Array(n);
+  const nextStart = new Int32Array(n);
+  const ink = new Uint8Array(n);
+  let best = 0;
+  for (let y = y0; y < y1; y++) {
+    for (let k = 0; k < n; k++) {
+      const i = (y * width + lo + k) * 4;
+      const r = rgba[i]!, g = rgba[i + 1]!, b = rgba[i + 2]!;
+      ink[k] = r + g + b < darkBelow && Math.max(r, g, b) - Math.min(r, g, b) < OCR_PHOTO_INK_TINT ? 1 : 0;
+      if (!ink[k]) continue;
+      let s = y;
+      for (let c = k - 1; c <= k + 1; c++) if (c >= 0 && c < n && y - last[c]! <= gap + 1 && runStart[c]! < s) s = runStart[c]!;
+      nextStart[k] = s;
+    }
+    for (let k = 0; k < n; k++) {
+      if (!ink[k]) continue;
+      runStart[k] = nextStart[k]!;
+      last[k] = y;
+      best = Math.max(best, y - runStart[k]! + 1);
+    }
+  }
+  return best;
+}
+
+/** A photographed page's line, followed down its band bandX0 ≤ x ≤ bandX1:
+ * its left and right edge on each row y0 ≤ y < y1 (indexed from y0), two
+ * pixels of margin each side. The line's longest run is traced back pixel by
+ * pixel; rows where it is not seen (a break, a pen's box over it) take its
+ * column in between, rows past its ends the nearest end's; its edges are the
+ * ink around that column where that ink is no wider than the line (its
+ * median width), else the line's width centred there. */
+function linePath(rgba: ArrayLike<number>, width: number, height: number, darkBelow: number, bandX0: number, bandX1: number, y0: number, y1: number): { left: Int32Array; right: Int32Array } {
+  const gap = Math.max(2, Math.round(height * 0.003));
+  const bx0 = Math.max(0, bandX0);
+  const bx1 = Math.min(width - 1, bandX1);
+  const bw = bx1 - bx0 + 1;
+  /** 0 paper, 1 print, 2 a pen's colour. */
+  const kindOf = (x: number, y: number): number => {
+    const i = (y * width + x) * 4;
+    const r = rgba[i]!, g = rgba[i + 1]!, b = rgba[i + 2]!;
+    if (r + g + b >= darkBelow) return 0;
+    return Math.max(r, g, b) - Math.min(r, g, b) < OCR_PHOTO_INK_TINT ? 1 : 2;
+  };
+  // The run each pixel carries on: the column and row it came from.
+  const fromCol = new Int8Array(height * bw);
+  const fromRow = new Int32Array(height * bw).fill(-1);
+  const runStart = new Int32Array(bw);
+  const last = new Int32Array(bw).fill(-(1 << 30));
+  const nextStart = new Int32Array(bw);
+  const kind = new Uint8Array(bw);
+  let bestLen = 0;
+  let bestEnd = -1;
+  for (let y = 0; y < height; y++) {
+    for (let c = 0; c < bw; c++) {
+      const k = kindOf(bx0 + c, y);
+      kind[c] = 0;
+      if (k === 0) continue;
+      let s = y;
+      let pc = 0;
+      let pr = -1;
+      // A pen's pixel carries on its own column's run only.
+      for (const d of k === 1 ? [0, -1, 1] : [0]) {
+        const cc = c + d;
+        if (cc < 0 || cc >= bw || y - last[cc]! > gap + 1) continue;
+        if (runStart[cc]! < s) {
+          s = runStart[cc]!;
+          pc = d;
+          pr = last[cc]!;
+        }
+      }
+      if (k === 2 && pr < 0) continue;
+      kind[c] = k;
+      nextStart[c] = s;
+      fromCol[y * bw + c] = pc;
+      fromRow[y * bw + c] = pr;
+    }
+    for (let c = 0; c < bw; c++) {
+      if (kind[c] === 0) continue;
+      runStart[c] = nextStart[c]!;
+      last[c] = y;
+      if (kind[c] === 1 && y - runStart[c]! + 1 > bestLen) {
+        bestLen = y - runStart[c]! + 1;
+        bestEnd = y * bw + c;
+      }
+    }
+  }
+  // Back along the longest run: the line's column on each row it was seen.
+  const at = new Float64Array(height).fill(NaN);
+  for (let cell = bestEnd; cell >= 0; ) {
+    const y = Math.floor(cell / bw);
+    const c = cell % bw;
+    at[y] = bx0 + c;
+    const pr = fromRow[cell]!;
+    if (pr < 0) break;
+    cell = pr * bw + c + fromCol[cell]!;
+  }
+  let prevY = -1;
+  for (let y = 0; y < height; y++) {
+    if (Number.isNaN(at[y]!)) continue;
+    if (prevY < 0) for (let q = 0; q < y; q++) at[q] = at[y]!;
+    else for (let q = prevY + 1; q < y; q++) at[q] = at[prevY]! + ((at[y]! - at[prevY]!) * (q - prevY)) / (y - prevY);
+    prevY = y;
+  }
+  if (prevY < 0) at.fill((bx0 + bx1) / 2);
+  else for (let q = prevY + 1; q < height; q++) at[q] = at[prevY]!;
+  // The ink around the line on each row, and the line's own width.
+  const rows = y1 - y0;
+  const runL = new Int32Array(rows);
+  const runR = new Int32Array(rows);
+  const widths: number[] = [];
+  for (let k = 0; k < rows; k++) {
+    const y = y0 + k;
+    const x = Math.round(at[y]!);
+    if (kindOf(x, y) !== 1) {
+      runL[k] = -1;
+      continue;
+    }
+    let l = x;
+    let r = x;
+    while (l - 1 >= 0 && kindOf(l - 1, y) === 1 && x - l < 60) l--;
+    while (r + 1 < width && kindOf(r + 1, y) === 1 && r - x < 60) r++;
+    runL[k] = l;
+    runR[k] = r;
+    widths.push(r - l + 1);
+  }
+  widths.sort((p, q) => p - q);
+  const thick = widths[widths.length >> 1] ?? 3;
+  const left = new Int32Array(rows);
+  const right = new Int32Array(rows);
+  for (let k = 0; k < rows; k++) {
+    const own = runL[k]! >= 0 && runR[k]! - runL[k]! + 1 <= thick + 3;
+    left[k] = (own ? runL[k]! : Math.floor(at[y0 + k]! - thick / 2)) - 2;
+    right[k] = (own ? runR[k]! : Math.ceil(at[y0 + k]! + thick / 2)) + 2;
+  }
+  return { left, right };
+}
+
+/** Tables between ruled lines (`ruledPanelRegions`, `photographedPanelRegions`)
+ * → the parts to read, or undefined when they do not line up: each table
+ * `OCR_PANEL_MIN_WIDTH_SHARE` of the page wide or more, within
+ * `OCR_PANEL_WIDTH_RATIO` of each other, `OCR_PANEL_RULE_SHARE` of the height
+ * tall, starting and ending within 2 % of the height of each other. */
+function panelRegions(panels: { x0: number; x1: number; top: number; bottom: number }[], width: number, height: number): OcrRegion[] | undefined {
+  const minLen = height * OCR_PANEL_RULE_SHARE;
   const widths = panels.map((p) => p.x1 - p.x0);
   if (Math.min(...widths) < width * OCR_PANEL_MIN_WIDTH_SHARE || Math.max(...widths) > Math.min(...widths) * OCR_PANEL_WIDTH_RATIO) return undefined;
   const top = Math.max(...panels.map((p) => p.top));
