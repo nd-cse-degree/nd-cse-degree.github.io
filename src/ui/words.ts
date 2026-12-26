@@ -24,7 +24,7 @@ export function programShort(program: Program): string {
   return program === 'mscse' ? 'M.S. in CSE' : 'Ph.D.';
 }
 
-/** The heading of a request's third paragraph (email-html.ts RequestOpening), and of the same words on its card. */
+/** The heading of a request card's “What happens next” line (the emails dropped theirs, DGS 2026-12-26). */
 export const NEXT_LABEL = 'What happens next';
 
 /** The record's title, or the course rules' when the record's is a cut-off

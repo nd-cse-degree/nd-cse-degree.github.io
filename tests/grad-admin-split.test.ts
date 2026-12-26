@@ -137,7 +137,7 @@ describe('the doctoral candidacy application is not sent through the app', () =>
   });
 });
 
-describe('the review request opens in a new student’s words, over every scenario', () => {
+describe('the review request opens with the ask alone, over every scenario (DGS 2026-12-26)', () => {
   let withCourses = 0;
   for (const sc of scenarios) {
     const rules = buildRules(sc.rules.patch);
@@ -147,22 +147,21 @@ describe('the review request opens in a new student’s words, over every scenar
     it(sc.name, () => {
       const decider = sc.student.program === 'mscse' ? 'ADGS' : 'DGS';
       const { nd, external } = reviewRequestCourses(pending, () => 'Master’s');
-      const r = buildCombinedReviewRequest({ priorStudy: priorStudyLabel(sc.student), nd, external, history: programHistory(sc.student), decider, transfers: pending.some((p) => p.decidesTransfer === true) });
+      const prior = priorStudyLabel(sc.student);
+      const r = buildCombinedReviewRequest({ priorStudy: prior, nd, external, history: programHistory(sc.student), decider });
       const top = editablePart(r.text);
       const paragraphs = top.split('\n\n');
       assert.equal(paragraphs[1], `Dear ${decider},`);
       assert.equal(paragraphs[2], STUDENT_LINE);
       assert.match(paragraphs[3] ?? '', new RegExp(`^I am asking you to decide whether the courses? listed below can count toward my ${decider === 'ADGS' ? 'MSCSE' : 'Ph\\.D'}\\.$`));
-      assert.match(paragraphs[4] ?? '', /^Why I am asking: the degree self-check counts a course only once the department has decided how it counts\. (?:This course has|These courses have) no decision yet, so the self-check leaves (?:it|them) out\.$/);
-      assert.match(paragraphs[5] ?? '', /^What happens next: you decide (?:the|each) course\. [^\n]+\.$/);
-      assert.ok((paragraphs[6] ?? '').startsWith(`${ALL_TRANSCRIPTS_ATTACHED}.\n`), String(paragraphs[6]));
-      // A list is named in the opening only when the request has both.
+      assert.ok((paragraphs[4] ?? '').startsWith(`${ALL_TRANSCRIPTS_ATTACHED}.`), String(paragraphs[4]));
+      assert.doesNotMatch(top, /Why I am asking|What happens next|Prior graduate study/);
+      // Prior graduate study is the first thing below the marker line.
+      const below = r.text.slice(r.text.indexOf('(DO NOT MODIFY ANYTHING BELOW THIS LINE)\n\n') + '(DO NOT MODIFY ANYTHING BELOW THIS LINE)\n\n'.length);
+      assert.ok(below.startsWith(`Prior graduate study: ${prior}`), below.slice(0, 80));
       const hasA = top.includes('\nA. Decide in the course rules — no reply needed:\n');
       const hasB = top.includes('\nB. Decide for my record — please reply:\n');
       assert.ok(hasA || hasB, 'at least one list');
-      assert.equal(/For list A .* For list B /.test(paragraphs[5]!), hasA && hasB);
-      // The Grad Admin is named only where an approval makes a transfer.
-      assert.equal(/I ask the Grad Admin to transfer its credit\.$/.test(paragraphs[5]!), pending.some((p) => p.decidesTransfer === true));
       assert.ok(!/audit/i.test(r.text), 'never "audit"');
     });
   }

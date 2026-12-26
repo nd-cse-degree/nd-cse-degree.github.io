@@ -59,7 +59,8 @@ describe('rulings for this student go to list B, once, with their text (P3-email
   it('the opening covers rulings made by reply', () => {
     // List B only (this record's three courses are all rulings for the student): no "list A" is named.
     assert.equal(listA, '');
-    assert.match(text, /\nWhat happens next: you decide each course\. The question is about my own record, so I wait for your reply\.\n/);
+    assert.doesNotMatch(text, /What happens next/); // the ask alone (DGS 2026-12-26)
+    assert.match(text, /\nB\. Decide for my record — please reply:\n/);
     assert.doesNotMatch(text, /For list A|no reply is needed/);
   });
 });

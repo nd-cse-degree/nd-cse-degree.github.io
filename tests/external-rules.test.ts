@@ -167,11 +167,11 @@ describe('the combined review request (one email for everything, 2026-09-03)', (
     assert.match(built.text, /^Subject: Course review request/);
     assert.match(built.text, /Dear DGS,\n/);
     assert.doesNotMatch(built.text, /Grad Admin/);
-    assert.match(built.text, /Prior graduate study: Completed prior M\.S\. or Ph\.D\./);
+    assert.match(built.text, /\(DO NOT MODIFY ANYTHING BELOW THIS LINE\)\n\nPrior graduate study: Completed prior M\.S\. or Ph\.D\.\n/);
     // Every transcript, each time (DGS 2026-12-19) — "My transcripts are attached." until then.
     assert.match(built.text, /\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\.\n/);
     // The opening in a new student's words (DGS 2026-12-19): what is asked, why, what happens next.
-    assert.match(built.text, /\n\nI am asking you to decide whether the courses listed below can count toward my Ph\.D\.\n\nWhy I am asking: the degree self-check counts a course only once the department has decided how it counts\. These courses have no decision yet, so the self-check leaves them out\.\n\nWhat happens next: you decide each course\. [^\n]+\n\nAttached: /);
+    assert.match(built.text, /\n\nI am asking you to decide whether the courses listed below can count toward my Ph\.D\.\n\nAttached: /);
     assert.ok(!built.text.includes('audit'), 'the request says self-check, never audit');
     // The human half (sign-off included) sits ABOVE one line; everything
     // machine-readable is below it, marked exactly once.
@@ -234,7 +234,7 @@ describe('the combined review request (one email for everything, 2026-09-03)', (
     // The opening names each list only because this request has both (DGS 2026-12-19).
     assert.match(
       r.text,
-      /^Subject: [^\n]+\n\nDear DGS,\n\nStudent: \[your name, netID and NDID\]\n\nI am asking you to decide whether the courses listed below can count toward my Ph\.D\.\n\nWhy I am asking: the degree self-check counts a course only once the department has decided how it counts\. These courses have no decision yet, so the self-check leaves them out\.\n\nWhat happens next: you decide each course\. For list A you enter the decision in the department’s course rules and the self-check shows it the next time I open it — no reply is needed\. For list B the question is about my own record, so I wait for your reply\.\n\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\.\nPrior graduate study: No prior graduate degree\.\n\nACTION REQUESTED\n/,
+      /^Subject: [^\n]+\n\nDear DGS,\n\nStudent: \[your name, netID and NDID\]\n\nI am asking you to decide whether the courses listed below can count toward my Ph\.D\.\n\nAttached: /,
     );
     assert.match(
       r.text,
@@ -244,12 +244,14 @@ describe('the combined review request (one email for everything, 2026-09-03)', (
     assert.match(r.text, /\n {3}Why: not in the course rules yet; a course from outside CSE also needs my advisor’s approval \(§4\.2\)\n/);
     assert.doesNotMatch(r.text, /your advisor/);
     assert.match(r.html, /<p>Dear DGS,<\/p><p>Student: <strong>\[your name, netID and NDID\]<\/strong><\/p>/);
-    assert.match(r.html, /<p>I am asking you to decide whether the courses listed below can count toward my Ph\.D\.<\/p><p><strong>Why I am asking:<\/strong> the degree self-check counts[^<]*<\/p><p><strong>What happens next:<\/strong> you decide each course\.[^<]*<\/p><p>Attached: all my transcripts[^<]*<br>Prior graduate study: No prior graduate degree\.<\/p>/);
+    assert.match(r.html, /<p>I am asking you to decide whether the courses listed below can count toward my Ph\.D\.<\/p><p>Attached: all my transcripts[^<]*<\/p>/);
+    assert.match(r.html, /DO NOT MODIFY ANYTHING BELOW THIS LINE\)<\/strong><\/p><p>Prior graduate study: No prior graduate degree\.<\/p>/);
     assert.match(r.html, /<p><strong>Action requested<\/strong><\/p><p>A\. Decide in the course rules — no reply needed:<\/p><ol start="1"><li>MATH 60610 Real Analysis I/);
     assert.match(r.html, /<p>B\. Decide for my record — please reply:<\/p><ol start="3"><li>CSE 40567/);
     // The earlier programs, when there are any, sit in the standing lines.
     const withEarlier = buildCombinedReviewRequest({ priorStudy: 'No prior graduate degree', nd: [], external: [], history: { compact: 'Ph.D., entered Fall 2025; B.S. at Notre Dame CSE, awarded Spring 2025', earlier: 'Earlier Notre Dame programs: B.S. at Notre Dame CSE, awarded Spring 2025.' } });
-    assert.match(withEarlier.text, /\nEarlier Notre Dame programs: B\.S\. at Notre Dame CSE, awarded Spring 2025\.\nPrior graduate study: No prior graduate degree\.\n/);
+    assert.match(withEarlier.text, /\nEarlier Notre Dame programs: B\.S\. at Notre Dame CSE, awarded Spring 2025\.\n/);
+    assert.match(withEarlier.text, /BELOW THIS LINE\)\n\nPrior graduate study: No prior graduate degree\.\n/);
     assert.doesNotMatch(withEarlier.text, /ACTION REQUESTED/, 'no items, no list');
   });
 

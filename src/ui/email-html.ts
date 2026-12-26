@@ -11,7 +11,7 @@
 // head of every row, the pill at its end.
 import type { CourseEntry, Program } from '../engine/types.ts';
 // The words the page itself needs too are in words.ts, which the first load carries (2026-12-24); given on for the messages' own files.
-import { NEXT_LABEL, unofficialTranscriptSlots } from './words.ts';
+import { unofficialTranscriptSlots } from './words.ts';
 export { fullerTitle, plural, programShort } from './words.ts';
 
 /** The note the three generated emails carry when any imported external
@@ -62,28 +62,6 @@ export const FILL_IN_STEP = 'Fill in your name, netID and NDID on the "Student:"
 /** The heading of the numbered list of what THIS reader must do — the same
  * skeleton in all three emails (DGS 2026-09-28). */
 export const ACTION_HEADING = 'Action requested';
-
-/** How every request opens since DGS 2026-12-19 ("Make it easy for a new PhD
- * student who knows nothing about the degree requirements to understand why
- * they are sending these to DGS and Grad Admin. Explain what will happen with
- * these requests."): what is asked, why of this reader, and what happens
- * next — three short paragraphs in the student's own voice, above the
- * numbered actions. The staff facts that used to open the Grad Admin request
- * (program, GPA, where the rows came from) are below the line since then. */
-export interface RequestOpening {
-  ask: string;
-  /** "Why I am asking" (the DGS decides) or "Why I am writing to you" (the
-   * Grad Admin processes). */
-  whyLabel: string;
-  why: string;
-  next: string;
-}
-export function openingText(o: RequestOpening): string {
-  return `${o.ask}\n\n${o.whyLabel}: ${o.why}\n\n${NEXT_LABEL}: ${o.next}\n`;
-}
-export function openingHtml(o: RequestOpening): string {
-  return `<p>${esc(o.ask)}</p><p><strong>${esc(o.whyLabel)}:</strong> ${esc(o.why)}</p><p><strong>${esc(NEXT_LABEL)}:</strong> ${esc(o.next)}</p>`;
-}
 
 /** Every request goes with ALL the student's transcripts (DGS 2026-12-19: "the
  * students must submit all transcripts (prior undergrad and/or grad

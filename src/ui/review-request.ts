@@ -15,7 +15,7 @@ import { courseIdKey, courseNameWithTitle, hasNoCourseId, isNotreDameInstitution
 import { formatCredits } from '../engine/credits.ts';
 import type { PendingDgsReview } from '../engine/review.ts';
 import { termLabel } from '../engine/term.ts';
-import { ACTION_HEADING, ALL_TRANSCRIPTS_ATTACHED, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, esc, fullerTitle, openingHtml, openingText, studentLineHtml, type RequestOpening } from './email-html.ts';
+import { ACTION_HEADING, ALL_TRANSCRIPTS_ATTACHED, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, esc, fullerTitle, studentLineHtml } from './email-html.ts';
 import { firstPerson, withoutPageForm } from './email-why.ts';
 import { shortenAfterFirst, withVerbatim } from './first-mention.ts';
 import { changedGrade, requestGradeCell } from './transfer-grade.ts';
@@ -62,11 +62,14 @@ function buildReviewRequest(opts: {
   /** Who decides: the ADGS on the MSCSE (§3.2; DGS 2026-09-11), the DGS on
    * the Ph.D. — the greeting's title (policy review round 3, P3-emails-5). */
   decider: 'DGS' | 'ADGS';
-  /** What is asked, why of this reader, and what happens next (DGS
-   * 2026-12-19; email-html.ts RequestOpening) — until then one `intro` line. */
-  opening: RequestOpening;
-  /** Extra context lines shown right under the opening (the attachments, prior graduate study). */
+  /** What is asked, in one sentence (DGS 2026-12-26: no “Why I am asking” or
+   * “What happens next” — they went with the ask from 2026-12-19). */
+  ask: string;
+  /** Extra context lines shown right under the ask (the attachments). */
   context: readonly string[];
+  /** Facts of the record printed first below the marker line (DGS
+   * 2026-12-26: prior graduate study, moved there from above it). */
+  record: readonly string[];
   /** The numbered "Action requested" list (DGS 2026-09-28): what the reader
    * must do, grouped — a group with no items is skipped. Items are numbered
    * straight through the groups. */
@@ -139,9 +142,10 @@ function buildReviewRequest(opts: {
       : `<p><strong>${esc(ACTION_HEADING)}</strong></p>` +
         actionGroups.map((g) => `<p>${esc(g.heading)}</p><ol start="${n + 1}">${g.items.map((i) => (++n, `<li>${esc(i)}</li>`)).join('')}</ol>`).join('');
   const text =
-    `Subject: ${opts.subject}\n\n${greeting}\n\n${STUDENT_LINE}\n\n${openingText(opts.opening)}\n` +
+    `Subject: ${opts.subject}\n\n${greeting}\n\n${STUDENT_LINE}\n\n${opts.ask}\n\n` +
     opts.context.map((c) => `${c}\n`).join('') +
     `\n${actionsText}Thank you!\n\n${editable}\n${divider}\n${marker}\n\n` +
+    (opts.record.length > 0 ? `${opts.record.join('\n')}\n\n` : '') +
     sections
       .map(
         (s) =>
@@ -156,9 +160,10 @@ function buildReviewRequest(opts: {
     groups.map((g) => `${g.heading}\n${g.rows.map(textBlock).join('\n')}`).join('\n\n') +
     `\n${opts.stamp ? `\n${opts.stamp}\n` : ''}`;
   const html =
-    `<p>${esc(`Subject: ${opts.subject}`)}</p><p>${esc(greeting)}</p>${studentLineHtml()}${openingHtml(opts.opening)}` +
+    `<p>${esc(`Subject: ${opts.subject}`)}</p><p>${esc(greeting)}</p>${studentLineHtml()}<p>${esc(opts.ask)}</p>` +
     (opts.context.length > 0 ? `<p>${opts.context.map((c) => esc(c)).join('<br>')}</p>` : '') +
     `${actionsHtml}<p>Thank you!</p><p><strong>${esc(editable)}</strong></p><hr><p><strong>${esc(marker)}</strong></p>` +
+    (opts.record.length > 0 ? `<p>${opts.record.map((r) => esc(r)).join('<br>')}</p>` : '') +
     sections
       .map(
         (s) =>
@@ -336,10 +341,6 @@ export function buildCombinedReviewRequest(opts: {
   /** "Checked with: …" (src/ui/stamp.ts; DGS 2026-10-11, item 8): the
    * request's last line. Optional for older callers. */
   stamp?: string;
-  /** The DGS's answer on at least one of the courses makes a §5.2 transfer
-   * the student then asks the Grad Admin for (review.ts `decidesTransfer`):
-   * the opening's "what happens next" says so (DGS 2026-12-19). */
-  transfers?: boolean;
 }): { text: string; html: string; subject: string; verbatim: string[] } {
   // The student is writing to the DGS: the page's reason in the first person,
   // with the page's steps cut — "check that term under Your standing", "say so
@@ -449,57 +450,34 @@ export function buildCombinedReviewRequest(opts: {
   // Only notes — the advisor's faculty status, a readmission, a leave — and no
   // course: the request asks for what it carries (red-team RT-186, 2026-12-10).
   const noCourses = opts.nd.length === 0 && opts.external.length === 0;
-  // The opening in plain words (DGS 2026-12-19: "Make it easy for a new PhD
-  // student who knows nothing about the degree requirements to understand why
-  // they are sending these … Explain what will happen with these requests"):
-  // what is asked, why, and what happens next — naming a list only when the
-  // request has it. List A is decided in the course rules, which the page
-  // reads on its next visit; list B is a ruling for this student, decided by
-  // reply (P3-emails-2). Until then: "Could you review these courses for the
-  // degree self-check? It cannot count them until they are decided — …".
+  // The ask alone (DGS 2026-12-26: the “Why I am asking” and “What happens
+  // next” paragraphs of 2026-12-19 are gone). The action list names list A,
+  // decided in the course rules, and list B, a ruling for this student
+  // decided by reply (P3-emails-2), only when the request has it.
   const listA = [...sheetItems, ...uniItems];
   const one = distinct(all).length === 1;
   // "…toward my Ph.D." — the degree's own full stop ends the sentence.
   const towardDegree = (opts.decider ?? 'DGS') === 'ADGS' ? 'toward my MSCSE.' : 'toward my Ph.D.';
   const noteCount = (opts.notes ?? []).length;
-  const opening: RequestOpening = noCourses
-    ? {
-        ask: `I am asking you to check the ${noteCount === 1 ? 'item' : 'items'} below on my record.`,
-        whyLabel: 'Why I am asking',
-        why: `the degree self-check cannot settle ${noteCount === 1 ? 'it' : 'them'} on its own — ${noteCount === 1 ? 'it needs' : 'each needs'} your decision.`,
-        next: 'you reply with your decision, and I update the self-check.',
-      }
-    : {
-        ask: `I am asking you to decide whether the ${one ? 'course' : 'courses'} listed below can count ${towardDegree}`,
-        whyLabel: 'Why I am asking',
-        why: `the degree self-check counts a course only once the department has decided how it counts. ${one ? 'This course has' : 'These courses have'} no decision yet, so the self-check leaves ${one ? 'it' : 'them'} out.`,
-        next:
-          `you decide ${one ? 'the course' : 'each course'}.` +
-          (listA.length > 0 && replyItems.length > 0
-            ? ' For list A you enter the decision in the department’s course rules and the self-check shows it the next time I open it — no reply is needed. For list B the question is about my own record, so I wait for your reply.'
-            : listA.length > 0
-              ? ' You enter the decision in the department’s course rules and the self-check shows it the next time I open it — no reply is needed.'
-              : replyItems.length > 0
-                ? ' The question is about my own record, so I wait for your reply.'
-                : ' I see your decision in the degree self-check, or in your reply.') +
-          // A course whose approval makes a §5.2 transfer (review.ts `decidesTransfer`).
-          (opts.transfers ? ' Once a course from another university is approved, I ask the Grad Admin to transfer its credit.' : ''),
-      };
+  const ask = noCourses
+    ? `I am asking you to check the ${noteCount === 1 ? 'item' : 'items'} below on my record.`
+    : `I am asking you to decide whether the ${one ? 'course' : 'courses'} listed below can count ${towardDegree}`;
   return buildReviewRequest({
     stamp: opts.stamp,
     subject: `${noCourses ? 'Review request' : 'Course review request'} (degree self-check)${history ? ` — ${history.compact}` : ''}`,
     decider: opts.decider ?? 'DGS',
-    opening,
+    ask,
     context: [
       // Every transcript, each time (DGS 2026-12-19) — until then "My
       // transcripts are attached."; the unofficial-copy note is about them.
       `${ALL_TRANSCRIPTS_ATTACHED}.`,
       ...(opts.unofficial ? [opts.unofficial] : []),
       ...(history?.earlier ? [history.earlier] : []),
-      // (No second full stop after a label that ends in one — "…or Ph.D.".)
-      `Prior graduate study: ${opts.priorStudy}${opts.priorStudy.endsWith('.') ? '' : '.'}`,
       ...(opts.notes ?? []).map((n) => `Please also check: ${n}`),
     ],
+    // Below the marker line (DGS 2026-12-26). (No second full stop after a
+    // label that ends in one — "…or Ph.D.".)
+    record: [`Prior graduate study: ${opts.priorStudy}${opts.priorStudy.endsWith('.') ? '' : '.'}`],
     actions: [
       { heading: 'A. Decide in the course rules — no reply needed:', items: listA },
       { heading: 'B. Decide for my record — please reply:', items: replyItems },

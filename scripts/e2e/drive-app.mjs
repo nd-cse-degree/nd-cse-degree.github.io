@@ -634,7 +634,7 @@ async function checkNoteOnlyReviewRequest(s, baseUrl) {
   if (!dlg.subject.startsWith('Subject: Review request (degree self-check)') || /these courses|Course details/.test(dlg.text) || !ATTACHED.test(dlg.text) || /the courses/.test(attach) || !attach) throw new Error('a note-only review request asks for what it carries (RT-186): ' + JSON.stringify({ subject: dlg.subject, attach, courses: /these courses|Course details/.test(dlg.text) }));
   if (dlg.must.length !== 1 || dlg.must[0] !== attach || !/even if you have sent them before: the DGS reviews this request against them\.$/.test(attach)) throw new Error('the review dialog marks ONE step, the transcripts (DGS 2026-12-19): ' + JSON.stringify(dlg.must));
   // In a new student's words (DGS 2026-12-19): what is asked, why, what happens next.
-  if (!/\n\nI am asking you to check the item below on my record\.\n\nWhy I am asking: [^\n]+\n\nWhat happens next: you reply with your decision, and I update the self-check\.\n/.test(dlg.text)) throw new Error('a note-only review request says what is asked, why and what happens next: ' + dlg.text.slice(0, 500));
+  if (!/\n\nI am asking you to check the item below on my record\.\n\nAttached: /.test(dlg.text) || /Why I am asking|What happens next/.test(dlg.text)) throw new Error('a note-only review request opens with the ask alone (DGS 2026-12-26): ' + dlg.text.slice(0, 500));
   console.log('  a review request of notes alone: “Review request”, no course wording, all transcripts attached (the marked step)');
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);

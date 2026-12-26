@@ -384,7 +384,8 @@ describe('a review request with no course (RT-186)', () => {
     // In a new student's words (DGS 2026-12-19): what is asked, why, what
     // happens next — "Could you check the following on my record for the
     // degree self-check?" until then. One note: "the item", "it".
-    assert.match(built.text, /\n\nI am asking you to check the item below on my record\.\n\nWhy I am asking: the degree self-check cannot settle it on its own — it needs your decision\.\n\nWhat happens next: you reply with your decision, and I update the self-check\.\n\n/);
+    assert.match(built.text, /\n\nI am asking you to check the item below on my record\.\n\nAttached: /);
+    assert.doesNotMatch(built.text, /Why I am asking|What happens next/);
     assert.match(built.text, /\nPlease also check: Readmission: /);
   });
   it('keeps the transcripts line, and prints no course-details heading', () => {
