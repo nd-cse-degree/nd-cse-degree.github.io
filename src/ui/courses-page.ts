@@ -244,10 +244,10 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   const todayIso = today.iso; // Notre Dame's date, settled on the loading card (2026-09-07)
   const currentTerm = termOfDate(todayIso);
   // Which semesters the two schedule cards stand for: the sheet's own — the
-  // latest fall or spring in the two course tabs' `last_offered` (DGS 2026-11-08:
-  // "The latest semester there is the current semester.") — and the one after
-  // it. src/ui/schedule-terms.ts has the rule. The rule versions shown, the
-  // dates and everything else on the page still go by Notre Dame's date.
+  // fall or spring in `last_offered` on most of the rows marked `offered_now` =
+  // yes, in the two course tabs together (DGS 2026-11-08, 2026-12-26) — and the
+  // one after it. src/ui/schedule-terms.ts has the rule. The rule versions
+  // shown, the dates and everything else on the page still go by Notre Dame's date.
   const sheetTerm = sheetSemester([...rules.courses.values()].flat(), currentTerm);
   /** The band, the notices, the contacts and the footer, as on the other two pages. */
   const frame = courseFrame(rules, today, 'the semester named on the schedule cards is wrong too');

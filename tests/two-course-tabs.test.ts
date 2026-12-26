@@ -71,9 +71,12 @@ describe('one tab of Notre Dame courses or two: the same results', () => {
     }
   });
 
-  it('the schedule’s semester is the latest in either tab', () => {
-    const texts = { ...fixtureCsvTexts(), courses: tab(row('CSE 69991')), noncse: tab(row('EE 69991', { last_offered: 'Spring 2027' })) };
-    assert.deepEqual(sheetSemester([...rulesOf(texts).courses.values()].flat(), FALL_2026).term, { season: 'spring', year: 2027 });
+  it('the schedule’s semester is read from the two tabs together', () => {
+    const now = (id: string, last_offered: string): string[] => row(id, { last_offered, offered_now: 'yes' });
+    const semester = (courses: string[][], noncse: string[][]) => sheetSemester([...rulesOf({ ...fixtureCsvTexts(), courses: tab(...courses), noncse: tab(...noncse) }).courses.values()].flat(), FALL_2026).term;
+    const spring = [now('EE 69991', 'Spring 2027'), now('EE 69992', 'Spring 2027')];
+    assert.deepEqual(semester([now('CSE 69991', 'Fall 2026')], spring), { season: 'spring', year: 2027 });
+    assert.deepEqual(semester([now('CSE 69991', 'Fall 2026'), now('CSE 69992', 'Fall 2026'), now('CSE 69993', 'Fall 2026')], spring), FALL_2026);
   });
 });
 

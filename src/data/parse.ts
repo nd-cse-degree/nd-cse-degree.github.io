@@ -305,8 +305,9 @@ export function parseCoursesTab(text: string, issues: SheetIssue[], tabName: Cou
     const offeredNow = offeredOf('offered_now');
     const offeredNext = offeredOf('offered_next');
     // `last_offered`: "Fall 2026" or "FA26"; anything else leaves the row
-    // undated. The latest fall or spring in the column is the semester the
-    // schedule describes (DGS 2026-11-08), and `offered_now` speaks for it only
+    // undated. The fall or spring that most rows marked `offered_now` = yes are
+    // dated is the semester the schedule describes (DGS 2026-11-08, 2026-12-26;
+    // schedule-terms.ts `sheetSemester`), and `offered_now` speaks for it only
     // on a row dated it — so an `offered_now` = yes on an undated row is
     // reported, to say why the course is not on that card. (`offered_next`
     // needs no date of its own since 2026-11-08.)
@@ -317,7 +318,7 @@ export function parseCoursesTab(text: string, issues: SheetIssue[], tabName: Cou
         tab: tabName,
         row: rowNum,
         column: 'last_offered',
-        message: `${tabName} row ${rowNum} (${courseId}): offered_now is yes but last_offered ('${cells['last_offered'] ?? ''}') is not a term like 'Fall 2026'. A course is shown as offered this semester only when its last_offered names the semester the schedule describes — the latest one in that column — so this row is not on that card until it does.`,
+        message: `${tabName} row ${rowNum} (${courseId}): offered_now is yes but last_offered ('${cells['last_offered'] ?? ''}') is not a term like 'Fall 2026'. A course is shown as offered this semester only when its last_offered names the semester the schedule describes (the one on most rows marked offered_now = yes), so this row is not on that card until it does.`,
       });
     }
 

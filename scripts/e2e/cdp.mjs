@@ -162,25 +162,30 @@ export async function openSession(debugPort, outDir) {
 
   /** Serve the page these texts as the rules sheet's tabs — `byGid` maps a tab's
    * published-CSV gid to its CSV — until the returned function is called: a
-   * sheet the live one is not, offline too (red-team Q16, 2026-12-11). Every
-   * other request goes through untouched. Chrome only. */
-  const serveSheetTabs = async (byGid) => {
+   * sheet the live one is not, offline too (red-team Q16, 2026-12-11). With an
+   * `instant`, on that day too, as pageDate does it: one handler for both, since
+   * each answers every request. Every other request goes through untouched.
+   * Chrome only. */
+  const serveSheetTabs = async (byGid, instant) => {
     const bodies = new Map(Object.entries(byGid).map(([gid, csv]) => [gid, Buffer.from(csv, 'utf8').toString('base64')]));
+    const date = instant === undefined ? undefined : new Date(instant).toUTCString();
     const off = on('Fetch.requestPaused', (p) => {
       const gid = /[?&]gid=([0-9]+)/.exec(p.request.url)?.[1];
       const body = gid === undefined ? undefined : bodies.get(gid);
-      const answer = body !== undefined
-        ? send('Fetch.fulfillRequest', {
-            requestId: p.requestId,
-            responseCode: 200,
-            responseHeaders: [
-              { name: 'Content-Type', value: 'text/csv; charset=utf-8' },
-              { name: 'Access-Control-Allow-Origin', value: '*' },
-              { name: 'Cache-Control', value: 'no-store' },
-            ],
-            body,
-          })
-        : send('Fetch.continueRequest', { requestId: p.requestId });
+      const answer = date !== undefined && p.request.method === 'HEAD'
+        ? send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Date', value: date }, { name: 'Cache-Control', value: 'no-store' }], body: '' })
+        : body !== undefined
+          ? send('Fetch.fulfillRequest', {
+              requestId: p.requestId,
+              responseCode: 200,
+              responseHeaders: [
+                { name: 'Content-Type', value: 'text/csv; charset=utf-8' },
+                { name: 'Access-Control-Allow-Origin', value: '*' },
+                { name: 'Cache-Control', value: 'no-store' },
+              ],
+              body,
+            })
+          : send('Fetch.continueRequest', { requestId: p.requestId });
       answer.catch(() => {});
     });
     await send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });

@@ -41,7 +41,7 @@ describe('notes on a planned course', () => {
   it('explicitly off next semester’s schedule, read as the course-rules page reads it', () => {
     // CSE 60111: offered_next = no, last offered Spring 2026. Since 2026-11-08
     // (DGS) the column speaks on every row for the semester after the sheet's
-    // own — the latest fall or spring in last_offered, Fall 2026 here.
+    // own — the one most courses marked offered now are dated, Fall 2026 here.
     assert.deepEqual(planNotes(planned('CSE 60111', 'spring', 2027), buildRules(), FALL_2026), ['not on the Spring 2027 schedule in the course rules']);
     const current = buildRules({ courses: [{ course_id: 'CSE 60111', set: { last_offered: 'Fall 2026', offered_now: 'yes', offered_next: 'no' } }] });
     assert.deepEqual(planNotes(planned('CSE 60111', 'spring', 2027), current, FALL_2026), ['not on the Spring 2027 schedule in the course rules']);

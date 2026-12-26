@@ -5,11 +5,17 @@
 // The semester the schedule describes comes from the SHEET (DGS 2026-11-08: "I
 // want to change how 'current semester' is calculated. Use the 'last_offered'
 // column to infer that. The latest semester there is the current semester."):
-// the latest fall or spring in the two course tabs' `last_offered` (`sheetSemester`).
-// The DGS rolls the schedule over by dating the courses that run in the new
-// semester; until then the cards keep naming the semesters the columns were
-// written for, so a late update never prints last semester's courses under
-// this semester's NAME (the concern the per-row dating of 2026-09-14 answered).
+// the fall or spring that MOST rows marked `offered_now` = yes carry in
+// `last_offered`, the two course tabs taken together (`sheetSemester`). Until
+// 2026-12-26 it was the latest date of any row. That day two courses were dated
+// Spring 2027 ahead of time, and the whole page followed them: nothing under
+// Spring 2027, and its courses under Fall 2027. One course's date no longer
+// moves the schedule (DGS 2026-12-26).
+// The DGS rolls the schedule over by dating and marking the courses that run in
+// the new semester; until most are, the cards keep naming the semesters the
+// columns were written for, so a late update never prints last semester's
+// courses under this semester's NAME (the concern the per-row dating of
+// 2026-09-14 answered).
 //
 // Per row (`rowSchedule`): `offered_now` speaks for that semester only on a row
 // dated it — a course running now was last offered now (DGS 2026-09-18), so a
@@ -64,22 +70,38 @@ export function latestDatable(today: Term): Term {
   return afterTeachingTerm(teachingTermOf(today));
 }
 
-/** The semester the sheet's schedule describes (DGS 2026-11-08: "The
- * latest semester there is the current semester."): the latest FALL or
- * SPRING `last_offered` of any row, retired or not, up to `latestDatable`.
+/** The semester the sheet's schedule describes: the FALL or SPRING that most
+ * rows marked `offered_now` = yes carry in `last_offered`, retired or not; on a
+ * tie the later one. Most, and not the latest of them, so that no single course
+ * moves the schedule (DGS 2026-12-26): a course that runs in both semesters is
+ * marked already, and its date alone would.
+ *
+ * With no such row (nothing is marked yet), the latest date of any row, which
+ * was the whole rule until then (DGS 2026-11-08: "The latest semester there is
+ * the current semester."). With no fall or spring date at all, the calendar's
+ * own teaching semester (`fromSheet` false).
+ *
  * Summer dates are not schedule semesters (the cards are fall/spring) and are
  * skipped, so dating a summer course does not move the schedule to the fall
- * before its courses are marked. With no fall or spring date at all, the
- * date's own teaching semester (`fromSheet` false). */
-export function sheetSemester(rows: Iterable<{ lastOffered?: Term }>, today: Term): { term: Term; fromSheet: boolean } {
+ * before its courses are marked; a date past `latestDatable` is a typo and is
+ * skipped too. */
+export function sheetSemester(rows: Iterable<{ lastOffered?: Term; offeredNow?: boolean }>, today: Term): { term: Term; fromSheet: boolean } {
   const limit = latestDatable(today);
+  const marked = new Map<number, { term: Term; rows: number }>();
   let latest: Term | undefined;
   for (const r of rows) {
     const t = r.lastOffered;
     if (t === undefined || t.season === 'summer' || compareTeaching(t, limit) > 0) continue;
-    if (latest === undefined || compareTeaching(t, latest) > 0) latest = t;
+    const term: Term = { season: t.season, year: t.year };
+    if (latest === undefined || compareTeaching(term, latest) > 0) latest = term;
+    if (r.offeredNow !== true) continue;
+    const same = marked.get(semesterSeq(term));
+    if (same) same.rows += 1;
+    else marked.set(semesterSeq(term), { term, rows: 1 });
   }
-  return latest === undefined ? { term: teachingTermOf(today), fromSheet: false } : { term: { season: latest.season, year: latest.year }, fromSheet: true };
+  const [most] = [...marked.values()].sort((a, b) => b.rows - a.rows || compareTeaching(b.term, a.term));
+  const term = most?.term ?? latest;
+  return term === undefined ? { term: teachingTermOf(today), fromSheet: false } : { term, fromSheet: true };
 }
 
 /** How a row's `last_offered` stands to the schedule's semester.

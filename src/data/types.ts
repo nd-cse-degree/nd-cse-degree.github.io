@@ -125,10 +125,10 @@ export interface RuleCourse {
    * say, which is not the same as "no". */
   offeredNow?: boolean;
   offeredNext?: boolean;
-  /** `last_offered` as a term ("Fall 2026"), when it reads as one. Since
-   * 2026-09-14 it dates the row's schedule columns: `offered_now` /
-   * `offered_next` are shown only when this is this semester or later (or the
-   * one before, when `offered_next` then means this semester). */
+  /** `last_offered` as a term ("Fall 2026"), when it reads as one. On the rows
+   * marked `offered_now` = yes it dates the schedule: the semester most of them
+   * carry is the one it describes, and a yes beside another date is not shown
+   * (DGS 2026-11-08, 2026-12-26; schedule-terms.ts). */
   lastOffered?: Term;
   active: boolean; // course-picker visibility only
   effectiveTerm?: Term;

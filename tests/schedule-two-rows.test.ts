@@ -74,7 +74,7 @@ describe('each schedule card reads the course’s row in effect in its own semes
     assert.deepEqual(read(course(true, false), DEC_31).next, { row: 'Spring 2027 row', says: false, yesElsewhere: true });
   });
 
-  it('(v) the Spring 2027 row dated Spring 2027: the schedule moves to Spring 2027 and its card reads that row, dated it', () => {
+  it('(v) the Spring 2027 row dated Spring 2027, on a sheet that has moved there: that card reads that row, dated it', () => {
     const r = read(course(undefined, undefined, spring(2027)), DEC_31);
     assert.deepEqual(r.semester, spring(2027));
     assert.deepEqual(r.this, { row: 'Spring 2027 row', says: true, yesElsewhere: false });
@@ -133,9 +133,16 @@ describe('both pages warn while a course’s rows disagree about its schedule', 
     assert.match(issue!.message, /disagree in offered_now \(row 2: no; row 3: yes\), offered_next \(row 2: blank; row 3: no\) and last_offered \(row 2: Fall 2026; row 3: Spring 2026\)\. .* make these cells the same on both rows\.$/);
   });
   it('a row a later one replaced before the schedule’s semester is never read by a card again: not compared', () => {
-    // The schedule describes Spring 2027 (the Spring 2027 row is dated it), so the
-    // Fall 2026 row is replaced for both cards; its stale cells are not reported.
-    assert.deepEqual(scheduleRowsDisagree(twoRows({ offered_next: 'yes' }, { last_offered: 'Spring 2027' }), DEC_31), []);
+    // The sheet has moved to Spring 2027 (most of its marked rows are dated it), so
+    // the Fall 2026 row is replaced for both cards; its stale cells are not reported.
+    const rolled = buildRules({
+      courses: [
+        { course_id: 'CSE 50502', rules_effective_term: 'Fall 2026', set: { offered_next: 'yes' } },
+        { course_id: 'CSE 50502', rules_effective_term: 'Spring 2027', set: { last_offered: 'Spring 2027' } },
+        { course_id: 'CSE 60641', set: { last_offered: 'Spring 2027' } },
+      ],
+    });
+    assert.deepEqual(scheduleRowsDisagree(rolled, DEC_31), []);
   });
   it('the self-check and the course-rules page show the same list, the sheet’s own issues first', () => {
     const rules = twoRows({ offered_next: 'yes' }, {});

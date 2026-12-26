@@ -9,10 +9,15 @@
 // not running now cannot honestly be dated now (DGS 2026-09-18: last_offered is
 // "the last time this course was offered").
 //
-// So: the schedule's semester is the latest fall or spring in last_offered;
-// `offered_now` speaks for it only on a row dated it (a course running now was
-// last offered now); `offered_next` speaks for the semester after it on every
-// row. A date past the semester after today's is a typo, and is left out.
+// So: `offered_now` speaks for the schedule's semester only on a row dated it (a
+// course running now was last offered now); `offered_next` speaks for the
+// semester after it on every row. A date past the semester after today's is a
+// typo, and is left out.
+//
+// Which semester that is: the one most rows marked `offered_now` = yes are dated
+// (DGS 2026-12-26). It was the latest date of any row until two courses, dated
+// Spring 2027 ahead of time, moved the whole page: nothing under Spring 2027, and
+// its 46 courses under Fall 2027. That sheet is the first case below.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
@@ -23,6 +28,9 @@ const fall = (year: number): Term => ({ season: 'fall', year });
 const spring = (year: number): Term => ({ season: 'spring', year });
 const summer = (year: number): Term => ({ season: 'summer', year });
 const dated = (...terms: (Term | undefined)[]) => terms.map((lastOffered) => (lastOffered ? { lastOffered } : {}));
+type Row = { lastOffered?: Term; offeredNow?: boolean; offeredNext?: boolean };
+/** So many rows with this date and these marks. */
+const rowsOf = (n: number, lastOffered: Term, marks: Omit<Row, 'lastOffered'> = {}): Row[] => Array.from({ length: n }, () => ({ lastOffered, ...marks }));
 
 describe('the teaching terms a schedule is kept for', () => {
   it('fall is followed by the next spring, spring by the same year’s fall', () => {
@@ -35,7 +43,52 @@ describe('the teaching terms a schedule is kept for', () => {
   });
 });
 
-describe('the schedule’s semester is the latest fall or spring in last_offered (DGS 2026-11-08)', () => {
+describe('the schedule’s semester is the one most courses marked as offered now are dated (DGS 2026-12-26)', () => {
+  const NOW = { offeredNow: true };
+  const NEXT = { offeredNext: true };
+  /** The sheet in Fall 2026, in numbers: 33 courses run in the fall alone, 17 in both semesters,
+   * 33 in the spring alone, and the rest ran before. */
+  const inFall = (): Row[] => [...rowsOf(33, fall(2026), NOW), ...rowsOf(17, fall(2026), { ...NOW, ...NEXT }), ...rowsOf(33, spring(2026), NEXT), ...rowsOf(240, fall(2024))];
+  const semesterOf = (rows: Row[], today: Term = fall(2026)): Term => sheetSemester(rows, today).term;
+
+  it('courses dated the next semester ahead of time do not move it, and stand on its card', () => {
+    const ahead = rowsOf(2, spring(2027), NEXT); // as at noon on 2026-12-26
+    const sheet = [...inFall(), ...ahead];
+    assert.deepEqual(sheetSemester(sheet, fall(2026)), { term: fall(2026), fromSheet: true });
+    for (const r of ahead) assert.deepEqual(rowSchedule(fall(2026), fall(2026), r), { freshness: 'other', next: true });
+    // Read as before, the same two dates moved it: every offered_next then spoke for Fall 2027.
+    assert.deepEqual(semesterOf(dated(...sheet.map((r) => r.lastOffered))), spring(2027));
+    // Retired courses dated ahead, however many, are not marked either.
+    assert.deepEqual(semesterOf([...sheet, ...rowsOf(60, spring(2027))]), fall(2026));
+  });
+  it('nor does the date of one course that is marked already, because it runs in both semesters', () => {
+    const sheet = inFall();
+    const both = sheet.findIndex((r) => r.offeredNow && r.offeredNext);
+    sheet[both] = { ...sheet[both]!, lastOffered: spring(2027) };
+    assert.deepEqual(semesterOf(sheet), fall(2026));
+    // That one course leaves the Fall 2026 card, and the line under the cards counts it.
+    assert.deepEqual(rowSchedule(fall(2026), fall(2026), sheet[both]!), { freshness: 'other', next: true });
+  });
+  it('it moves once most of the marked courses carry the new date, with or without the old marks', () => {
+    const rolled = [...rowsOf(50, spring(2027), NOW), ...rowsOf(33, fall(2026)), ...rowsOf(240, fall(2024))];
+    assert.deepEqual(semesterOf(rolled), spring(2027));
+    const marksLeft = [...rowsOf(50, spring(2027), NOW), ...rowsOf(33, fall(2026), NOW)];
+    assert.deepEqual(semesterOf(marksLeft), spring(2027));
+    // Halfway through the edit it still names the semester most of them carry.
+    assert.deepEqual(semesterOf([...rowsOf(20, spring(2027), NOW), ...rowsOf(33, fall(2026), NOW)]), fall(2026));
+  });
+  it('as many with each date: the later one', () => {
+    assert.deepEqual(semesterOf([...rowsOf(3, fall(2026), NOW), ...rowsOf(3, spring(2027), NOW)]), spring(2027));
+    assert.deepEqual(semesterOf([...rowsOf(3, spring(2027), NOW), ...rowsOf(3, fall(2026), NOW)]), spring(2027));
+  });
+  it('the calendar does not move it, and neither do a “no”, a summer or a typo', () => {
+    for (const today of [fall(2026), spring(2027), summer(2027)]) assert.deepEqual(semesterOf(inFall(), today), fall(2026));
+    const others = [...rowsOf(60, spring(2027), { offeredNow: false }), ...rowsOf(60, summer(2027), NOW), ...rowsOf(60, fall(2062), NOW)];
+    assert.deepEqual(semesterOf([...inFall(), ...others]), fall(2026));
+  });
+});
+
+describe('with no course marked as offered now, the latest fall or spring in last_offered (DGS 2026-11-08)', () => {
   it('the latest date in the column, whatever the calendar says', () => {
     assert.deepEqual(sheetSemester(dated(spring(2026), fall(2026), fall(2025), undefined), fall(2026)), { term: fall(2026), fromSheet: true });
     // The calendar moved on and the sheet did not: the sheet's semester stands.
@@ -83,7 +136,7 @@ describe('what one row says about the two cards', () => {
     assert.deepEqual(rowSchedule(fall(2026), TODAY, row(summer(2026), true)), { freshness: 'current', this: true });
     assert.deepEqual(rowSchedule(fall(2026), TODAY, row(summer(2025), false, true)), { freshness: 'other', next: true });
   });
-  it('the live sheet: 13 courses running now and 24 that are not, all on the Spring 2027 card', () => {
+  it('the sheet of 2026-11-08: 13 courses running now and 24 that are not, all on the Spring 2027 card', () => {
     const live = [...Array(13).fill(row(fall(2026), true, true)), ...Array(24).fill(row(spring(2026), undefined, true))];
     const semester = sheetSemester(live, TODAY).term;
     assert.deepEqual(semester, fall(2026));

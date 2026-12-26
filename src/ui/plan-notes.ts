@@ -8,8 +8,8 @@
 //                         than two academic years before this semester;
 //   `offered_next` = no   explicitly not on next semester's schedule, read
 //                         exactly as the course-rules page reads it (the
-//                         semester after the latest fall or spring in
-//                         `last_offered`, on every row — DGS 2026-11-08 — and
+//                         semester after the schedule's own, schedule-terms.ts
+//                         `sheetSemester`; on every row — DGS 2026-11-08 — and
 //                         on the course's row in effect in that semester, the
 //                         row the page's card reads: red-team Q16, DGS
 //                         2026-12-11);
@@ -40,9 +40,9 @@ export function planNotes(c: CourseEntry, rules: Rules, realTerm: Term): string[
   else if (row.lastOffered && semesterSeq(teachingTermOf(realTerm)) - semesterSeq(teachingTermOf(row.lastOffered)) > LAST_OFFERED_RECENT_SEMESTERS) {
     notes.push(`last offered in ${termLabel(row.lastOffered)} — check that it will run in ${termLabel(c.term)}`);
   }
-  // The schedule's semester is the sheet's own — the latest fall or spring in
-  // last_offered (DGS 2026-11-08) — and `offered_next` speaks for the one
-  // after it on every row. `row` is the planned term's, so when that term is
+  // The schedule's semester is the sheet's own (schedule-terms.ts
+  // `sheetSemester`; DGS 2026-11-08, 2026-12-26), and `offered_next` speaks for
+  // the one after it on every row. `row` is the planned term's, so when that term is
   // the schedule's next semester it is the row the course-rules page's card
   // reads (Q16, DGS 2026-12-11: each card reads its own semester's row).
   const semester = sheetSemester([...rules.courses.values()].flat(), realTerm).term;

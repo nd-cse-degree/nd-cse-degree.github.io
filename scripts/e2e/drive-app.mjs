@@ -4585,7 +4585,7 @@ export async function driveCourses(s, baseUrl) {
   console.log('  schedule cards:', cards.headings.map((h, i) => `${h} (${cards.items[i] > 0 ? cards.items[i] + ' courses' : cards.bodies[i]})`).join(' | '));
   // The next-semester card lists every course marked offered_next, whether or
   // not it runs this semester (DGS 2026-11-08: the schedule's semester is the
-  // latest fall or spring in last_offered, and offered_next is read on every row).
+  // sheet's own, and offered_next is read on every row).
   await s.evalJs(`document.querySelectorAll('.schedule-overview .ov-card')[1].id = 'e2e-next-card'`);
   await s.shotElement('courses-schedule-next', '#e2e-next-card');
   // A card may only ever list courses under a semester the row itself has
@@ -4778,7 +4778,60 @@ export async function driveCourses(s, baseUrl) {
   await checkPrintAtPaperWidth(s, baseUrl);
   await checkScheduleVersionNote(s, baseUrl);
   await checkScheduleRowPerCard(s, baseUrl);
+  await checkOneDateMovesNothing(s, baseUrl);
   await driveCoursesEmbed(s, baseUrl);
+}
+
+/** The date of ONE course does not move the schedule (DGS 2026-12-26): that day two courses dated
+ * Spring 2027 ahead of time had left nothing under Spring 2027 and put its courses under Fall
+ * 2027. The page is served the committed snapshot on a day in the schedule's own semester, then
+ * the same with one course of the current card dated the semester after. The cards keep their
+ * semesters and every other course; that one leaves the current card, and the line under the
+ * cards counts it. Chrome only (the Fetch domain). */
+async function checkOneDateMovesNothing(s, baseUrl) {
+  if (typeof s.serveSheetTabs !== 'function') return;
+  const url = new URL('courses.html', baseUrl).href;
+  const thisTerm = JSON.parse(await s.evalJs(`JSON.stringify((document.querySelector('.schedule-overview .ov-card h3').textContent.match(/(Fall|Spring) [0-9]{4}/) ?? [])[0] ?? '')`));
+  const [, season, year] = /^(Fall|Spring) ([0-9]{4})$/.exec(thisTerm) ?? [];
+  if (!season) throw new Error('the first schedule card does not name its semester: ' + JSON.stringify(thisTerm));
+  const nextTerm = season === 'Fall' ? `Spring ${Number(year) + 1}` : `Fall ${year}`;
+  const inTheSemester = `${year}-${season === 'Fall' ? '10' : '02'}-15T17:00:00Z`;
+  const urls = JSON.parse(readFileSync(new URL('../../data/sheet-urls.json', import.meta.url), 'utf8'));
+  const snapshot = JSON.parse(readFileSync(new URL('../../data/snapshot.json', import.meta.url), 'utf8')).csv;
+  const gidOf = (tab) => /gid=([0-9]+)/.exec(urls[tab] ?? '')?.[1];
+  const [head, ...rows] = parseCsv(snapshot.courses);
+  const cell = (r, column) => r[head.indexOf(column)];
+  const read = async (courses) => {
+    const tabs = { ...snapshot, courses: serializeCsv([head, ...courses]) };
+    const restore = await s.serveSheetTabs(Object.fromEntries(Object.entries(tabs).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), csv])), inTheSemester);
+    try {
+      await s.open(url, '.all-courses table.course-rules');
+      return JSON.parse(await s.evalJs(`JSON.stringify((() => {
+        const cards = [...document.querySelectorAll('.schedule-overview .ov-card')];
+        const text = [...document.querySelectorAll('.schedule-overview > p.muted.small')].map((p) => p.textContent).join(' | ');
+        return {
+          headings: cards.map((c) => c.querySelector('h3').textContent),
+          listed: cards.map((c) => [...c.querySelectorAll('tbody th.course-id a')].map((a) => a.textContent.trim())),
+          leftOff: Number((text.match(/([0-9]+) courses? marked as offered in [A-Za-z]+ [0-9]{4} ha(?:s|ve) another semester in last_offered/) ?? [])[1] ?? 0),
+        };
+      })())`));
+    } finally {
+      await restore();
+    }
+  };
+  const before = await read(rows);
+  const want = [`Offered this semester — ${thisTerm}`, `Offered next semester — ${nextTerm}`];
+  if (JSON.stringify(before.headings) !== JSON.stringify(want)) throw new Error('on a day in the schedule’s semester the cards must say so: ' + JSON.stringify(before.headings));
+  const one = before.listed[0].find((id) => rows.filter((r) => cell(r, 'course_id') === id).length === 1);
+  if (!one) throw new Error('the current schedule card lists no course with one row: ' + JSON.stringify(before.listed[0]));
+  const after = await read(rows.map((r) => (cell(r, 'course_id') === one ? head.map((h, i) => (h === 'last_offered' ? nextTerm : r[i])) : r)));
+  await s.shotElement('schedule-one-course-dated-ahead', '.schedule-overview');
+  if (JSON.stringify(after.headings) !== JSON.stringify(want)) throw new Error(`${one} dated ${nextTerm} moved the whole schedule (DGS 2026-12-26): ` + JSON.stringify(after.headings));
+  const kept = [before.listed[0].filter((id) => id !== one), before.listed[1]];
+  if (JSON.stringify(after.listed) !== JSON.stringify(kept)) throw new Error(`${one} dated ${nextTerm} changed more than its own place on the ${thisTerm} card: ` + JSON.stringify({ before: before.listed.map((l) => l.length), after: after.listed.map((l) => l.length) }));
+  if (after.leftOff !== before.leftOff + 1) throw new Error('the line under the cards must count the course left off: ' + JSON.stringify([before.leftOff, after.leftOff]));
+  console.log(`  one course dated ahead (${one}, ${nextTerm}): the cards stay ${thisTerm} and ${nextTerm}, with ${after.listed[0].length} of ${before.listed[0].length} and ${after.listed[1].length} of ${before.listed[1].length} courses, and the line under them counts it`);
+  await s.open(url, '.all-courses table.course-rules');
 }
 
 /** Each schedule card reads a course's row in effect in its own semester
