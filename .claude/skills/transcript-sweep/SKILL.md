@@ -36,6 +36,8 @@ Its log: `VERIFICATION-LOG.md` in that folder — never in the repo.
 1. Read `VERIFICATION-LOG.md` (sections: Verified, Not verified yet, Sweeps).
 2. The work list:
    - **new**: every `*.pdf` the log does not name;
+   - **exact copy**: a new file whose bytes are those of another PDF in the folder (same size,
+     then `cmp -s`); step 2 replaces the older file with it, and it is not read again;
    - **re-check**: a `-verified` file whose reader changed after the commit its row gives —
      `git log <commit>..HEAD -- src/transcript/` in the repo shows any change (`parse.ts` and
      `nd-markers.ts` read Notre Dame; `external.ts`, `layout.ts`, `ocr*.ts`, `marks-memo.ts`
@@ -51,6 +53,24 @@ Its log: `VERIFICATION-LOG.md` in that folder — never in the repo.
 3. `git status` clean on the session branch, `git fetch origin && git merge origin/main`.
 
 ## 2. Rename new files by name
+
+**Exact copies first** (DGS 2026-12-26: "If an exact copy is detected, remove the old one and
+rename the new one so that the exact copy shows at the top when I sort files by 'date added'").
+For each new file that is an exact copy:
+1. The **older** file is the one the log names; between two files the log does not name, the
+   one Finder shows as added first (read with `scripts/date-added.js`, as in 3).
+2. Move the older file to the Trash through Finder, so the DGS can put it back:
+   `osascript -e 'tell application "Finder" to delete POSIX file "<absolute path>"'`. Never `rm`.
+3. Rename the new file to the older one's name: `mv -n "<new>.pdf" "<older name>"`, in the
+   folder itself. A rename in its own folder keeps Finder's Date Added, so the copy the DGS just
+   added sorts at the top by Date Added under the name the log already uses (never move it out
+   of the folder and back). Check it with
+   `osascript -l JavaScript .claude/skills/transcript-sweep/scripts/date-added.js "<folder>"/*.pdf | head`.
+4. The log row stays as it is: the same bytes read the same way, so a verified file stays
+   verified, and a file on the re-check list stays on it. Step 7 notes the replacement.
+
+Two new files that are exact copies of each other: keep the one added later, move the other to
+the Trash, and name the kept one as below.
 
 The folder's convention is `<Given>-<Family>-<Level>[-<tag>].pdf`, e.g. `Jane-Doe-PhD.pdf`
 (shape only — never copy a real name into the repo).
@@ -207,6 +227,9 @@ In `VERIFICATION-LOG.md` (keep its format):
 - **Not verified yet**: `| <file> | <reader> | <why not, since which commit> |`.
 - A re-checked verified file that still reads right: update its commit and date; one that no
   longer does: move it to Not verified yet and rename it back without `-verified`.
+- An exact copy (step 2): the row of the file it replaced keeps its name, commit and date; its
+  note gains "replaced <date> by an exact copy downloaded as `<download name>`; the older copy
+  is in the Trash".
 - **Sweeps**: one line for this sweep — date, app commit(s), files read, what was fixed,
   what was verified.
 - Update the counts in the two section headings.
@@ -214,7 +237,8 @@ In `VERIFICATION-LOG.md` (keep its format):
 ## 8. Finish
 
 - Delete every scratch copy (`$SP` dumps, page images, browser JSON).
-- Report to the DGS: each file by its new name — verified, or not and why; the fixes (commit,
+- Report to the DGS: each file by its new name — verified, or not and why; each exact copy, the
+  file it replaced and that the older copy is in the Trash; the fixes (commit,
   deployed); each Universities cell filled in, with its source, and each left blank, with the
   reason; the checks run, and any skipped with the reason; new wording numbered; questions with a
   recommended answer.
