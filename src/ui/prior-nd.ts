@@ -8,7 +8,7 @@
 // ("These five requirements also apply to the transfer of credits earned in
 // another program at Notre Dame"). §4.4.1 core knowledge is the exception —
 // a core course passed "either at Notre Dame or at their previous institution"
-// counts, and for a Notre Dame course the Courses tab already says which area.
+// counts, and for a Notre Dame course the rules sheet already says which area.
 //
 // So a Notre Dame course dated before the entry term is filed as PRIOR
 // COURSEWORK — except a course of the EARLY-START summer just before a fall

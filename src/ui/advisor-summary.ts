@@ -827,7 +827,7 @@ export function approvalItems(course: string, reason: string, program: 'mscse' |
   }
   const section = /\((§[^)]*)\)\s*$/.exec(reason)?.[1] ?? (program === 'mscse' ? '§3.2' : '§4.2');
   const unlisted = /not in the course rules/i.test(reason);
-  // The Courses tab's case-by-case verdict ("needs advisor + DGS approval per
+  // The sheet's case-by-case verdict ("needs advisor + DGS approval per
   // the course rules") says nothing of WHY: the course's own number and
   // subject do — it read "a course below the 60000 level" for every such
   // course, a 60000-level one outside CSE included (credit-transfer review

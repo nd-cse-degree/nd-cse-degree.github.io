@@ -2661,7 +2661,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       }
       // Undergraduate courses (DGS request 2026-09-04): only the ones that can
       // matter are listed — a title suggesting a §4.4.1 core area, a course
-      // the DGS has already ruled on, or (Notre Dame) a course the Courses tab
+      // the DGS has already ruled on, or (Notre Dame) a course the rules sheet
       // tags with a core area. The rest stay in the saved data but out of the
       // way (undergraduate credits never transfer, §5.2).
       //
@@ -3014,7 +3014,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         titleHint.classList.add('hidden');
       } else {
         groupField.classList.add('hidden');
-        // Not in the Courses tab (resolveRuleRow falls back to the earliest
+        // In neither course tab (resolveRuleRow falls back to the earliest
         // row, so no row at all means the number is absent): say so for a
         // Notre Dame course, under the number box (U10) and — while the
         // title is empty — on the Title box (U14). A course from another

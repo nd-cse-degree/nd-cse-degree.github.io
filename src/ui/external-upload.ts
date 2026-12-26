@@ -651,7 +651,7 @@ function blockedRowNote(program: Program): string {
  * transfer (§5.2), so only rows that can matter are offered in the preview —
  * a title matching the §4.4.1 core keywords (algorithms, operating systems,
  * architecture), a course the DGS has already ruled on for this university,
- * or (Notre Dame) a course the Courses tab tags with a core area. Every row
+ * or (Notre Dame) a course the rules sheet tags with a core area. Every row
  * is kept: on a MIXED-level transcript (2026-09-05) the others stay visible
  * but unticked, since the student may need to change a level; on a
  * single-level undergraduate transcript they used to be dropped with only a

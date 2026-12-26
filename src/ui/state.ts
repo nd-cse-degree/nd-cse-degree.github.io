@@ -245,7 +245,7 @@ function migrateApprovalBoxes(d: { courses: Record<string, unknown>[]; attestati
     const fromNd = c['origin'] === 'nd' || isNotreDameInstitution(String(c['institution'] ?? ''));
     // The transfer box covered §5.2 candidates from another university.
     const graduateTransfer = c['origin'] === 'transfer' && c['degreeLevel'] !== 'bachelors' && !fromNd;
-    // The non-CSE box cleared the Courses tab's case-by-case verdict of a
+    // The non-CSE box cleared the rules sheet's case-by-case verdict of a
     // Notre Dame course outside CSE, never another university's transfer —
     // nor an undergraduate-career row, whose tick now also answers the
     // questions only such a row asks (DGS 2026-10-08).
