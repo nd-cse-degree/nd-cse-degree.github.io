@@ -16,7 +16,7 @@ import { isOtherDepartmentMajor } from './majors.ts';
 import { joinSpacedSubject } from '../data/assemble.ts';
 import { sliceWhole } from '../data/unicode.ts';
 import { conferralTerm, termIndex, termLabel, termOfDate } from '../engine/term.ts';
-import type { Grade, Season, Term, TermGpa } from '../engine/types.ts';
+import type { Grade, NdTransferLump, Season, Term, TermGpa } from '../engine/types.ts';
 import { looksLikeNotreDameTranscript } from './nd-markers.ts';
 import { levelFromNumber, type RegisteredLevel } from './level.ts';
 export { levelFromNumber };
@@ -104,6 +104,12 @@ export interface ParsedTranscript {
    * their own (TR): the record's "Overall" line counts them (2026-12-09), so
    * the totals check does too. */
   skippedTransferCredits?: number[];
+  /** Those rows as the school's transferred-credit total, when the block
+   * names the school and dates it (DGS 2026-12-26): a TR row is the Graduate
+   * School's acceptance of that many credits from the school, with no grade
+   * and, as a total, no course — kept on the record for the engine to read
+   * against the school's courses (engine/nd-lump.ts), never as a course. */
+  transferLumps?: NdTransferLump[];
   /** Terms whose totals block names a level other than Graduate or
    * Undergraduate ("Term Totals (Employee Non-Degree)", 2026-12-09): their
    * rows and that level's totals are left out of the totals check, which
@@ -289,6 +295,7 @@ export function parseTranscript(lines: string[]): ParsedTranscript {
   /** Every totals line read in full (item 11, 2026-10-11). */
   const printedTotals: PrintedTotals[] = [];
   const skippedTransferCredits: number[] = [];
+  const transferLumps: NdTransferLump[] = [];
   /** A totals block of a level other than the two (see `uncheckedTerms`). */
   let otherLevelTotals = false;
   const uncheckedTerms: Term[] = [];
@@ -495,8 +502,18 @@ export function parseTranscript(lines: string[]): ParsedTranscript {
       return;
     } else if (tailUpper === 'TR') {
       tokens.pop();
-      skipped.push(`${courseId} (TR — the original grade is not shown; add it manually)`);
       if (origin === 'transfer') skippedTransferCredits.push(credits);
+      // Credit the Graduate School accepted from the block's school, with no
+      // course or grade of its own (DGS 2026-12-26): kept as that school's
+      // total, with the record it sits under (P3-import-1, condition 1), and
+      // the student told how its courses come to count.
+      if (origin === 'transfer' && term !== undefined && institution !== undefined && credits > 0 && credits <= 60) {
+        const level = rowLevel ?? sectionLevel ?? (EXAM_CREDIT_SOURCE_RE.test(institution) ? 'undergraduate' : undefined);
+        transferLumps.push({ institution, term, credits, ...(level !== undefined ? { level } : {}) });
+        warnings.push(`${courseId} (TR): ${credits} ${credits === 1 ? 'credit' : 'credits'} transferred from ${institution} (posted ${termLabel(term)}), with no course or grade shown — import that university’s transcript to count its courses.`);
+        return;
+      }
+      skipped.push(`${courseId} (TR — the original grade is not shown; add it manually)`);
       return;
     } else if (origin === 'transfer' && TRANSFER_EXAM_MARKS.has(tailUpper)) {
       tokens.pop();
@@ -924,6 +941,7 @@ export function parseTranscript(lines: string[]): ParsedTranscript {
     ...(termList.length > 0 ? { terms: termList } : {}),
     ...(printedTotals.length > 0 ? { printedTotals } : {}),
     ...(skippedTransferCredits.length > 0 ? { skippedTransferCredits } : {}),
+    ...(transferLumps.length > 0 ? { transferLumps } : {}),
     ...(uncheckedTerms.length > 0 ? { uncheckedTerms } : {}),
   };
 }

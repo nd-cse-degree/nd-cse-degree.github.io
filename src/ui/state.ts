@@ -209,6 +209,24 @@ function validNdDegrees(v: unknown): Student['ndDegrees'] {
   return out.length > 0 ? out : undefined;
 }
 
+/** The Notre Dame transcript's transferred-credit totals (DGS 2026-12-26).
+ * Malformed entries are dropped, as validNdDegrees drops them: they are read
+ * off the transcript, never typed. */
+function validNdTransferLumps(v: unknown): Student['ndTransferLumps'] {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.flatMap((raw) => {
+    const d = raw as Record<string, unknown> | undefined;
+    const institution = d?.['institution'];
+    const credits = d?.['credits'];
+    const level = d?.['level'];
+    const term = d?.['term'];
+    return d && typeof institution === 'string' && institution.trim() !== '' && typeof credits === 'number' && Number.isFinite(credits) && credits > 0 && credits <= 60 && validTerm(term) && (level === undefined || level === 'graduate' || level === 'undergraduate')
+      ? [{ institution: institution.trim(), term: { season: term.season, year: term.year }, credits, ...(level !== undefined ? { level: level as 'graduate' | 'undergraduate' } : {}) }]
+      : [];
+  });
+  return out.length > 0 ? out : undefined;
+}
+
 /** A value a saved record carried that the app will not keep: the field it
  * belongs to (its `data-key` in the form), the text as it stood, and the
  * sentence the student is shown. */
@@ -667,6 +685,7 @@ export function validateStudent(data: unknown, refusals: Refusal[] = [], cleanup
       ? { integratedBsMsInferred: { how: (raw['integratedBsMsInferred'] as { how: string }).how } }
       : {}),
     ndDegrees: validNdDegrees(raw['ndDegrees']),
+    ndTransferLumps: validNdTransferLumps(raw['ndTransferLumps']),
     // The policy review's standing facts (2026-10-03): leaves and
     // accommodations (semester counts), a readmission term, the non-degree
     // answer — each kept only when well-formed.

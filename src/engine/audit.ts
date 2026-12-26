@@ -2,6 +2,7 @@
 // Pure by contract (CLAUDE.md): no DOM, no fetch, no Date.now() — "today" is an
 // argument so tests are deterministic.
 import { transferRecordedFor } from './transfer-recorded.ts';
+import { readNdLumps } from './nd-lump.ts';
 import { undergraduateGraduateCourseworkFlagFor } from './review.ts';
 import type { Rules } from '../data/types.ts';
 import { canonicalCourseId } from '../data/assemble.ts';
@@ -139,7 +140,11 @@ export function audit(asEntered: Student, rules: Rules, today: string, calendarD
   const params = rules.parameters;
   const { term: entry, normalized } = normalizeEntryTerm(student.entryTerm);
 
-  const { classified, warnings, staleInProgress } = classify(student, rules, today);
+  const first = classify(student, rules, today);
+  const { warnings, staleInProgress } = first;
+  // Classified again below when the Notre Dame record's transferred-credit
+  // totals cover some of the courses (nd-lump.ts).
+  let classified = first.classified;
 
   const num = (key: string) => params.number(key);
   // Academic Code §2.3's limit on coursework earned in non-degree status — a
@@ -254,7 +259,17 @@ export function audit(asEntered: Student, rules: Rules, today: string, calendarD
           }
         : { regular: params.number('ms_regular_credits_min'), total: params.number('ms_total_credits_min'), project: params.number('ms_project_credits_min') },
   };
-  const alloc = allocate(classified, capSpecs, allocOptions);
+  let alloc = allocate(classified, capSpecs, allocOptions);
+  // Transfer credit the Notre Dame record shows only as a total from a school,
+  // naming no course (DGS 2026-12-26): read against the courses this
+  // allocation counts from that school, and the ones it covers classified
+  // again as recorded — which changes no course's credit, cap or tier, so the
+  // allocation is the same; only their lines and the waiting transfer change.
+  const ndLumps = readNdLumps(student, entry, alloc.perCourse);
+  if (ndLumps.covered.size > 0) {
+    classified = classify(student, rules, today, ndLumps.covered).classified;
+    alloc = allocate(classified, capSpecs, allocOptions);
+  }
   // The same record without the transfer credit the Graduate School has not
   // approved yet (DGS 2026-12-17: “It should be something like ‘Met if
   // Graduate School approves’. Otherwise, students will forget to request
@@ -294,6 +309,7 @@ export function audit(asEntered: Student, rules: Rules, today: string, calendarD
     classified,
     params,
     ...(withoutWaitingTransfer !== undefined ? { withoutWaitingTransfer } : {}),
+    ...(ndLumps.covered.size > 0 || ndLumps.uncovered.length > 0 ? { ndLumps } : {}),
   };
   const reviewFlags: string[] = [];
   // The examinations from before an interruption of five years or more, for the page's Approvals tick (below).
@@ -321,7 +337,8 @@ export function audit(asEntered: Student, rules: Rules, today: string, calendarD
     // Credit the Graduate School already accepted is not to be checked
     // "before approving it" (credit-transfer review 2026-10-28, #65); its
     // own checks follow (a thesis or independent-study title).
-    if (cc.ndPosting !== undefined) continue;
+    // …nor credit a transferred-credit total on that record covers (nd-lump.ts).
+    if (cc.ndPosting !== undefined || cc.ndLump !== undefined) continue;
     const verdict = cc.transferable === 'yes' ? 'yes' : cc.transferable === 'dgs_approval' || cc.transferable === 'adgs_approval' ? 'case' : cc.transferable === undefined ? 'unlisted' : undefined;
     if (verdict === undefined) continue; // the rules say no
     staffChecks.push(...transferCourseChecks(c.courseId, c.institution ?? cc.external?.university ?? 'another university', c.title ?? cc.external?.title, student.program === 'mscse' ? '§3.2' : '§4.2', verdict));
@@ -1047,7 +1064,7 @@ export function audit(asEntered: Student, rules: Rules, today: string, calendarD
     return a === undefined ? 0 : a.countedRegular + a.countedOther - (a.overCapToTotal ?? 0);
   };
   const unrecordedTransfer = classified.some(
-    (cc) => !cc.superseded && cc.ineligibleReason === undefined && cc.caps.includes('transfer') && cc.ndPosting === undefined && cc.tier !== 'provisional' && !transferRecordedFor(student, cc.entry) && admittedOf(cc) > 0,
+    (cc) => !cc.superseded && cc.ineligibleReason === undefined && cc.caps.includes('transfer') && cc.ndPosting === undefined && cc.ndLump === undefined && cc.tier !== 'provisional' && !transferRecordedFor(student, cc.entry) && admittedOf(cc) > 0,
   );
   const transferRequestWindowClosed = transferWindow.closed !== undefined && unrecordedTransfer ? transferWindow.closed : undefined;
   if (transferRequestWindowClosed !== undefined)
@@ -1140,5 +1157,8 @@ export function audit(asEntered: Student, rules: Rules, today: string, calendarD
     ...(graduationInSight ? { graduationInSight: true as const } : {}),
     ...(examsBeforeInterruption.length > 0 ? { examsBeforeInterruption: examsBeforeInterruption.map((e) => decisionWording(p, e)) } : {}),
     ...(mscseInterruptionAsked !== undefined ? { mscseInterruption: mscseInterruptionAsked } : {}),
+    // The courses the Notre Dame record's transferred-credit totals cover, for
+    // the page's own classification of the record (nd-lump.ts lumpCoverOf).
+    ...(ndLumps.covered.size > 0 ? { ndLumpCovered: [...ndLumps.covered].map(([key, c]) => ({ key, institution: c.institution, credits: c.credits, terms: c.terms })) } : {}),
   };
 }

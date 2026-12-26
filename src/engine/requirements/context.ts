@@ -10,6 +10,7 @@ import { holdAwaitsRuling } from '../allocate.ts';
 import type { TierSums } from '../status.ts';
 import { thresholdStatus } from '../status.ts';
 import { transferRecordedFor } from '../transfer-recorded.ts';
+import type { NdLumpReading } from '../nd-lump.ts';
 import { addMonthsIso, compareTerm, conferralTerm, deadlineTermLabel, dueByPhrase, endOfTerm, pastDeadline, startOfTerm, termLabel, termOfDate } from '../term.ts';
 import type { Contribution, DetailPart, RequirementResult, Status, Student, Term } from '../types.ts';
 
@@ -57,6 +58,9 @@ export interface Ctx {
    * (§4.2's non-CSE nine, transfer first — DGS 2026-10-28) pushed Notre Dame
    * courses out of it, and they come back into it without the transfer. */
   withoutWaitingTransfer?: AllocationResult;
+  /** What the Notre Dame record's transferred-credit totals settle (nd-lump.ts,
+   * DGS 2026-12-26): the §5.2 row names a total that covers nothing. */
+  ndLumps?: NdLumpReading;
 }
 
 /** The last day a Ph.D. student enrolled in Spring 2020 could have been
@@ -427,11 +431,13 @@ export const GRADUATE_SCHOOL_CONDITION_LABEL = 'Met if the Graduate School appro
  * the transfer and the Grad Admin records it (§5.2 criterion 5, policy review
  * 2026-10-03) — the same test as the §5.2 row's “Graduate School approval
  * pending” (transfer.ts `recorded`). Credit the Notre Dame record shows as
- * accepted is recorded by definition (P3-import-1); a course still waiting
+ * accepted is recorded by definition (P3-import-1), and so is a course a
+ * transferred-credit total on that record covers (nd-lump.ts, DGS
+ * 2026-12-26); a course still waiting
  * for the DGS (provisional) counts toward no minimum yet anyway; and the
  * student's own Notre Dame courses carry no transfer cap. */
 export function awaitsGraduateSchool(student: Student, c: ClassifiedCourse): boolean {
-  return c.tier === 'definite' && c.caps.includes('transfer') && c.ndPosting === undefined && !transferRecordedFor(student, c.entry);
+  return c.tier === 'definite' && c.caps.includes('transfer') && c.ndPosting === undefined && c.ndLump === undefined && !transferRecordedFor(student, c.entry);
 }
 
 /** The credits a row counts by `pick` from transfers `awaitsGraduateSchool`. */

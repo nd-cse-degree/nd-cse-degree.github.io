@@ -14,6 +14,7 @@ import type { Ctx } from './context.ts';
 import { conferralWindow, earlierTransferPrograms, firstSemesterComplete, outsideIncompleteNote, transferWindowClosedText, unfinishedPhdEarlier } from '../allocate.ts';
 import { countWord, countedCourseIds, hasBegun, joinedDetail, missingParamDetail } from './context.ts';
 import { transferRecordedFor } from '../transfer-recorded.ts';
+import { postedTerms } from '../nd-lump.ts';
 
 /** The Parameters keys of the sheet-set caps (the non-CSE nine, the
  * below-60000 six) that a transfer course draws on and the sheet does not
@@ -200,7 +201,7 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
     // decided after the tick is not (credit-transfer review 2026-10-28, #31).
     const recorded =
       (countedTransfers.length === 0 && ctx.student.attestations.transferRecorded === true) ||
-      (countedTransfers.length > 0 && countedTransfers.every((c) => c.ndPosting !== undefined || transferRecordedFor(ctx.student, c.entry)));
+      (countedTransfers.length > 0 && countedTransfers.every((c) => c.ndPosting !== undefined || c.ndLump !== undefined || transferRecordedFor(ctx.student, c.entry)));
     // A course waiting for the semester of the Ph.D. admission letter may
     // still transfer (DGS 2026-10-30, question 5): the row is in progress,
     // never "nothing here", and never met before the answer is in.
@@ -345,13 +346,23 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
         note: `The Graduate School approved this credit and recorded it (Academic Code §4.6), so it counts with no review or credit transfer request${transfers.some((c) => c.transferOutsideCap === true) ? ' — in full: no document states a transfer limit for your record, so this page’s working limit covers only the courses the DGS still decides (DGS 2026-10-11)' : ''}`,
       });
     }
+    // A transferred-credit total on the Notre Dame record that covers the
+    // courses counted from its school (nd-lump.ts, DGS 2026-12-26): accepted
+    // and recorded, said as a fact with the courses it covers.
+    const lumpCovered = countedTransfers.filter((c) => c.ndLump !== undefined && countsAnywhere(c));
+    for (const cover of new Set(lumpCovered.map((c) => c.ndLump!))) {
+      parts.push(
+        `On your Notre Dame record as accepted transfer credit: ${formatCredits(cover.credits)} credits from ${cover.institution} (posted ${postedTerms(cover)}) — ${lumpCovered.filter((c) => c.ndLump === cover).map((c) => courseName(c.entry)).join(', ')}`,
+        { note: 'The record names no course for these credits, and they cover every course this page counts from that university, so the Graduate School has approved and recorded those courses (Academic Code §4.6) — nothing to send' },
+      );
+    }
     // A `yes` in the course rules counts outright (2026-09-27); the Grad
     // Admin still records it, so the row says which courses to send — not
     // one a cap left no credit of (DGS 2026-10-27: TELE 5908, over the
     // non-CSE nine, is not submitted; its own line above says why).
     // …nor one whose Notre Dame retake is in progress: its request waits for
     // the retake's grade (DGS 2026-11-03, question 14's reading (3)), below.
-    const approvedForAll = transfers.filter((c) => !c.superseded && c.transferable === 'yes' && c.ineligibleReason === undefined && c.approvalPending === undefined && c.ndPosting === undefined && c.retakeHold === undefined && admitted(c) > 0);
+    const approvedForAll = transfers.filter((c) => !c.superseded && c.transferable === 'yes' && c.ineligibleReason === undefined && c.approvalPending === undefined && c.ndPosting === undefined && c.ndLump === undefined && c.retakeHold === undefined && admitted(c) > 0);
     // Each course says whether it is recorded, and the processing note goes
     // with a line holding one that is not — the tick covers courses one by one
     // (review of the fixes, 2026-10-29: a ticked course read as still to send).
@@ -364,7 +375,7 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
     // A case-by-case course the student ticked as approved counts and goes in
     // the request too, so the card names it (credit-transfer review
     // 2026-10-28, #51 — it appeared nowhere on the card).
-    const approvedForMe = transfers.filter((c) => !c.superseded && needsApproval(c.transferable) && c.tickApproved === true && c.ineligibleReason === undefined && c.approvalPending === undefined && c.ndPosting === undefined && c.retakeHold === undefined && admitted(c) > 0);
+    const approvedForMe = transfers.filter((c) => !c.superseded && needsApproval(c.transferable) && c.tickApproved === true && c.ineligibleReason === undefined && c.approvalPending === undefined && c.ndPosting === undefined && c.ndLump === undefined && c.retakeHold === undefined && admitted(c) > 0);
     if (approvedForMe.length > 0) {
       parts.push(`Approved by the DGS for you, as you ticked: ${named(approvedForMe)}${recorded ? ' — recorded by the Grad Admin, as you ticked under Approvals (§5.2)' : ''}`, ...(recorded || approvedForAll.some(unrecorded) || !approvedForMe.some(unrecorded) ? [] : [{ note: upper(processWhen) }]));
     }
@@ -378,7 +389,7 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
         note: 'A passing retake replaces this attempt, so no transfer is needed; if the retake is not passed, send the credit transfer request then',
       });
     }
-    const toSend = countedTransfers.filter((c) => c.ndPosting === undefined && unrecorded(c));
+    const toSend = countedTransfers.filter((c) => c.ndPosting === undefined && c.ndLump === undefined && unrecorded(c));
     onlyRetakesLeft = !recorded && toSend.length > 0 && toSend.every((c) => c.retakeHold !== undefined);
     if (pending.length === 0 && counted > 0 && !recorded && !onlyRetakesLeft) {
       // With the box already ticked, "then tick" points at a box that is
@@ -415,6 +426,21 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
         );
       }
     }
+  }
+  // A transferred-credit total on the Notre Dame record that covers nothing
+  // (nd-lump.ts, DGS 2026-12-26): fewer credits than are counted from its
+  // school — the record cannot say which courses they are — or a school with
+  // no course entered here. Said as a fact; nothing is counted on it.
+  for (const { cover, counted, entered } of ctx.ndLumps?.uncovered ?? []) {
+    const shown = `On your Notre Dame record: ${formatCredits(cover.credits)} credits transferred from ${cover.institution} (posted ${postedTerms(cover)})`;
+    parts.push(
+      entered ? `${shown}, fewer than the ${formatCredits(counted)} counted here from there` : `${shown} — no course entered here is from a university by that name`,
+      {
+        note: entered
+          ? 'The record names no course for these credits, so this page cannot tell which of the courses are recorded: the credit transfer request lists them all, and the Grad Admin can tell which are on your record'
+          : 'The record names no course for these credits. If that university’s transcript is not imported yet, import it (Transcripts card) so its courses can be counted; if it is, it prints the name differently, so its courses are not read as recorded — the credit transfer request lists them, and the Grad Admin can tell which are on your record',
+      },
+    );
   }
   // The student's own Notre Dame MSCSE (Graduate School through the DGS,
   // 2026-09-22; DGS 2026-10-03: "the graduate school treats MS and PhD the

@@ -23,7 +23,7 @@ import { GRADE_POINTS } from '../engine/grades.ts';
 import { gpaText } from '../engine/requirements/shared.ts';
 import { GPA_RANGE, formatValue, inRange, rangeSpan } from '../engine/ranges.ts';
 import { conferralTerm, termIndex, termLabel, termShort } from '../engine/term.ts';
-import type { CourseEntry, Student, Term, TermGpa } from '../engine/types.ts';
+import type { CourseEntry, NdTransferLump, Student, Term, TermGpa } from '../engine/types.ts';
 // The reader itself loads at the Import click, with pdf.js (2026-10-26): types only here.
 import type { DegreeAwarded, EntryTermInference, ParsedCourse, TranscriptTerm } from '../transcript/parse.ts';
 import { readBackgroundFromNdTerms } from './background-from-transcript.ts';
@@ -97,6 +97,9 @@ export interface NdPreview {
    * §5.7.3, §5.8) — stored on the record with the import, replaced by the
    * next one, never typed. */
   termGpas?: TermGpa[];
+  /** The transfer block's transferred-credit totals (DGS 2026-12-26) —
+   * stored on the record with the import, replaced by the next one. */
+  transferLumps?: NdTransferLump[];
   /** Parser warnings, shown inside the preview (not as vanishing toasts). */
   warnings: string[];
   /** The import's own check (DGS 2026-10-11, item 11): every printed total
@@ -241,6 +244,7 @@ export async function readNdTranscript(file: File, read: number, args: NdUploadA
     // there are manual inputs") — the box then starts unticked.
     useEntryTerm: parsed.entryTerm !== undefined && args.student.entryTermInferred !== undefined,
     degreesAwarded: parsed.degreesAwarded,
+    ...(parsed.transferLumps ? { transferLumps: parsed.transferLumps } : {}),
     // Only figures on the 0.00–4.00 scale (R1, 2026-09-18).
     termGpas: parsed.termGpas
       ?.map((t) => ({ term: t.term, ...(inRange(t.termGpa, GPA_RANGE) ? { termGpa: t.termGpa } : {}), ...(inRange(t.cumulativeGpa, GPA_RANGE) ? { cumulativeGpa: t.cumulativeGpa } : {}) }))
@@ -714,6 +718,9 @@ function applyNdPreview(tp: NdPreview, args: NdUploadArgs): void {
     s.ndDegrees = tp.degreesAwarded
       .filter((d) => d.date !== undefined && d.level !== 'other')
       .map((d) => ({ level: d.level as 'bachelors' | 'masters' | 'phd', date: d.date! }));
+    // The transfer block's TR totals (DGS 2026-12-26):
+    // the engine reads them against each school's courses (engine/nd-lump.ts).
+    s.ndTransferLumps = tp.transferLumps && tp.transferLumps.length > 0 ? tp.transferLumps : undefined;
     // Pre-entry Notre Dame courses → prior coursework (2026-09-05).
     priorAdded = reclassifyNotreDameCourses(s).toPrior;
     // What the student answered on the earlier import's rows is not printed on

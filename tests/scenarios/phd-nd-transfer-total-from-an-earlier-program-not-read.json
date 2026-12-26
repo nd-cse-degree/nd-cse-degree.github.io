@@ -1,0 +1,302 @@
+{
+  "name": "phd-nd-transfer-total-from-an-earlier-program-not-read",
+  "description": "DGS 2026-12-26, as P3-import-1’s conditions 1 and 3: a transferred-credit total the Notre Dame transcript files under an undergraduate record, or posted before this program began (it may have been accepted for an earlier program), is not read for this program — the courses stay waiting for the Graduate School, and the row names neither total.",
+  "today": "2027-03-01",
+  "rules": {
+    "base": "default",
+    "patch": {
+      "external": [
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6100",
+          "course_title": "Advanced Operating Systems Design",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6110",
+          "course_title": "Network Protocols",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6120",
+          "course_title": "Machine Learning Theory",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6130",
+          "course_title": "Database Internals",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6140",
+          "course_title": "Formal Methods",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6150",
+          "course_title": "Computer Vision",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6160",
+          "course_title": "Parallel Algorithms",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6170",
+          "course_title": "Information Retrieval",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6180",
+          "course_title": "Distributed Systems",
+          "satisfies_core_area": "",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes"
+        },
+        {
+          "university": "WESTFIELD INSTITUTE OF TECHNOLOGY",
+          "course_id": "WIT 6190",
+          "course_title": "Signal Processing Topics",
+          "satisfies_core_area": "",
+          "transferable_PhD": "no",
+          "transferable_MSCSE": "no",
+          "is_cse": "yes"
+        }
+      ]
+    }
+  },
+  "student": {
+    "schemaVersion": 1,
+    "program": "phd",
+    "entryTerm": {
+      "season": "fall",
+      "year": 2026
+    },
+    "priorMs": "completed",
+    "gpa": 3.8,
+    "milestones": {},
+    "attestations": {},
+    "courses": [
+      {
+        "courseId": "WIT 6100",
+        "title": "Advanced Operating Systems Design",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2024
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6110",
+        "title": "Network Protocols",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6120",
+        "title": "Machine Learning Theory",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2024
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6130",
+        "title": "Database Internals",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6140",
+        "title": "Formal Methods",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2024
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6150",
+        "title": "Computer Vision",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6160",
+        "title": "Parallel Algorithms",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2024
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6170",
+        "title": "Information Retrieval",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6180",
+        "title": "Distributed Systems",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "WIT 6190",
+        "title": "Signal Processing Topics",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2026
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Westfield Institute of Technology",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "CSE 60641",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2026
+        },
+        "grade": "A",
+        "origin": "nd"
+      },
+      {
+        "courseId": "CSE 60111",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2027
+        },
+        "grade": "IP",
+        "origin": "nd"
+      }
+    ],
+    "bachelorsAwarded": {
+      "season": "spring",
+      "year": 2022
+    },
+    "ndTransferLumps": [
+      {
+        "institution": "Westfield Inst of Technology",
+        "term": {
+          "season": "spring",
+          "year": 2026
+        },
+        "credits": 24
+      },
+      {
+        "institution": "Westfield Inst of Technology",
+        "term": {
+          "season": "spring",
+          "year": 2027
+        },
+        "credits": 24,
+        "level": "undergraduate"
+      }
+    ]
+  },
+  "expect": {
+    "phd.transfer": {
+      "status": "in_progress",
+      "statusLabel": "Graduate School approval pending",
+      "detailExcludes": [
+        "On your Notre Dame record"
+      ]
+    },
+    "phd.credits.regular": {
+      "status": "needs_dgs_review",
+      "statusLabel": "Met if the Graduate School approves"
+    }
+  }
+}

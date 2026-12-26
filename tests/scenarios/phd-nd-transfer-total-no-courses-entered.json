@@ -1,0 +1,55 @@
+{
+  "name": "phd-nd-transfer-total-no-courses-entered",
+  "description": "DGS 2026-12-26: the Notre Dame transcript shows 24 credits transferred from a school none of whose courses is entered — the student imported the Notre Dame transcript alone. Nothing is counted on a total that names no course; the §5.2 row says the record shows it and how its courses come to count (import that university’s transcript).",
+  "today": "2027-06-01",
+  "rules": {
+    "base": "default"
+  },
+  "student": {
+    "schemaVersion": 1,
+    "program": "phd",
+    "entryTerm": {
+      "season": "fall",
+      "year": 2026
+    },
+    "priorMs": "completed",
+    "gpa": 3.7,
+    "milestones": {},
+    "attestations": {},
+    "courses": [
+      {
+        "courseId": "CSE 60641",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2026
+        },
+        "grade": "A",
+        "origin": "nd"
+      }
+    ],
+    "bachelorsAwarded": {
+      "season": "spring",
+      "year": 2020
+    },
+    "ndTransferLumps": [
+      {
+        "institution": "Eastbrook State Univ",
+        "term": {
+          "season": "fall",
+          "year": 2026
+        },
+        "credits": 24,
+        "level": "graduate"
+      }
+    ]
+  },
+  "expect": {
+    "phd.transfer": {
+      "status": "not_applicable",
+      "detailIncludes": [
+        "On your Notre Dame record: 24 credits transferred from Eastbrook State Univ (posted Fall 2026) — no course entered here is from a university by that name"
+      ]
+    }
+  }
+}

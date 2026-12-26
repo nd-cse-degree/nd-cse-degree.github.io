@@ -105,6 +105,7 @@ export interface NdImportSnapshot {
     bachelorsAwarded: Student['bachelorsAwarded'];
     bachelorsAwardedInferred: Student['bachelorsAwardedInferred'];
     ndDegrees: Student['ndDegrees'];
+    ndTransferLumps: Student['ndTransferLumps'];
   };
   unmarked: ReturnType<typeof stripNdPostings>;
 }
@@ -122,6 +123,7 @@ export function takeNdImport(s: Student): NdImportSnapshot {
     bachelorsAwarded: s.bachelorsAwarded,
     bachelorsAwardedInferred: s.bachelorsAwardedInferred,
     ndDegrees: s.ndDegrees,
+    ndTransferLumps: s.ndTransferLumps,
   };
   const unmarked = stripNdPostings(s);
   s.courses = s.courses.filter((c) => c.fromNdTranscript !== true);
@@ -130,6 +132,9 @@ export function takeNdImport(s: Student): NdImportSnapshot {
     s.gpaSource = undefined;
   }
   s.termGpas = undefined; // the transcript's own figures go with it (2026-10-04)
+  // …and its transferred-credit totals, which nothing but the transcript
+  // states (DGS 2026-12-26).
+  s.ndTransferLumps = undefined;
   if (s.priorMsInferred === true && !s.courses.some((c) => c.origin === 'transfer' && (c.degreeLevel === 'masters' || c.degreeLevel === 'phd'))) {
     s.priorMs = 'none';
     s.priorMsInferred = undefined;
@@ -149,6 +154,7 @@ export function putBackNdImport(s: Student, snap: NdImportSnapshot, standing = f
   s.gpa = snap.before.gpa;
   s.gpaSource = snap.before.gpaSource;
   s.termGpas = snap.before.termGpas;
+  s.ndTransferLumps = snap.before.ndTransferLumps;
   restorePriorMs(s, snap.before); // not over an answer given since (red-team RT-128)
   // …and what it had read into the earlier-degrees draft (Remove forgot it;
   // coverage review, 2026-10-08).

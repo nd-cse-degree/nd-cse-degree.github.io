@@ -42,6 +42,7 @@
 import { formatCredits } from '../engine/credits.ts';
 import type { Rules } from '../data/types.ts';
 import { classify, type ClassifiedCourse } from '../engine/allocate.ts';
+import { lumpCoverOf } from '../engine/nd-lump.ts';
 import { termLabel } from '../engine/term.ts';
 import type { AuditReport, CourseEntry, Milestones, RequirementResult, Student } from '../engine/types.ts';
 import { shortenAfterFirst } from './first-mention.ts';
@@ -297,7 +298,7 @@ function countedCourses(standing: StandingTable[], report: AuditReport, student:
  * numbered actions, the rows each rests on, the courses those count.
  * `classified` and `todayIso` as in `requestItems`. */
 export function processingItems(report: AuditReport, student: Student, rules: Rules, classified?: readonly ClassifiedCourse[], todayIso?: string): ProcessingItems {
-  classified ??= classify(student, rules).classified;
+  classified ??= classify(student, rules, undefined, lumpCoverOf(report)).classified;
   const items = requestItems(report, student, rules, classified, todayIso);
   const { msAlongTheWay, qualifierFormDue, msCandidacyDue } = items;
   // The rows each request shows as its evidence, in the order it prints them
@@ -360,7 +361,7 @@ export function requirementTables(
   ids: readonly string[],
   // The page passes the render's own, dated classification (blue-team review
   // 2026-10-17, W6); without one, as processingItems reads it.
-  classified: readonly ClassifiedCourse[] = classify(student, rules).classified,
+  classified: readonly ClassifiedCourse[] = classify(student, rules, undefined, lumpCoverOf(report)).classified,
 ): { rows: StandingTable[]; courses: CountedCourse[] } {
   const byId = new Map(report.requirements.map((r) => [r.id, r]));
   // The counted registrations of each course id, in the classifier's order —

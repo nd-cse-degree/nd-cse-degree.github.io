@@ -19,7 +19,8 @@ import { GRADES, GRADE_POINTS, countedTowardNoDegree, isAudit, isInProgress, isP
 import type { Tier, TierSums } from './status.ts';
 import { ZERO_SUMS } from './status.ts';
 import { isEarlyStartCourse } from './early-start.ts';
-import { transferRecordedFor } from './transfer-recorded.ts';
+import { transferKey, transferRecordedFor } from './transfer-recorded.ts';
+import { postedTerms, type NdLumpCover } from './nd-lump.ts';
 import { addDaysIso, addYearsIso, compareIso, compareTerm, endOfTerm, normalizeEntryTerm, semesterNumber, shiftTermYears, startOfTerm, termIndex, termLabel, termOfDate } from './term.ts';
 import type { CourseEntry, Grade, MarkedLine, NdPosting, Program, Student, Term } from './types.ts';
 import { ndPostingOf, oneSchool, pairedBlockRows, sameTransferCourse, transferTwinKey } from './nd-posting.ts';
@@ -330,6 +331,12 @@ export interface ClassifiedCourse {
    * DGS 2026-10-05, Option 1): the posting this course carries — its own, or
    * that of the transcript-block row it was paired with. */
   ndPosting?: NdPosting;
+  /** Covered by a transferred-credit total on the Notre Dame record — credits
+   * from this course's school with no course named (nd-lump.ts, DGS
+   * 2026-12-26): recorded, nothing to send, as `ndPosting` is; nothing else
+   * about the course changes. Set by classify() when audit() passes the
+   * coverage it read from its first allocation. */
+  ndLump?: NdLumpCover;
   /** …and why such credit still waits for the DGS (its level is not shown, or
    * it was recorded before this program began). The DGS's answer for this
    * student is the tick on the course. */
@@ -1255,7 +1262,7 @@ export function finalGradeAfter(c: CourseEntry, today: string): boolean {
   return !isInProgress(c.grade) && GRADES.includes(c.grade) && compareTerm(c.term, termOfDate(today)) > 0;
 }
 
-export function classify(student: Student, rules: Rules, today?: string): {
+export function classify(student: Student, rules: Rules, today?: string, lumps?: ReadonlyMap<string, NdLumpCover>): {
   classified: ClassifiedCourse[];
   warnings: string[];
   /** Courses still "In progress" in a semester that has ended (U21). */
@@ -1478,7 +1485,7 @@ export function classify(student: Student, rules: Rules, today?: string): {
   for (const [block, twin] of pairedBlocks) twinPostings.set(twin, ndPostingOf(block)!);
   const posting = (c: CourseEntry): NdPosting | undefined => twinPostings.get(c) ?? (pairedBlocks.has(c) ? undefined : ndPostingOf(c));
   // Everything the transfer branch reads, gathered once (see ClassifyEnv).
-  const env: ClassifyEnv = { rules, student, program, entry, transferFloor, windowYears, cseSubjectCodes, bsShared, today, posting };
+  const env: ClassifyEnv = { rules, student, program, entry, transferFloor, windowYears, cseSubjectCodes, bsShared, today, posting, lumps };
   // Readmission after a withdrawal (Academic Code §5.5: "Credit for any course
   // or examination will be forfeited if the student interrupts his or her
   // program of study for five years or more" — policy review 2026-10-03). The
@@ -1798,7 +1805,12 @@ export function classify(student: Student, rules: Rules, today?: string): {
     };
     return withSharedDegree(withNonDegreeStatus(withInterruption(withIncomplete(classifyOne(c, rule, grade, base)))));
   };
-  const classified = settleRetakes(sorted.map(classifyEntry));
+  // A course a transferred-credit total on the Notre Dame record covers
+  // (nd-lump.ts, DGS 2026-12-26) carries it: recorded, nothing to send.
+  const classified = settleRetakes(sorted.map(classifyEntry)).map((cc) => {
+    const cover = lumps?.get(transferKey(cc.entry));
+    return cover !== undefined && cc.entry.origin === 'transfer' && cc.caps.includes('transfer') && cc.ndPosting === undefined ? { ...cc, ndLump: cover } : cc;
+  });
   for (const { c, at } of futureFinals) {
     const cc = classified.find((x) => x.entry === c);
     const counts = cc !== undefined && cc.pool !== 'none' && cc.superseded !== true && passesCreditFloor(c.grade) && (cc.effectiveCredits ?? c.credits) > 0;
@@ -2211,6 +2223,10 @@ interface ClassifyEnv {
   /** The acceptance on the Notre Dame record a transfer course carries, its
    * own or its paired block row's (P3-import-1; see nd-posting.ts). */
   posting: (c: CourseEntry) => NdPosting | undefined;
+  /** The counted transfer courses a Notre Dame record's transferred-credit
+   * total covers, by transferKey (nd-lump.ts) — given by audit() after its
+   * first allocation; absent elsewhere. */
+  lumps: ReadonlyMap<string, NdLumpCover> | undefined;
 }
 
 /** A course from before the program (origin 'transfer'): §5.2 transfer credit,
@@ -2946,12 +2962,17 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
   // 14's reading (3): option (b) — "Hold that course's transfer request until
   // the retake has a grade"): passed, the retake replaces this attempt and no
   // transfer is needed; not passed, the request goes then. Not once recorded.
-  const retakeHold = fromNd && !transferRecordedFor(student, c)
+  // Credit a transferred-credit total on the Notre Dame record covers
+  // (nd-lump.ts, DGS 2026-12-26): accepted and recorded, as the record shows.
+  const lump = env.lumps?.get(transferKey(c));
+  const retakeHold = fromNd && lump === undefined && !transferRecordedFor(student, c)
     ? student.courses
         .filter((a) => a !== c && a.origin === 'nd' && a.courseId === c.courseId && isInProgress(a.grade) && compareTerm(a.term, c.term) > 0)
         .reduce<Term | undefined>((latest, a) => (latest === undefined || compareTerm(a.term, latest) > 0 ? a.term : latest), undefined)
     : undefined;
-  const processWhen = transferRecordedFor(student, c)
+  const processWhen = lump !== undefined
+    ? `accepted by the Graduate School: your Notre Dame record shows ${formatCredits(lump.credits)} credits transferred from ${lump.institution} (posted ${postedTerms(lump)}), this course among them; nothing to send (§5.2)`
+    : transferRecordedFor(student, c)
     ? 'recorded by the Grad Admin, as you ticked under Approvals (§5.2)'
     : retakeHold !== undefined
       ? `its credit transfer request waits for the grade of your ${termLabel(retakeHold)} retake — a passing retake replaces this attempt, and no transfer is needed`

@@ -15,6 +15,7 @@
 import { courseName, hasNoCourseId } from '../data/external.ts';
 import type { Rules } from '../data/types.ts';
 import { classify, decidedCaseByCase, firstSemesterComplete, type ClassifiedCourse } from '../engine/allocate.ts';
+import { lumpCoverOf } from '../engine/nd-lump.ts';
 import { formatCredits } from '../engine/credits.ts';
 import { countWord } from '../engine/requirements/context.ts';
 import type { PendingDgsReview } from '../engine/review.ts';
@@ -232,7 +233,7 @@ export function partClause(t: ProcessingTransfer, transferCap: number | undefine
 // lists (the transfer tick's courses, the advisor summary's list, the tests of
 // the lists) may leave it out, and nothing is held.
 export function requestItems(report: AuditReport, student: Student, rules: Rules, classified?: readonly ClassifiedCourse[], todayIso?: string): RequestItems {
-  classified ??= classify(student, rules).classified;
+  classified ??= classify(student, rules, undefined, lumpCoverOf(report)).classified;
   // The DGS's approval for this student is on the course (2026-09-27).
   const approvedForMe = (c: ClassifiedCourse): boolean => c.entry.dgsApproved === true && decidedCaseByCase(c, student.program);
   // What transfers of each course (audit.ts): what every cap admitted, when
@@ -256,6 +257,9 @@ export function requestItems(report: AuditReport, student: Student, rules: Rules
         // Already on the Notre Dame record as accepted transfer credit: there
         // is nothing for the Grad Admin to submit (P3-import-1, 2026-10-05).
         c.ndPosting === undefined &&
+        // …nor a course a transferred-credit total on that record covers
+        // (nd-lump.ts, DGS 2026-12-26).
+        c.ndLump === undefined &&
         c.pool !== 'none' && // the §5.2 floors the engine applies (grade, window, the bachelor's award term) are final
         // A course that still needs an approval is NOT processable
         // (2026-09-08). Only `yes` for this student's program, or their

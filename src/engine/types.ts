@@ -279,6 +279,17 @@ export interface NdPosting {
   institution?: string;
 }
 
+/** One TR row of the Notre Dame transcript's transfer block — credits from a
+ * school, the original grade not shown (DGS 2026-12-26): the school as Notre Dame prints it, the term the
+ * credit was posted (the block's Banner code), its credits, and the record it
+ * sits under when the transcript shows one. */
+export interface NdTransferLump {
+  institution: string;
+  term: Term;
+  credits: number;
+  level?: 'graduate' | 'undergraduate';
+}
+
 /** One graduate term's GPA figures as the transcript prints them. */
 export interface TermGpa {
   term: Term;
@@ -520,6 +531,12 @@ export interface Student {
    * against a term the student then corrects is how a student who holds the
    * MSCSE ended up with a 6-credit transfer cap instead of 24. */
   ndDegrees?: { level: 'bachelors' | 'masters' | 'phd'; date: string }[];
+  /** Transfer credit the Notre Dame transcript lists only as a total from a
+   * school — a TR row of its transfer block, its credits with no grade (DGS
+   * 2026-12-26) — kept by the Notre Dame import and cleared with it.
+   * The engine reads it against the courses counted from that school
+   * (nd-lump.ts); it never counts as a course itself. */
+  ndTransferLumps?: NdTransferLump[];
   gpa?: number; // self-reported cumulative (decision Q7)
   /** Where `gpa` came from when a Notre Dame transcript filled it in
    * (2026-09-05, combined-transcript bug report): the transcript's
@@ -1035,6 +1052,11 @@ export interface AuditReport {
   /** Each milestone date's deadline, for the Milestones card (DGS
    * 2026-10-04); a key is absent when the rules sheet lacks its parameter. */
   milestoneDeadlines?: Partial<Record<MilestoneDateKey, MilestoneDeadline>>;
+  /** The counted transfer courses a Notre Dame record's transferred-credit
+   * total covers (nd-lump.ts, DGS 2026-12-26), by transfer key — what the
+   * page's own classification of the record is given, so the Grad Admin
+   * request and the review card read them as recorded too. Absent when none. */
+  ndLumpCovered?: { key: string; institution: string; credits: number; terms: Term[] }[];
   /** The semester of graduation the student entered, and whether a Notre Dame
    * course of at least one credit (any credit in a summer) is entered for it
    * (Academic Code §3.7; DGS Handbook §3.23.1 — 2026-10-04). */

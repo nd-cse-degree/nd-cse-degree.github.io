@@ -7,6 +7,7 @@ import { courseName, findExternalRule, hasNoCourseId, isNotreDameInstitution } f
 import { CORE_TITLE_RE } from '../engine/core-title.ts';
 import { asksWhichDegrees, BS_SHARED_CREDITS_MAX, type ClassifiedCourse, classify, conferralWindow, firstSemesterComplete, mscseSeparation, ndUndergraduateCounting, NON_DEGREE_CREDITS_MAX, overMaxTerms, priorNdUndergraduateCanCount, staleInProgressTerms } from '../engine/allocate.ts';
 import { ndPostingOf } from '../engine/nd-posting.ts';
+import { lumpCoverOf } from '../engine/nd-lump.ts';
 import { fullTimeRecordsFrom, residencyToday, summerFullTimeFloor } from '../engine/requirements/residency.ts';
 import { compareTerm, fallSpringSemesters, normalizeEntryTerm, seasonName, semesterNumber, termIndex, termLabel, termOfDate, termShort } from '../engine/term.ts';
 import type { Rules } from '../data/types.ts';
@@ -1317,7 +1318,9 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // passed no date (blue-team review 2026-10-17, W6), so an Incomplete past
     // its deadline was provisional in the report but missing from the review
     // request and the Grad Admin request beside it.
-    const { classified } = classify(audited, rules, todayIso());
+    // …and the courses the Notre Dame record's transferred-credit totals cover,
+    // which audit() read from its allocation (nd-lump.ts, DGS 2026-12-26).
+    const { classified } = classify(audited, rules, todayIso(), lumpCoverOf(report));
     // The courses waiting for a DGS decision, computed once from it (W6): the
     // next-steps counts and the review card list the same courses.
     const pending = coursesNeedingDgsReviewFor(classified, audited, rules.parameters);
