@@ -257,10 +257,18 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   both semesters is marked already, and dating it ahead would move the page again. drive-app's
   `checkOneDateMovesNothing` dates one course ahead on the real page. `rowSchedule(semester, today, row)`: `offered_next` on every row;
   `offered_now` only on a row dated `semester` (`current`), else `other` / `undated`; a row dated past
-  `latestDatable` → `ahead`, nothing. courses-page.ts `scheduleLabel` says “this/next semester” only while
-  `sheetIsNow`, else “Offered in <term>”; `sheetBehind` adds “The schedule in the course rules was last
-  updated for <term>.”; `leftOutCounts` feeds the “not shown” line. plan-notes.ts reads the same way. The
-  rule versions shown on the page still resolve against Notre Dame's date (`currentTerm`). A typo'd date
+  `latestDatable` → `ahead`, nothing. courses-page.ts `scheduleLabel` says “this/next semester” unless
+  `semester.behind`, then “Offered in <term>”, with “The schedule in the course rules was last
+  updated for <term>.”; `leftOutCounts` feeds the “not shown” line. plan-notes.ts reads the same way.
+  **`pageSemester(rules, today)`** (DGS 2026-12-26) is the one semester the three course pages are for:
+  `term` = the schedule's, or the calendar's once that has passed it (`behind`); `coming` = the sheet is on a
+  fall while the spring or the summer is not over. Everything a page lists or counts asks for that term
+  (`ndCourses`, `listCounter`, `rowNotes`, `hoverText`), and course-frame.ts prints it beside the title
+  (`.semester-line`; in a frame above the notices). Until then the rules followed the calendar and the
+  schedule followed the sheet, so in the last week of December one page showed two semesters. Only the typo
+  guard and printed dates use Notre Dame's date there. The ENGINE never calls it: a verdict reads the rule of
+  the semester the course was taken in. drive-app's `checkRuleOfThePagesSemester` serves an invented course
+  whose rule changes with the sheet's semester, before and after the calendar gets there. A typo'd date
   (past `latestDatable`) is also an on-page sheet warning on both pages — sheet-warnings.ts
   `lastOfferedTypoIssues(rules, today)`, added at render (courses-page.ts `pageIssues`, app.ts's
   `diagnosticsCard` call) because parse/validate know no date. The tags' night colours are the tokens
@@ -1460,7 +1468,7 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   then a filterable/sortable table (id, title, type, counts toward MSCSE/Ph.D., core area,
   category, typically offered, DGS reviewed). It uses the SAME loader (`loadLiveRules` via
   `loadRulesWithCard`) and shows, per
-  course, the row in effect this term (`resolveRuleRow` with `termOfDate(today)`); retired rows are
+  course, the row in effect in the semester the page names (`pageSemester`, 2026-12-26); retired rows are
   hidden unless the visitor ticks "Include retired courses" — or a search matches no current course: `foundRows()`
   then shows the retired ones it does match and says so (DGS 2026-12-22) — or a link names a retired course, which
   ticks that box (`applyHash`, 2026-12-24). `dgs_reviewed` is now parsed into

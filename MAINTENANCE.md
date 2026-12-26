@@ -114,10 +114,20 @@ in the column. Per row:
 | `offered_now` on a row dated another semester, or undated | nothing — a course running now was last offered now, so the `yes` is left over; counted under the cards |
 | a row dated later than the semester after today's | nothing — a typo; it does not move the schedule either |
 
-Summer dates never move the schedule (the cards are fall and spring). The headings say “this
-semester” and “next semester” while the sheet's semester is also the calendar's; otherwise they name
-their semesters (“Offered in Spring 2027”), and when the sheet is behind the calendar a line says
-“The schedule in the course rules was last updated for Fall 2026.” **To roll the schedule over**, in
+Summer dates never move the schedule (the cards are fall and spring).
+
+**The three pages are for one semester, and name it beside their title** (DGS 2026-12-26;
+`pageSemester` in src/ui/schedule-terms.ts): the schedule's, or the calendar's own once that has
+passed it. Every list shows each course's rule for it.
+
+| the sheet's schedule is | beside the title | the rule shown for each course | the cards |
+|---|---|---|---|
+| the calendar's semester, or already the next one | Current semester: Spring 2027 | the schedule's semester's | “Offered this semester — …”, “Offered next semester — …” |
+| already the coming fall, in the spring or the summer | Coming semester: Fall 2027 | the schedule's semester's | “Offered this coming semester — …”, “Offered the semester after — …” |
+| behind the calendar | Current semester: the calendar's | the calendar's semester's | “Offered in Fall 2026”, and “The schedule in the course rules was last updated for Fall 2026.” |
+
+The self-check does not follow this: it judges a course by the rule of the semester it was taken in,
+and counts deadlines by the calendar. **To roll the schedule over**, in
 one sitting and in both tabs: date and mark the courses running in the new semester (`last_offered`,
 `offered_now` = yes), blank `offered_now` on the rest, and re-mark `offered_next` for every course.
 Once most of the marked rows are dated the new semester, every `offered_next` is read as the

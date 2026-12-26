@@ -124,7 +124,9 @@ this semester and next; the course-rules page turns them into two cards at the t
 **The schedule's semester comes from the sheet** (DGS, 2026-11-08): it is the fall or spring that
 most rows marked `offered_now` = yes have in `last_offered` (the last term the course was actually
 offered; DGS, 2026-09-18), counted over both tabs, and the next-semester card is the one after it.
-So the date of one course never moves the schedule (DGS, 2026-12-26). `offered_next` = yes lists a
+So the date of one course never moves the schedule (DGS, 2026-12-26). The course-rules pages name
+that semester beside their title (“Current semester: Spring 2027”) and show each course's rule for it
+(A3). `offered_next` = yes lists a
 course on the next card whatever its own `last_offered` (a course not running now is still listed for
 next semester); `offered_now` = yes lists it on the current card only when its `last_offered` names
 that semester, since a course running now was last offered now.
@@ -187,7 +189,10 @@ Rules change from a term onward, and students who took the course earlier keep t
    you are still editing the copy.
 3. The app picks, for each course a student took, the newest row whose `rules_effective_term` is not
    after the term the student took it. If every row is later than the student's term, the oldest
-   row applies.
+   row applies. The public course-rules pages show one row per course: the one for the semester they
+   call current (A2). So a rule that ends with the fall leaves those pages when you roll the
+   schedule over to the spring, not on 1 January, and students who took the course in the fall keep
+   it (DGS, 2026-12-26).
 4. From then on, mark the schedule columns (`offered_now`, `offered_next`, `last_offered`) on both
    rows alike: each schedule card reads the row in effect in its own semester (A2).
 

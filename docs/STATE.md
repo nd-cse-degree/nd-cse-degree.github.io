@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-26
 
+2026-12-26, last (DGS, in Korean: CSE 50502 should be gone from the Algorithms card now that the page is on Spring 2027, and the page should show the current semester clearly) — **the three course-rules pages are for one semester, name it beside their title, and show each course's rule for it.** It is the schedule's, or the calendar's own once that has passed it. Before, the schedule followed the sheet and the rules followed the calendar. DECISIONS 2026-12-26 (the semester the course pages are for); W-CL1129–W-CL1131; `pageSemester` in `src/ui/schedule-terms.ts`.
+- **What the pages show differently today:** “Current semester: Spring 2027” on all three, and in the frame; CSE 50502 is off the Algorithms card, with No for the Ph.D. and for core knowledge in its row; the cards say “Offered this semester” and “next semester”. No other course has a rule that changes with this semester.
+- **The self-check did not change:** a course is judged by the rule of the semester it was taken in. Its own “current semester” stays the calendar's (Fall 2026 until 1 January), because its deadlines count from it.
+- **The “Fall ’27” tags** were neither hidden nor forgotten: no row has `offered_next` = yes since the schedule moved on. The key now says that they will appear once that schedule is entered.
+- **Checked:** `npx tsc --noEmit`; `npm test` (new cases in `tests/schedule-terms.test.ts`, which fail under the old rule; no pinned verdict moved); `npm run build`; `npm run e2e` in Chrome, Safari's engine and Firefox, with one new check in Chrome (`checkRuleOfThePagesSemester`).
+
 2026-12-26, after that (DGS, in Korean: yes, stop one course's date from moving the public schedule) — **the schedule's semester is the one most courses marked as offered now are dated**, both tabs counted together. It was the latest date of any row. DECISIONS 2026-12-26 (which rows date the schedule); W-CL1128; `sheetSemester` in `src/ui/schedule-terms.ts`.
 - **The sheet says the same:** the note on the `offered_now` header in both course tabs (it said that Google's clock decides), four cells of its README tab, and a Changelog row of this day.
 - **What the page shows did not change:** the sheet has marked Spring 2027 since that afternoon, and both rules read it so.
