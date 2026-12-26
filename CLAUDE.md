@@ -160,8 +160,8 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
 - `old-address/` — the page the app's OLD address serves since the move of 2026-12-21 (plain files, no
   build; the old repository holds a copy). It gives a student the record saved in their browser there as
   a file that "Load a file" here reads, so its storage keys and file shapes must stay the app's
-  (`tests/old-address.test.ts`, `scripts/e2e/drive-old-address.mjs`; the note that points students to it
-  is `src/ui/moved-note.ts`).
+  (`tests/old-address.test.ts`, `scripts/e2e/drive-old-address.mjs`). The app itself does not mention it
+  (DGS 2026-12-26).
 - `scripts/sync-sheet.ts` + `.github/workflows/` — six-hourly sheet snapshot (rewritten, committed
   and redeployed only when the sheet content changed), CI tests, Pages deploy.
 

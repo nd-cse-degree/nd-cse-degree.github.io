@@ -1,6 +1,6 @@
 // E2E: the page the OLD address serves since the app moved to its own
-// organization (DGS 2026-12-21; old-address/), and the note on the new page
-// for a student whose record is still at the old one (src/ui/moved-note.ts).
+// organization (DGS 2026-12-21; old-address/). The new page says nothing of
+// the old one (DGS 2026-12-26).
 //
 // Two servers: the app on the preview port, and the folder old-address/ on a
 // port of its own. A browser keeps the storage of two ports apart, exactly as
@@ -128,10 +128,8 @@ export async function driveOldAddress(s, baseUrl) {
     await s.waitFor(`location.href === ${JSON.stringify(baseUrl)} && document.querySelector('.masthead h1')`, 60000);
     await s.open(`${baseUrl}courses.html`, '.all-courses table.course-rules'); // …and past the opening notice, which open() answers
     await s.open(baseUrl);
-    const note = await json(s, `{ text: document.querySelector('[data-key="moved.note"]')?.textContent ?? null, href: document.querySelector('[data-key="moved.note"] a')?.href ?? null }`);
-    must(/^Used this tool before [A-Z][a-z]+ \d{1,2}, 20\d\d\? Your record is still in the browser you used, at the old address\. Open the old address there, save your record to a file, then choose “Load a file” here\.$/.test(note.text ?? ''), 'an empty page must say where the record is', note);
-    must(note.href === 'https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/?my-record=1', 'the note must link to the old address', note);
-    await s.shotElement?.('moved-note', '.masthead');
+    const named = await json(s, `{ words: /old address|Used this tool before/i.test(document.body.textContent), links: [...document.links].map((a) => a.href).filter((h) => h.includes('tjungnd')) }`);
+    must(!named.words && named.links.length === 0, 'the new page must say nothing of the old address', named);
 
     const path = runFile(file.name);
     writeFileSync(path, file.text);
@@ -140,8 +138,7 @@ export async function driveOldAddress(s, baseUrl) {
     const loaded = JSON.parse(await s.evalJs(`localStorage.getItem('${RECORD}')`));
     const told = (r) => JSON.stringify([r.program, r.entryTerm, r.gpa, r.priorMs, r.background, r.milestones, r.courses.map((c) => [c.courseId, c.title, c.credits, c.term, c.grade])]);
     must(told(loaded) === told(record), 'the record on the new page must be the one saved at the old address', { loaded: told(loaded), record: told(record) });
-    must((await json(s, `document.querySelector('[data-key="moved.note"]')`)) === null, 'the note must be gone once there is a record', null);
-    console.log(`  old address, a record: ${file.name} loads on the new page as the same ${record.courses.length} courses; the note there is gone after it`);
+    console.log(`  old address, a record: ${file.name} loads on the new page as the same ${record.courses.length} courses`);
 
     // ---- the department's page: a record saved in its frame stays within reach
     await s.open(looking, '#moved h1');

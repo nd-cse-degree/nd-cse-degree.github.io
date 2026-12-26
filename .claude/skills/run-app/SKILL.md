@@ -122,7 +122,7 @@ each in a fresh tab, in this order:
   (`old-address/`), on a second port, so the browser keeps its storage apart from the app's: straight on
   with nothing saved; a record saved there to a file and loaded here as the same record; a simulation, an
   unreadable record, a frame, a phone width and the deletion (`old-address-record.png`,
-  `old-address-phone.png`, and the note on the new page, `moved-note.png`).
+  `old-address-phone.png`). The new page says nothing of the old address (DGS 2026-12-26).
 
 ## One-off driving / custom screenshots
 

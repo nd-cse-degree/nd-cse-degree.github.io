@@ -736,9 +736,11 @@ a second engine or a bigger model must clear with you first.
   saved there before the move can be read by that address alone: the page saves it to a file, which
   "Load a file" on the new page reads. To change it: edit `old-address/` here, run the tests and the
   "old address" browser driver, unarchive the old repository, copy the folder's contents to it, push,
-  wait for its deploy, archive it again. The account `tjungND` publishes no other site. On the new page
-  a line under the tools row points students there while they have nothing entered; it ends by itself
-  after December 31, 2027 (`src/ui/moved-note.ts` — delete the file and its use then).
+  wait for its deploy, archive it again. The account `tjungND` publishes no other site. The new
+  page does not mention the old address any more (DGS 2026-12-26). Send a student who asks for a record
+  they saved before the move to
+  https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/?my-record=1, in the browser
+  they used then.
 
 - **`public/ocr/` holds the self-hosted OCR engine** (tesseract.js v7 worker, SIMD+LSTM WASM
   core, English best_int model — ~6 MB committed on purpose, 4 MB as downloaded): the app promises no external

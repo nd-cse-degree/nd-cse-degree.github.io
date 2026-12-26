@@ -10,7 +10,6 @@ import { HOST, HOST_PAGE, LOOKING, NEW_ADDRESS, RECORD_KEY, SIMULATION_KEY, UNRE
 import { pagesMetaUrl } from '../scripts/deployed-meta-check.ts';
 import type { Student, Term } from '../src/engine/types.ts';
 import { REPO_URL } from '../src/ui/contacts.ts';
-import { LOOK_AT_OLD_ADDRESS, MOVED_NOTE_UNTIL, MOVED_ON, OLD_ADDRESS, movedNoteShown } from '../src/ui/moved-note.ts';
 import { DEFAULT_HOST_PAGES } from '../src/ui/sibling-links.ts';
 import { SIM_KEY, routeLoadedFile, simulationFileName, simulationFilePayload } from '../src/ui/simulation.ts';
 import { LS_KEY, SET_ASIDE_KEY, emptyStudent, parseSavedFile, recordHoldsEntries, selfCheckFileName, validateStudent } from '../src/ui/state.ts';
@@ -19,6 +18,8 @@ import { allScenarios } from './helpers.ts';
 const folder = new URL('../old-address/', import.meta.url);
 const text = (name: string): string => readFileSync(new URL(name, folder), 'utf8');
 const NOW = new Date(2027, 0, 5, 9, 30); // January 5, 2027, on the device
+/** Where the app was until the move. The app itself names it nowhere (DGS 2026-12-26). */
+const OLD_ADDRESS = 'https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/';
 /** Where the app is: the address of its repository's site. */
 const APP_ADDRESS = pagesMetaUrl(new URL(REPO_URL).pathname.slice(1))!.replace('data/snapshot-meta.json', '');
 /** The browser's storage, holding `entries`. */
@@ -123,21 +124,6 @@ describe('the page at the old address: where it sends the browser', () => {
     assert.equal(newAddress('courses', '?q=graduate%20algorithms&view=phd', '#CSE-60641'), `${NEW_ADDRESS}courses.html?q=graduate%20algorithms&view=phd#CSE-60641`);
     assert.equal(newAddress('tool', `?${LOOKING}=1`), NEW_ADDRESS);
     assert.equal(newAddress('tool', `?embed=1&${LOOKING}=1`, '#x'), `${NEW_ADDRESS}?embed=1#x`);
-  });
-});
-
-describe('the note on the new page', () => {
-  const empty = { todayIso: MOVED_ON, holdsEntries: false, simulating: false, embedded: false };
-  it('shows while the page holds nothing of the student’s, for the first year', () => {
-    assert.equal(movedNoteShown(empty), true);
-    assert.equal(movedNoteShown({ ...empty, todayIso: MOVED_NOTE_UNTIL }), true);
-    assert.equal(movedNoteShown({ ...empty, todayIso: '2028-01-01' }), false);
-  });
-  it('is gone once there is a record, in simulation mode and in the frame', () => {
-    for (const other of [{ holdsEntries: true }, { simulating: true }, { embedded: true }]) assert.equal(movedNoteShown({ ...empty, ...other }), false);
-  });
-  it('links to the old address with the word that makes the old page answer', () => {
-    assert.equal(LOOK_AT_OLD_ADDRESS, `${OLD_ADDRESS}?${LOOKING}=1`);
   });
 });
 

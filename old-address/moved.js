@@ -42,9 +42,9 @@ export const HOST = 'https://sites.nd.edu';
 /** That page, for a student whose record is not at this address on its own. */
 export const HOST_PAGE = `${HOST}/csedept/degree-requirement-self-checking/`;
 
-/** In the address when the student came looking for their record (the note on
- * the new page links here with it): the page then stays and says when this
- * browser holds nothing, instead of sending the student back at once. */
+/** In the address when the student came looking for their record (the link that
+ * MAINTENANCE.md keeps for a student who asks): the page then stays and says when
+ * this browser holds nothing, instead of sending the student on at once. */
 export const LOOKING = 'my-record';
 
 /** The same page at the new address, with whatever followed the old address

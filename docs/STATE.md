@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-26
 
+2026-12-26, evening (DGS, in Korean: delete both texts) — **two texts are gone from the pages:** the app's line about the old address (“Used this tool before December 22, 2026? …”, W-CL1043), and the paragraph “Ph.D. students only. Core knowledge and specialization are …” over the qualifier cards of ND CSE courses. DECISIONS 2026-12-26 (two texts removed); W-CL1132–W-CL1133.
+- **The old address still works:** it says that the record is still in that browser and saves it to a file. The link for a student who asks is in MAINTENANCE.md (“The old address keeps a page”).
+- **Checked:** `npx tsc --noEmit`; `npm test`; `npm run build`; `npm run e2e` in Chrome, Safari's engine and Firefox.
+
 2026-12-26, last (DGS, in Korean: CSE 50502 should be gone from the Algorithms card now that the page is on Spring 2027, and the page should show the current semester clearly) — **the three course-rules pages are for one semester, name it beside their title, and show each course's rule for it.** It is the schedule's, or the calendar's own once that has passed it. Before, the schedule followed the sheet and the rules followed the calendar. DECISIONS 2026-12-26 (the semester the course pages are for); W-CL1129–W-CL1131; `pageSemester` in `src/ui/schedule-terms.ts`.
 - **What the pages show differently today:** “Current semester: Spring 2027” on all three, and in the frame; CSE 50502 is off the Algorithms card, with No for the Ph.D. and for core knowledge in its row; the cards say “Offered this semester” and “next semester”. No other course has a rule that changes with this semester.
 - **The self-check did not change:** a course is judged by the rule of the semester it was taken in. Its own “current semester” stays the calendar's (Fall 2026 until 1 January), because its deadlines count from it.
@@ -178,7 +182,7 @@ Last updated: 2026-12-26
 2026-12-21 (DGS: “Can I move this repository to an organization?”, “Plan the move”, and two picks) — **the app moves to its own GitHub organization.** DECISIONS 2026-12-21 (two rows); how it works: docs/CLAUDE-HANDOFF.md, “The move to the organization”.
 - **New address:** https://nd-cse-degree.github.io/ (course rules: `/courses.html`), from the repository `nd-cse-degree/nd-cse-degree.github.io`. The next DGS becomes an owner of the organization; the address stays the same at every handoff.
 - **Old address:** https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/ serves the page of `old-address/`: a browser that holds a record gets it as a file, which “Load a file” on the new page reads; one that holds nothing goes straight on, and so does every link to the course rules. The old repository holds that page and `LICENSE.md` only, and is archived.
-- **On the new page:** one line under the tools row says where an earlier record is, while the page holds none, until December 31, 2027 (`src/ui/moved-note.ts`).
+- **On the new page:** one line under the tools row said where an earlier record is, while the page held none. Removed on 2026-12-26 (above).
 - **Short links:** https://nd-cse.github.io/degree-check and https://nd-cse.github.io/courses send the browser on to the app and its course rules. They live with the department's main page in the organization `nd-cse` (repository `nd-cse/nd-cse.github.io`), where colleagues may add pages; the app keeps an organization of its own because pages under one host name share the storage students' records are in (DECISIONS 2026-12-21, first row).
 - **Unchanged:** the engine, the rules sheet, the saved file's format and the three workflows. `scripts/deployed-meta-check.ts` knows an address without a path; the WordPress snippet names the new address.
 - **Tests:** tests/old-address.test.ts (new) and the browser driver `scripts/e2e/drive-old-address.mjs` (new: two servers, so the browser keeps the two addresses' storage apart), in Chrome, Safari's engine and Firefox.

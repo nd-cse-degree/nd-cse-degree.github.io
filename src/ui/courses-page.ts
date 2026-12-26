@@ -913,15 +913,6 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         if (anyNow && !anyNext) bits.push(`. “${termShortLabel(nextTeachingTerm)}” tags will appear once the ${termLabel(nextTeachingTerm)} schedule is entered.`);
         return [el('p', { class: 'muted small sched-key' }, ...bits)];
       })(),
-      el(
-        'p',
-        { class: 'muted' },
-        // "Ph.D. students only" first: an MSCSE reader used to learn the section
-        // was not for them 27 words in, after a heading, the key line and — on a
-        // phone — two screens of cards (trim review P-8, 2026-09-18).
-        el('strong', {}, 'Ph.D. students only. '),
-        'Core knowledge and specialization are the two course-based requirements of the Qualifying Examination (§4.4); whether a course counts toward degree credit is a separate question, answered in the table below.',
-      ),
       el('h3', { class: 'ov-sub' }, 'Core knowledge areas ', sectionChip('§4.4.1', 'secref.core')),
       // §4.4.1: "All PhD students are required to pass (or have previously passed) an
       // Operating Systems course, an Algorithms course, and a Computer Architecture

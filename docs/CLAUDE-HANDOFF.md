@@ -2925,7 +2925,7 @@ are dates only”).
   stamp: that page checks nothing). A stored record with no entry counts as nothing (`holdsEntries` =
   state.ts `recordHoldsEntries`), because the app stores one at the first visit. Nothing saved →
   `location.replace` to the same page at the new address, query and fragment kept. `?my-record=1` (the link
-  in the note on the new page) makes it stay and answer even when nothing is there. Deleting asks twice
+  to give a student who asks for an earlier record) makes it stay and answer even when nothing is there. Deleting asks twice
   and removes the three keys only. **Rename a storage key or change the file's shape in the app and this
   page must keep the OLD one**: it reads what the app stored before the move, so its test then needs the
   old values written out, not a change to moved.js.
@@ -2937,8 +2937,8 @@ are dates only”).
   script that redirected the two pages, asking the frame first, was written and dropped: the site's
   firewall (Wordfence) refuses it from a site administrator, and the DGS finds the notice good enough. It is
   in git history (`4cb0493`, docs/wordpress-head-redirect.html). Never work around that firewall.
-- **The note on the new page** (`src/ui/moved-note.ts`, drawn by page-frame.ts under the tools row): only
-  while `recordHoldsEntries` is false, outside simulation mode and the frame, through `MOVED_NOTE_UNTIL`.
+- **The new page says nothing of the old address** (DGS 2026-12-26). A line under its tools row pointed
+  there from 2026-12-21 on, while the page held no record; it was `src/ui/moved-note.ts`.
 - **Tests:** tests/old-address.test.ts (every scenario's record through the file and the app's loader; the
   policy and the network-free source); e2e `drive-old-address.mjs` serves the folder on a second port, so
   the browser keeps the two storages apart, and walks a record, a simulation, an unreadable record, the

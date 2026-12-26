@@ -96,7 +96,6 @@ import { cardWhy, whyFold } from './course-why.ts';
 import { priorStudyLabel, programHistory } from './program-history.ts';
 import { ndUndergraduateClause, notFinishedSentence, totalCreditsWord, transferRuleText } from './coursework-text.ts';
 import { alongTheWayBox, applyCourseTick, examsTickOffered, mscseInterruptionTickOffered } from './page-decisions.ts';
-import { movedNote, movedNoteShown } from './moved-note.ts';
 import { clockBanner } from './page-band.ts';
 import { diagnosticsCard, footer, masthead, noticeStrip, snapshotBanner, tabsNotLoadedBanner } from './page-frame.ts';
 import { type RequestCardArgs, askDgsCard, askGradAdminCard } from './request-cards.ts';
@@ -1353,8 +1352,6 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         contactHost,
         simulationChip: simulationChip(),
         tools: mastheadTools(report),
-        // A record saved at the app's old address cannot be seen from here (2026-12-21; moved-note.ts).
-        movedNote: movedNoteShown({ todayIso: realTodayIso, holdsEntries: recordHoldsEntries(student), simulating: simulation !== undefined, embedded: isEmbedded() }) ? movedNote() : null,
       }),
       el(
         'main',
