@@ -5,7 +5,7 @@
 // The semester the schedule describes comes from the SHEET (DGS 2026-11-08: "I
 // want to change how 'current semester' is calculated. Use the 'last_offered'
 // column to infer that. The latest semester there is the current semester."):
-// the latest fall or spring in the Courses tab's `last_offered` (`sheetSemester`).
+// the latest fall or spring in the two course tabs' `last_offered` (`sheetSemester`).
 // The DGS rolls the schedule over by dating the courses that run in the new
 // semester; until then the cards keep naming the semesters the columns were
 // written for, so a late update never prints last semester's courses under
@@ -64,7 +64,7 @@ export function latestDatable(today: Term): Term {
   return afterTeachingTerm(teachingTermOf(today));
 }
 
-/** The semester the Courses tab's schedule describes (DGS 2026-11-08: "The
+/** The semester the sheet's schedule describes (DGS 2026-11-08: "The
  * latest semester there is the current semester."): the latest FALL or
  * SPRING `last_offered` of any row, retired or not, up to `latestDatable`.
  * Summer dates are not schedule semesters (the cards are fall/spring) and are

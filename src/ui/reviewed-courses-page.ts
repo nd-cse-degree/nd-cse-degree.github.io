@@ -8,12 +8,13 @@
 // order, in which the rows pasted from one student's request stand together. What is
 // left is the department's rulings, which name no student.
 import type { NotreDameNow } from '../data/clock.ts';
+import { isCseNumber } from '../data/course-id.ts';
 import { hasNoCourseId } from '../data/external.ts';
 import type { Counts, ExternalRule, RuleCourse, Rules } from '../data/types.ts';
 import { termOfDate } from '../engine/term.ts';
 import { labelCitationsIn } from './citations.ts';
 import { applyContactOverrides } from './contacts.ts';
-import { type CourseList, TYPE_LABEL, capCredits, capNote, coreAreaOf, courseAnchor, cseUndecided, externalAnchor, isCseNumber, listOfPath, sharedCap, sharedCapExternal, universityAnchor } from './course-answers.ts';
+import { type CourseList, TYPE_LABEL, capCredits, capNote, coreAreaOf, courseAnchor, cseUndecided, externalAnchor, listOfPath, sharedCap, sharedCapExternal, universityAnchor } from './course-answers.ts';
 import { type GoToList, OFFERED_LABEL, coreAnswer, countsPill, courseFrame, landOnHash, listHref, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, whileShown } from './course-frame.ts';
 import { type UniversityCourses, beyondOutsideCap, found, listCounter, ndCourses, searchableExternal, searchableNd, universityCourses, wordsOf } from './course-lists.ts';
 import { clear, el } from './dom.ts';
@@ -216,6 +217,9 @@ function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, list: 
   }
 }
 
+/** In the list's place when its tab of the sheet did not load: never “0 courses”. */
+const notLoaded = (which: string): HTMLElement => el('p', { class: 'banner tabs-not-loaded', role: 'note' }, `The DGS’s rulings on ${which} could not be loaded just now. Reload the page to try again.`);
+
 /** The nine credits that courses from outside CSE share, as the key names them: one
  * number, or each degree's when they differ. `beyond`: what more of them count toward. */
 function outsideCapKey(rules: Rules, beyond?: string): [string, string] {
@@ -239,8 +243,9 @@ function transferLimits(rules: Rules): [string, string][] {
 export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDameNow, go?: GoToList): void {
   applyContactOverrides(rules.parameters);
   const term = termOfDate(today.iso);
+  const loaded = !rules.tabsNotLoaded?.includes('noncse');
   // Current courses first, then the retired; each with the rule in effect this term.
-  const rows = ndCourses(rules, term)
+  const rows = (loaded ? ndCourses(rules, term) : [])
     .filter((r) => !isCseNumber(r.courseId))
     .sort((a, b) => Number(b.active) - Number(a.active));
   const searchable = new Map(rows.map((r) => [r, searchableNd(r, rules)] as const));
@@ -278,6 +283,7 @@ export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDa
     placeholder: 'Number or title',
     advice: 'Check the spelling first. ',
     draw: (words) => {
+      if (!loaded) return { count: '', content: notLoaded('Notre Dame courses outside CSE') };
       const shown = rows.filter((r) => found(words, searchable.get(r)!));
       return {
         count: `${shown.length} of ${rows.length} courses shown.`,
@@ -422,7 +428,7 @@ export function renderNonNdPage(root: HTMLElement, rules: Rules, today: NotreDam
     actions: loaded ? [openAll] : [],
     draw: (words) => {
       onScreen = [];
-      if (!loaded) return { count: '', content: el('p', { class: 'banner tabs-not-loaded', role: 'note' }, 'The DGS’s rulings on courses of other universities could not be loaded just now. Reload the page to try again.') };
+      if (!loaded) return { count: '', content: notLoaded('courses of other universities') };
       const searching = words.length > 0;
       openAll.classList.toggle('hidden', searching || universities.length === 0);
       if (!searching) {

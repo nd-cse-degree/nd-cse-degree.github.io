@@ -1,18 +1,19 @@
 /** @OnlyCurrentDoc */
 /**
- * CSE-Degree-Checking-Rules: in every tab with a `decided_on` column — Courses
- * and ExternalCourses today — that column is filled in automatically with the
- * date and time anything in its row was last written, and a note on that cell
- * says who wrote it.
+ * CSE-Degree-Checking-Rules: in every tab with a `decided_on` column — Courses,
+ * NonCSECourses and ExternalCourses today — that column is filled in
+ * automatically with the date and time anything in its row was last written,
+ * and a note on that cell says who wrote it.
  *  - The date: DGS 2026-12-05, for ExternalCourses ("make 'decided_on' updated
  *    automatically by the last time anything was written to that row"), shown
  *    as date and time ("12/5/2026 13:32:40"), in the spreadsheet's time zone
- *    (Eastern). Courses has the column since 2026-12-08.
+ *    (Eastern). Courses has the column since 2026-12-08, and NonCSECourses,
+ *    the tab of Notre Dame's other departments, since it was made (2026-12-26).
  *  - The note: DGS 2026-12-08 ("In addition to the change date/time, can you
  *    also log who made the change?"). It is a note, not a column, because the
  *    whole sheet is published to the web and the app's public GitHub
- *    repository copies the Courses and ExternalCourses tabs; Google leaves
- *    notes out of the published CSVs, so editors' addresses go to neither.
+ *    repository copies these tabs; Google leaves notes out of the published
+ *    CSVs, so editors' addresses go to neither.
  *    Hover over a date to read it.
  *  - Not a record: every editor of the sheet can change this bound script
  *    (Extensions > Apps Script), and the trigger below then runs their version
@@ -46,14 +47,14 @@
  *  - each row the edit touched that is a real row of the tab gets the date and
  *    time now in decided_on, and the note "Last changed by <their address>".
  *    A real row in ExternalCourses has its university and course_id filled;
- *    in Courses, a course_id the app reads as one ("CSE 60641"); in any other
- *    tab, its first column filled;
+ *    in Courses and NonCSECourses, a course_id the app reads as one
+ *    ("CSE 60641", "MATH 60210"); in any other tab, its first column filled;
  *  - a row the edit left empty loses its date and its note too, so no stray
  *    date stays behind (the app would read a row holding only a date as a
  *    broken row);
  *  - any other row — a note line, such as a university with no course_id, or
- *    words in Courses' course_id column — is left alone, since a date would
- *    turn the note line into a broken row;
+ *    words in the course_id column of Courses or NonCSECourses — is left
+ *    alone, since a date would turn the note line into a broken row;
  *  - an edit to decided_on by itself is a date typed by hand, and it stays;
  *    its note then says who typed it;
  *  - the stamped cells are shown as date and time (M/d/yyyy H:mm:ss);
@@ -76,6 +77,7 @@
 var REAL_ROW = {
   ExternalCourses: { filled: ['university', 'course_id'] },
   Courses: { filled: ['course_id'], courseId: 'course_id' },
+  NonCSECourses: { filled: ['course_id'], courseId: 'course_id' },
 };
 var COURSE_ID = /^[A-Z]{2,5} \d{5}$/;
 

@@ -16,6 +16,9 @@ export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
+/** "a", "a and b", "a, b and c". */
+export const andList = (xs: readonly string[]): string => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
 /** "M.S. in CSE" / "Ph.D." — the subject lines. */
 export function programShort(program: Program): string {
   return program === 'mscse' ? 'M.S. in CSE' : 'Ph.D.';
@@ -46,7 +49,7 @@ export function unofficialTranscriptSlots(courses: readonly CourseEntry[]): { li
   const slots = order.filter((level) => courses.some((c) => c.fromUnofficialTranscript === true && c.origin === 'transfer' && (c.degreeLevel ?? 'masters') === level));
   if (slots.length === 0) return undefined;
   const names = slots.map((s) => label[s]);
-  return { list: names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`, one: slots.length === 1 };
+  return { list: andList(names), one: slots.length === 1 };
 }
 
 /** The student is writing: "you are registered" → "I am registered"; "by your

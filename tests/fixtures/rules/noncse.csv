@@ -1,0 +1,3 @@
+course_id,title,level,credit_min,credit_max,credits_default,course_type,counts_toward_mscse,counts_toward_phd,core_area,category_group,typically_offered,active,last_offered,rules_effective_term,offered_now,offered_next,dgs_reviewed,decided_on
+ACMS 60880,Optimization Algorithms for ML,6,3,3,3,regular,adgs_approval,yes,,,,yes,Fall 2026,Fall 2026,,,yes,
+BIOS 60578,Genomic Signatures,6,3,3,3,regular,adgs_approval,yes,,,,yes,Fall 2026,Fall 2026,,,yes,

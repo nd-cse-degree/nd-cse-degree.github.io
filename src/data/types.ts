@@ -87,7 +87,12 @@ export interface ExternalRule {
   sheetRow: number;
 }
 
-/** One row of the Courses tab (the same course_id may appear in several rows
+/** The sheet's two tabs of Notre Dame courses, with the same columns: the CSE courses, and in
+ * a tab of their own since 2026-12-26 (DGS) the other departments'. A course's number says
+ * which is its own. */
+export type CoursesTab = 'Courses' | 'NonCSECourses';
+
+/** One row of either tab (the same course_id may appear in several rows
  * with different rules_effective_term values — see resolveRuleRow in assemble.ts). */
 export interface RuleCourse {
   courseId: string;
@@ -135,7 +140,8 @@ export interface RuleCourse {
   /** dgs_reviewed = yes: the DGS has confirmed this row. Shown on the public
    * course list; the audit engine ignores it (an unreviewed 'yes' still counts). */
   dgsReviewed: boolean;
-  /** 1-based spreadsheet row, for diagnostics. */
+  /** The tab it stands in and its 1-based row there, for diagnostics. */
+  tab: CoursesTab;
   sheetRow: number;
 }
 
@@ -232,8 +238,16 @@ export interface Rules {
   tabsNotLoaded?: OptionalTab[];
 }
 
-/** The tabs a load may do without (src/data/load.ts OPTIONAL_TABS). */
-export type OptionalTab = 'external' | 'universities';
+/** The tabs a load may do without: if one of them alone fails, or a saved copy is from
+ * before it existed, the app runs without what it decides, and says so. */
+export const OPTIONAL_TABS = ['external', 'universities', 'noncse'] as const;
+export type OptionalTab = (typeof OPTIONAL_TABS)[number];
+/** Every tab the app reads, by its key in data/sheet-urls.json. The rules' fingerprint is made
+ * in this order (fingerprint.ts), so a new tab goes last: a saved copy without it keeps its own. */
+export const SHEET_TABS = ['courses', 'parameters', 'categories', ...OPTIONAL_TABS] as const;
+export type SheetTab = (typeof SHEET_TABS)[number];
+/** Their names in the sheet. */
+export const TAB_NAMES: Record<SheetTab, string> = { courses: 'Courses', parameters: 'Parameters', categories: 'Categories', external: 'ExternalCourses', universities: 'Universities', noncse: 'NonCSECourses' };
 
 /** How the pages know when the rules last changed (`src/data/rules-date.ts`).
  *  - `known`: the rules being shown are the snapshot's content (the live sheet

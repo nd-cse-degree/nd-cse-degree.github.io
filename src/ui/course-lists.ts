@@ -3,15 +3,17 @@
 // courses. Which rows each holds, and one search over the three. No DOM here:
 // courses-page.ts and reviewed-courses-page.ts draw them, course-frame.ts the tabs.
 //
-// The sheet stays as it is: its Courses tab holds the first two, told apart by the
-// course number, and its ExternalCourses tab the third. What a row answers, the lists'
-// names and the rows' addresses are in course-answers.ts, which the self-check reads too.
+// The sheet has a tab for each (Courses, NonCSECourses since 2026-12-26, ExternalCourses),
+// but a course's number, not its tab, says which of the first two lists it is on: a row in
+// the wrong tab stands on the right list. What a row answers, the lists' names and the rows'
+// addresses are in course-answers.ts, which the self-check reads too.
 import { resolveRuleRow } from '../data/assemble.ts';
+import { isCseNumber } from '../data/course-id.ts';
 import { hasNoCourseId, isNotreDameInstitution, normalizeUniversity } from '../data/external.ts';
 import type { ExternalRule, RuleCourse, Rules } from '../data/types.ts';
 import { countWord } from '../engine/credits.ts'; // never from the engine's requirements: these pages load none of it
 import type { Term } from '../engine/types.ts';
-import { type CourseList, asAnswered, capCredits, isCseNumber } from './course-answers.ts';
+import { type CourseList, asAnswered, capCredits } from './course-answers.ts';
 
 /** Each Notre Dame course once, as the row in effect in `term` has it, with the
  * answers the self-check gives it. */
@@ -138,6 +140,7 @@ export function searchableExternal(r: ExternalRule, rules: Pick<Rules, 'coreArea
  * that tab of the sheet did not load, and the page says so. */
 export function listCounter(rules: Rules, term: Term): (query: string) => Record<CourseList, number | undefined> {
   const nd = ndCourses(rules, term).map((r) => ({ r, s: searchableNd(r, rules) }));
+  const nonCse = !rules.tabsNotLoaded?.includes('noncse');
   const external = rules.tabsNotLoaded?.includes('external') ? undefined : universityCourses(rules.external).flatMap((g) => g.rows.map((r) => searchableExternal(r, rules)));
   return (query) => {
     const words = wordsOf(query);
@@ -147,6 +150,6 @@ export function listCounter(rules: Rules, term: Term): (query: string) => Record
       const current = hits.filter(({ r }) => r.active).length;
       return current > 0 || words.length === 0 ? current : hits.length;
     };
-    return { cse: ofNd(true), 'non-cse': ofNd(false), 'non-nd': external?.filter((s) => found(words, s)).length };
+    return { cse: ofNd(true), 'non-cse': nonCse ? ofNd(false) : undefined, 'non-nd': external?.filter((s) => found(words, s)).length };
   };
 }

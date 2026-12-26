@@ -2,13 +2,13 @@
 // DGS 2026-10-25: "perform code optimization to make web pages / app more
 // efficient").
 //
-// Both pages fetch the five published tabs of the rules sheet from Google as
+// Every page fetches the published tabs of the rules sheet from Google as
 // soon as they open, and Google takes 300–400 ms to answer. Until 2026-10-26
 // those requests started only once the app's script had downloaded and run —
 // 100–300 ms after the page opened on a fast connection, seconds on a slow
 // phone one — and the page waited for both, one after the other. Now a few
 // lines in each page's <head>, written at build from data/sheet-urls.json by
-// the `rulesHeadStart` plugin in vite.config.ts, start the same five requests
+// the `rulesHeadStart` plugin in vite.config.ts, start the same requests
 // while the browser is still downloading the script, and the loader
 // (src/data/load.ts `requestOnce`) takes each one over instead of asking again.
 //
@@ -21,6 +21,7 @@
 //
 // This file is imported by vite.config.ts (to write the <head> lines) and by
 // the loader (to take them over), so it touches no DOM at import time.
+import { SHEET_TABS } from './types.ts';
 
 /** The line in index.html and courses.html the build replaces with the
  * <head> lines — high in <head>, above the stylesheets. */
@@ -35,12 +36,6 @@ export const HEAD_START_KEY = '__cseRulesHeadStart';
  * cookies; `no-cache` revalidates rather than trusting a stale copy. */
 export const SHEET_FETCH_INIT = { credentials: 'omit', cache: 'no-cache' } as const satisfies RequestInit;
 
-/** The tabs of the rules sheet, as data/sheet-urls.json names them — the
- * loader's tabs (load.ts `TAB_LABELS`; tests/head-start.test.ts keeps the two
- * lists the same). Only these keys are read: the file also holds the sheet's
- * edit link, which no page ever fetches. */
-export const RULES_TABS = ['courses', 'parameters', 'categories', 'external', 'universities'] as const;
-
 /** One request the <head> lines started. */
 export interface HeadStarted {
   url: string;
@@ -50,13 +45,15 @@ export interface HeadStarted {
 
 /** The <head> lines for the tab URLs in data/sheet-urls.json (an empty or
  * missing URL — a tab not published yet — is skipped, as the loader skips it).
+ * Only the tabs' own keys are read: the file also holds the sheet's edit link,
+ * which no page ever fetches.
  * Plain old JavaScript, wrapped so a browser that cannot run it simply loads
  * the rules the old way. Each request's rejection is caught here so it never
  * surfaces as an unhandled error; the loader still sees the failure when it
  * takes the request over, and asks again at once (its hedge). */
 export function headStartScript(sheetUrls: Readonly<Record<string, unknown>>): string {
   const wanted: Record<string, string> = {};
-  for (const tab of RULES_TABS) {
+  for (const tab of SHEET_TABS) {
     const url = sheetUrls[tab];
     if (typeof url === 'string' && /^https:\/\//.test(url)) wanted[tab] = url;
   }

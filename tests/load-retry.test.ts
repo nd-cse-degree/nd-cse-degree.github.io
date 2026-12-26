@@ -131,6 +131,15 @@ describe('rules loader: hedged attempts and retries', () => {
   });
 });
 
+/** The committed saved copy, read from disk (W1, 2026-10-22: the loader no longer imports the
+ * file), with every tab the loader asks for: a tab the sheet has only just got is in it from the
+ * next sync on, and until then stands here with no rows. */
+function savedCopy(): { syncedAt: string; csv: CsvTexts & Record<string, string | undefined> } {
+  const snap = JSON.parse(readFileSync(new URL('../data/snapshot.json', import.meta.url), 'utf8')) as { syncedAt: string; csv: CsvTexts };
+  const [header] = snap.csv.courses.split(/\r?\n/);
+  return { ...snap, csv: { ...snap.csv, noncse: snap.csv.noncse ?? `${header}\r\n` } };
+}
+
 // The Universities tab alone fails (a 404 ends its attempt at once): the page
 // loads, and the warning says what it does without the tab — credits count as
 // printed, each such line saying the DGS converts — not the deleted
@@ -142,8 +151,7 @@ describe('the Universities tab alone fails (P4-data-4)', () => {
   });
   it('the warning says credits count as printed', async () => {
     const urls = (await import('../data/sheet-urls.json', { with: { type: 'json' } })).default as Record<string, string>;
-    // Read from disk (W1, 2026-10-22): the loader no longer imports the file.
-    const snap = JSON.parse(readFileSync(new URL('../data/snapshot.json', import.meta.url), 'utf8')) as { syncedAt: string; csv: CsvTexts & Record<string, string | undefined> };
+    const snap = savedCopy();
     // The saved copy's meta is asked for beside the tabs (W1); here it answers
     // too, so the rules are dated — and the failed optional tab counts as
     // matching (review 2026-10-10), so they are dated `known`.
@@ -175,7 +183,7 @@ describe('an optional tab that fails is said to the student (RT-074)', () => {
   });
   const load = async (failing: string[]) => {
     const urls = (await import('../data/sheet-urls.json', { with: { type: 'json' } })).default as Record<string, string>;
-    const snap = JSON.parse(readFileSync(new URL('../data/snapshot.json', import.meta.url), 'utf8')) as { syncedAt: string; csv: CsvTexts & Record<string, string | undefined> };
+    const snap = savedCopy();
     const meta = JSON.stringify(snapshotMetaOf({ syncedAt: snap.syncedAt, csv: snap.csv }));
     globalThis.fetch = ((url: string) => {
       if (url === SNAPSHOT_META_PATH) return Promise.resolve(new Response(meta, { status: 200 }));
@@ -202,6 +210,26 @@ describe('an optional tab that fails is said to the student (RT-074)', () => {
       'The list of universities’ credit systems could not be loaded just now, so a course from another university counts its credits as its transcript prints them, unless your import recorded quarter or trimester units. Reload the page to try again.',
     );
     assert.match(stampLine(resultStamp(rules)), /\(read live without the Universities tab, /);
+  });
+  it('NonCSECourses: Notre Dame’s courses outside CSE wait for the DGS (DGS 2026-12-26)', async () => {
+    const rules = await load(['noncse']);
+    assert.deepEqual(rules.tabsNotLoaded, ['noncse']);
+    assert.equal(
+      tabsNotLoadedNotice(rules)?.text,
+      'The DGS’s rulings on Notre Dame courses outside CSE could not be loaded just now, so those courses show as waiting for the DGS and count no credits yet. Reload the page to try again.',
+    );
+    assert.match(stampLine(resultStamp(rules)), /\(read live without the NonCSECourses tab, last updated on /);
+    const issue = rules.issues.find((i) => i.tab === 'NonCSECourses');
+    assert.match(issue?.message ?? '', /^The NonCSECourses tab could not be loaded \(.+\) — courses of Notre Dame's other departments show as not in the course rules until it is reachable again\.$/);
+    assert.ok(rules.courses.size > 100, 'the CSE courses are there');
+  });
+  it('all three: one notice, the stamp names them', async () => {
+    const rules = await load(['external', 'universities', 'noncse']);
+    assert.deepEqual(rules.tabsNotLoaded, ['external', 'universities', 'noncse']);
+    const text = tabsNotLoadedNotice(rules)!.text;
+    assert.match(text, /^The DGS’s rulings on courses from other universities could not be loaded just now, so .+ yet\. The DGS’s rulings on Notre Dame courses outside CSE could not be loaded either, so .+ yet\. The list of universities’ credit systems could not be loaded either, so /);
+    assert.equal(text.split('Reload the page to try again.').length, 2, 'said once');
+    assert.match(stampLine(resultStamp(rules)), /\(read live without the ExternalCourses, Universities and NonCSECourses tabs, /);
   });
   it('both: one notice, both said; the stamp names both tabs', async () => {
     const rules = await load(['external', 'universities']);

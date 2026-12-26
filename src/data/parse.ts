@@ -8,7 +8,7 @@ import { looksNonRegularTitle, looksUndergraduateNumber } from './course-checks.
 import { parseCsv } from './csv.ts';
 import { courseIdKey, courseName, hasNoCourseId, normalizeCourseTitle, normalizeUniversity } from './external.ts';
 import { parseGradeScale } from './grade-scale.ts';
-import type { CourseType, Counts, ExternalRule, RuleCourse, SheetIssue, Transferable, UniversityRow } from './types.ts';
+import type { CourseType, CoursesTab, Counts, ExternalRule, RuleCourse, SheetIssue, Transferable, UniversityRow } from './types.ts';
 import { RESERVED_GROUP_CODES } from './types.ts';
 
 const COURSE_ID_RE = /^[A-Z]{2,5} \d{5}$/;
@@ -86,7 +86,7 @@ function isBlankRow(cells: Record<string, string>): boolean {
   return Object.values(cells).every((v) => v === '');
 }
 
-// ---------- Courses tab ----------
+// ---------- the Courses tab, and NonCSECourses (the same columns) ----------
 
 /** The §4.4.2 groups a `category_group` cell names (DGS 2026-09-08). One code,
  * several separated by `;` `,` `|` `/` or spaces, `any` for every group, or
@@ -111,7 +111,7 @@ function categoryGroupsOf(cell: string | undefined): {
   return { categoryGroups: [...new Set(codes)], categoryGroupRaw: raw };
 }
 
-/** The Courses columns the app reads. A header that is renamed or deleted used
+/** The columns the app reads in either tab of Notre Dame courses. A header that is renamed or deleted used
  * to leave every cell of that column blank with NO diagnostic (review R-4,
  * 2026-09-18): renaming `counts_toward_phd` made all 117 live courses read
  * "Not yet decided", renaming `active` brought 204 retired courses back as
@@ -139,14 +139,14 @@ const EXPECTED_COURSE_COLUMNS = [
   'last_offered',
 ] as const;
 
-export function parseCoursesTab(text: string, issues: SheetIssue[]): RuleCourse[] {
-  const tab = readTab(text, 'Courses', issues);
+export function parseCoursesTab(text: string, issues: SheetIssue[], tabName: CoursesTab = 'Courses'): RuleCourse[] {
+  const tab = readTab(text, tabName, issues);
   const out: RuleCourse[] = [];
   if (!tab.header.includes('course_id')) {
     issues.push({
       severity: 'error',
-      tab: 'Courses',
-      message: 'The Courses tab has no course_id column — is the right tab published?',
+      tab: tabName,
+      message: `The ${tabName} tab has no course_id column — is the right tab published?`,
     });
     return out;
   }
@@ -162,10 +162,10 @@ export function parseCoursesTab(text: string, issues: SheetIssue[]): RuleCourse[
   for (const name of missing) {
     issues.push({
       severity: 'error',
-      tab: 'Courses',
+      tab: tabName,
       row: 1,
       column: name,
-      message: `The Courses tab has no '${name}' column (the header row names: ${tab.header.filter((h) => h).join(', ')}). Every row is being read as if that cell were blank — rename the column back, or tell the DGS.`,
+      message: `The ${tabName} tab has no '${name}' column (the header row names: ${tab.header.filter((h) => h).join(', ')}). Every row is being read as if that cell were blank — rename the column back, or tell the DGS.`,
     });
   }
   for (const [rowNum, cells] of tab.rows) {
@@ -177,10 +177,10 @@ export function parseCoursesTab(text: string, issues: SheetIssue[]): RuleCourse[
     if (!COURSE_ID_RE.test(courseId)) {
       issues.push({
         severity: 'error',
-        tab: 'Courses',
+        tab: tabName,
         row: rowNum,
         column: 'course_id',
-        message: `Courses row ${rowNum}, column course_id: '${cells['course_id']}' is not in the form 'CSE 60641' (department, space, five digits). Row skipped.`,
+        message: `${tabName} row ${rowNum}, column course_id: '${cells['course_id']}' is not in the form 'CSE 60641' (department, space, five digits). Row skipped.`,
       });
       continue;
     }
@@ -188,10 +188,10 @@ export function parseCoursesTab(text: string, issues: SheetIssue[]): RuleCourse[
     const bad = (column: string, value: string, allowed: string) => {
       issues.push({
         severity: 'error',
-        tab: 'Courses',
+        tab: tabName,
         row: rowNum,
         column,
-        message: `Courses row ${rowNum} (${courseId}), column ${column}: '${value}' is not one of ${allowed}. Row skipped.`,
+        message: `${tabName} row ${rowNum} (${courseId}), column ${column}: '${value}' is not one of ${allowed}. Row skipped.`,
       });
     };
 
@@ -222,10 +222,10 @@ export function parseCoursesTab(text: string, issues: SheetIssue[]): RuleCourse[
       // RT-278). Until it is fixed the row reads as current, as before.
       issues.push({
         severity: 'error',
-        tab: 'Courses',
+        tab: tabName,
         row: rowNum,
         column: 'active',
-        message: `Courses row ${rowNum} (${courseId}), column active: '${cells['active'] ?? ''}' is not 'yes' or 'no'. The course is shown as current until this is fixed.`,
+        message: `${tabName} row ${rowNum} (${courseId}), column active: '${cells['active'] ?? ''}' is not 'yes' or 'no'. The course is shown as current until this is fixed.`,
       });
     }
 
@@ -251,10 +251,10 @@ export function parseCoursesTab(text: string, issues: SheetIssue[]): RuleCourse[
       if (!Number.isFinite(n)) {
         issues.push({
           severity: 'warning',
-          tab: 'Courses',
+          tab: tabName,
           row: rowNum,
           column,
-          message: `Courses row ${rowNum} (${courseId}), column ${column}: '${v}' is not a number — ignored.`,
+          message: `${tabName} row ${rowNum} (${courseId}), column ${column}: '${v}' is not a number — ignored.`,
         });
         return undefined;
       }
@@ -275,10 +275,10 @@ export function parseCoursesTab(text: string, issues: SheetIssue[]): RuleCourse[
         effectiveTermUnreadable = termRaw;
         issues.push({
           severity: 'warning',
-          tab: 'Courses',
+          tab: tabName,
           row: rowNum,
           column: 'rules_effective_term',
-          message: `Courses row ${rowNum} (${courseId}), column rules_effective_term: '${termRaw}' is not like 'Fall 2026' or 'FA26' — treating the row as always in effect.`,
+          message: `${tabName} row ${rowNum} (${courseId}), column rules_effective_term: '${termRaw}' is not like 'Fall 2026' or 'FA26' — treating the row as always in effect.`,
         });
       }
     }
@@ -295,10 +295,10 @@ export function parseCoursesTab(text: string, issues: SheetIssue[]): RuleCourse[
       // Not `bad()`: that one says "Row skipped", and only this cell is.
       issues.push({
         severity: 'error',
-        tab: 'Courses',
+        tab: tabName,
         row: rowNum,
         column,
-        message: `Courses row ${rowNum} (${courseId}), column ${column}: '${cells[column] ?? ''}' is not 'yes', 'no' or blank. That cell is ignored — the course is not listed as offered.`,
+        message: `${tabName} row ${rowNum} (${courseId}), column ${column}: '${cells[column] ?? ''}' is not 'yes', 'no' or blank. That cell is ignored — the course is not listed as offered.`,
       });
       return undefined;
     };
@@ -314,10 +314,10 @@ export function parseCoursesTab(text: string, issues: SheetIssue[]): RuleCourse[
     if (offeredNow === true && lastOffered === undefined) {
       issues.push({
         severity: 'warning',
-        tab: 'Courses',
+        tab: tabName,
         row: rowNum,
         column: 'last_offered',
-        message: `Courses row ${rowNum} (${courseId}): offered_now is yes but last_offered ('${cells['last_offered'] ?? ''}') is not a term like 'Fall 2026'. A course is shown as offered this semester only when its last_offered names the semester the schedule describes — the latest one in that column — so this row is not on that card until it does.`,
+        message: `${tabName} row ${rowNum} (${courseId}): offered_now is yes but last_offered ('${cells['last_offered'] ?? ''}') is not a term like 'Fall 2026'. A course is shown as offered this semester only when its last_offered names the semester the schedule describes — the latest one in that column — so this row is not on that card until it does.`,
       });
     }
 
@@ -333,10 +333,10 @@ export function parseCoursesTab(text: string, issues: SheetIssue[]): RuleCourse[
     if (offeredRaw !== '' && typicallyOffered === undefined) {
       issues.push({
         severity: 'warning',
-        tab: 'Courses',
+        tab: tabName,
         row: rowNum,
         column: 'typically_offered',
-        message: `Courses row ${rowNum} (${courseId}), column typically_offered: '${offeredRaw}' is not one of ${TYPICALLY_OFFERED.join('|')} — the cell is ignored and the course shows no typical semester.`,
+        message: `${tabName} row ${rowNum} (${courseId}), column typically_offered: '${offeredRaw}' is not one of ${TYPICALLY_OFFERED.join('|')} — the cell is ignored and the course shows no typical semester.`,
       });
     }
 
@@ -349,10 +349,10 @@ export function parseCoursesTab(text: string, issues: SheetIssue[]): RuleCourse[
     if (levelCell !== undefined && levelCell !== levelFromId) {
       issues.push({
         severity: 'error',
-        tab: 'Courses',
+        tab: tabName,
         row: rowNum,
         column: 'level',
-        message: `Courses row ${rowNum} (${courseId}), column level: '${cells['level']}', but the course number starts with ${levelFromId} — ${levelFromId} is used. Make the cell the number's first digit.`,
+        message: `${tabName} row ${rowNum} (${courseId}), column level: '${cells['level']}', but the course number starts with ${levelFromId} — ${levelFromId} is used. Make the cell the number's first digit.`,
       });
     }
     out.push({
@@ -376,6 +376,7 @@ export function parseCoursesTab(text: string, issues: SheetIssue[]): RuleCourse[
       ...(effectiveTermUnreadable !== undefined ? { effectiveTermUnreadable } : {}),
       notes: cells['notes'] || undefined,
       dgsReviewed: (cells['dgs_reviewed'] ?? '').trim().toLowerCase() === 'yes',
+      tab: tabName,
       sheetRow: rowNum,
     });
   }

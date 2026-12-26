@@ -29,8 +29,8 @@ jobs:
       - run: npm ci
       - name: Reachability check (diagnostic only — shows whether Google answers the runner)
         run: |
-          # Every tab the sync fetches (red-team RT-240): the optional two only when published.
-          for tab in courses parameters categories external universities; do
+          # Every tab the sync fetches (red-team RT-240): the optional ones only when published.
+          for tab in courses noncse parameters categories external universities; do
             url=$(node -p "require('./data/sheet-urls.json').$tab || ''")
             if [ -z "$url" ]; then echo "$tab: no published URL (optional tab)"; continue; fi
             curl -sS -o /dev/null --max-time 60 -w "$tab: HTTP %{http_code}, %{size_download} bytes in %{time_total} s\n" "$url" || echo "$tab: curl failed"

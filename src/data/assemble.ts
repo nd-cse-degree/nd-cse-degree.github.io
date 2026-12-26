@@ -1,4 +1,4 @@
-// Pure assembly: three CSV texts → a validated Rules object. Used by the live
+// Pure assembly: the tabs' CSV texts → a validated Rules object. Used by the live
 // loader, the snapshot fallback, and the tests — one parse path for all three.
 import { canonicalCourseId } from './course-id.ts';
 import { rulesFingerprint } from './fingerprint.ts';
@@ -20,6 +20,10 @@ export interface CsvTexts {
    * saved copy from before it existed, when the old ExternalCourses
    * `credit_system` cells are read instead. */
   universities?: string;
+  /** The NonCSECourses tab (DGS 2026-12-26): the courses of Notre Dame's other departments, in
+   * the columns of Courses. Absent in a saved copy from before it existed, when they are rows
+   * of Courses — which is why a row is read from either tab, wherever it stands. */
+  noncse?: string;
 }
 
 /** Each university's credit system (DGS 2026-10-10). With a Universities tab,
@@ -67,7 +71,8 @@ export function rulesFromCsvTexts(
   const universitiesTab = texts.universities !== undefined ? parseUniversitiesTab(texts.universities, issues) : undefined;
   const creditSystems = universityCreditSystems(universitiesTab, external, issues);
   const rawCourses = parseCoursesTab(texts.courses, issues);
-  const courses = validateCourses(rawCourses, coreAreas, categoryGroups, issues);
+  if (texts.noncse !== undefined) rawCourses.push(...parseCoursesTab(texts.noncse, issues, 'NonCSECourses'));
+  const courses = validateCourses(rawCourses, coreAreas, categoryGroups, issues, texts.noncse !== undefined);
   const parameters = makeParameters(parseParametersTab(texts.parameters, issues), issues);
   // (`current_semester` was validated here until 2026-09-14; the schedule is
   // now dated per row by the Courses tab's `last_offered`.)

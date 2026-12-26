@@ -13,6 +13,7 @@
 // since W1 2026-10-22: the saved copy's text no longer ships in the page).
 import type { CsvTexts } from './assemble.ts';
 import { ND_TIME_ZONE, notreDameDate } from './clock.ts';
+import { SHEET_TABS } from './types.ts';
 
 /** Same sheet content? Line endings and trailing whitespace are ignored so a
  * cosmetic difference in how the text was captured never looks like an edit. */
@@ -20,12 +21,10 @@ export function sameCsvContent(a: CsvTexts, b: CsvTexts): boolean {
   return changedTabs(a, b).length === 0;
 }
 
-/** Which tabs differ (for the sync log). An optional tab (ExternalCourses,
- * Universities) counts as changed when it appears, disappears, or its content
- * changes. */
+/** Which tabs differ (for the sync log). An optional tab counts as changed when
+ * it appears, disappears, or its content changes. */
 export function changedTabs(a: CsvTexts, b: CsvTexts): (keyof CsvTexts)[] {
-  const tabs: (keyof CsvTexts)[] = ['courses', 'parameters', 'categories', 'external', 'universities'];
-  return tabs.filter((tab) => {
+  return SHEET_TABS.filter((tab) => {
     const av = a[tab];
     const bv = b[tab];
     if (av === undefined || bv === undefined) return av !== bv;

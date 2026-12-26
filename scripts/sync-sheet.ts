@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rulesFromCsvTexts, type CsvTexts } from '../src/data/assemble.ts';
 import { changedTabs } from '../src/data/rules-date.ts';
+import { OPTIONAL_TABS, TAB_NAMES } from '../src/data/types.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const snapshotPath = join(root, 'data', 'snapshot.json');
@@ -62,45 +63,27 @@ function readPrevious(): { syncedAt: string; csv: CsvTexts } | undefined {
   return undefined;
 }
 
-const courses = await fetchCsv('Courses', urls.courses);
-const parameters = await fetchCsv('Parameters', urls.parameters);
-const categories = await fetchCsv('Categories', urls.categories);
-// The ExternalCourses tab is optional (unconfigured until the DGS creates and
-// publishes it — data/sheet-urls.json 'external'). If it alone fails, keep the
-// previous snapshot's copy rather than losing it or failing the whole sync.
-let external: string | undefined;
-if (typeof urls.external === 'string' && urls.external !== '') {
-  try {
-    external = await fetchCsv('ExternalCourses', urls.external);
-  } catch (e) {
-    external = readPrevious()?.csv.external;
-    console.warn(
-      `ExternalCourses could not be fetched (${e instanceof Error ? e.message : String(e)}) — ` +
-        (external !== undefined ? 'keeping the copy from the previous snapshot.' : 'there is no previous copy to keep.'),
-    );
-  }
-}
-// The Universities tab (DGS 2026-10-10: each university's credit system) is
-// optional in the same way: if it alone fails, keep the previous copy.
-let universities: string | undefined;
-if (typeof urls.universities === 'string' && urls.universities !== '') {
-  try {
-    universities = await fetchCsv('Universities', urls.universities);
-  } catch (e) {
-    universities = readPrevious()?.csv.universities;
-    console.warn(
-      `Universities could not be fetched (${e instanceof Error ? e.message : String(e)}) — ` +
-        (universities !== undefined ? 'keeping the copy from the previous snapshot.' : 'there is no previous copy to keep.'),
-    );
-  }
-}
 const live: CsvTexts = {
-  courses,
-  parameters,
-  categories,
-  ...(external !== undefined ? { external } : {}),
-  ...(universities !== undefined ? { universities } : {}),
+  courses: await fetchCsv(TAB_NAMES.courses, urls.courses),
+  parameters: await fetchCsv(TAB_NAMES.parameters, urls.parameters),
+  categories: await fetchCsv(TAB_NAMES.categories, urls.categories),
 };
+// The optional tabs, each once it is published (data/sheet-urls.json names it). If one alone
+// fails, keep the previous snapshot's copy rather than losing it or failing the whole sync.
+for (const tab of OPTIONAL_TABS) {
+  if (typeof urls[tab] !== 'string' || urls[tab] === '') continue;
+  let text: string | undefined;
+  try {
+    text = await fetchCsv(TAB_NAMES[tab], urls[tab]);
+  } catch (e) {
+    text = readPrevious()?.csv[tab];
+    console.warn(
+      `${TAB_NAMES[tab]} could not be fetched (${e instanceof Error ? e.message : String(e)}) — ` +
+        (text !== undefined ? 'keeping the copy from the previous snapshot.' : 'there is no previous copy to keep.'),
+    );
+  }
+  if (text !== undefined) live[tab] = text;
+}
 
 const syncedAt = new Date().toISOString();
 const rules = rulesFromCsvTexts(live, { source: 'live', syncedAt });

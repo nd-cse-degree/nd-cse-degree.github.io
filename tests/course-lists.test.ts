@@ -4,23 +4,25 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { rulesFromCsvTexts } from '../src/data/assemble.ts';
+import { isCseNumber } from '../src/data/course-id.ts';
 import { serializeCsv } from '../src/data/csv.ts';
 import { classify } from '../src/engine/allocate.ts';
 import { audit } from '../src/engine/audit.ts';
 import type { CourseEntry, Student } from '../src/engine/types.ts';
-import { LISTS, LIST_ORDER, capNote, coreAreaOf, cseUndecided, isCseNumber, listOfPath, outsideBelow60000, sharedCap, sharedCapExternal, universityAnchor } from '../src/ui/course-answers.ts';
+import { LISTS, LIST_ORDER, capNote, coreAreaOf, cseUndecided, listOfPath, outsideBelow60000, sharedCap, sharedCapExternal, universityAnchor } from '../src/ui/course-answers.ts';
 import { beyondOutsideCap, found, listCounter, ndCourses, searchableExternal, searchableNd, universityCourses, wordsOf } from '../src/ui/course-lists.ts';
 import { buildRules, fixtureCsvTexts } from './helpers.ts';
 
 const term = { season: 'fall' as const, year: 2026 };
 const row = (university: string, course_id: string, course_title: string, cells: Record<string, string> = {}): Record<string, string> => ({ university, course_id, course_title, satisfies_core_area: 'none', transferable_PhD: 'yes', transferable_MSCSE: 'adgs_approval', ...cells });
 
-/** Rules whose Courses tab holds these rows only. */
+/** Rules whose two tabs of Notre Dame courses hold these rows only, each in its own. */
 const ndRules = (rows: Record<string, string>[]): ReturnType<typeof buildRules> => {
   const texts = fixtureCsvTexts();
   const cols = texts.courses.split('\n')[0]!.split(',');
   const usual: Record<string, string> = { title: 'Example Course', credit_min: '3', credit_max: '3', credits_default: '3', course_type: 'regular', active: 'yes', dgs_reviewed: 'yes' };
-  return rulesFromCsvTexts({ ...texts, courses: serializeCsv([cols, ...rows.map((r) => cols.map((c) => r[c] ?? usual[c] ?? ''))]) }, { source: 'snapshot', syncedAt: '2026-08-31T00:00:00Z' });
+  const tab = (cse: boolean): string => serializeCsv([cols, ...rows.filter((r) => isCseNumber(r.course_id!) === cse).map((r) => cols.map((c) => r[c] ?? usual[c] ?? ''))]);
+  return rulesFromCsvTexts({ ...texts, courses: tab(true), noncse: tab(false) }, { source: 'snapshot', syncedAt: '2026-08-31T00:00:00Z' });
 };
 
 describe('which course is on which page', () => {
@@ -199,6 +201,9 @@ describe('one search over the three lists', () => {
   });
   it('a tab of the sheet that did not load is no zero', () => {
     assert.equal(listCounter({ ...rules, tabsNotLoaded: ['external'] }, term)('')['non-nd'], undefined);
+    const { cse, ...others } = listCounter({ ...rules, tabsNotLoaded: ['external', 'noncse'] }, term)('');
+    assert.deepEqual(others, { 'non-cse': undefined, 'non-nd': undefined });
+    assert.ok(cse! > 0);
   });
 });
 

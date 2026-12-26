@@ -194,8 +194,8 @@ export function nothingFound(rules: Rules, advice: string, ...search: Parameters
   if (links.length > 0) return [lead, ...links, '.'];
   if (here !== 'non-nd' && outsideBelow60000(query)) return ['A course from outside CSE below the 60000 level earns no credit toward either degree (§3.2, §4.2).'];
   // A search has not looked where the sheet's tab did not load.
-  const missed = rules.tabsNotLoaded?.includes('external') ? 'The courses of other universities could not be loaded just now, so they were not searched. ' : '';
-  return [advice, missed, 'A course that is on none of the three lists has not been reviewed yet; that is not the same as “does not count”, and the degree self-check tool prepares the review request.'];
+  const missed = ([['noncse', 'Notre Dame courses outside CSE'], ['external', 'The courses of other universities']] as const).filter(([tab]) => rules.tabsNotLoaded?.includes(tab)).map(([, which]) => `${which} could not be loaded just now, so they were not searched. `);
+  return [advice, ...missed, 'A course that is on none of the three lists has not been reviewed yet; that is not the same as “does not count”, and the degree self-check tool prepares the review request.'];
 }
 
 // ---------- the frame ----------

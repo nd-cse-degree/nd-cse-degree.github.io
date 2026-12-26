@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { rulesFingerprint, tabFingerprint } from '../src/data/fingerprint.ts';
 import { sameCsvContent } from '../src/data/rules-date.ts';
-import { dateLiveRules, readRulesSnapshot, readSnapshotMeta, snapshotMetaOf, SNAPSHOT_TABS } from '../src/data/snapshot-meta.ts';
+import { dateLiveRules, readRulesSnapshot, readSnapshotMeta, snapshotMetaOf } from '../src/data/snapshot-meta.ts';
+import { SHEET_TABS } from '../src/data/types.ts';
 
 const raw = JSON.parse(readFileSync(new URL('../data/snapshot.json', import.meta.url), 'utf8')) as unknown;
 
@@ -18,7 +19,7 @@ describe('the saved copy’s meta (data/snapshot-meta.json)', () => {
     assert.ok(snapshot, 'data/snapshot.json must be a rules snapshot');
     const meta = snapshotMetaOf(snapshot);
     assert.equal(meta.syncedAt, snapshot.syncedAt);
-    for (const tab of SNAPSHOT_TABS) {
+    for (const tab of SHEET_TABS) {
       if (snapshot.csv[tab] === undefined) assert.equal(meta.tabs[tab], undefined, tab);
       else assert.match(meta.tabs[tab]!, /^[0-9a-f]{8}$/, tab);
     }

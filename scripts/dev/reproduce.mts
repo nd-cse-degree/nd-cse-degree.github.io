@@ -23,6 +23,7 @@ import { rulesFromCsvTexts, type CsvTexts } from '../../src/data/assemble.ts';
 import { rulesFingerprint } from '../../src/data/fingerprint.ts';
 import { appVersionLines, differenceLines } from './reproduce-version.mts';
 import { ndDateOnly } from '../../src/data/rules-date.ts';
+import { OPTIONAL_TABS, type OptionalTab, TAB_NAMES } from '../../src/data/types.ts';
 import { audit } from '../../src/engine/audit.ts';
 import { termLabel } from '../../src/engine/term.ts';
 import { verdictsOf } from '../../src/engine/verdict.ts';
@@ -84,13 +85,15 @@ function snapshots(): Snapshot[] {
  * without an optional tab that failed to load (the fingerprint leaves out a
  * tab the app could not read). */
 function variants(csv: CsvTexts): { label: string; csv: CsvTexts }[] {
-  const { external, universities, ...required } = csv;
-  return [
-    { label: 'every tab', csv },
-    ...(external !== undefined ? [{ label: 'without the ExternalCourses tab (it failed to load for the student)', csv: { ...required, ...(universities !== undefined ? { universities } : {}) } }] : []),
-    ...(universities !== undefined ? [{ label: 'without the Universities tab (it failed to load for the student)', csv: { ...required, ...(external !== undefined ? { external } : {}) } }] : []),
-    ...(external !== undefined && universities !== undefined ? [{ label: 'without the ExternalCourses and Universities tabs', csv: required }] : []),
-  ];
+  const without = (missing: OptionalTab[]): CsvTexts => Object.fromEntries(Object.entries(csv).filter(([tab]) => !(missing as string[]).includes(tab))) as unknown as CsvTexts;
+  // Every combination of the optional tabs it holds, the fewest missing first.
+  const missing = OPTIONAL_TABS.filter((tab) => csv[tab] !== undefined)
+    .reduce<OptionalTab[][]>((sets, tab) => [...sets, ...sets.map((set) => [...set, tab])], [[]])
+    .sort((a, b) => a.length - b.length);
+  return missing.map((tabs) => ({
+    label: tabs.length === 0 ? 'every tab' : `without ${tabs.map((tab) => TAB_NAMES[tab]).join(' and ')} (${tabs.length === 1 ? 'it' : 'they'} failed to load for the student)`,
+    csv: without(tabs),
+  }));
 }
 
 const all = snapshots();

@@ -18,8 +18,8 @@ cited on every line. It is a self-check, not an official audit.
   same sheet; safe to link from cse.nd.edu and to send to students, and embeddable in an ND
   WordPress page with `?embed=1` (see below). Since December 2026 it is the first of three pages, with a
   tab for each: **ND CSE courses** (this address),
-  **ND non-CSE courses** (https://nd-cse-degree.github.io/courses-non-cse.html, the Courses tab's rows whose
-  number does not start with CSE) and **Non-ND courses**
+  **ND non-CSE courses** (https://nd-cse-degree.github.io/courses-non-cse.html, the NonCSECourses tab: Notre
+  Dame courses whose number does not start with CSE) and **Non-ND courses**
   (https://nd-cse-degree.github.io/courses-non-nd.html, the ExternalCourses tab by university). A row you add
   to the sheet appears on its page by itself — but not an ExternalCourses row with none of its three answers
   filled, nor one of Notre Dame itself. The ExternalCourses `notes` and `decided_on` are never shown.
@@ -94,10 +94,15 @@ load, about five minutes after you make them. Nothing needs to be deployed.
    its owner, so they should survive either change — verify with A7 afterwards.
 2. Open the sheet and read its **README** tab once. It explains every column and the color coding
    (light-yellow cells are yours to decide; grey columns are informational copies from Banner).
-3. The app reads five tabs — **Courses**, **Parameters**, **Categories**, **ExternalCourses**, **Universities** (each other university's credit system, one row per university, since 2026-10-10) — and ignores the rest.
+3. The app reads six tabs — **Courses** (CSE courses), **NonCSECourses** (Notre Dame courses of other departments, since 2026-12-26), **Parameters**, **Categories**, **ExternalCourses**, **Universities** (each other university's credit system, one row per university, since 2026-10-10) — and ignores the rest.
    **Changelog** is for humans: log every edit there.
 
-### A1. Know the columns you will touch (Courses tab)
+### A1. Know the columns you will touch (Courses and NonCSECourses tabs)
+
+**Two tabs hold Notre Dame's courses, with the same columns** (DGS 2026-12-26): **Courses** has the
+CSE courses, **NonCSECourses** those of every other department (MATH, ACMS, EE, …). The course
+number decides which tab a row belongs in. A row in the other tab still counts, and the sheet
+sync's log says where it belongs. Everything below holds for both tabs.
 
 One row per course. Choose values from the dropdowns; anything outside the allowed set makes the
 app skip that row and report it.
@@ -117,14 +122,14 @@ app skip that row and report it.
 `offered_now` and `offered_next` (`yes` / `no` / blank) say whether a course is on the schedule
 this semester and next; the course-rules page turns them into two cards at the top of the page.
 **The schedule's semester comes from the sheet** (DGS, 2026-11-08): it is the latest fall or spring
-in `last_offered` — the last term each course was actually offered (DGS, 2026-09-18) — and the
+in `last_offered`, in either tab — the last term each course was actually offered (DGS, 2026-09-18) — and the
 next-semester card is the one after it. `offered_next` = yes lists a course on that card whatever
 its own `last_offered` (a course not running now is still listed for next semester); `offered_now`
 = yes lists it on the current card only when its `last_offered` names that semester, since a course
 running now was last offered now. **To roll the schedule over, date the courses running in the new
 semester** (`last_offered` = the new semester, `offered_now` = yes) **and re-mark `offered_next` for
-every course in the same sitting**: as soon as one course is dated with the new semester, the page
-reads every `offered_next` as the semester after it. Anything the page leaves out is counted, with
+every course in the same sitting, in both tabs**: as soon as one course in either tab is dated with the new
+semester, the page reads every `offered_next` as the semester after it. Anything the page leaves out is counted, with
 the reason, in a "not shown" line under the cards.
 
 A course with two rows (A3) has these three columns on each, and each card reads the course's row
@@ -144,7 +149,8 @@ pre-fills; leave it blank for variable-credit courses. Full schema: `data/README
 ### A2. Add a new course
 
 1. Confirm the exact number and title in Banner / class search.
-2. In the **Courses** tab, right-click the row number of a similar course → **Insert 1 row below**,
+2. In the **Courses** tab — **NonCSECourses** for a course of another department — right-click the
+   row number of a similar course → **Insert 1 row below**,
    then copy the similar row into it (or simply add a row at the bottom — order does not matter).
 3. Fill in: `course_id` in the exact `CSE 60641` format; `title`; `level` (first digit of the
    number); `credit_min` / `credit_max` / `credits_default` (3 / 3 / 3 for a normal course);
@@ -316,7 +322,7 @@ never transfer credit (§5.2). Schema and one-time setup: `data/README.md`.
 
 ### A6c. A student asks about a Notre Dame course the sheet hasn't decided
 
-Notre Dame courses that are not in the **Courses** tab (typically non-CSE), are
+Notre Dame courses that are in neither the **Courses** nor the **NonCSECourses** tab, are
 marked `dgs_approval`, or have blank verdicts show "needs DGS review", and the
 "Ask the DGS to review" card writes ONE review request for the student —
 covering their Notre Dame and external courses together — which they must
@@ -328,7 +334,8 @@ doctoral candidacy application, the defense and the dissertation are not process
 page). Every one of these emails asks the student to attach ALL their transcripts, each time.
 For courses that are not
 in the sheet at all, the email contains paste-ready rows (`course_id`,
-`title`) — paste them into the **Courses** tab at a new row's `course_id`
+`title`), one table per tab — paste each into the tab its heading names (**Courses** for CSE
+courses, **NonCSECourses** for the others) at a new row's `course_id`
 cell, fill in the remaining columns, and the student's page updates within
 minutes. For `dgs_approval` courses your decision is by email; the student
 then ticks the matching box under "Approvals you already have".
@@ -383,7 +390,8 @@ repository.
 4. If the page cannot load the rules, a card explains why and suggests reloading; a visitor can
    also choose to continue with the app's saved copy (a banner then says so). If the card says
    the spreadsheet is not published, check in the sheet that **File → Share → Publish to web**
-   is still on for the five tabs (Courses, Parameters, Categories, ExternalCourses, Universities).
+   is still on for the six tabs (Courses, NonCSECourses, Parameters, Categories, ExternalCourses,
+   Universities).
    If the sheet was replaced by a new file, see A9.
 
 Nothing you enter in the app is stored anywhere but that browser.
@@ -542,8 +550,8 @@ Approve the commands it proposes (`npm test`, `npm run build`, …) when it asks
   Update src/transcript/parse.ts and its tests so this file parses, without breaking the existing
   fixtures. Do not commit the sample."*
 - **The sheet was re-published or replaced.** In the sheet, *File → Share → Publish to web →
-  Link*, pick Courses, Parameters, Categories, ExternalCourses, Universities in turn as *Comma-separated values*, copy the five
-  URLs. Then: *"Replace the five URLs in data/sheet-urls.json with these, run npm run
+  Link*, pick Courses, NonCSECourses, Parameters, Categories, ExternalCourses, Universities in turn as *Comma-separated values*, copy the six
+  URLs. Then: *"Replace the six URLs in data/sheet-urls.json with these, run npm run
   sync-sheet, and confirm the diagnostics are clean."*
 - **A number should apply only to new students.** *"Parameters have no rules_effective_term. Plan how
   to grandfather `<key>` by entry term, mirroring the Courses-row versioning, and tell me the
@@ -586,8 +594,8 @@ follow them.
 
 ## The yearly routine (both tracks)
 
-1. **New handbook.** Numbers → **Parameters** tab (Track A). New or retired courses → **Courses**
-   tab (Track A). Changed *structure* of a requirement → Track B, recipe "New handbook year".
+1. **New handbook.** Numbers → **Parameters** tab (Track A). New or retired courses → **Courses** and
+   **NonCSECourses** tabs (Track A). Changed *structure* of a requirement → Track B, recipe "New handbook year".
    **New Academic Code or DGS Handbook** from the Graduate School → Track B: its numbers live in
    the code ([A5b](#a5b-numbers-the-sheet-does-not-hold)), not in the sheet.
 2. **Let the app check your work** (A7): errors in the app's **Rules-sheet diagnostics** box,
@@ -825,7 +833,7 @@ printout of the page says the same in its header. If a stored plan ever fails to
 discard the simulation alone and show the record — the record is never cleared to recover from a
 plan.
 
-A planned Notre Dame course carries a **Schedule** line when the Courses tab says it may not run
+A planned Notre Dame course carries a **Schedule** line when its row in the sheet says it may not run
 then (since 2026-10-11): retired (`active` = no), last offered more than two academic years ago
 (`last_offered`), explicitly not on next semester's schedule (`offered_next` = no, dated as the
 course-rules page dates it), or outside its usual season (`typically_offered` fall / spring /
@@ -864,8 +872,8 @@ tooling (details in `MAINTENANCE.md`).
    to check instead: the next DGS is a **Manager** of that drive (a Manager can re-publish tabs; a
    Contributor cannot), and the **CSE Faculty** group keeps at least Viewer access, since both pages
    link the sheet as faculty-readable. If the sheet is ever moved again, confirm *File → Share →
-   Publish to web* is still on for the five tabs (Courses, Parameters, Categories, ExternalCourses,
-   Universities) — a move does not change any of the addresses in
+   Publish to web* is still on for the six tabs (Courses, NonCSECourses, Parameters, Categories,
+   ExternalCourses, Universities) — a move does not change any of the addresses in
    `data/sheet-urls.json`, but a drive whose sharing settings forbid publishing would break them.
 2. **Repository:** make the next DGS an **owner** of the GitHub organization
    **nd-cse-degree** (https://github.com/orgs/nd-cse-degree/people → *Invite member* →

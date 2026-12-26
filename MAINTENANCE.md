@@ -20,7 +20,9 @@ Nothing about students is stored anywhere you can see. There is no server.
 ## The three things you'll actually do
 
 ### 1. A course changes (new course, retired course, counts differently)
-Open the Google Sheet **CSE-Degree-Checking-Rules** (named CSE-Degree-Audit-Rules until 2026-09-05) → `Courses` tab.
+Open the Google Sheet **CSE-Degree-Checking-Rules** (named CSE-Degree-Audit-Rules until 2026-09-05) → `Courses` tab
+for a CSE course, `NonCSECourses` for a Notre Dame course of another department (two tabs with the same columns
+since 2026-12-26; `data/README.md` says what happens to a row in the wrong one, or in both).
 - New course: add a row. `counts_toward_mscse` / `counts_toward_phd` ∈ `yes | no | dgs_approval | adgs_approval`
   (`dgs_approval` / `adgs_approval` = counts provisionally, the app tells the student to get sign-off; blank = the
   app says "needs DGS review"). Tag `core_area` (§4.4.1) and `category_group` (§4.4.2) if it
@@ -80,13 +82,13 @@ error, and otherwise only the warnings marked for the pages (a row or a universi
 mistyped `last_offered`); every warning is in the sync's log and in `npm run sync-sheet`'s output
 (decided 2026-09-05; red-team RT-236).
 
-The Courses tab's `category_group` cell may name SEVERAL groups since 2026-09-08 — `hcc;dsai` means
+A course's `category_group` cell may name SEVERAL groups since 2026-09-08 — `hcc;dsai` means
 the course may fill either one and the student picks which; a course that belongs in every group
 names all five. `ineligible` still means none. A typo in one code is reported and dropped; the
 other codes on the row keep working. (`any`, the old shorthand for every group, was retired on
 2026-09-18 — a cell that still says it is reported as a code the Categories tab does not define.)
 
-Since 2026-09-09 the Courses tab has `offered_now` and `offered_next` (`yes` / `no` / blank). They
+Since 2026-09-09 the Courses tab (and since 2026-12-26 NonCSECourses) has `offered_now` and `offered_next` (`yes` / `no` / blank). They
 are the DGS's word on the current and next semester's schedule, where `typically_offered` is a
 pattern from past years. The course-rules page shows them as two CARDS at the top, "Offered this semester" and "Offered
 next semester", each listing its CSE courses with every attribute the table carries except
@@ -99,7 +101,7 @@ least one course carries a value.
 **The sheet dates them** (DGS 2026-11-08: “I want to change how ‘current semester’ is calculated.
 Use the ‘last_offered’ column to infer that. The latest semester there is the current semester.”).
 `last_offered` means **the last term the course was actually offered** (DGS, 2026-09-18), and its
-latest FALL or SPRING value is the semester the schedule describes; the next-semester card is the
+latest FALL or SPRING value in either course tab is the semester the schedule describes; the next-semester card is the
 one after it (`sheetSemester` in src/ui/schedule-terms.ts). Per row:
 
 | | what the page shows |
@@ -240,11 +242,11 @@ optional, so clearing that URL turns the external rulings off without breaking a
 2026-12-11 the two tests that read the snapshot's tab skip it when it is absent, so the sync's
 `npm test` passes too; red-team RT-244).
 
-**The sheet's script** (DGS 2026-12-05; rewritten 2026-12-08). Every tab with a `decided_on` column — ExternalCourses
-and, since 2026-12-08, Courses — has it filled in automatically with the date and time anything in its row was
+**The sheet's script** (DGS 2026-12-05; rewritten 2026-12-08). Every tab with a `decided_on` column — ExternalCourses,
+since 2026-12-08 Courses, and since 2026-12-26 NonCSECourses — has it filled in automatically with the date and time anything in its row was
 last written. The cell is shown as `M/d/yyyy H:mm:ss`, a format the script sets on each cell it stamps, and a
 note on it names who wrote it: “Last changed by …@nd.edu” (DGS 2026-12-08). It is a note, not a column,
-because the whole sheet is published to the web and this public repository copies Courses and ExternalCourses;
+because the whole sheet is published to the web and this public repository copies these tabs;
 Google leaves notes out of published CSVs. The script is `data/apps-script/decided-on.gs`, bound to the sheet.
 Every editor of the sheet can change that bound script (Extensions > Apps Script), and the DGS's trigger then
 runs their version as the DGS — so `decided_on` and its note are a convenience, and *File > Version history* is
@@ -252,7 +254,10 @@ the record (red-team RT-221). The DGS chose on 2026-12-11 to keep it bound to th
 rather than move it into the DGS's own Drive (DECISIONS 2026-12-11).
 
 Its source says what it stamps: a ruling in ExternalCourses, a row whose `course_id` the app reads as a course
-id in Courses, the first column filled in any other tab. Note lines are left alone. To (re)install it, the DGS:
+id in Courses and NonCSECourses, the first column filled in any other tab. Note lines are left alone. (The
+installed copy need not be pasted again for NonCSECourses: a tab it does not name is stamped when its first
+column is filled, and that is `course_id`. Only a note line in that tab would get a date, until the current
+file is pasted in.) To (re)install it, the DGS:
 
 1. Opens the sheet, chooses Extensions > Apps Script, replaces the editor's contents with that file and clicks
    Save.
@@ -440,8 +445,9 @@ last edit (see "Sync" below).
   lists any difference (red-team RT-247, 2026-12-11). Run it on demand — before rule work, and after
   the DGS edits a course the fixture carries — never inside `npm test`, which the sheet sync runs.
 - **Stamps and `npm run reproduce`** (2026-10-11). Every result says what it was checked with:
-  the rules' fingerprint (`src/data/fingerprint.ts` — eight hex characters from the five tabs'
-  text, normalized as the rules' dating normalizes it), live or saved copy, the rules' date, the
+  the rules' fingerprint (`src/data/fingerprint.ts` — eight hex characters from the six tabs'
+  text, normalized as the rules' dating normalizes it; a copy from before NonCSECourses keeps the
+  fingerprint it had), live or saved copy, the rules' date, the
   handbook edition (`src/ui/handbook-text.ts`) and the build (`vite.config.ts` writes the git
   commit and its date into each page's `<head>`, `<meta name="app-build">`, never into a script: a
   deploy that changes no code renames none of them, and one that changes the self-check's code renames
@@ -524,7 +530,7 @@ last edit (see "Sync" below).
   context capsule (design decisions, invariants, recipes); `.claude/skills/run-app/` teaches
   Claude Code to launch and screenshot the app.
 - **Published-CSV URLs** live in `data/sheet-urls.json` (the only file to edit if the sheet is
-  ever re-published or replaced). Since 2026-10-26 the build also writes the five tab links into
+  ever re-published or replaced). Since 2026-10-26 the build also writes the six tab links into
   the top of both pages, so the rules start downloading while the app's script does
   (`src/data/head-start.ts`); every deploy rebuilds, so an edited link reaches both places. Its `sheet_edit_url` is the spreadsheet's own link, shown in the
   self-check's footer with a "faculty only" note (`src/ui/sheet-source.ts`; the "Source" line at the top
@@ -748,7 +754,7 @@ a second engine or a bigger model must clear with you first.
   and in the footer (FERPA: no education records are transmitted or stored anywhere). What the
   page does contact is the W-P1 sentence the DGS approved on 2026-09-18: it loads from GitHub and
   reads the course rules from Google Sheets, so those two services see that someone opened the
-  page, never what is entered. A load starts seven requests of its own: the sheet's five tabs to
+  page, never what is entered. A load starts eight requests of its own: the sheet's six tabs to
   Google, and a HEAD for the date plus `data/snapshot-meta.json` to the page's own host; later
   actions add only same-origin loads (red-team RT-215, 2026-12-11).
 - The engine (`src/engine/`) is pure: every requirement function has the handbook sentence

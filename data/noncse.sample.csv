@@ -1,0 +1,4 @@
+course_id,title,level,credit_min,credit_max,credits_default,course_type,counts_toward_mscse,counts_toward_phd,core_area,category_group,typically_offered,active,last_offered,rules_effective_term,offered_now,offered_next,dgs_reviewed,decided_on
+EE 67062,Sys & Cir for Machine,6,3,3,3,regular,adgs_approval,yes,,,,yes,Fall 2026,Fall 2026,,,yes,
+MATH 60210,Basic Algebra I,6,3,3,3,regular,adgs_approval,yes,,,,yes,Fall 2026,Fall 2026,,,yes,
+SOC 63270,ND PIER Colloquium,6,3,3,3,seminar,adgs_approval,yes,,,,yes,Spring 2026,Fall 2026,,,yes,

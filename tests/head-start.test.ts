@@ -1,6 +1,6 @@
 // The rules start downloading while the app's script does (efficiency round,
 // 2026-10-26; src/data/head-start.ts): a few lines in each page's <head>,
-// written at build from data/sheet-urls.json, start the five tab requests,
+// written at build from data/sheet-urls.json, start the tab requests,
 // and the loader's first request for each tab takes its request over instead
 // of asking Google a second time. These tests run the <head> lines against a
 // stub `fetch`, and the loader against a stubbed head start.
@@ -8,8 +8,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
 import sheetUrls from '../data/sheet-urls.json' with { type: 'json' };
-import { HEAD_START_KEY, HEAD_START_MARK, headStartScript, RULES_TABS, SHEET_FETCH_INIT, takeHeadStart, type HeadStarted } from '../src/data/head-start.ts';
+import { HEAD_START_KEY, HEAD_START_MARK, headStartScript, SHEET_FETCH_INIT, takeHeadStart, type HeadStarted } from '../src/data/head-start.ts';
 import { fetchCsvOnce, TAB_LABELS, type LoadProgress } from '../src/data/load.ts';
+import { SHEET_TABS } from '../src/data/types.ts';
 
 const CSV = 'course_id,title\r\nCSE 60641,Graduate Operating Systems\r\n';
 const realFetch = globalThis.fetch;
@@ -36,7 +37,7 @@ describe('the rules start downloading from the page’s <head> (src/data/head-st
 
   it('the <head> lines ask for every published tab once, with the loader’s own options — and never the sheet’s edit link', () => {
     const { calls, started } = runHeadLines(sheetUrls);
-    const want = RULES_TABS.map((t) => (sheetUrls as Record<string, string>)[t]).filter((u): u is string => typeof u === 'string' && u !== '');
+    const want = SHEET_TABS.map((t) => (sheetUrls as Record<string, string>)[t]).filter((u): u is string => typeof u === 'string' && u !== '');
     assert.deepEqual(calls.map((c) => c.url), want);
     for (const c of calls) {
       assert.equal(c.init.credentials, SHEET_FETCH_INIT.credentials);
@@ -44,7 +45,7 @@ describe('the rules start downloading from the page’s <head> (src/data/head-st
       assert.ok(c.init.signal instanceof AbortSignal, 'each request can be stopped by the loader');
     }
     assert.ok(!calls.some((c) => c.url === sheetUrls.sheet_edit_url), 'the edit link is not a tab');
-    assert.deepEqual(Object.keys(started ?? {}), RULES_TABS.filter((t) => want.includes((sheetUrls as Record<string, string>)[t]!)));
+    assert.deepEqual(Object.keys(started ?? {}), SHEET_TABS.filter((t) => want.includes((sheetUrls as Record<string, string>)[t]!)));
   });
 
   it('a tab not published yet (an empty link) is skipped, as the loader skips it; nothing but https links is asked for', () => {
@@ -53,7 +54,7 @@ describe('the rules start downloading from the page’s <head> (src/data/head-st
   });
 
   it('the loader and the <head> lines name the same tabs', () => {
-    assert.deepEqual([...RULES_TABS].sort(), Object.keys(TAB_LABELS).sort());
+    assert.deepEqual([...SHEET_TABS].sort(), Object.keys(TAB_LABELS).sort());
   });
 
   it('both pages carry the line the build replaces, inside <head>, after the charset', () => {

@@ -10,6 +10,7 @@
 // to the transcript parser, and the one static import of its marker constants
 // (grad-admin-request.ts) pulled the whole 4,000-line parser into every first
 // load. The markers now live in email-html.ts beside the other email helpers.
+import { isCseNumber } from '../data/course-id.ts';
 import { courseIdKey, courseNameWithTitle, hasNoCourseId, isNotreDameInstitution, normalizeCourseId, normalizeCourseTitle, normalizeUniversity, NOTRE_DAME_ROW_UNIVERSITY } from '../data/external.ts';
 import { formatCredits } from '../engine/credits.ts';
 import type { PendingDgsReview } from '../engine/review.ts';
@@ -187,7 +188,7 @@ function buildReviewRequest(opts: {
 
 /** One pending course in the combined review request (2026-09-03: ONE request
  * covers everything). `unlisted` marks courses that need a NEW sheet row —
- * ND courses missing from the Courses tab, external courses with no
+ * ND courses missing from the course rules, external courses with no
  * ExternalCourses ruling; the rest need a decision, not a row. */
 export interface PendingReviewCourse extends ReviewRequestCourse {
   reason: string;
@@ -261,8 +262,8 @@ export function reviewRequestCourses(
  * non-CSE; dgs_approval not yet approved; blank verdict) AND external courses
  * the ExternalCourses tab has not ruled on. Carries the student's prior
  * graduate study (the §5.2 caps depend on it), paste-ready rows per tab —
- * Courses (course_id, title) and ExternalCourses (UNIVERSITY in the sheet's
- * capital-English convention, course_id, course_title) — and detail lines
+ * Courses and NonCSECourses (course_id, title) and ExternalCourses (UNIVERSITY
+ * in the sheet's capital-English convention, course_id, course_title) — and detail lines
  * grouped per transcript. The tables and details are marked DO NOT MODIFY
  * (DGS wording, 2026-09-03), with "(You may edit anything above this line)"
  * above the divider (2026-09-06), so students reword only their own half and
@@ -364,6 +365,11 @@ export function buildCombinedReviewRequest(opts: {
   ];
   // One row per course for the sheet; every attempt still shown in the details.
   const ndRows = oncePerCourse(opts.nd, (c) => normalizeCourseId(c.courseId));
+  // The other departments' courses have a tab of their own (DGS 2026-12-26).
+  const ndSection = (tab: 'Courses' | 'NonCSECourses') => {
+    const its = (list: readonly PendingReviewCourse[]): PendingReviewCourse[] => list.filter((c) => isCseNumber(c.courseId) === (tab === 'Courses'));
+    return { rowsIntro: `Rows for the rules sheet — ${tab} tab:${repeatNote(its(ndRows), its(opts.nd))}`, rows: its(ndRows).map((c) => [c.courseId, c.title ?? '']) };
+  };
   const extRows = oncePerCourse(opts.external, externalCourseKey);
   // Group the external courses per transcript (slot + university), so the
   // details read the way the student uploaded them — one table per group.
@@ -502,10 +508,8 @@ export function buildCombinedReviewRequest(opts: {
     // review 2026-09-18, P-15); naming no owner also keeps "the DGS's sheet"
     // from becoming "the ADGS's" on the MSCSE tab. Rows unchanged byte for byte.
     sections: [
-      {
-        rowsIntro: `Rows for the rules sheet — Courses tab:${repeatNote(ndRows, opts.nd)}`,
-        rows: ndRows.map((c) => [c.courseId, c.title ?? '']),
-      },
+      ndSection('Courses'),
+      ndSection('NonCSECourses'),
       {
         rowsIntro: `Rows for the rules sheet — ExternalCourses tab:${repeatNote(extRows, opts.external)}`,
         // A course with no number is pasted as "N/A", however it was typed:

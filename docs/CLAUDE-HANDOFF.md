@@ -1829,6 +1829,7 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   rules-date/loading card); its lone failure degrades to "not yet reviewed", never a dead page.
   Tests: `tests/external-rules.test.ts`, `tests/external-transcript.test.ts`, scenario patch key
   `external`; e2e uploads `tests/fixtures/external-transcript.pdf` into the Master's slot.
+  (Since 2026-12-26 the optional tabs are one list, `OPTIONAL_TABS` in src/data/types.ts.)
 - **Opt-in OCR for scanned external transcripts** (2026-09-02, DGS decision): a PDF with no
   text layer now offers `.ocr-optin` instead of a flat rejection — explicit button, wording
   states ENGLISH-LANGUAGE TRANSCRIPTS ONLY and that results are approximate. Engine:
@@ -2950,7 +2951,7 @@ are dates only”).
   floors in allocate.ts fails there until the pages follow. Import nothing from `src/engine/requirements/` or
   allocate.ts into these pages: one helper taken from there made their script 100 KB larger.
 - **Which course is on which page:** `src/ui/course-lists.ts`, no DOM. Notre Dame's by their own number
-  (`isCseNumber`), never by the Parameters list `cse_subject_codes`, which is about other universities' codes;
+  (`isCseNumber`, in src/data/course-id.ts since 2026-12-26), whichever tab of the sheet the row stands in, never by the Parameters list `cse_subject_codes`, which is about other universities' codes;
   the others are the ExternalCourses tab's ruled rows by university (`universityCourses`). The one search over
   the three is there too: `searchableNd`, `searchableExternal`, `found`, and `listCounter`, which gives the tabs
   their numbers. It must find what the lists themselves find, so they use the same functions. A word of up to
@@ -2987,6 +2988,31 @@ are dates only”).
   whatever the number and the title leave.
 - **Checks:** `checkThreeLists` in drive-app.mjs; both new pages in drive-a11y.mjs, every university open, and the
   search's table.
+
+## The two tabs of Notre Dame courses (DGS 2026-12-26)
+
+The sheet's Courses tab holds the CSE courses, and **NonCSECourses** (key `noncse`, gid 1226202601) those of
+the other departments, with the same columns. The engine does not know: `rulesFromCsvTexts` parses both with
+`parseCoursesTab(text, issues, tabName)` into the one `rules.courses`, and each `RuleCourse` keeps its `tab`
+beside its `sheetRow` for the messages only.
+
+- **The number decides, not the tab.** `isCseNumber` says what a course is; a row in the wrong tab is read all
+  the same (`validateCourses`, `homeOf`), with a warning only the sync's log carries. That is what let the rows
+  move with no student seeing a gap: new tab with copies, then the app, then the old rows deleted. The same
+  order, backwards, undoes it. Never make the app refuse a row for its tab.
+- **One course and term in both tabs:** the row in the course's own tab wins, whichever is read last. While the
+  two say the same (`sameRule`) only the log says so; when they differ both pages warn (`onPage`).
+- **Optional, like ExternalCourses** (`OPTIONAL_TABS`, types.ts — the one list the loader, the snapshot, the
+  fingerprint, the head start and the sync read): alone it fails to a page that says so (`tabsNotLoaded`: the
+  banner, the stamp, the list's own page, the search, “Why?”), and its courses wait for the DGS. A saved copy
+  from before it existed has no `noncse` key: its non-CSE rows are in `courses`, and nothing is called misplaced
+  (`apart` in `validateCourses`).
+- **`SHEET_TABS` is an order:** the rules' fingerprint is made in it, so a new tab goes LAST; every saved copy in
+  git history then keeps the fingerprint its students' files carry.
+- **The schedule's semester** is the latest fall or spring `last_offered` of either tab.
+- **The review request** gives its paste-ready rows per tab (`ndSection` in review-request.ts).
+- **Tests:** `tests/two-course-tabs.test.ts` runs every scenario and the course pages with the rules in one tab,
+  in two, and with rows in the wrong one; `checkTabsNotLoaded` in drive-app.mjs blocks each tab in turn.
 
 ## The design (DGS 2026-12-22) — the look, and where each part lives
 
@@ -3383,7 +3409,7 @@ click asks for says so when it cannot load.
   place (2026-10-02; git keeps the old edition), then `npm run handbook-text` and commit
   `src/ui/handbook-text.ts` and `public/handbook-text.json` (tests/handbook-text.test.ts fails
   until both match the PDF). Diff §3/§4 against the previous edition in git history, route
-  numbers→Parameters tab, course lists→Courses tab, structure→code (quote the new sentence), log
+  numbers→Parameters tab, course lists→Courses and NonCSECourses tabs, structure→code (quote the new sentence), log
   decisions. Nothing in `src/ui/handbook.ts` changes for a new edition (`HANDBOOK_URL` is the
   DGS's permanent Google Drive link since 2026-09-30 — new editions are new versions of the same
   file — and the title names no edition, DGS the same day; the same address is written into

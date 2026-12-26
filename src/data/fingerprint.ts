@@ -1,6 +1,6 @@
 // A short fingerprint of the course rules a result was checked against (DGS
 // 2026-10-11, item 8: "stamp every result"). Eight hexadecimal characters,
-// e.g. "3f9a2c1b", computed from the five tabs' text exactly as the app read
+// e.g. "3f9a2c1b", computed from the tabs' text exactly as the app read
 // them — the live sheet, or the copy saved in the app (data/snapshot.json).
 //
 // What it is for: a student's saved file, printout or email names the
@@ -10,7 +10,7 @@
 // content always give the same fingerprint: line endings and trailing
 // whitespace are evened out first, the same normalization `sameCsvContent`
 // uses (src/data/rules-date.ts). An optional tab the app could not read
-// (ExternalCourses, Universities) is left out, as the audit left it out.
+// (types.ts OPTIONAL_TABS) is left out, as the audit left it out.
 //
 // FNV-1a, 32 bits: a few lines of plain code, the same in every browser and
 // in node, synchronous (crypto.subtle is asynchronous and missing on a page
@@ -21,9 +21,7 @@
 // match it finds.
 import type { CsvTexts } from './assemble.ts';
 import { normalizeCsvText } from './rules-date.ts';
-
-/** The tabs in a fixed order, so the fingerprint never depends on key order. */
-const TABS = ['courses', 'parameters', 'categories', 'external', 'universities'] as const;
+import { SHEET_TABS } from './types.ts';
 
 const FNV_OFFSET = 0x811c9dc5;
 /** Feed `s` into a running FNV-1a hash `h` (the 32-bit step, in every browser). */
@@ -38,7 +36,7 @@ const hex8 = (h: number): string => (h >>> 0).toString(16).padStart(8, '0');
 
 export function rulesFingerprint(texts: CsvTexts): string {
   let h = FNV_OFFSET;
-  for (const tab of TABS) {
+  for (const tab of SHEET_TABS) {
     const text = texts[tab];
     if (text === undefined) continue;
     // The tab's name and a separator no CSV contains, so moving text from one

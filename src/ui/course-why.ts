@@ -10,6 +10,7 @@
 // A course's own “Why?” says only what the rules say of the COURSE. What else decides — a
 // grade, a cap that is full, an approval — is in the verdict's own line above it.
 import { resolveRuleRow } from '../data/assemble.ts';
+import { isCseNumber } from '../data/course-id.ts';
 import { courseName, externalRuling, isNotreDameInstitution, normalizeCourseTitle, normalizeUniversity } from '../data/external.ts';
 import type { Counts, ExternalRule, RuleCourse, Rules } from '../data/types.ts';
 import { formatCredits } from '../engine/credits.ts';
@@ -18,7 +19,7 @@ import { countedTowardNoDegree, isInProgress } from '../engine/grades.ts';
 import { ndPostingOf } from '../engine/nd-posting.ts';
 import { termLabel } from '../engine/term.ts';
 import type { AuditReport, CourseEntry, CourseLine, MarkedLine, Student } from '../engine/types.ts';
-import { LISTS, type Program, TYPE_LABEL, asAnswered, capNote, coreAreaOf, countsLabel, courseAnchor, cseUndecided, externalAnchor, isCseNumber, outsideBelow60000, sharedCap, sharedCapExternal } from './course-answers.ts';
+import { LISTS, type Program, TYPE_LABEL, asAnswered, capNote, coreAreaOf, countsLabel, courseAnchor, cseUndecided, externalAnchor, outsideBelow60000, sharedCap, sharedCapExternal } from './course-answers.ts';
 import { el } from './dom.ts';
 import { isEmbedded } from './embed.ts';
 import { siblingAnchorAttrs } from './sibling-links.ts';
@@ -50,6 +51,9 @@ function coreOf(x: Ruled): string | null | undefined {
   const [own, ruled] = [x.nd && coreAreaOf(x.nd), x.other?.satisfiesCoreArea];
   return own ?? ruled ?? (own === null || ruled === null ? null : undefined);
 }
+
+/** Would a tab of the sheet that did not load have ruled on this course? */
+const rulingNotLoaded = (c: CourseEntry, fromNd: boolean, rules: Rules): boolean => rules.tabsNotLoaded?.includes(fromNd ? 'noncse' : 'external') === true && !(fromNd && isCseNumber(c.courseId));
 
 export interface CourseRule {
   /** Its row on the public lists, never with a query: only a fragment stays in the browser.
@@ -96,14 +100,16 @@ const fitsAny = (r: RuleCourse | undefined, rules: Rules): boolean => rules.cate
 
 /** What a course's “Why?” says, or nothing where it would repeat the verdict's own line: a
  * course no row decides, unless it is another university's and waits — its line does not say
- * that the rules lack it. */
+ * that the rules lack it — or the tab that rules on it did not load. */
 export function courseWhy(c: CourseEntry, program: Program, rules: Rules, line: Pick<CourseLine, 'mark' | 'qualifier'> | undefined): { lead: string; rule?: CourseRule } | undefined {
   const rule = courseRule(c, program, rules);
   if (rule === undefined) {
     // Its credit, or its core knowledge.
     const waits = [line, line?.qualifier, ...(line?.qualifier?.also ?? [])].some((l) => l?.mark === 'pending');
-    if (!waits || c.origin === 'nd' || isNotreDameInstitution(c.institution)) return undefined;
-    return { lead: rules.tabsNotLoaded?.includes('external') ? 'The DGS’s rulings on courses of other universities could not be loaded just now.' : decisionWording(program, 'Not in the course rules yet: the DGS decides.') };
+    if (!waits) return undefined;
+    const fromNd = c.origin === 'nd' || isNotreDameInstitution(c.institution);
+    if (rulingNotLoaded(c, fromNd, rules)) return { lead: `The DGS’s rulings on ${fromNd ? 'Notre Dame courses outside CSE' : 'courses of other universities'} could not be loaded just now.` };
+    return fromNd ? undefined : { lead: decisionWording(program, 'Not in the course rules yet: the DGS decides.') };
   }
   // Beside “not counted”, a bare “Yes” read as a contradiction: the course may count, and
   // something else decided this time (its grade, a cap, when it was taken).
@@ -179,7 +185,7 @@ export function listedFor(card: string, student: Pick<Student, 'courses' | 'prog
   const lineOf = new Map(report.courseLines.map((l) => [l.entryIndex, l]));
   const all = student.courses.map((c, index) => ({ c, index, line: lineOf.get(index), ...rowsOf(c, rules) }));
   type Course = (typeof all)[number];
-  const unread = rules.tabsNotLoaded?.includes('external') === true;
+  const unread = (x: Course): boolean => rulingNotLoaded(x.c, x.fromNd, rules);
   const feeds = (x: Course, id: string): boolean => x.line?.counts.some((k) => k.id === id) === true;
   const isOpen = (id: string): boolean => ['unmet', 'in_progress', 'needs_dgs_review', 'cannot_evaluate'].includes(report.requirements.find((r) => r.id === id)?.status ?? '');
   /** Why a course the rules list does not count, whichever the card. Never a grade, nor a
@@ -228,7 +234,7 @@ export function listedFor(card: string, student: Pick<Student, 'courses' | 'prog
         // One being taken at another university is on the card, and in no line's `counts`.
         const here = (x: Course): boolean => feeds(x, id) || (!x.fromNd && isInProgress(x.c.grade) && coreOf(x) === a.code);
         // A course no row decides may still wait for the area its title names.
-        const says = (x: Course): string | undefined => (!here(x) ? (refused(x) ?? NOT_HERE) : coreOf(x) === a.code ? undefined : !x.fromNd && unread ? 'ruling not loaded' : 'not decided yet');
+        const says = (x: Course): string | undefined => (!here(x) ? (refused(x) ?? NOT_HERE) : coreOf(x) === a.code ? undefined : unread(x) ? 'ruling not loaded' : 'not decided yet');
         return oneEach(under(a.name, (x) => coreOf(x) === a.code || here(x), here, says), isOpen(id), `core=${encodeURIComponent(a.code)}`);
       }),
     );
@@ -292,8 +298,8 @@ export function listedFor(card: string, student: Pick<Student, 'courses' | 'prog
         ]),
     under('Accepted on your Notre Dame record', accepted, here, says),
     heading(`Does not count for ${degree}`, (x) => answer(x) === 'no', () => undefined),
-    heading('Not decided yet', (x) => answer(x) === undefined && (here(x) || waits(x)) && (x.fromNd || !unread), () => undefined),
-    heading('Rulings not loaded', (x) => answer(x) === undefined && (here(x) || waits(x)) && !x.fromNd && unread, () => undefined),
+    heading('Not decided yet', (x) => answer(x) === undefined && (here(x) || waits(x)) && !unread(x), () => undefined),
+    heading('Rulings not loaded', (x) => answer(x) === undefined && (here(x) || waits(x)) && unread(x), () => undefined),
   ];
   return total && listed.every((g) => g.courses.every((c) => g.name === plain && c.says === undefined)) ? undefined : worth(listed);
 }

@@ -1,6 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseCsv, serializeCsv } from '../../src/data/csv.ts';
+import { SHEET_TABS } from '../../src/data/types.ts';
+import { termOfDate } from '../../src/engine/term.ts';
+import { afterTeachingTerm, sameTeachingTerm, teachingTermOf } from '../../src/ui/schedule-terms.ts';
 import { applyPatch, fixtureCsvTexts } from '../../tests/helpers.ts';
 import { STAMP_RE } from './session-common.mjs';
 import { exampleRecord, loadExampleRecord, localToday, runFile } from './example-record.mjs';
@@ -1019,7 +1022,7 @@ async function checkThreeGradAdminRequests(s, baseUrl) {
   const gidOf = (tab) => /gid=([0-9]+)/.exec(urls[tab] ?? '')?.[1];
   const tabs = applyPatch(fixtureCsvTexts(), scenario.rules.patch);
   const bodies = new Map(Object.entries(tabs).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), Buffer.from(csv, 'utf8').toString('base64')]));
-  if (bodies.size !== 5) throw new Error('the five tabs of the test rules must each have a published gid: ' + [...bodies.keys()].join(', '));
+  if (bodies.size !== SHEET_TABS.length) throw new Error('every tab of the test rules must have a published gid: ' + [...bodies.keys()].join(', '));
   const date = new Date(`${scenario.today}T17:00:00Z`).toUTCString();
   const off = s.on('Fetch.requestPaused', (p) => {
     const gid = /[?&]gid=([0-9]+)/.exec(p.request.url)?.[1];
@@ -1110,7 +1113,7 @@ async function checkTransferWaitsForFirstSemester(s, baseUrl) {
   const gidOf = (tab) => /gid=([0-9]+)/.exec(urls[tab] ?? '')?.[1];
   const tabs = applyPatch(fixtureCsvTexts(), scenario.rules.patch);
   const bodies = new Map(Object.entries(tabs).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), Buffer.from(csv, 'utf8').toString('base64')]));
-  if (bodies.size !== 5) throw new Error('the five tabs of the test rules must each have a published gid: ' + [...bodies.keys()].join(', '));
+  if (bodies.size !== SHEET_TABS.length) throw new Error('every tab of the test rules must have a published gid: ' + [...bodies.keys()].join(', '));
   let date = new Date('2026-12-20T17:00:00Z').toUTCString();
   const off = s.on('Fetch.requestPaused', (p) => {
     const gid = /[?&]gid=([0-9]+)/.exec(p.request.url)?.[1];
@@ -1636,32 +1639,40 @@ async function checkSavedCopyOnMscse(s, baseUrl) {
   await s.open(baseUrl);
 }
 
+/** An optional tab of the sheet that does not load is said to the student, in the result's
+ * stamp and on the page that lists its courses (red-team RT-074, 2026-12-11; NonCSECourses,
+ * DGS 2026-12-26). Its requests are blocked, so Chrome only. */
 async function checkTabsNotLoaded(s, baseUrl) {
   if (process.env.E2E_BROWSER && process.env.E2E_BROWSER !== 'chrome' && process.env.E2E_BROWSER !== 'opera') return;
-  const external = JSON.parse(readFileSync(new URL('../../data/sheet-urls.json', import.meta.url), 'utf8')).external;
-  const gid = /gid=(\d+)/.exec(external)[1];
+  const urls = JSON.parse(readFileSync(new URL('../../data/sheet-urls.json', import.meta.url), 'utf8'));
   const read = () => s.evalJs(`JSON.stringify({ banner: document.querySelector('[data-key="rules.tabsNotLoaded"]')?.textContent ?? null, stamp: document.querySelector('.legal-stamp')?.textContent ?? '', saved: [...document.querySelectorAll('.banner')].some((b) => b.textContent.startsWith('You chose to continue with the copy')) })`).then(JSON.parse);
   await s.send('Network.enable');
-  await s.send('Network.setBlockedURLs', { urls: [`*gid=${gid}*`] });
-  let seen;
-  let list;
-  try {
-    await s.open(baseUrl);
-    seen = await read();
-    if (!seen.saved) await s.shotElement('tabs-not-loaded', '[data-key="rules.tabsNotLoaded"]');
-    // The page that lists those rulings (DGS 2026-12-22): never “0 courses”, on it or on its tab.
-    await s.open(new URL('courses-non-nd.html', baseUrl).href, '.list-tab');
-    list = JSON.parse(await s.evalJs(`JSON.stringify({ says: document.querySelector('.reviewed .tabs-not-loaded')?.textContent ?? null, tab: document.querySelector('.list-tab[aria-current] .tab-count').textContent, count: document.querySelector('.count').textContent, others: document.querySelector('[data-key="list.cse"] .tab-count').firstChild.textContent, key: document.querySelectorAll('.legend-block').length, saved: [...document.querySelectorAll('.banner')].some((b) => b.textContent.startsWith('You chose to continue with the copy')) })`));
-  } finally {
-    await s.send('Network.setBlockedURLs', { urls: [] });
-  }
-  if (seen.saved) {
-    console.log('  part of the rules not loaded: skipped — the page is on the saved copy (no network)');
-  } else {
-    const want = 'Part of the course rules did not load. The DGS’s rulings on courses from other universities could not be loaded just now, so those courses show as waiting for the DGS and count no credits yet. Reload the page to try again.';
-    if (seen.banner !== want || !seen.stamp.includes('(read live without the ExternalCourses tab')) throw new Error('a tab that did not load is said to the student and in the stamp (red-team RT-074): ' + JSON.stringify(seen));
-    if (!list.saved && (list.says !== 'The DGS’s rulings on courses of other universities could not be loaded just now. Reload the page to try again.' || list.tab !== '– not loaded' || list.count !== '' || list.key !== 0 || !(Number(list.others) > 0))) throw new Error('“Non-ND courses” without its tab of the sheet says so: ' + JSON.stringify(list));
-    console.log('  part of the rules not loaded: the banner, and the stamp “read live without the ExternalCourses tab”; “Non-ND courses” says so too');
+  // Each tab of rulings, and the page that lists them (DGS 2026-12-22): never “0 courses”, on it or on its tab.
+  for (const { tab, name, page, list: listName, courses, rulings } of [
+    { tab: 'external', name: 'ExternalCourses', page: 'courses-non-nd.html', list: 'Non-ND courses', courses: 'courses from other universities', rulings: 'courses of other universities' },
+    { tab: 'noncse', name: 'NonCSECourses', page: 'courses-non-cse.html', list: 'ND non-CSE courses', courses: 'Notre Dame courses outside CSE', rulings: 'Notre Dame courses outside CSE' },
+  ]) {
+    await s.send('Network.setBlockedURLs', { urls: [`*gid=${/gid=(\d+)/.exec(urls[tab])[1]}*`] });
+    let seen;
+    let list;
+    try {
+      await s.open(baseUrl);
+      seen = await read();
+      if (!seen.saved) await s.shotElement(`tabs-not-loaded-${tab}`, '[data-key="rules.tabsNotLoaded"]');
+      await s.open(new URL(page, baseUrl).href, '.list-tab');
+      list = JSON.parse(await s.evalJs(`JSON.stringify({ says: document.querySelector('.reviewed .tabs-not-loaded')?.textContent ?? null, tab: document.querySelector('.list-tab[aria-current] .tab-count').textContent, count: document.querySelector('.count').textContent, others: document.querySelector('[data-key="list.cse"] .tab-count').firstChild.textContent, key: document.querySelectorAll('.legend-block').length, saved: [...document.querySelectorAll('.banner')].some((b) => b.textContent.startsWith('You chose to continue with the copy')) })`));
+      if (!list.saved) await s.shot(`tabs-not-loaded-${tab}-list`);
+    } finally {
+      await s.send('Network.setBlockedURLs', { urls: [] });
+    }
+    if (seen.saved) {
+      console.log(`  part of the rules not loaded (${name}): skipped — the page is on the saved copy (no network)`);
+    } else {
+      const want = `Part of the course rules did not load. The DGS’s rulings on ${courses} could not be loaded just now, so those courses show as waiting for the DGS and count no credits yet. Reload the page to try again.`;
+      if (seen.banner !== want || !seen.stamp.includes(`(read live without the ${name} tab`)) throw new Error('a tab that did not load is said to the student and in the stamp (red-team RT-074): ' + JSON.stringify(seen));
+      if (!list.saved && (list.says !== `The DGS’s rulings on ${rulings} could not be loaded just now. Reload the page to try again.` || list.tab !== '– not loaded' || list.count !== '' || list.key !== 0 || !(Number(list.others) > 0))) throw new Error(`“${listName}” without its tab of the sheet says so: ` + JSON.stringify(list));
+      console.log(`  part of the rules not loaded: the banner, and the stamp “read live without the ${name} tab”; “${listName}” says so too`);
+    }
   }
   await s.open(baseUrl);
   const after = await read();
@@ -4551,9 +4562,15 @@ export async function driveCourses(s, baseUrl) {
   })())`));
   if (!cards.present) throw new Error('the two "On the schedule" cards are missing');
   if (cards.headings.length !== 2) throw new Error('expected two schedule cards: ' + JSON.stringify(cards.headings));
-  if (!/^Offered this semester — /.test(cards.headings[0]) || !/^Offered next semester — /.test(cards.headings[1])) {
-    throw new Error('schedule card headings: ' + JSON.stringify(cards.headings));
-  }
+  // Their words (DGS 2026-11-08): “Offered this semester — Fall 2026” while the sheet's semester is the
+  // date's own, “Offered in Spring 2027” while it is not — the DGS rolls the schedule over when a
+  // semester ends, weeks before the calendar does (2026-12-26). The second card is the semester after.
+  const calendar = teachingTermOf(termOfDate(localToday()));
+  const cardTerms = cards.headings.map((h) => { const [, season, year] = /(Fall|Spring) ([0-9]{4})$/.exec(h) ?? []; return season && { season: season.toLowerCase(), year: Number(year) }; });
+  if (!cardTerms[0] || !cardTerms[1] || !sameTeachingTerm(cardTerms[1], afterTeachingTerm(cardTerms[0]))) throw new Error('the schedule cards must name a semester and the one after it: ' + JSON.stringify(cards.headings));
+  const sheetIsNow = sameTeachingTerm(cardTerms[0], calendar);
+  const headingForm = sheetIsNow ? [/^Offered this (coming )?semester — /, /^Offered (next semester|the semester after) — /] : [/^Offered in (Fall|Spring) [0-9]{4}$/, /^Offered in (Fall|Spring) [0-9]{4}$/];
+  if (!cards.headings.every((h, i) => headingForm[i].test(h))) throw new Error('schedule card headings: ' + JSON.stringify(cards.headings));
   for (let i = 0; i < 2; i++) {
     // Either the sheet has spoken and the card lists courses (or says none is
     // listed), or it has not and the card says so — never a bare empty card.
@@ -4601,7 +4618,7 @@ export async function driveCourses(s, baseUrl) {
     if (sched.options[0] !== '' || sched.options.length < 2 || sched.options.slice(1).some((o) => o !== 'now' && o !== 'next')) {
       throw new Error('schedule filter options: ' + JSON.stringify(sched.options));
     }
-    if (!sched.labels.slice(1).every((l) => /Offered (this|next) semester \(/.test(l))) {
+    if (!sched.labels.slice(1).every((l) => (sheetIsNow ? /^Offered (this semester|next semester|this coming semester|the semester after) \((Fall|Spring) [0-9]{4}\)$/ : /^Offered in (Fall|Spring) [0-9]{4}$/).test(l))) {
       throw new Error('the schedule options must name their semesters: ' + JSON.stringify(sched.labels));
     }
     const before = await s.evalJs(`document.querySelectorAll('.all-courses table.course-rules tbody tr:not(.note-row)').length`);
@@ -4614,7 +4631,7 @@ export async function driveCourses(s, baseUrl) {
     // page altogether), so wait for it rather than reading it in the same tick.
     await s.waitFor(`/offered=now/.test(window.location.search)`, 3000).catch(() => {});
     if (!/offered=now/.test(await s.evalJs(`window.location.search`))) throw new Error('the schedule filter must reach the address bar');
-    console.log(`  schedule filter: ${before} → ${after} rows offered this semester, and the URL carries it`);
+    console.log(`  schedule filter, “${sched.labels[1]}”: ${before} → ${after} rows, and the URL carries it`);
     await s.evalJs(`document.querySelector('[data-key="filter.clear"]').click()`);
     await s.waitFor(`document.querySelectorAll('.all-courses table.course-rules tbody tr:not(.note-row)').length > 10`);
   }

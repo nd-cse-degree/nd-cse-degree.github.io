@@ -10,16 +10,16 @@
 // The saved copy is NOT compiled into the page since W1 (blue-team review
 // 2026-10-17, done 2026-10-22; src/data/snapshot-meta.ts explains): the build
 // puts data/snapshot.json and its ~300-byte data/snapshot-meta.json beside the
-// pages, a load fetches the meta alongside the five tabs to date them, and the
+// pages, a load fetches the meta alongside the tabs to date them, and the
 // snapshot itself is fetched only when the student presses "Continue with the
 // copy saved on …". One consequence the DGS accepted: the saved copy now needs
 // one request to this site (a page opened from file:// cannot make it).
 import sheetUrls from '../../data/sheet-urls.json' with { type: 'json' }; // the attribute lets node's test runner import this file too
 import { rulesFromCsvTexts, type CsvTexts } from './assemble.ts';
 import { ndDateOnly } from './rules-date.ts';
-import { dateLiveRules, readRulesSnapshot, readSnapshotMeta, type SnapshotMeta, type SnapshotTab } from './snapshot-meta.ts';
+import { dateLiveRules, readRulesSnapshot, readSnapshotMeta, type SnapshotMeta } from './snapshot-meta.ts';
 import { SHEET_FETCH_INIT, takeHeadStart } from './head-start.ts';
-import type { Rules } from './types.ts';
+import { OPTIONAL_TABS, type OptionalTab, type Rules } from './types.ts';
 
 /** Google's publish-to-web endpoint answers a tab in well under a second most
  * of the time, but a fair share of requests simply stall — hang until they are
@@ -42,9 +42,9 @@ export const ATTEMPT_TIMEOUTS_MS: readonly number[] = [6_000, 10_000, 14_000];
 const MAX_ATTEMPTS = ATTEMPT_TIMEOUTS_MS.length;
 /** Tabs fetched at the same time: all of them (DGS 2026-09-06, after the
  * measurement above showed no rate limiting and no extra stalls from
- * simultaneous requests) — five since the Universities tab (2026-10-10).
+ * simultaneous requests) — six since the NonCSECourses tab (2026-12-26).
  * Lower it here if Google ever changes that. */
-export const FETCH_CONCURRENCY = 5;
+export const FETCH_CONCURRENCY = 6;
 /** What the loading card calls the upper bound ("usually a few seconds, up to
  * about 30"): the three attempts end to end, plus the pauses between them. */
 export const LOAD_BUDGET_MS = 30_000;
@@ -53,6 +53,7 @@ export type TabName = keyof CsvTexts;
 /** The tabs in words a student understands ("the course list", not "Courses"). */
 export const TAB_LABELS: Record<TabName, string> = {
   courses: 'the course list',
+  noncse: 'the non-CSE course list',
   parameters: 'the parameters',
   categories: 'the categories',
   external: 'the course rules',
@@ -60,7 +61,7 @@ export const TAB_LABELS: Record<TabName, string> = {
 };
 
 /** The published-CSV URL of each tab (data/sheet-urls.json), typed once. */
-const SHEET_URLS = sheetUrls as { courses: string; parameters: string; categories: string; external?: string; universities?: string };
+const SHEET_URLS = sheetUrls as { courses: string; parameters: string; categories: string } & { [tab in OptionalTab]?: string };
 
 /** Is the ExternalCourses tab published and configured? Until the DGS creates
  * the tab and pastes its published-CSV URL into data/sheet-urls.json, the app
@@ -70,8 +71,10 @@ export const EXTERNAL_TAB_CONFIGURED: boolean = typeof SHEET_URLS.external === '
  * published and configured? Optional like ExternalCourses: without it the old
  * per-course credit_system cells are read (assemble.ts). */
 export const UNIVERSITIES_TAB_CONFIGURED: boolean = typeof SHEET_URLS.universities === 'string' && SHEET_URLS.universities !== '';
-/** The optional tabs: if one of them alone fails, the app still runs. */
-const OPTIONAL_TABS: readonly TabName[] = ['external', 'universities'];
+/** Is the NonCSECourses tab (DGS 2026-12-26) published and configured? Without it, the courses
+ * of Notre Dame's other departments are read from the Courses tab, as before it existed. */
+export const NONCSE_TAB_CONFIGURED: boolean = typeof SHEET_URLS.noncse === 'string' && SHEET_URLS.noncse !== '';
+const isOptional = (tab: TabName): tab is OptionalTab => (OPTIONAL_TABS as readonly TabName[]).includes(tab);
 
 /** What the loader reports while it works (drives the loading card). */
 export type LoadProgress =
@@ -368,9 +371,9 @@ export function noteNewerSheet(rules: Rules): Rules {
 }
 
 /** Load the live rules, reporting progress; throws RulesLoadError on failure.
- * The optional ExternalCourses tab is different: if IT alone fails, the app
- * still runs — external courses degrade to "not yet reviewed" and the
- * diagnostics panel says why (never a dead page over the optional tab). */
+ * The optional tabs are different: if one of them alone fails, the app still
+ * runs — the courses it rules on degrade to "not yet reviewed" and the
+ * diagnostics panel says why (never a dead page over an optional tab). */
 export async function loadLiveRules(nowIso: string, onProgress: (p: LoadProgress) => void = () => {}): Promise<Rules> {
   onProgress({ step: 'connect' });
   // The saved copy's date and fingerprints, asked for alongside the tabs
@@ -381,11 +384,10 @@ export async function loadLiveRules(nowIso: string, onProgress: (p: LoadProgress
   // plain Promise.all with one 15 s request per tab, then one tab after
   // another — both failed whenever any single request stalled, because the
   // one request WAS the budget). Stalls are as frequent at any concurrency,
-  // so the queue below runs FETCH_CONCURRENCY = all five (four until the
-  // Universities tab, 2026-10-10); the constant stays
-  // so a future DGS can throttle it without touching the logic.
+  // so the queue below runs FETCH_CONCURRENCY = all of them; the constant
+  // stays so a future DGS can throttle it without touching the logic.
   const got: Partial<Record<TabName, string>> = {};
-  const optionalIssues: Partial<Record<TabName, string>> = {};
+  const optionalIssues: Partial<Record<OptionalTab, string>> = {};
   let failed = false;
   const queue: TabName[] = [
     'courses',
@@ -393,6 +395,7 @@ export async function loadLiveRules(nowIso: string, onProgress: (p: LoadProgress
     'categories',
     ...(EXTERNAL_TAB_CONFIGURED ? (['external'] as TabName[]) : []),
     ...(UNIVERSITIES_TAB_CONFIGURED ? (['universities'] as TabName[]) : []),
+    ...(NONCSE_TAB_CONFIGURED ? (['noncse'] as TabName[]) : []),
   ];
   const worker = async (): Promise<void> => {
     for (let tab = queue.shift(); tab !== undefined && !failed; tab = queue.shift()) {
@@ -401,7 +404,7 @@ export async function loadLiveRules(nowIso: string, onProgress: (p: LoadProgress
       } catch (e: unknown) {
         // An optional tab degrades; a required one fails the load (and the
         // other worker stops taking tabs — the card is already reporting).
-        if (!OPTIONAL_TABS.includes(tab)) {
+        if (!isOptional(tab)) {
           failed = true;
           throw e;
         }
@@ -410,18 +413,17 @@ export async function loadLiveRules(nowIso: string, onProgress: (p: LoadProgress
     }
   };
   await Promise.all(Array.from({ length: FETCH_CONCURRENCY }, worker));
-  const { courses, parameters, categories, external, universities } = got as { courses: string; parameters: string; categories: string; external?: string; universities?: string };
   onProgress({ step: 'check' });
-  const live: CsvTexts = { courses, parameters, categories, ...(external !== undefined ? { external } : {}), ...(universities !== undefined ? { universities } : {}) };
+  const live = got as CsvTexts; // the required tabs are in, or the line above threw
+  const { courses, parameters, categories } = live;
   // An optional tab that failed to load is not evidence that the rules changed:
   // it is dated against the saved copy as if it matched (review 2026-10-10 —
   // otherwise the page said the rules were updated after the saved copy).
-  const asSaved = OPTIONAL_TABS.filter((tab): tab is SnapshotTab => optionalIssues[tab] !== undefined);
+  const notLoaded = OPTIONAL_TABS.filter((tab) => optionalIssues[tab] !== undefined);
   const savedMeta = await meta;
-  const rules = rulesFromCsvTexts(live, { source: 'live', syncedAt: nowIso, ...(savedMeta ? { rulesDate: dateLiveRules(live, savedMeta, asSaved) } : {}) });
+  const rules = rulesFromCsvTexts(live, { source: 'live', syncedAt: nowIso, ...(savedMeta ? { rulesDate: dateLiveRules(live, savedMeta, notLoaded) } : {}) });
   // Said to the student too (red-team RT-074), not only in the DGS's warnings below.
-  const notLoaded = (['external', 'universities'] as const).filter((tab) => optionalIssues[tab] !== undefined);
-  if (notLoaded.length > 0) rules.tabsNotLoaded = [...notLoaded];
+  if (notLoaded.length > 0) rules.tabsNotLoaded = notLoaded;
   if (!savedMeta) {
     // The page works without it; the date line is what is lost. Said in the
     // diagnostics so the DGS can tell a deploy that went wrong from a blip.
@@ -462,6 +464,13 @@ export async function loadLiveRules(nowIso: string, onProgress: (p: LoadProgress
             ? `${TAB_LABELS[emptyTab]} tab has rows, but not one of them could be read`
             : `${TAB_LABELS[emptyTab]} tab is empty`;
     throw new RulesLoadError('empty', emptyTab, `The spreadsheet answered, but ${what} — the DGS needs to check the sheet. Reloading will not help until then.`, false);
+  }
+  if (optionalIssues.noncse !== undefined) {
+    rules.issues.push({
+      severity: 'warning',
+      tab: 'NonCSECourses',
+      message: `The NonCSECourses tab could not be loaded (${optionalIssues.noncse}) — courses of Notre Dame's other departments show as not in the course rules until it is reachable again.`,
+    });
   }
   if (optionalIssues.external !== undefined) {
     rules.issues.push({

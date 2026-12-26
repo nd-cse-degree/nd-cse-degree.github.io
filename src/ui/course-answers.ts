@@ -3,6 +3,7 @@
 // every course; the self-check prints it behind a verdict's “Why?” for the student's own
 // (course-why.ts, DGS 2026-12-24: “Use the course rule site as the explanation to the
 // verdicts given in the app”). One place, so the two cannot say different things. No DOM.
+import { isCseNumber } from '../data/course-id.ts';
 import { hasNoCourseId, isCseCourse } from '../data/external.ts';
 import type { CourseType, Counts, ExternalRule, RuleCourse, Rules } from '../data/types.ts';
 
@@ -50,10 +51,6 @@ export const TYPE_LABEL: Record<CourseType, string> = {
   independent: 'Independent study',
   project: 'Project',
 };
-
-/** A CSE course by its own number. Never the Parameters list `cse_subject_codes`,
- * which says what other universities call CSE. */
-export const isCseNumber = (courseId: string): boolean => /^CSE\b/i.test(courseId);
 
 // ---------- what a row answers ----------
 // The pages must say of a course what the self-check does with it: classify() in

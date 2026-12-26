@@ -183,9 +183,9 @@ describe('the combined review request (one email for everything, 2026-09-03)', (
 
   it('text flavor: one table per sheet tab, rows only for unlisted courses', () => {
     const { text } = built;
-    assert.match(text, /Rows for the rules sheet \u2014 Courses tab:/u);
+    assert.match(text, /Rows for the rules sheet \u2014 NonCSECourses tab:/u); // MATH's, since 2026-12-26 (tests/two-course-tabs.test.ts)
     assert.match(text, /Rows for the rules sheet \u2014 ExternalCourses tab:/u);
-    assert.ok(text.includes('MATH 60610\tReal Analysis I'), 'Courses-tab row');
+    assert.ok(text.includes('MATH 60610\tReal Analysis I'), 'NonCSECourses-tab row');
     assert.ok(text.includes('Purdue University\tCS 50300\tOperating Systems'), 'ExternalCourses-tab row, university as the record spells it (2026-09-06, late evening: no upper-casing)');
     assert.ok(!text.includes('CSE 40567\t'), 'sheet-listed ND course gets no new row');
     assert.ok(!text.includes('\tCS 51400'), 'ruled-but-undecided external course gets no new row');

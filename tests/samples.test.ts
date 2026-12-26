@@ -7,15 +7,20 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { rulesFromCsvTexts } from '../src/data/assemble.ts';
+import { SHEET_TABS } from '../src/data/types.ts';
 import { rowSchedule, sheetSemester } from '../src/ui/schedule-terms.ts';
 
 const tab = (name: string): string => readFileSync(new URL(`../data/${name}.sample.csv`, import.meta.url), 'utf8');
 const rules = rulesFromCsvTexts(
-  { courses: tab('courses'), parameters: tab('parameters'), categories: tab('categories'), external: tab('external'), universities: tab('universities') },
+  { courses: tab('courses'), parameters: tab('parameters'), categories: tab('categories'), external: tab('external'), universities: tab('universities'), noncse: tab('noncse') },
   { source: 'live', syncedAt: '2026-12-10T00:00:00Z' },
 );
 
 describe('the sample sheet (red-team RT-243)', () => {
+  it('holds every tab the app reads, and the two tabs of Notre Dame courses have the same columns', () => {
+    for (const name of SHEET_TABS) assert.ok(tab(name).length > 0, name);
+    assert.equal(tab('noncse').split('\n')[0], tab('courses').split('\n')[0]);
+  });
   it('raises only the two title warnings the live sheet raises for the same courses', () => {
     const issues = rules.issues.map((i) => `${i.severity}: ${i.message}`);
     assert.equal(issues.filter((i) => /current_semester/.test(i)).length, 0, issues.join('\n'));

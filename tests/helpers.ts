@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv, serializeCsv } from '../src/data/csv.ts';
-import { rulesFromCsvTexts } from '../src/data/assemble.ts';
+import { type CsvTexts, rulesFromCsvTexts } from '../src/data/assemble.ts';
 import type { Rules } from '../src/data/types.ts';
 import type { Student } from '../src/engine/types.ts';
 
@@ -85,7 +85,7 @@ export function allScenarios(): ScenarioFile[] {
     .map((f) => loadScenario(f.slice(0, -'.json'.length)));
 }
 
-type FixtureCsvTexts = { courses: string; parameters: string; categories: string; external: string; universities: string };
+type FixtureCsvTexts = { courses: string; parameters: string; categories: string; external: string; universities: string; noncse: string };
 let cachedCsvTexts: FixtureCsvTexts | undefined;
 
 /** The fixture CSVs, read once per process (the strings are immutable; a fresh
@@ -97,16 +97,14 @@ export function fixtureCsvTexts(): FixtureCsvTexts {
     categories: readFileSync(join(fixtureDir, 'categories.csv'), 'utf8'),
     external: readFileSync(join(fixtureDir, 'external.csv'), 'utf8'),
     universities: readFileSync(join(fixtureDir, 'universities.csv'), 'utf8'),
+    noncse: readFileSync(join(fixtureDir, 'noncse.csv'), 'utf8'),
   };
   return { ...cachedCsvTexts };
 }
 
 /** Apply a scenario's inline patch at the CSV level, so patched rules still go
  * through the one true parse/validate pipeline. */
-export function applyPatch(
-  texts: { courses: string; parameters: string; categories: string; external?: string; universities?: string },
-  patch?: RulesPatch,
-): { courses: string; parameters: string; categories: string; external?: string; universities?: string } {
+export function applyPatch(texts: CsvTexts, patch?: RulesPatch): CsvTexts {
   if (!patch) return texts;
   let parameters = texts.parameters;
   let courses = texts.courses;
@@ -182,6 +180,7 @@ export function applyPatch(
     courses,
     parameters,
     categories: texts.categories,
+    ...(texts.noncse !== undefined ? { noncse: texts.noncse } : {}),
     ...(external !== undefined ? { external } : {}),
     ...(universities !== undefined ? { universities } : {}),
   };

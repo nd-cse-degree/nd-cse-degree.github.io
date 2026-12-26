@@ -15,8 +15,8 @@
 // the fixture, and after the DGS edits a course the fixture carries; then update
 // the fixture's cells and re-point any test that leaned on the old ones.
 //
-// Compared: for each Courses row of the fixture, keyed by course id and
-// rules_effective_term, the cells a verdict rests on; the snapshot's rows of a
+// Compared: for each Courses and NonCSECourses row of the fixture, keyed by course id
+// and rules_effective_term, the cells a verdict rests on; the snapshot's rows of a
 // course the fixture carries that the fixture lacks; every Parameters value whose
 // key both tabs hold (the fixture leaves out the contact keys on purpose); and
 // each Categories code's name. Schedule columns (offered_now, offered_next,
@@ -42,6 +42,7 @@ export const INVENTED_ROWS: readonly { courseId: string; term: string; why: stri
 
 export interface SheetTexts {
   courses: string;
+  noncse?: string;
   parameters: string;
   categories: string;
 }
@@ -61,8 +62,10 @@ const courseKey = (r: Row) => `${r.course_id} | ${r.rules_effective_term || '(no
 export function fixtureDrift(fixture: SheetTexts, snapshot: SheetTexts, invented = INVENTED_ROWS): string[] {
   const out: string[] = [];
 
-  const fixtureCourses = records(fixture.courses);
-  const liveCourses = records(snapshot.courses);
+  // The two tabs together: a course is compared wherever its row stands.
+  const coursesOf = (texts: SheetTexts): Row[] => [...records(texts.courses), ...records(texts.noncse ?? '')];
+  const fixtureCourses = coursesOf(fixture);
+  const liveCourses = coursesOf(snapshot);
   const live = new Map(liveCourses.map((r) => [courseKey(r), r]));
   const isInvented = (r: Row) => invented.some((x) => x.courseId === r.course_id && x.term === r.rules_effective_term);
   for (const row of fixtureCourses) {
@@ -114,6 +117,7 @@ function main(): void {
   const snap = JSON.parse(read('data/snapshot.json')) as { syncedAt?: string; csv: SheetTexts };
   const fixture: SheetTexts = {
     courses: read('tests/fixtures/rules/courses.csv'),
+    noncse: read('tests/fixtures/rules/noncse.csv'),
     parameters: read('tests/fixtures/rules/parameters.csv'),
     categories: read('tests/fixtures/rules/categories.csv'),
   };

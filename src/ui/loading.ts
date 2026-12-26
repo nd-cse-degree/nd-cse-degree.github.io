@@ -7,7 +7,7 @@
 import { cardBrand } from './brand.ts';
 import { deviceNow, notreDameNow, type NotreDameNow } from '../data/clock.ts';
 import {
-  EXTERNAL_TAB_CONFIGURED, UNIVERSITIES_TAB_CONFIGURED,
+  EXTERNAL_TAB_CONFIGURED, NONCSE_TAB_CONFIGURED, UNIVERSITIES_TAB_CONFIGURED,
   LOAD_BUDGET_MS,
   RulesLoadError,
   TAB_LABELS,
@@ -52,6 +52,7 @@ export function loadRulesWithCard(root: HTMLElement, nowIso: string, tool: strin
     };
     const tabSteps: Partial<Record<TabName, Step>> = {
       courses: makeStep('Reading the course list'),
+      ...(NONCSE_TAB_CONFIGURED ? { noncse: makeStep('Reading the non-CSE course list') } : {}),
       parameters: makeStep('Reading the parameters'),
       categories: makeStep('Reading the categories'),
       ...(EXTERNAL_TAB_CONFIGURED ? { external: makeStep('Reading the course rules') } : {}),

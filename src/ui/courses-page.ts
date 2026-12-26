@@ -8,6 +8,7 @@
 // shown comes from the Courses tab of the rules sheet (via the same loader as
 // the audit page); this file only presents it. No student data is involved.
 import type { NotreDameNow } from '../data/clock.ts';
+import { isCseNumber } from '../data/course-id.ts';
 import type { CourseType, RuleCourse, Rules } from '../data/types.ts';
 import type { Term } from '../engine/types.ts';
 import { semesterSeq, termLabel, termOfDate } from '../engine/term.ts';
@@ -17,7 +18,7 @@ import { cardReading, emptyScheduleCardText, latestDatable, rowSchedule, sameTea
 // of schedule-terms.ts's own arithmetic, kept only for a sentence about
 // one-semester-behind rows that the DGS's `last_offered` ruling retired.)
 import { applyContactOverrides, reportToDgs } from './contacts.ts';
-import { COUNTS_LABEL, LISTS, TYPE_LABEL, capNote, coreAreaOf, countsLabel, courseAnchor, isCseNumber, listOfPath, sharedCap } from './course-answers.ts';
+import { COUNTS_LABEL, LISTS, TYPE_LABEL, capNote, coreAreaOf, countsLabel, courseAnchor, listOfPath, sharedCap } from './course-answers.ts';
 import { type GoToList, COUNTS_CLASS, OFFERED_LABEL, RETIRED_SENTENCE, coreAnswer, courseFrame, listHref as addressOf, listLink, listTabs, nothingFound, rowNotes, sectionChip, showAlsoFound, verdictOf, versionSentence, whileShown } from './course-frame.ts';
 import { found, listCounter, ndCourses, searchableNd, wordsOf } from './course-lists.ts';
 import { clear, el, option } from './dom.ts';
@@ -243,7 +244,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   const todayIso = today.iso; // Notre Dame's date, settled on the loading card (2026-09-07)
   const currentTerm = termOfDate(todayIso);
   // Which semesters the two schedule cards stand for: the sheet's own — the
-  // latest fall or spring in the Courses tab's `last_offered` (DGS 2026-11-08:
+  // latest fall or spring in the two course tabs' `last_offered` (DGS 2026-11-08:
   // "The latest semester there is the current semester.") — and the one after
   // it. src/ui/schedule-terms.ts has the rule. The rule versions shown, the
   // dates and everything else on the page still go by Notre Dame's date.
@@ -652,9 +653,9 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
    * tab's `offered_now` / `offered_next` (DGS 2026-09-09). A column with no
    * `yes` anywhere has not been published yet, and the card says so rather
    * than showing an empty list, which would read as "nothing is offered". */
-  /** A course of another department, listed in the Courses tab because the DGS
-   * reviewed it (DGS 2026-09-21): on a page of its own since 2026-12-22 (DGS;
-   * reviewed-courses-page.ts), and on no schedule card. */
+  /** A course of another department the DGS has reviewed (DGS 2026-09-21): on a page of
+   * its own since 2026-12-22 (reviewed-courses-page.ts), in a tab of its own since
+   * 2026-12-26, and on no schedule card. */
   const isNonCse = (r: RuleCourse): boolean => !isCseNumber(r.courseId);
 
   function scheduleSection(): HTMLElement {

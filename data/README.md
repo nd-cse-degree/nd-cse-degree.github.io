@@ -15,8 +15,8 @@ In the sheet: **File → Share → Publish to web → Link → choose one tab �
 
     https://docs.google.com/spreadsheets/d/e/<PUBLISHED_ID>/pub?gid=<TAB_GID>&single=true&output=csv
 
-The current URLs are in `data/sheet-urls.json` (Courses gid 922680330, Parameters gid 1921993253,
-Categories gid 298683565); the app reads that file. The same file's `sheet_edit_url` is the
+The current URLs are in `data/sheet-urls.json` (Courses gid 922680330, NonCSECourses gid 1226202601,
+Parameters gid 1921993253, Categories gid 298683565); the app reads that file. The same file's `sheet_edit_url` is the
 spreadsheet's ordinary (edit/view) link — the self-check's footer shows it, labelled as accessible
 by faculty only (`src/ui/sheet-source.ts`), so if the sheet is ever replaced, update that entry too. Note that Google serves these CSVs with the
 numbers as plain integers (24, not 24.0) and blank cells as empty strings. Publishing makes the tab publicly readable by anyone
@@ -27,8 +27,22 @@ Edits appear in the published CSV within about five minutes. Students see them o
 
 ## Tabs
 
-### Tab `Courses` — one row per course the app knows about
-Prefilled from the Banner sweep (`cse_courses.csv`, Aug 2026 — removed from the repo 2026-09-14, in git history): every CSE 4xxxx–9xxxx catalog
+### Tabs `Courses` and `NonCSECourses` — one row per Notre Dame course the app knows about
+**CSE courses are in `Courses`, the courses of Notre Dame's other departments in `NonCSECourses`** (DGS
+2026-12-26; until then one tab held both). The two tabs have the same columns, so a row can be cut from one
+and pasted into the other. The course number decides which kind a course is, and where its row belongs:
+- **A row in the other tab is read all the same**, and the sheet sync's log says where it belongs.
+- **The same course and `rules_effective_term` in both tabs:** the row in the course's own tab is used. While
+  the two rows say the same thing only the sync's log mentions it; when they differ, both web pages warn,
+  naming the two rows.
+- **`NonCSECourses` alone fails to load:** the app opens without it and tells the student (as for
+  `ExternalCourses`); `Courses` is required. A copy of the sheet without the tab is fine: its non-CSE rows are
+  then read from `Courses`.
+
+The code's key for the new tab is `noncse` (`data/sheet-urls.json`, `snapshot.json`); sample:
+`noncse.sample.csv`. The messages name a row by its tab and number (“NonCSECourses row 5”).
+
+`Courses` was prefilled from the Banner sweep (`cse_courses.csv`, Aug 2026 — removed from the repo 2026-09-14, in git history): every CSE 4xxxx–9xxxx catalog
 entry, latest version per course number (371 rows). Informational columns come from Banner;
 policy columns are the DGS's.
 
@@ -44,8 +58,8 @@ policy columns are the DGS's.
 | `counts_toward_phd` | `yes` \| `no` \| `dgs_approval` \| `adgs_approval` | same; today Ph.D. approvals are the DGS's. |
 | `core_area` | `os` \| `algorithms` \| `architecture` \| blank | Which §4.4.1 core-knowledge area the course satisfies. |
 | `category_group` | one or more of `alg` \| `hcc` \| `arch` \| `dsai` \| `sys`, or `ineligible` \| blank | Which §4.4.2 specialization group(s) the course belongs to. **Several are allowed** (2026-09-08): separate them with a semicolon — `hcc;dsai` means the course may fill EITHER group and the student picks which, so it can be worth a choice of two or three groups and not only one or all five. A course that belongs in EVERY group names all five (`alg, hcc, arch, dsai, sys`) — the old `any` shorthand was retired on 2026-09-18, and a cell that still says it is reported as a code the Categories tab does not define. `ineligible` = it can never satisfy §4.4.2; blank = not decided. Commas, slashes or spaces work as separators too, and the codes are case-insensitive. |
-| `offered_now` | `yes` / `no` / blank | Is the course on the schedule in the semester the schedule describes? That semester is **the latest fall or spring in the `last_offered` column** (DGS, 2026-11-08: “The latest semester there is the current semester.”) — not the calendar's. A `yes` is shown only on a row whose own `last_offered` names that semester: a course running now was last offered now (DGS, 2026-09-18), so a `yes` beside an earlier date is left over from when it ran; such rows are counted with the reason in the line under the cards. The course-rules page shows the courses as a CARD at the top of the page — “Offered this semester — Fall 2026” while that is also the calendar's semester, “Offered in Spring 2027” when the sheet has rolled over ahead of the calendar or not yet — and as a filter on the table below. Blank means the sheet does not say — the course is simply not listed there, which is not a statement that it will not run. No column is added to the table; nothing outside that page and the self-check's simulation notes reads it. |
-| `offered_next` | `yes` / `no` / blank | The same for the fall or spring AFTER the schedule's semester — read on **every** row, whatever its `last_offered` (DGS, 2026-11-08: a Spring 2027 course not running in Fall 2026 was missing from the card). Re-mark the column for every course whenever you date a course with a new semester: from that moment the page reads it as the semester after the new one. Since 2026-10-11 the self-check's simulation mode also reads an explicit `no` here: a course a student plans for that semester says “not on the Spring 2027 schedule in the course rules”. **A course with several rows** (README § A3): each schedule card reads the course's row in effect in its own semester (DGS, 2026-12-11), as the simulation notes do, so keep this column, `offered_now` and `last_offered` the same on each of its rows — the pages warn while the row in effect in the schedule's semester and any later row differ in them, and a `yes` on a row a card does not read is counted in the line under the cards. A row a later one replaced before the schedule's semester is no longer compared. |
+| `offered_now` | `yes` / `no` / blank | Is the course on the schedule in the semester the schedule describes? That semester is **the latest fall or spring in the `last_offered` column** of the two tabs (DGS, 2026-11-08: “The latest semester there is the current semester.”) — not the calendar's. A `yes` is shown only on a row whose own `last_offered` names that semester: a course running now was last offered now (DGS, 2026-09-18), so a `yes` beside an earlier date is left over from when it ran; such rows are counted with the reason in the line under the cards. The course-rules page shows the courses as a CARD at the top of the page — “Offered this semester — Fall 2026” while that is also the calendar's semester, “Offered in Spring 2027” when the sheet has rolled over ahead of the calendar or not yet — and as a filter on the table below. Blank means the sheet does not say — the course is simply not listed there, which is not a statement that it will not run. No column is added to the table; nothing outside that page and the self-check's simulation notes reads it. |
+| `offered_next` | `yes` / `no` / blank | The same for the fall or spring AFTER the schedule's semester — read on **every** row, whatever its `last_offered` (DGS, 2026-11-08: a Spring 2027 course not running in Fall 2026 was missing from the card). Re-mark the column for every course, in both tabs, whenever you date a course with a new semester: from that moment the page reads it as the semester after the new one. Since 2026-10-11 the self-check's simulation mode also reads an explicit `no` here: a course a student plans for that semester says “not on the Spring 2027 schedule in the course rules”. **A course with several rows** (README § A3): each schedule card reads the course's row in effect in its own semester (DGS, 2026-12-11), as the simulation notes do, so keep this column, `offered_now` and `last_offered` the same on each of its rows — the pages warn while the row in effect in the schedule's semester and any later row differ in them, and a `yes` on a row a card does not read is counted in the line under the cards. A row a later one replaced before the schedule's semester is no longer compared. |
 | `typically_offered` | `fall` \| `spring` \| `both` \| `varies` \| blank | Informational (planning hints). Any other value is reported and ignored, rather than printed verbatim in the column (2026-09-18). Since 2026-10-11 the self-check's simulation mode uses it as a hint: a course planned outside its usual season says “typically offered in fall; planned for Spring 2028” (`both` = fall and spring; `varies` and blank say nothing). It never changes a requirement. |
 | `active` | `yes` \| `no` | `yes` → shown in the student's course picker. `no` → hidden from the picker but still recognised when typed (old courses); since 2026-10-11 a student who PLANS a retired course in simulation mode is told it is “retired in the course rules — ask the DGS whether it will run again”, and one whose `last_offered` is more than two academic years back is told when it last ran. Case does not matter (`No` is `no`, 2026-09-18). A retired course is NOT shown in the qualifying-examination cards or on the schedule cards (DGS, 2026-09-18): those list current courses. It stays in the table under “Include retired courses”, and the audit engine still counts it for a student who took it. A row that is retired AND marked as offered is reported. |
 | `last_offered` | a term: `Fall 2026` or `FA26` | **The last term this course was actually offered** (DGS, 2026-09-18) — prefilled from Banner, and **not informational**: its latest fall or spring is the semester the schedule describes (DGS, 2026-11-08), and a row's `offered_now` is shown only when its own date is that semester. Dating a course with the NEXT semester rolls the whole schedule over to it — that is how a new semester is published. A date later than the semester after today's is taken for a typo: it does not move the schedule and the row is not shown. Summer dates never move the schedule (the cards are fall and spring). An `offered_now` = yes on a row whose `last_offered` is blank or unreadable is reported in the diagnostics. |
@@ -169,7 +183,7 @@ sync's log (README § A7).
 
 ### `snapshot.json`
 Written by `npm run sync-sheet` (and the six-hourly Action): `{ schemaVersion, syncedAt, csv:
-{ courses, parameters, categories, external, universities } }` — the **raw CSV text** of the five tabs (`external` = ExternalCourses, `universities` = Universities, each kept from the previous snapshot if that tab alone fails), so the app's one
+{ courses, parameters, categories, external, universities, noncse } }` — the **raw CSV text** of the six tabs (`external` = ExternalCourses, `universities` = Universities, `noncse` = NonCSECourses, each kept from the previous snapshot if that tab alone fails), so the app's one
 parser handles live and fallback data identically, and each commit diff reads as "what the DGS
 changed". The script leaves the file **untouched while the sheet content is unchanged** (line
 endings and trailing whitespace ignored), so `syncedAt` is the moment the current rules were first
@@ -181,7 +195,7 @@ here (`src/data/rules-date.ts`).
 ### `snapshot-meta.json` (built, not committed)
 Written by the build (`vite.config.ts`) from `snapshot.json` into `dist/data/`, and served at the
 same path by `npm run dev`: `{ syncedAt, tabs: { courses, parameters, categories, external?,
-universities? } }` — the snapshot's date and an eight-character fingerprint per tab
+universities?, noncse? } }` — the snapshot's date and an eight-character fingerprint per tab
 (`src/data/fingerprint.ts` `tabFingerprint`, the same normalization as `sameCsvContent`). The
 pages fetch this 165-byte file on every load to date the live rules, and `snapshot.json` only when
 a student chooses the saved copy; neither is compiled into the JavaScript (2026-10-22).
@@ -231,7 +245,7 @@ how this tab grows.
 **Notre Dame coursework from an EARLIER Notre Dame degree** (2026-09-05 — a
 combined transcript: a Notre Dame B.S. or a prior Notre Dame M.S. before the
 current program) is filed under the university name `UNIVERSITY OF NOTRE DAME`.
-Its §4.4.1 core area comes from the **Courses tab** (the course's `core_area`
+Its §4.4.1 core area comes from the **Courses or NonCSECourses tab** (the course's `core_area`
 applies whenever the course was taken — add the course there if it is missing),
 so no row is needed here for core knowledge; a row here is only for
 pre-approving the §5.2 transfer of a prior Notre Dame graduate course
@@ -290,6 +304,11 @@ named — UC San Diego on quarters, the other ten on semesters.
   ExternalCourses and Universities, with a warning both web pages show (the self-check's
   diagnostics box, the course-rules page) until the older row is deleted (DGS 2026-10-13; it used
   to keep the first, as an error)
+- the same `course_id` and `rules_effective_term` in both `Courses` and `NonCSECourses` → the row in the
+  course's own tab wins, wherever the other stands; a warning on both web pages while the two rows differ,
+  in the sync's log only while they say the same (DGS 2026-12-26)
+- a non-CSE course in `Courses`, or a CSE course in `NonCSECourses` → read all the same; the sync's log
+  names the row and the tab it belongs in (DGS 2026-12-26)
 - missing required parameter key → reported, and the requirement that needs it is shown as
   "cannot evaluate — rules sheet is missing `<key>`" rather than silently passing
 - a `core_area` or `category_group` value not in the `Categories` tab → reported

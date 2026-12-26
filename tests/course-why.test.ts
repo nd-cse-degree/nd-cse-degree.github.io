@@ -102,6 +102,11 @@ describe('a course’s “Why?”', () => {
     for (const id of ['CSE 69999', 'MATH 40210', 'CSE 20110']) assert.equal(text(ndCourse(id), 'phd', buildRules(), 'pending'), '', `${id}: its line says it`);
     const unread = { ...buildRules({ external: [] }), tabsNotLoaded: ['external' as const] };
     assert.equal(text(elsewhere, 'phd', unread, 'pending'), 'The DGS’s rulings on courses of other universities could not be loaded just now.');
+    // Notre Dame's other departments have a tab of their own (DGS 2026-12-26); CSE's courses do not wait for it.
+    const noNonCse = { ...buildRules(), tabsNotLoaded: ['noncse' as const] };
+    assert.equal(text(ndCourse('EE 69991'), 'phd', noNonCse, 'pending'), 'The DGS’s rulings on Notre Dame courses outside CSE could not be loaded just now.');
+    assert.equal(text(ndCourse('CSE 69999'), 'phd', noNonCse, 'pending'), '');
+    assert.equal(text(elsewhere, 'phd', noNonCse, 'pending'), 'Not in the course rules yet: the DGS decides.');
   });
 
   it('a course of an earlier Notre Dame program: its own row, and the ruling on its transfer', () => {
@@ -333,6 +338,8 @@ describe('a card’s “Why?”', () => {
     const said = of('phd.credits.total', [transferCourse('CS 50300', 'Operating Systems')], { priorMs: 'completed' }, rules);
     assert.deepEqual(said, { 'Rulings not loaded': 'CS 50300' });
     assert.equal(of('phd.qualifier.core', [transferCourse('CS 50300', 'Operating Systems')], { priorMs: 'completed' }, rules)['Operating Systems'], 'CS 50300 (ruling not loaded)');
+    const noNonCse = { ...buildRules(), tabsNotLoaded: ['noncse' as const] };
+    assert.deepEqual(of('phd.credits.total', [ndCourse('EE 69991'), ndCourse('CSE 69999')], {}, noNonCse), { 'Not decided yet': 'CSE 69999', 'Rulings not loaded': 'EE 69991' });
   });
 
   it('holds no grade, nor a word for one, once Print has reworded it (DGS 2026-11-22)', () => {

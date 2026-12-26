@@ -7,12 +7,13 @@
 // `npm run reproduce -- <file>` finds the rules snapshot with the same
 // fingerprint and re-runs the check (scripts/dev/reproduce.mts).
 import { formatDateLong } from '../data/rules-date.ts';
-import type { OptionalTab, Rules, RulesDate } from '../data/types.ts';
+import { type OptionalTab, type Rules, type RulesDate, TAB_NAMES } from '../data/types.ts';
 import type { RequirementResult } from '../engine/types.ts';
 import { verdictsOf } from '../engine/verdict.ts';
 import { APP_BUILD, type AppBuild } from './build-info.ts';
 import { formatYmdLong } from './handbook.ts';
 import { HANDBOOK_SOURCE } from './handbook-text.ts';
+import { andList } from './words.ts';
 
 export interface ResultStamp {
   app: AppBuild;
@@ -54,8 +55,8 @@ export function stampLine(s: ResultStamp): string {
   const dated = at ? (s.rules.rulesDate!.kind === 'known' ? `, last updated on ${at}` : `, updated after ${at}`) : '';
   // A tab that did not load is part of what the result was checked with
   // (red-team RT-074): a printed or saved result says so.
-  const missing = (s.rules.tabsNotLoaded ?? []).map((t) => (t === 'external' ? 'ExternalCourses' : 'Universities'));
-  const without = missing.length > 0 ? ` without the ${missing.join(' and ')} tab${missing.length > 1 ? 's' : ''}` : '';
+  const missing = (s.rules.tabsNotLoaded ?? []).map((t) => TAB_NAMES[t]);
+  const without = missing.length > 0 ? ` without the ${andList(missing)} tab${missing.length > 1 ? 's' : ''}` : '';
   const source = s.rules.source === 'live' ? `read live${without}` : 'the copy saved in the app';
   const appDate = s.app.date ? formatYmdLong(s.app.date) : undefined;
   return (

@@ -76,6 +76,14 @@ describe('decided-on.gs, the sheet’s own script (DGS 2026-12-05, 2026-12-08)',
     assert.ok(isDate(s.values[2]![6]));
     assert.equal(s.notes[2]![6], 'Last changed by editor@nd.edu');
   });
+  it('NonCSECourses, the tab of the other departments (DGS 2026-12-26): stamped as Courses is, its note lines left alone', () => {
+    const s = sheetOf('NonCSECourses', [COURSES_HEAD, ['MATH 60210', 'Basic Algebra', 'regular', 'yes', 'yes'], ['Rows below are drafts, not yet decided']]);
+    edit(s, 2, 4, 'editor@nd.edu', 2, 1);
+    assert.ok(isDate(s.values[1]![6]));
+    assert.equal(s.notes[1]![6], 'Last changed by editor@nd.edu');
+    assert.equal(s.values[2]![6], '');
+    assert.equal(s.notes[2]![6], '');
+  });
   it('a note line is left alone — a date would make the app read it as a broken row', () => {
     const s = sheetOf('Courses', [COURSES_HEAD, ['Rows below are drafts, not yet decided', 'see the README tab']]);
     edit(s, 2, 2);

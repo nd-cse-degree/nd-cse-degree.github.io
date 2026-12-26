@@ -34,3 +34,8 @@ export function canonicalCourseId(courseId: string): string {
   }
   return id;
 }
+
+/** A CSE course by its own number. Never the Parameters list `cse_subject_codes`, which says
+ * what other universities call CSE. The sheet's two tabs of Notre Dame courses, the public
+ * lists and the review request's rows are all divided by it. */
+export const isCseNumber = (courseId: string): boolean => /^CSE\b/.test(canonicalCourseId(courseId));
