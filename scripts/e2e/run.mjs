@@ -136,12 +136,13 @@ function findChrome() {
   throw new Error('No Chrome/Chromium found — set CHROME_BIN to the browser binary.');
 }
 
+/** Waits until the address answers in full, and gives back what it said. */
 async function waitForHttp(url, timeoutMs = 20000) {
   const t0 = Date.now();
   while (Date.now() - t0 < timeoutMs) {
     try {
       const res = await fetch(url);
-      if (res.ok) return;
+      if (res.ok) return await res.text();
     } catch {
       /* not up yet */
     }
@@ -271,8 +272,9 @@ try {
       { stdio: 'ignore' },
     );
     children.push(chrome);
-    await waitForHttp(`http://127.0.0.1:${DEBUG_PORT}/json/version`);
-    const version = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`)).json().catch(() => ({}));
+    // One request, not a second one for the version: with several browsers starting at once,
+    // Chrome answered the first and dropped the next (2026-12-26, two runs of six).
+    const version = JSON.parse(await waitForHttp(`http://127.0.0.1:${DEBUG_PORT}/json/version`));
     const opera = /OPR\/([\d.]+)/.exec(version['User-Agent'] ?? '')?.[1];
     console.log(`${headed ? '' : 'headless '}${browserKind === 'opera' ? `Opera ${opera ?? '?'} (${version.Browser ?? 'Chromium ?'})` : 'Chrome'} up`);
     openSessionFor = () => openSession(DEBUG_PORT, outDir);

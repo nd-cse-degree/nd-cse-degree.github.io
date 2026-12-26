@@ -248,10 +248,14 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   `external-upload.ts` and one `shortTitle` in `requirements/phd.ts`, because each one needed its article and its e2e pin moved with it, and
   the masthead, the footer and the emails keep "Notre Dame" deliberately.
 - **The schedule cards' dating** (2026-09-09; per row 2026-09-14; by the sheet since 2026-11-08, DGS: “The
-  latest semester there is the current semester.”): `src/ui/schedule-terms.ts` is the whole of it — DOM-free,
-  with a test matrix. `sheetSemester(rows, today)` = the latest FALL/SPRING `last_offered` of any row (summer
-  skipped; a date past `latestDatable(today)` — the semester after today's — skipped as a typo; none → the
-  date's own semester, `fromSheet: false`). `rowSchedule(semester, today, row)`: `offered_next` on every row;
+  latest semester there is the current semester.”; by most of its marked rows since 2026-12-26):
+  `src/ui/schedule-terms.ts` is the whole of it — DOM-free, with a test matrix. `sheetSemester(rows, today)` =
+  the FALL/SPRING `last_offered` that most rows marked `offered_now` = yes carry, both tabs counted together (a
+  tie → the later; no marked row → the latest date of any row, the rule until 2026-12-26; summer skipped; a date
+  past `latestDatable(today)` — the semester after today's — skipped as a typo; no date → the date's own
+  semester, `fromSheet: false`). Do not go back to “the latest” among the marked rows: a course that runs in
+  both semesters is marked already, and dating it ahead would move the page again. drive-app's
+  `checkOneDateMovesNothing` dates one course ahead on the real page. `rowSchedule(semester, today, row)`: `offered_next` on every row;
   `offered_now` only on a row dated `semester` (`current`), else `other` / `undated`; a row dated past
   `latestDatable` → `ahead`, nothing. courses-page.ts `scheduleLabel` says “this/next semester” only while
   `sheetIsNow`, else “Offered in <term>”; `sheetBehind` adds “The schedule in the course rules was last
@@ -3009,7 +3013,7 @@ beside its `sheetRow` for the messages only.
   (`apart` in `validateCourses`).
 - **`SHEET_TABS` is an order:** the rules' fingerprint is made in it, so a new tab goes LAST; every saved copy in
   git history then keeps the fingerprint its students' files carry.
-- **The schedule's semester** is the latest fall or spring `last_offered` of either tab.
+- **The schedule's semester** is counted over the rows of both tabs (“The schedule cards' dating”, above).
 - **The review request** gives its paste-ready rows per tab (`ndSection` in review-request.ts).
 - **Tests:** `tests/two-course-tabs.test.ts` runs every scenario and the course pages with the rules in one tab,
   in two, and with rows in the wrong one; `checkTabsNotLoaded` in drive-app.mjs blocks each tab in turn.

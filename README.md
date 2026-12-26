@@ -121,16 +121,25 @@ app skip that row and report it.
 
 `offered_now` and `offered_next` (`yes` / `no` / blank) say whether a course is on the schedule
 this semester and next; the course-rules page turns them into two cards at the top of the page.
-**The schedule's semester comes from the sheet** (DGS, 2026-11-08): it is the latest fall or spring
-in `last_offered`, in either tab — the last term each course was actually offered (DGS, 2026-09-18) — and the
-next-semester card is the one after it. `offered_next` = yes lists a course on that card whatever
-its own `last_offered` (a course not running now is still listed for next semester); `offered_now`
-= yes lists it on the current card only when its `last_offered` names that semester, since a course
-running now was last offered now. **To roll the schedule over, date the courses running in the new
-semester** (`last_offered` = the new semester, `offered_now` = yes) **and re-mark `offered_next` for
-every course in the same sitting, in both tabs**: as soon as one course in either tab is dated with the new
-semester, the page reads every `offered_next` as the semester after it. Anything the page leaves out is counted, with
-the reason, in a "not shown" line under the cards.
+**The schedule's semester comes from the sheet** (DGS, 2026-11-08): it is the fall or spring that
+most rows marked `offered_now` = yes have in `last_offered` (the last term the course was actually
+offered; DGS, 2026-09-18), counted over both tabs, and the next-semester card is the one after it.
+So the date of one course never moves the schedule (DGS, 2026-12-26). `offered_next` = yes lists a
+course on the next card whatever its own `last_offered` (a course not running now is still listed for
+next semester); `offered_now` = yes lists it on the current card only when its `last_offered` names
+that semester, since a course running now was last offered now.
+
+**To roll the schedule over**, do three things in one sitting, in both tabs:
+
+1. On each course running in the new semester, put that semester in `last_offered` and `yes` in
+   `offered_now`.
+2. Blank `offered_now` on the courses that are not running.
+3. Mark `offered_next` again on every course, for the semester after the new one.
+
+The page moves to the new semester once most of the marked rows are dated it, and from then on it
+reads every `offered_next` as the semester after. Until then, a course already dated the new semester
+is off the current card. Anything the page leaves out is counted, with the reason, in a "not shown"
+line under the cards.
 
 A course with two rows (A3) has these three columns on each, and each card reads the course's row
 in effect in **its own** semester (DGS, 2026-12-11): the Spring 2027 card reads the row that starts
@@ -143,7 +152,7 @@ The other columns (`title`, `credits_default`, `typically_offered`) are informat
 Independent Summer Research, which then counts toward nothing without a warning. `level` must be the first digit of the course
 number: it decides, among other things, the six-credit allowance below the 60000 level (§3.2, §4.2),
 so the app checks it against the number, reports a cell that disagrees and uses the number's digit
-(2026-12-11). `last_offered`'s latest fall or spring is the schedule's semester, as above. `credits_default` is what the app
+(2026-12-11). `last_offered` dates the schedule, as above. `credits_default` is what the app
 pre-fills; leave it blank for variable-credit courses. Full schema: `data/README.md`.
 
 ### A2. Add a new course
