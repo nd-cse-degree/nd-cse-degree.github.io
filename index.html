@@ -54,7 +54,9 @@
         document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light');
       } catch (x) {}
     </script>
-    <title>ND CSE Degree Requirement Progress Simulation</title>
+    <!-- “CSE” and the page's own heading (TOOL_NAME, src/ui/brand.ts), as the course pages' tabs say
+         “CSE Graduate Course Rules”; tests/one-name.test.ts keeps the two together. -->
+    <title>CSE Graduate Degree Simulation</title>
     <meta
       name="description"
       content="Self-check for Notre Dame CSE graduate students against the CSE Graduate Studies Handbook — MSCSE (§3) and Ph.D. (§4) requirements. Not an official audit."
@@ -65,7 +67,7 @@
       <!-- Without JavaScript this file is an empty box (review R-25, 2026-09-18);
            the renderer clears #app before it draws, so this costs nothing. -->
       <noscript>
-        <h1>ND CSE Degree Requirement Progress Simulation</h1>
+        <h1>CSE Graduate Degree Simulation</h1>
         <p>
           <strong>This tool needs JavaScript.</strong> Everything it does — reading your transcript, checking it against the requirements — happens in
           your own browser, so with scripts turned off there is nothing to run. Nothing you enter is ever uploaded.

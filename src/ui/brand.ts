@@ -16,7 +16,9 @@ import { isEmbedded } from './embed.ts';
 
 /** The self-check's name: its heading, and the head of its loading card and of
  * its opening dialog (DGS 2026-12-26; “Graduate Degree Requirement Simulation
- * Tool” before). The browser tab keeps the longer name LICENSE.md uses. */
+ * Tool” before). index.html says it with “CSE” before it, in the browser tab and
+ * without JavaScript. The software's name in LICENSE.md and the README is another
+ * one, and stays (tests/one-name.test.ts holds both). */
 export const TOOL_NAME = 'Graduate Degree Simulation';
 
 const ND_URL = 'https://www.nd.edu/';

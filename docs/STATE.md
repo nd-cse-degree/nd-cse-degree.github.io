@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-26
 
+2026-12-26, evening, after that (DGS, in Korean: match both) — **the browser tab says “CSE Graduate Degree Simulation”, and the department's main page links to “Graduate Degree Simulation”**, as the self-check is titled. The software's name in LICENSE.md, the README and package.json stays, and so does the old address's page. DECISIONS 2026-12-26 (one title for the self-check); W-CL1141–W-CL1142; `tests/one-name.test.ts`.
+
 2026-12-26, evening, the last request (DGS, in Korean: the self-check's current semester should follow the course pages', and the app should show it as they do) — **the self-check counts from Spring 2027 now, and says so beside its title.** DECISIONS 2026-12-26 (the self-check's current semester); W-CL1135–W-CL1140; docs/CLAUDE-HANDOFF.md, “The self-check's current semester”.
 - **What a student sees today instead of on January 1:** deadlines of the spring read “due this semester”; Fall 2026 courses without a grade are asked for one; Spring 2027 courses are in progress, not “Registered for”; a student who entered in Fall 2026 can request the credit transfer; an MSCSE student without an advisor sees that row overdue (it was expected by the end of the first semester). Nothing else becomes overdue, and no course counts differently. Compared on 306 invented records; no pinned verdict moved.
 - **Moving the sheet on early is harmless:** before December 20 (before August 15 for a fall) the course pages call the new semester the “coming” one, and the self-check stays in the one that still runs.
@@ -11,7 +13,7 @@ Last updated: 2026-12-26
 - **The browser checks** no longer work a semester out from the date; they read it from the page.
 - **Checked:** `npx tsc --noEmit`; `npm test` (`tests/current-semester.test.ts`, and new cases in `tests/schedule-terms.test.ts`); `npm run build`; `npm run e2e` in Chrome, Safari's engine and Firefox, with one new check (`checkCurrentSemester`).
 
-2026-12-26, evening, the next request (DGS, in Korean: shorten the title) — **the self-check is titled “Graduate Degree Simulation”**, on its heading, its loading card and its opening dialog (`TOOL_NAME`, `src/ui/brand.ts`). The browser tab, LICENSE.md and the department's main page keep their longer names. DECISIONS 2026-12-26 (a shorter title); W-CL1134.
+2026-12-26, evening, the next request (DGS, in Korean: shorten the title) — **the self-check is titled “Graduate Degree Simulation”**, on its heading, its loading card and its opening dialog (`TOOL_NAME`, `src/ui/brand.ts`). The browser tab and the department's main page followed later that evening (above); LICENSE.md keeps the software's longer name. DECISIONS 2026-12-26 (a shorter title); W-CL1134.
 
 2026-12-26, evening (DGS, in Korean: delete both texts) — **two texts are gone from the pages:** the app's line about the old address (“Used this tool before December 22, 2026? …”, W-CL1043), and the paragraph “Ph.D. students only. Core knowledge and specialization are …” over the qualifier cards of ND CSE courses. DECISIONS 2026-12-26 (two texts removed); W-CL1132–W-CL1133.
 - **The old address still works:** it says that the record is still in that browser and saves it to a file. The link for a student who asks is in MAINTENANCE.md (“The old address keeps a page”).

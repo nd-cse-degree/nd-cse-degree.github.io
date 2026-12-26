@@ -11,6 +11,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { TOOL_NAME } from '../src/ui/brand.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** Folders that are not the repository's own text: installed packages, builds,
@@ -43,5 +44,19 @@ describe('one name for the software (RT-249)', () => {
   it('the licence names the software as the README does', () => {
     const licence = readFileSync(join(ROOT, 'LICENSE.md'), 'utf8').replace(/\s+/g, ' ');
     assert.match(licence, /plans to use ND CSE Degree Requirement Progress Simulation - Name of the person/);
+  });
+});
+
+// DGS 2026-12-26, asked whether the browser tab and the department's main page
+// should follow the page's new title, “Graduate Degree Simulation”: both. The
+// tab says “CSE” before it, as the course pages' tabs say “CSE Graduate Course
+// Rules” over the heading “Graduate Course Rules”.
+describe('one title for the self-check', () => {
+  it('the browser tab and the page without JavaScript say the heading after “CSE”', () => {
+    const page = readFileSync(join(ROOT, 'index.html'), 'utf8');
+    assert.deepEqual([...page.matchAll(/<(title|h1)>([^<]*)</g)].map((m) => [m[1], m[2]]), [
+      ['title', `CSE ${TOOL_NAME}`],
+      ['h1', `CSE ${TOOL_NAME}`],
+    ]);
   });
 });
