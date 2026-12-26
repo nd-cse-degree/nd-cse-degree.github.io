@@ -710,9 +710,9 @@ University's web team can add CSS there.)
 `.iframe-class` is the class the `iframe` plugin puts on every frame it makes; add a paragraph
 with the CSS class `course-rules-link` holding an ordinary link to the page.
 
-### E5. The self-check tool
+### E5. The degree simulation tool
 
-The same `?embed=1` works on the self-check tool, with this shortcode:
+The same `?embed=1` works on the degree simulation tool, with this shortcode:
 
 ```
 [iframe src="https://nd-cse-degree.github.io/?embed=1" width="100%" height="1400" scrolling="yes" allow="clipboard-write"]
@@ -863,7 +863,7 @@ and no note changes a requirement.
 
 `src/engine/` — rule engine, one pure function per requirement with the handbook sentence quoted
 above it · `src/data/` — sheet fetch, parse, validate · `src/ui/` — the pages (`app.ts` the
-self-check tool, `courses-page.ts` and `reviewed-courses-page.ts` the three public pages of course rules) ·
+degree simulation tool, `courses-page.ts` and `reviewed-courses-page.ts` the three public pages of course rules) ·
 `src/style-*.css` and `src/fonts/` — the look (cse.nd.edu's, December 2026) and its two typefaces · `src/transcript/` —
 in-browser PDF parsing · `tests/scenarios/*.json` — one student case per file, the safety net ·
 `data/sheet-urls.json` — the published-CSV links plus the sheet's own link shown on the pages (edit only if the sheet is re-published or replaced) ·
