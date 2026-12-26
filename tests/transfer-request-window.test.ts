@@ -79,8 +79,8 @@ describe('the advisor email and the request heading, by the same window (P4-tran
     assert.match(text, /\nTransfer credit — was the request sent to the Graduate School before Fall 2026, the semester I plan to graduate in\? — recommended by the (A)?DGS in the course rules\n/i);
     // …and the action says how many credits (DGS 2026-10-28).
     assert.match(text, /\n1\. Check whether the Transfer of Credits request was sent before Fall 2026, the semester I plan to graduate in, for COMPSCI 589 Machine Learning \(University of Massachusetts Amherst, Fall 2024\) — transfer 3 credits; recommended by the (A)?DGS in the course rules\.\n/);
-    // The request's opening asks the same question, in a new student's words (DGS 2026-12-19).
-    assert.match(text, /\nI am asking you to check whether my credit transfer request for the course listed below reached the Graduate School before Fall 2026, the semester I plan to graduate in\.\n\nWhy I am writing to you: the department asks students to send a credit transfer request to the Grad Admin, and a request is considered only before the semester of graduation\. The ADGS \(in cc\) has already recommended this course for transfer\.\n\nWhat happens next: you tell me whether the request was sent in time\. If it was not, I will ask the ADGS what can still be done\.\n/);
+    // The request's opening asks the same question, alone (DGS 2026-12-26).
+    assert.match(text, /\nI am asking you to check whether my credit transfer request for the course listed below reached the Graduate School before Fall 2026, the semester I plan to graduate in\.\n\nAttached: /);
     // The card's line keeps its section.
     assert.ok(items.lines.transfer.some((l) => /^COMPSCI 589 \(University of Massachusetts Amherst\) — transfer 3 credits, recommended by the (A)?DGS in the course rules — was the request sent before Fall 2026, the semester I plan to graduate in\? \(§5\.2\)$/.test(l)), JSON.stringify(items.lines));
   });

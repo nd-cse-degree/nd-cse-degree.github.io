@@ -2938,9 +2938,9 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   // No handbook sections in it (DGS 2026-10-28: "Grad Admin is familiar with the handbook").
   // (The "Checked with" stamp still names the handbook edition: that is no citation.)
   if (/§/.test(gaText)) throw new Error('the Grad Admin text must cite no section: ' + gaText.slice(Math.max(0, gaText.indexOf('§') - 80), gaText.indexOf('§') + 40));
-  // In a new student's words (DGS 2026-12-19): what is asked, why of this
-  // reader, what happens next, what is attached — then the one action.
-  if (!/\n\nI am asking you to record that I have completed the course components of the Ph\.D\. qualifying examination\.\n\nWhy I am writing to you: the department asks students to notify the office when they complete the qualifier’s course requirement, and you keep the official record\. [^\n]+\n\nWhat happens next: you check the courses listed below against my record and record the completion\. [^\n]+\n\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\.\n\nACTION REQUESTED\n1\. Record the completion of my qualifier’s course components — the courses are listed below\.\n\nThank you!\n\n\(You may edit anything above this line\)\n/.test(gaText)) throw new Error('the qualifier request opens with what is asked, why and what happens next, then its one action: ' + gaText.slice(0, 1500));
+  // What is asked, alone (DGS 2026-12-26: the Grad Admin knows the process),
+  // what is attached — then the one action.
+  if (!/\n\nI am asking you to record that I have completed the course components of the Ph\.D\. qualifying examination\.\n\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\.\n\nACTION REQUESTED\n1\. Record the completion of my qualifier’s course components — the courses are listed below\.\n\nThank you!\n\n\(You may edit anything above this line\)\n/.test(gaText)) throw new Error('the qualifier request opens with what is asked, why and what happens next, then its one action: ' + gaText.slice(0, 1500));
   // Below the line, its own evidence only (DGS 2026-12-19; the whole
   // standing and the milestone dates went along until then): the courses
   // that complete the components, the qualifier's rows with their tags, and

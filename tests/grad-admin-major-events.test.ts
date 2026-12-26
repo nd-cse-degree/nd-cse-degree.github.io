@@ -79,7 +79,7 @@ describe('a request to the Grad Admin, for an errand only (DGS 2026-10-15, 2026-
     // completion of my qualifying examination" until then).
     assert.match(text, /\n1\. Record the completion of my qualifier’s course components — the courses are listed below\.\n/);
     assert.match(text, /I am asking you to record that I have completed the course components of the Ph\.D\. qualifying examination\./);
-    assert.match(text, /The research component is separate — my advisor files its own form\./);
+    assert.doesNotMatch(text, /Why I am writing to you|What happens next/); // the ask alone (DGS 2026-12-26)
     assert.doesNotMatch(text, /completion of my qualifying examination|research component: passed|2027-01-11/);
     // Until 2026-12-19 every dated milestone and every requirement's standing followed the marker.
     assert.doesNotMatch(text, /FOR THE RECORD|MY STANDING|Advisor identified|Responsible Conduct|doctoral candidacy|as I entered it\n- /i);

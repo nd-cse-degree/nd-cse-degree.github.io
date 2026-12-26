@@ -2,6 +2,9 @@
 
 Last updated: 2026-12-26
 
+2026-12-26, night, the last request (DGS: remove the explanations from the Grad Admin email — “Grad Admin knows what they need to do and the process”) — **the three Grad Admin emails open with the ask alone**, then the transcripts line and the numbered actions; the “Why I am writing to you:” and “What happens next:” paragraphs are gone (W-CL1151). The DGS review request and the page's own card text are unchanged. DECISIONS 2026-12-26 (the Grad Admin emails open with the ask alone).
+- **Checked:** `npx tsc --noEmit`; `npm test` (the email tests now require that neither paragraph appears); `npm run build`; `npm run e2e` in Chrome, the app and transcript drivers.
+
 2026-12-26, night (DGS: a Ph.D. student's Notre Dame transcript shows credit transferred from the master's school; with both transcripts imported, the §5.2 card still read “Graduate School approval pending” and the credit transfer request was still enabled — “Fix it.”) — **a transferred-credit total on the Notre Dame record now settles the courses it covers.** DECISIONS 2026-12-26 (transfer credit the Notre Dame record shows only as a total).
 - **What was wrong:** the transfer block can record a school's accepted credit as one TR row with no course and no grade; the reader skipped it, keeping its credits only for the totals check.
 - **Now:** the reader keeps it as the school's total (`NdTransferLump`; the record's `ndTransferLumps`, saved, loaded, removed and put back with the Notre Dame import). The engine (`src/engine/nd-lump.ts`) reads it after the first allocation against the decided transfer courses counted from that school. When it covers them, they are classified again as recorded (`ndLump`): the §5.2 row is met on them, their lines say nothing is to send, and the Grad Admin request lists none of them. Short of them: nothing covered, and the §5.2 row says so. No course from that school: the row names the total.

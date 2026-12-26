@@ -2799,9 +2799,11 @@ note in this file still describes it. DECISIONS 2026-12-19 has the six rows.
   `.masters?`): a record with no errand has no Grad Admin email. Tests use
   `tests/helpers/grad-admin.ts` — `gradAdminAll` (the ready requests joined, in button order),
   `editablePart`, and `allTables` for a requirement's table when no request would print it.
-- **One skeleton** (`assemble`): Subject, greeting, the Student line, the opening — what is asked,
-  “Why I am writing to you:”, “What happens next:” (`RequestOpening`, email-html.ts; the review
-  request uses the same three with “Why I am asking:”) — the “Attached: all my transcripts …” line,
+- **One skeleton** (`assemble`): Subject, greeting, the Student line, what is asked — one sentence
+  (`GradAdminOpening`) since DGS 2026-12-26 (“Grad Admin knows what they need to do and the
+  process”); the “Why I am writing to you:” and “What happens next:” paragraphs of 2026-12-19 are
+  gone, while the DGS review request keeps its three (`RequestOpening`, email-html.ts, “Why I am
+  asking:”) — the “Attached: all my transcripts …” line,
   the numbered actions, the markers, then **the request's own evidence only** and “About this
   record”. No handbook section anywhere in it (`withoutCitations`, 2026-10-28). The whole standing
   lives in the advisor summary only; `requirementTables(report, student, rules, ids)` is how a

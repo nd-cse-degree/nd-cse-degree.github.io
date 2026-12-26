@@ -32,8 +32,9 @@
 // inactive until `firstSemesterComplete` (allocate.ts) — §5.2's "A request for
 // credit transfer is considered only after a student has completed one
 // semester in a Notre Dame graduate degree program" — and says when it opens.
-// Each email opens in plain words — what is asked, why of this reader, what
-// happens next (email-html.ts RequestOpening) — and carries below the line
+// Each email opens with what is asked, in one sentence — no why or what
+// happens next: the Grad Admin knows the process (DGS 2026-12-26, superseding
+// the three-paragraph opening of 2026-12-19) — and carries below the line
 // only the evidence for its own errand (DGS 2026-12-19, superseding the full
 // standing of 2026-09-28); the advisor summary keeps the whole standing. Like
 // the review request, the student's own words stay above a marker line and
@@ -48,7 +49,7 @@ import type { AuditReport, CourseEntry, Milestones, RequirementResult, Student }
 import { shortenAfterFirst } from './first-mention.ts';
 import { decisionWording } from '../engine/decider.ts';
 import { gpaText } from '../engine/requirements/shared.ts';
-import { ACTION_HEADING, ALL_TRANSCRIPTS_ATTACHED, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, esc, fullerTitle, htmlCallout, htmlDataTable, htmlHeading, htmlMessage, htmlRequirementBlock, htmlSmallPrint, openingHtml, openingText, programShort, studentLineHtml, textRequirementBlock, unofficialTranscriptNote, type RequestOpening, type StandingColor, upperHeading } from './email-html.ts';
+import { ACTION_HEADING, ALL_TRANSCRIPTS_ATTACHED, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, esc, fullerTitle, htmlCallout, htmlDataTable, htmlHeading, htmlMessage, htmlRequirementBlock, htmlSmallPrint, programShort, studentLineHtml, textRequirementBlock, unofficialTranscriptNote, type StandingColor, upperHeading } from './email-html.ts';
 import type { ProgramHistory } from './program-history.ts';
 import { formatYmdLong } from './handbook.ts';
 import { allRequirementsMet } from './next-steps.ts';
@@ -59,7 +60,7 @@ import { courseSources, hasOwnStatements, sourceOf } from './provenance.ts';
 import { withoutCitations } from './citations.ts';
 import { ndPostingOf } from '../engine/nd-posting.ts';
 import { courseName, courseNameWithTitle } from '../data/external.ts';
-import { capFor, partClause, partReason, qualifierCourseComponents, recommendedBy, requestItems, transferAmount, type GradAdminRequestKind, type ProcessingTransfer, type RequestItems } from './request-items.ts';
+import { capFor, partClause, partReason, recommendedBy, requestItems, transferAmount, type GradAdminRequestKind, type ProcessingTransfer, type RequestItems } from './request-items.ts';
 
 export { selfCheckFileName } from './state.ts';
 // What the page reads at every render (`requestItems`, the kinds, the advisor's transfer list) is in request-items.ts (2026-12-24).
@@ -418,9 +419,10 @@ export interface GradAdminRequests {
   requests: Partial<Record<GradAdminRequestKind, BuiltGradAdminRequest>>;
 }
 
-/** The Grad Admin processes; the DGS decides — so the second paragraph says
- * why the request comes to this reader. */
-const WHY_LABEL = 'Why I am writing to you';
+/** What a Grad Admin email asks, in its one opening sentence. */
+interface GradAdminOpening {
+  ask: string;
+}
 
 export function gradAdminRequests(
   report: AuditReport,
@@ -497,23 +499,23 @@ export function gradAdminRequests(
     (s.lines ? htmlList('ul', s.lines) : '');
 
   // One skeleton for the three (DGS 2026-09-28: the same in every email): the
-  // student line, the opening — what is asked, why of this reader, what
-  // happens next (DGS 2026-12-19) — what is attached, the numbered actions,
+  // student line, what is asked (DGS 2026-12-26: one sentence; the Grad Admin
+  // knows the process) — what is attached, the numbered actions,
   // the sign-off; the evidence and the record's facts below the line.
   // "Oral Candidacy Exam (OCE)" once per flavour, then "OCE" (2026-09-06 evening).
-  const assemble = (kind: GradAdminRequestKind, subject: string, opening: RequestOpening, notes: readonly string[], sections: Section[]): BuiltGradAdminRequest => {
+  const assemble = (kind: GradAdminRequestKind, subject: string, opening: GradAdminOpening, notes: readonly string[], sections: Section[]): BuiltGradAdminRequest => {
     const actions = items.actions[kind];
-    const open: RequestOpening = { ...opening, ask: bare(opening.ask), why: bare(opening.why), next: bare(opening.next) };
+    const ask = bare(opening.ask);
     const said = notes.map(bare);
     const all: Section[] = [...sections, { heading: 'About this record', lines: about }];
     const text =
-      `Subject: ${subject}\n\nDear Grad Admin,\n\n${STUDENT_LINE}\n\n${openingText(open)}\n${said.map((n) => `${n}\n`).join('')}\n` +
+      `Subject: ${subject}\n\nDear Grad Admin,\n\n${STUDENT_LINE}\n\n${ask}\n\n${said.map((n) => `${n}\n`).join('')}\n` +
       `${ACTION_HEADING.toUpperCase()}\n${actions.map((a, i) => `${i + 1}. ${bare(a)}`).join('\n')}\n\nThank you!\n\n` +
       `${EDITABLE_MARKER}\n${MARKER_DIVIDER}\n${DO_NOT_MODIFY_MARKER}\n\n` +
       all.map(textSection).join('') +
       `${closing}\n${opts.stamp ? `${opts.stamp}\n` : ''}`;
     const html = htmlMessage(
-      `<p>Subject: ${esc(subject)}</p><p>Dear Grad Admin,</p>${studentLineHtml()}${openingHtml(open)}${said.map((n) => `<p><strong>${esc(n)}</strong></p>`).join('')}` +
+      `<p>Subject: ${esc(subject)}</p><p>Dear Grad Admin,</p>${studentLineHtml()}<p>${esc(ask)}</p>${said.map((n) => `<p><strong>${esc(n)}</strong></p>`).join('')}` +
         htmlCallout(ACTION_HEADING, htmlList('ol', actions)) +
         `<p>Thank you!</p><p><strong>${esc(EDITABLE_MARKER)}</strong></p><hr><p><strong>${esc(DO_NOT_MODIFY_MARKER)}</strong></p>` +
         all.map(htmlSection).join('') +
@@ -549,19 +551,13 @@ export function gradAdminRequests(
     // request asks whether it was sent in time (policy review round 4,
     // P4-transfer-1; DGS 2026-10-12).
     const closed = report.transferRequestWindowClosed;
-    const opening: RequestOpening =
+    const opening: GradAdminOpening =
       closed !== undefined
         ? {
             ask: `I am asking you to check whether my credit transfer request for the ${one ? 'course' : 'courses'} listed below reached the Graduate School before ${termLabel(closed)}, the semester I plan to graduate in.`,
-            whyLabel: WHY_LABEL,
-            why: `the department asks students to send a credit transfer request to the Grad Admin, and a request is considered only before the semester of graduation. The DGS (in cc) has already recommended ${one ? 'this course' : 'these courses'} for transfer.`,
-            next: 'you tell me whether the request was sent in time. If it was not, I will ask the DGS what can still be done.',
           }
         : {
             ask: `I am asking you to start the transfer of the ${one ? 'course' : 'courses'} listed below to my Notre Dame record, so that ${one ? 'it counts' : 'they count'} ${towardDegree}`,
-            whyLabel: WHY_LABEL,
-            why: `the department asks students to send a credit transfer request to the Grad Admin. The DGS (in cc) has already recommended ${one ? 'this course' : 'these courses'} for transfer; the Graduate School makes the final decision.`,
-            next: 'you submit the Transfer of Credits request to the Graduate School. Once it is approved and the credit is on my Notre Dame record, I mark it as recorded in the degree self-check. If any of it is already on my record, please let me know.',
           };
     // The official transcript goes from the registrar straight to the Graduate
     // School (DGS 2026-10-04, P1-page-text-ui-5); the attached PDFs are copies.
@@ -634,14 +630,8 @@ export function gradAdminRequests(
     // checks the research component, so it never says the whole examination
     // is complete ("…completed the Ph.D. qualifying examination" until then,
     // once the research row was met too).
-    const opening: RequestOpening = {
+    const opening: GradAdminOpening = {
       ask: 'I am asking you to record that I have completed the course components of the Ph.D. qualifying examination.',
-      whyLabel: WHY_LABEL,
-      why:
-        `the department asks students to notify the office when they complete the qualifier’s course requirement, and you keep the official record. The degree self-check shows the course components complete: ${qualifierCourseComponents(report)}. ` +
-        // The research component has the advisor's own form (§4.4.3).
-        'The research component is separate — my advisor files its own form. The DGS is in cc.',
-      next: 'you check the courses listed below against my record and record the completion. If you need a form or anything else from me, please tell me; if it is already recorded, a short reply is enough. I then enter the date in the degree self-check.',
     };
     requests.qualifier = assemble('qualifier', `Qualifier completion to record (degree self-check) — ${history}`, opening, [`${ALL_TRANSCRIPTS_ATTACHED}.`], evidenceSections('qualifier', 'Courses that complete the qualifier’s course components'));
   }
@@ -679,23 +669,12 @@ export function gradAdminRequests(
         ],
       });
     }
-    const opening: RequestOpening = phd
+    const opening: GradAdminOpening = phd
       ? {
           ask: 'I would like to receive the MSCSE that Ph.D. students can be awarded along the way, and I am asking you to process it.',
-          whyLabel: WHY_LABEL,
-          // The exam's date is the student's own statement since 2026-12-19
-          // (the page does not check the OCE), so the sentence says who says
-          // what: the student passed it; the self-check shows the coursework.
-          why: 'I have passed the Oral Candidacy Exam (OCE) — the date below is as I entered it — and the degree self-check shows the M.S. coursework for the MSCSE along the way completed at Notre Dame; you process the award. The DGS is in cc.',
-          next: items.msCandidacyDue
-            ? 'you start my Application for Admission to Master’s Degree Candidacy with the Graduate School, which every master’s degree needs, and process the award. Please tell me the deadline and anything you need from me. I then enter the application’s date in the degree self-check.'
-            : 'you process the award; my Application for Admission to Master’s Degree Candidacy is already submitted. Please tell me if you need anything from me.',
         }
       : {
           ask: `I am asking you to start my Application for Admission to Master’s Degree Candidacy${g !== undefined ? ` — I plan to graduate in ${termLabel(g.term)}` : ''}.`,
-          whyLabel: WHY_LABEL,
-          why: `the Graduate School requires this application before it awards a master’s degree, and it reaches the Graduate School through the department. The degree self-check shows a cumulative GPA of 3.0 or better and 30 credits, counting this semester’s${msLimitPassedClause(report)}. The DGS is in cc.`,
-          next: 'you submit the application by the Graduate School calendar’s deadline for the semester I graduate in. Please tell me if you need anything from me. I then enter its date in the degree self-check.',
         };
     requests.masters = assemble('masters', `${phd ? 'MSCSE along the way' : 'Master’s candidacy application'} (degree self-check) — ${history}`, opening, [`${ALL_TRANSCRIPTS_ATTACHED}.`], sections);
   }

@@ -103,8 +103,8 @@ describe('the Application for Admission to Master’s Degree Candidacy (Academic
     // The email: what is asked, why of the Grad Admin, what happens next (DGS 2026-12-19).
     const { text } = gradAdminAll(report, s, rules, { todayIso: '2027-03-01', entryTerm: 'Fall 2025', priorStudy: 'None' }).requests.masters!;
     assert.match(text, /^Subject: Master’s candidacy application \(degree self-check\) — /);
-    assert.match(text, /\nI am asking you to start my Application for Admission to Master’s Degree Candidacy\.\n\nWhy I am writing to you: the Graduate School requires this application before it awards a master’s degree, and it reaches the Graduate School through the department\. /);
-    assert.match(text, /\nWhat happens next: you submit the application by the Graduate School calendar’s deadline for the semester I graduate in\. /);
+    assert.match(text, /\nI am asking you to start my Application for Admission to Master’s Degree Candidacy\.\n\nAttached: /);
+    assert.doesNotMatch(text, /Why I am writing to you|What happens next/);
   });
   it('dated: done — no request is left to send', () => {
     const s = ready({ msCandidacyApplied: '2027-02-20' });
@@ -142,7 +142,7 @@ describe('the Application for Admission to Master’s Degree Candidacy (Academic
     const along = gradAdminAll(audit(s, rules, '2026-10-04'), s, rules, { todayIso: '2026-10-04', entryTerm: 'Fall 2024', priorStudy: 'None', gpa: 3.6 }).requests.masters!;
     assert.match(along.subject, /^MSCSE along the way \(degree self-check\) — /);
     assert.match(along.text, /\nI would like to receive the MSCSE that Ph\.D\. students can be awarded along the way, and I am asking you to process it\.\n/);
-    assert.match(along.text, /\nWhat happens next: you start my Application for Admission to Master’s Degree Candidacy with the Graduate School, which every master’s degree needs, and process the award\. /);
+    assert.match(along.text, /\n\d\. Initiate my Application for Admission to Master’s Degree Candidacy /);
     const r = row(s, 'shared.msCandidacy')!;
     assert.equal(r.status, 'unmet');
     assert.match(r.title, /MSCSE along the way/);

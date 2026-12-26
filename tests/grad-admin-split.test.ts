@@ -64,15 +64,15 @@ describe('one request per errand, over every scenario (DGS 2026-12-19)', () => {
         seen[r.kind] += 1;
         assert.match(r.subject, SUBJECT[r.kind], r.kind);
         const top = editablePart(r.text);
-        // The skeleton: the student line, what is asked, why of this reader,
-        // what happens next, what is attached, the numbered actions, the sign-off.
+        // The skeleton: the student line, what is asked — one sentence, no why
+        // or what happens next (DGS 2026-12-26) — what is attached, the
+        // numbered actions, the sign-off.
         assert.ok(top.startsWith(`Subject: ${r.subject}\n\nDear Grad Admin,\n\n${STUDENT_LINE}\n\nI `), `${r.kind}: ${top.slice(0, 300)}`);
         const paragraphs = top.split('\n\n');
         assert.match(paragraphs[3] ?? '', /^I (?:am asking you to|would like to) [^\n]+\.$/, r.kind);
-        assert.match(paragraphs[4] ?? '', /^Why I am writing to you: [^\n]+\.$/, r.kind);
-        assert.match(paragraphs[5] ?? '', /^What happens next: [^\n]+\.$/, r.kind);
+        assert.doesNotMatch(top, /Why I am writing to you|What happens next/, r.kind);
         // Every transcript with every request, the current Notre Dame one included.
-        assert.ok((paragraphs[6] ?? '').startsWith(ALL_TRANSCRIPTS_ATTACHED), `${r.kind}: ${paragraphs[6]}`);
+        assert.ok((paragraphs[4] ?? '').startsWith(ALL_TRANSCRIPTS_ATTACHED), `${r.kind}: ${paragraphs[4]}`);
         assert.ok(r.html.includes(`<p><strong>${ALL_TRANSCRIPTS_ATTACHED.replace(/&/g, '&amp;')}`), `${r.kind}: the transcripts line in bold`);
         // Its own actions, numbered from 1, and no other errand's.
         const actions = (/\nACTION REQUESTED\n((?:\d+\. [^\n]+\n)+)\nThank you!\n\n$/.exec(top)?.[1] ?? '').trimEnd().split('\n');
