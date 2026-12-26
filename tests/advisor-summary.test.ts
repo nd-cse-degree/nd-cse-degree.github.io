@@ -49,7 +49,7 @@ describe('advisor summary: sections in handbook order, rows coloured by status',
 
   it('subject line and standing paragraph carry the headline facts', () => {
     assert.match(text, /^Subject: Degree self-check — Ph\.D\., entered Fall 2026 — 2 requirements in progress\n/);
-    assert.match(text, /\nHere is my current standing from the CSE degree self-check tool, as of September 4, 2026\.\n/);
+    assert.match(text, /\nHere is my current standing from the CSE degree self-check tool, as of September 4, 2026 \(current semester: Fall 2026\)\.\n/);
     assert.match(text, /\nPh\.D\. \(Handbook §4\); entered Fall 2026; no prior graduate degree; cumulative GPA 3\.50\.\n/);
     assert.match(text, /\n1 of 4 requirements met · 1 conditionally met · 2 in progress\.\n/, 'the app’s headline, count for count (2026-12-23)');
     assert.doesNotMatch(text, /2026-09-04/, 'no ISO date anywhere');

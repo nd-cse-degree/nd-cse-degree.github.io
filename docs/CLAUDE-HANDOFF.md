@@ -260,14 +260,16 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   `latestDatable` → `ahead`, nothing. courses-page.ts `scheduleLabel` says “this/next semester” unless
   `semester.behind`, then “Offered in <term>”, with “The schedule in the course rules was last
   updated for <term>.”; `leftOutCounts` feeds the “not shown” line. plan-notes.ts reads the same way.
-  **`pageSemester(rules, today)`** (DGS 2026-12-26) is the one semester the three course pages are for:
+  **`pageSemester(rules, todayIso)`** (DGS 2026-12-26) is the one semester the three course pages are for:
   `term` = the schedule's, or the calendar's once that has passed it (`behind`); `coming` = the sheet is on a
-  fall while the spring or the summer is not over. Everything a page lists or counts asks for that term
-  (`ndCourses`, `listCounter`, `rowNotes`, `hoverText`), and course-frame.ts prints it beside the title
-  (`.semester-line`; in a frame above the notices). Until then the rules followed the calendar and the
+  semester while the one before it still runs: a fall before August 15, a spring before `FALL_IS_OVER`
+  (December 20). Everything a page lists or counts asks for that term
+  (`ndCourses`, `listCounter`, `rowNotes`, `hoverText`), and `titleLine` / `semesterLine` (page-band.ts,
+  shared with the self-check) print it beside the title (in a frame above the notices). Until then the rules followed the calendar and the
   schedule followed the sheet, so in the last week of December one page showed two semesters. Only the typo
   guard and printed dates use Notre Dame's date there. The ENGINE never calls it: a verdict reads the rule of
-  the semester the course was taken in. drive-app's `checkRuleOfThePagesSemester` serves an invented course
+  the semester the course was taken in. **The self-check counts from the same semester**
+  (`dayInCurrentSemester(rules, todayIso)`, DGS 2026-12-26: “The self-check's current semester”, below). drive-app's `checkRuleOfThePagesSemester` serves an invented course
   whose rule changes with the sheet's semester, before and after the calendar gets there. A typo'd date
   (past `latestDatable`) is also an on-page sheet warning on both pages — sheet-warnings.ts
   `lastOfferedTypoIssues(rules, today)`, added at render (courses-page.ts `pageIssues`, app.ts's
@@ -2554,6 +2556,30 @@ changed, so nobody undoes it by accident:
 - **Every colour in the three stylesheets is a token** (`src/style.css` until W4, 2026-10-22; now `src/style-base.css`, `style-app.css`, `style-courses.css` — `tests/theme.test.ts` reads all three) (`tests/theme.test.ts` fails on a literal outside `:root` and `@media print`). Add a new colour as a token with BOTH values: the light one in `:root`, the dark one in `:root[data-theme="dark"]` (inside `@media screen`, so printouts stay light). `--navy` is text and rules; a filled control uses `--navy-fill` with `--on-fill` text — one colour in light, two in dark.
 - The e2e (drive-a11y `checkNightMode`) switches each page to Dark, runs axe (contrast), screenshots `app-dark.png` / `courses-dark.png`, and switches back to Auto. Since 2026-10-25 it asserts the host theme's navy page, the white masthead title and a gold plain link on every page it checks, and it also runs on both embedded pages (the self-check empty and with the example record; `{ frame: true }` also checks `<html>`'s background, which only the frame paints), and `checkFrameFollowsDevice` loads the embedded course list under an emulated dark device (Chrome and WebKit — webkit.mjs translates `prefers-color-scheme` to Playwright's `colorScheme`; the Firefox and Safari wrappers refuse it and the check is skipped there).
 
+## The self-check's current semester (DGS 2026-12-26)
+
+It is the one the course pages call current, and `thisSemester()` in app.ts prints it beside the title as
+they do (`semesterLine`, page-band.ts; in a frame above the notices; “Simulated current semester: …” in
+simulation mode). What a later session must not undo:
+
+- **Two days, never mixed.** `currentIso` = `dayInCurrentSemester(rules, today.iso)` (schedule-terms.ts) is
+  the day every count starts from: today, or January 1 from December 20 on once the sheet is on the spring.
+  `realTodayIso` is the day itself. A semester, a deadline, “in progress”, an empty semester → `todayIso()`
+  (or `currentIso`, where the simulation must not count). A date printed, stamped, put in a file's name, or
+  held against one the student types (a date box's `max`, a probation letter) → `realTodayIso`.
+  `tests/schedule-terms.test.ts` reads app.ts and fails when it takes a semester from `realTodayIso`;
+  the one exception is `pageSheetIssues`, the typo guard on `last_offered`.
+- **`audit(student, rules, today, calendarDay = today)`**: only the probation letter's deadline reads
+  `calendarDay`. `tests/current-semester.test.ts` runs every scenario with another one to keep it so.
+- **The emails take both**: `todayIso` counts, `printedIso` is printed (advisor-summary.ts,
+  grad-admin-request.ts, request-emails.ts). A saved file's `stamp.auditDate` is the counting day and
+  `savedAt` the instant; `npm run reproduce` passes both to the engine.
+- **A “coming” semester is not current.** Without `FALL_IS_OVER`, a sheet moved on in November would tell
+  every student that the fall's deadlines have passed while they sit its examinations.
+- **E2E:** `checkCurrentSemester` (drive-app.mjs) serves the test rules on three days. The example record of
+  the drivers is dated against today, so a check that depends on the semester reads it from the page
+  (`.masthead .semester-line strong`), never from the date.
+
 ## Simulation mode (DGS 2026-10-09) — the sandboxed record
 
 The DGS asked for a planning mode: a student changes the "current term", adds the courses and
@@ -2574,15 +2600,16 @@ pure half (tests: `tests/simulation.test.ts`); the plumbing is in `src/ui/app.ts
   the mode is `restartSimulation` (a fresh copy, same semester); the real record cannot be
   cleared from inside the mode.
 - **`todayIso` is a function** — `todayIso()` is the simulated date (`simulationToday`:
-  the real date while the semester is the real one, else the semester's first day);
-  `realTodayIso` is the real one. The readers that must stay real are marked "(D5)" in
-  app.ts: the transcript's empty semesters (`transcriptGapSemesters`, the standing fold's
-  summary line), the rules' date line, the print header's date. The registration-gap
+  `currentIso` while the semester is the page's current one, else the semester's first day);
+  `currentIso` is the day the page counts from outside the mode (the section above) and `realTodayIso` the day itself. The transcript's empty semesters
+  (`transcriptGapSemesters`, the standing fold's summary line, "(D5)" in app.ts) are counted to
+  `currentIso` in the mode too; the rules' date line and the print header's date are
+  `realTodayIso`. The registration-gap
   question (`uncoveredRegistrationGaps`, which opens the `clocks` fold) reads `todayIso()`
   — the engine's date, since the engine gets one `today` and is not changed; the review
   fix of 2026-10-09 (DECISIONS) ended a split where the report warned about the plan's
   empty semesters while the fold it pointed at stayed closed. Do not move it back.
-- **The picker** lists `simulationTerms(realTodayIso)` (real current term → same season ten
+- **The picker** lists `simulationTerms(currentIso)` (the page's current term → same season ten
   years on, summers included); `defaultSimulationTerm` is the next fall/spring on fall/spring
   slots; a stored or loaded semester is `clampSimulationTerm`ed on load so time never runs
   backwards. Option values are the `termShort` codes, parsed back with `parseTermCode`.

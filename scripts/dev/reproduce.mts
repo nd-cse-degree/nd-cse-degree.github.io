@@ -131,10 +131,13 @@ if (!stamp) {
 
 const rules = rulesFromCsvTexts(chosen.csv, { source: 'snapshot', syncedAt: chosen.snap.syncedAt });
 const today = stamp?.auditDate ?? ndDateOnly(raw.savedAt ?? new Date().toISOString());
+// The day the page counted from may be January 1 in the last days of December (DGS
+// 2026-12-26); a date typed from a letter was read by the day the file was saved.
+const calendarDay = raw.simulation || !raw.savedAt ? today : ndDateOnly(raw.savedAt);
 // A simulation file's report left out the planned courses graded for a semester
 // after the simulated one (red-team RT-311, DGS 2026-12-11, Q24 option 2a), and its
 // stamp recorded that report: re-run the same copy.
-const report = audit(raw.simulation ? simulatedPlan(student, today).student : student, rules, today);
+const report = audit(raw.simulation ? simulatedPlan(student, today).student : student, rules, today, calendarDay);
 const now = verdictsOf(report.requirements);
 
 const head = (() => {

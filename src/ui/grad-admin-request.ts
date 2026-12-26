@@ -384,7 +384,10 @@ export function requirementTables(
 }
 
 export interface GradAdminRequestOptions {
+  /** The day the page counts semesters from (app.ts `todayIso`)… */
   todayIso: string;
+  /** …and the calendar's date, which the request prints; `todayIso` when left out. */
+  printedIso?: string;
   entryTerm: string;
   /** The "Prior graduate study" choice as the page labels it. */
   priorStudy: string;
@@ -434,7 +437,8 @@ export function gradAdminRequests(
   // "…toward my Ph.D." — the degree's own full stop ends the sentence.
   const towardDegree = p === 'mscse' ? 'toward my MSCSE.' : 'toward my Ph.D.';
   const history = opts.history?.compact ?? `${programShort(report.program)}, entered ${opts.entryTerm}`;
-  const asOf = formatYmdLong(opts.todayIso.slice(0, 10)) ?? opts.todayIso.slice(0, 10);
+  const printed = (opts.printedIso ?? opts.todayIso).slice(0, 10);
+  const asOf = formatYmdLong(printed) ?? printed;
   // Mid-sentence, lower-cased — not an acronym ("MSCSE at Notre Dame …", P3-prior-programs-6).
   const prior = /^[A-Z]{2}/.test(opts.priorStudy) ? opts.priorStudy : opts.priorStudy.charAt(0).toLowerCase() + opts.priorStudy.slice(1);
   const earlier = opts.history?.earlier ?? '';

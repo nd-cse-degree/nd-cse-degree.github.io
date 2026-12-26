@@ -96,7 +96,8 @@ import { cardWhy, whyFold } from './course-why.ts';
 import { priorStudyLabel, programHistory } from './program-history.ts';
 import { ndUndergraduateClause, notFinishedSentence, totalCreditsWord, transferRuleText } from './coursework-text.ts';
 import { alongTheWayBox, applyCourseTick, examsTickOffered, mscseInterruptionTickOffered } from './page-decisions.ts';
-import { clockBanner } from './page-band.ts';
+import { clockBanner, semesterLine } from './page-band.ts';
+import { dayInCurrentSemester } from './schedule-terms.ts';
 import { diagnosticsCard, footer, masthead, noticeStrip, snapshotBanner, tabsNotLoadedBanner } from './page-frame.ts';
 import { type RequestCardArgs, askDgsCard, askGradAdminCard } from './request-cards.ts';
 import { renderReport, renderSummary, reqAnchorId, scoreLine } from './report.ts';
@@ -237,14 +238,19 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
    * "Load example" left (2026-10-17) — said once the page is up. */
   const loadCleanup: LoadCleanup = {};
   const saved = loadLocal(loadRefusals, loadCleanup);
+  /** The day the page counts from: today, or the first day of the spring from
+   * the day the course pages call it the current semester, in the last days of
+   * December (DGS 2026-12-26: the self-check's current semester follows
+   * theirs). Simulation mode starts from it too. */
+  const currentIso = dayInCurrentSemester(rules, today.iso);
   // Simulation mode (DGS 2026-10-09; src/ui/simulation.ts): a stored
   // simulation means the student left the page in the mode, so it reopens in
   // it — the planning copy is the page's record, the real record stays in
   // memory (realStudent) and in its own storage key, untouched. A simulated
-  // semester that has since become the past is lifted to the real one.
+  // semester that has since become the past is lifted to the current one.
   const simulationRefusals: Refusal[] = [];
   let simulation: Simulation | undefined = loadSimulation(simulationRefusals, loadCleanup);
-  if (simulation) simulation.term = clampSimulationTerm(simulation.term, today.iso);
+  if (simulation) simulation.term = clampSimulationTerm(simulation.term, currentIso);
   // Another tab or window of this browser can change the record after this
   // page read it (RT-158, red-team 2026-12-10): every change is saved whole,
   // so this page's next save would put its older copy back over the other
@@ -584,16 +590,22 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   // from the server this page came from when it answers, and read in Notre
   // Dame's own zone either way — never the device's idea of the calendar.
   const realTodayIso = today.iso;
-  /** The date the AUDIT runs against: the real one, or in simulation mode the
-   * simulated semester's (simulationToday — the real date while the simulated
-   * semester is the real one, else its first day). The transcript's empty
-   * semesters (transcriptGapSemesters — a question about the transcript), the
-   * rules' date, the print header's "printed on" and a saved file's savedAt
-   * keep the real date. The registration-gap question (uncoveredRegistrationGaps)
-   * follows the engine, which only ever sees this date: in the mode a plan
-   * that leaves a fall or spring unregistered is warned about, and the fold
-   * the warning points at opens off the same date (review fix 2026-10-09). */
-  const todayIso = (): string => (simulation ? simulationToday(simulation.term, realTodayIso) : realTodayIso);
+  /** The date the AUDIT runs against, and every semester on the page is counted
+   * from: `currentIso`, or in simulation mode the simulated semester's
+   * (simulationToday — `currentIso` while the simulated semester is the current
+   * one, else its first day). The transcript's empty semesters
+   * (transcriptGapSemesters — a question about the transcript) are counted to
+   * `currentIso` in the mode too. What the page prints, stamps or names a file
+   * with — "printed on", the emails' "as of", savedAt, the rules' date — and
+   * the bounds of a date box keep the real date, `realTodayIso`. The
+   * registration-gap question (uncoveredRegistrationGaps) follows the engine:
+   * in the mode a plan that leaves a fall or spring unregistered is warned
+   * about, and the fold the warning points at opens off the same date (review
+   * fix 2026-10-09). */
+  const todayIso = (): string => (simulation ? simulationToday(simulation.term, currentIso) : currentIso);
+  /** The check, on that date. Outside the mode the one date a student types
+   * from a letter (probation) is still held against the calendar. */
+  const check = (record: Student): AuditReport => audit(record, rules, todayIso(), simulation ? undefined : realTodayIso);
   // No default (policy review 2026-10-03, P1-residency-enrollment-c7): with
   // the Parameters row missing the residency rows cannot be evaluated, and
   // the Full-time terms list says so instead of counting from a built-in 9.
@@ -1279,14 +1291,14 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // shows every row of the plan, maps the lines back (`planCourseLines`).
     let plan = simulation ? simulatedPlan(student, todayIso()) : undefined;
     let audited = plan?.student ?? student;
-    let report = audit(audited, rules, todayIso());
+    let report = check(audited);
     // What autoSelect picks is saved, and said, once the page that shows it
     // is built (RT-156) — below.
     const autoNotices = autoSelect(report);
     if (autoNotices.length > 0) {
       plan = simulation ? simulatedPlan(student, todayIso()) : undefined;
       audited = plan?.student ?? student;
-      report = audit(audited, rules, todayIso());
+      report = check(audited);
     }
     // In simulation mode a course "still In progress" after its semester ended
     // is warned about without "Import again", inert there (DGS 2026-10-25).
@@ -1314,7 +1326,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // Grad Admin card shows them. One per errand since 2026-12-19. The emails
     // were built here too until 2026-12-24; now each is built at its click.
     const gaRequest = requestItems(report, audited, rules, classified, todayIso());
-    shown = { student: audited, rules, report, classified, pending, todayIso: todayIso(), stamp };
+    shown = { student: audited, rules, report, classified, pending, todayIso: todayIso(), printedIso: realTodayIso, stamp };
     if (!requestFilesAsked && !simulation && (gaRequest.count > 0 || pending.length > 0 || reviewNotes(report).length > 0)) requestFilesAsked = whenIdle(requestFiles);
     // What the record calls for next (DGS 2026-09-27): read once here, drawn
     // under the dial, in the phone summary and as the numbered list.
@@ -1349,6 +1361,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         program: student.program,
         rules,
         realTodayIso,
+        semester: thisSemester(),
         contactHost,
         simulationChip: simulationChip(),
         tools: mastheadTools(report),
@@ -1375,6 +1388,8 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         // What opening the page had to say (red-team RT-180): the first notice
         // in <main> after the mode's own banner, until dismissed.
         openingNotes.length > 0 ? openingNotesCard() : null,
+        // In a frame, which has no title for it to stand beside.
+        isEmbedded() ? thisSemester() : null,
         noticeStrip(student.program),
         knownUniversitiesList,
         rules.source === 'snapshot' ? snapshotBanner(rules.syncedAt) : null,
@@ -2109,7 +2124,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   /** The empty falls and springs on the Notre Dame transcript (withdrawals.ts
    * transcriptGapSemesters; through the current semester since P3-dh-3.1-3.13-2). */
   function transcriptGaps(): Term[] | undefined {
-    return transcriptGapSemesters(student, realTodayIso); // a question about the transcript: the real date even in simulation mode (D5)
+    return transcriptGapSemesters(student, currentIso); // a question about the transcript: never the simulated date (D5)
   }
 
   function clockFields(): HTMLElement {
@@ -2397,6 +2412,11 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   function currentSemesterChip(): string {
     // In simulation mode the chip says the semester is the pretended one (D5).
     return `${simulation ? 'simulated ' : ''}current semester: ${termLabel(termOfDate(todayIso()))}`;
+  }
+
+  /** The same, beside the page's title as on the course pages (DGS 2026-12-26). */
+  function thisSemester(): HTMLElement {
+    return semesterLine(simulation ? 'Simulated current semester' : 'Current semester', termOfDate(todayIso()));
   }
 
   /** The entry-term question names the actual program and where it is (DGS
@@ -2899,15 +2919,20 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       id: 'new-course-credits',
     });
     const creditsError = errorLine('new-course-credits-error');
+    // The semester the form starts on: the last entry's (U11), else the page's current
+    // one, simulated in simulation mode (DGS 2026-12-26) — never the device's. Until then
+    // only the year was the current one's and the season always the fall, so from January
+    // to August the form started on a fall still to come.
+    const current = termOfDate(todayIso());
     const seasonSel = el('select', { 'aria-label': 'Term — semester', 'data-key': 'course.new.season' });
-    seasonSel.append(...seasonOptions(lastEntry?.season)); // the last entry's season, else the first (U11)
+    seasonSel.append(...seasonOptions(lastEntry?.season ?? current.season));
     const yearInput = el('input', {
       type: 'number',
       min: String(TERM_YEAR_RANGE.min),
       max: String(LAST_YEAR),
       'aria-label': 'Term — year',
       'data-key': 'course.new.year',
-      value: String(lastEntry?.year ?? termOfDate(todayIso()).year), // the last entry's year (U11), else the year at Notre Dame, like every other date on the page — not the device clock; the simulated year in simulation mode
+      value: String(lastEntry?.year ?? current.year),
     });
     const termYearError = errorLine('new-course-year-error');
     const gradeSel = el('select', { 'data-key': 'course.new.grade' });
@@ -3348,7 +3373,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       // course (DGS 2026-10-11, item 19) — retired, last offered long ago,
       // off next semester's schedule, or outside its usual season.
       if (simulation) {
-        const notes = planNotes(c, rules, termOfDate(realTodayIso));
+        const notes = planNotes(c, rules, termOfDate(currentIso));
         if (notes.length > 0) countsCell.append(el('div', { class: 'plan-note' }, el('span', { class: 'line-label' }, 'Schedule: '), `${notes.join('; ')}.`));
       }
       // The DGS's case-by-case approval, recorded on the course it concerns
@@ -4183,6 +4208,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
           const review = reviewForSummary(pending, student, report);
           const built = advisorSummary(report, {
             todayIso: todayIso(),
+            printedIso: realTodayIso,
             entryTerm: termLabel(student.entryTerm),
             priorStudy: priorStudyLabel(student),
             gpa: student.gpa,
@@ -4235,7 +4261,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         // the real transcript's rows into the plan and Exit would drop them.
         const cleanup: LoadCleanup = {};
         if (refusedAsStale()) return; // RT-158
-        const route = routeLoadedFile(raw, { student, simulation, realStudent, previewOpen: ndPreviewOpen() || importsBusy() }, realTodayIso, refusals, cleanup);
+        const route = routeLoadedFile(raw, { student, simulation, realStudent, previewOpen: ndPreviewOpen() || importsBusy() }, currentIso, refusals, cleanup);
         cancelUndo();
         if (route.outcome === 'entered') keepRecordRefusals(); // RT-303: the record's, put back at Exit
         if (route.outcome === 'record') openingNotes = []; // RT-180: they spoke of the record replaced
@@ -4396,9 +4422,9 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // `npm run reproduce` re-runs the file and compares.
     const auditDate = todayIso();
     // In the mode, the plan as the report audits it (Q24: simulatedPlan).
-    const saved = savedStamp(stamp, auditDate, audit(simulation ? simulatedPlan(student, auditDate).student : student, rules, auditDate).requirements);
+    const saved = savedStamp(stamp, auditDate, check(simulation ? simulatedPlan(student, auditDate).student : student).requirements);
     if (simulation) downloadJson(simulationFileName(student.program, simulation.term), simulationFilePayload(student, simulation.term, new Date().toISOString(), saved));
-    else exportFile(student, auditDate, saved); // the file is named for the day (U24)
+    else exportFile(student, realTodayIso, saved); // the file is named for the day (U24)
   }
 
   /** A file a button loads at its click could not load (red-team RT-161):
@@ -4433,12 +4459,13 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         // No grade in the file — not even the GPA (DGS 2026-11-22: "to ensure those HTML files do not show sensitive data like grades").
         standing: labelCitations(standingSentence(report, { entryTerm: termLabel(student.entryTerm), priorStudy: priorStudyLabel(student), withoutGpa: true })), // "CSE Handbook §4", as the page names it
         earlier: [programHistory(student).earlier, sources].filter((x): x is string => !!x).join(' '),
-        checked: decisionWording(student.program, `Checked on ${on} — not an official audit; the DGS decides eligibility, the Grad Admin processes it.`),
+        // With the semester the page counts from; a plan's own is in its line above.
+        checked: decisionWording(student.program, `Checked on ${on}${simulation ? '' : ` (current semester: ${termLabel(termOfDate(todayIso()))})`} — not an official audit; the DGS decides eligibility, the Grad Admin processes it.`),
         stamp: checkedWithLine(stamp),
         coursesHeading: 'Your courses',
         footer: 'Made in your browser from your record — nothing was sent anywhere. Your grades and GPA are left out, so you can share this page with your advisor.',
       },
-      resultsFileName(student.program, todayIso(), simulation?.term),
+      resultsFileName(student.program, realTodayIso, simulation?.term),
     );
     toast(`Your results are downloading as ${name} — open it in any browser to read it, print it or keep it.`);
   }
@@ -4475,7 +4502,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     courseDraft = undefined; // RT-153
     realStudent = student;
     abandonReads(); // a transcript still being read is the real record's (RT-114)
-    const term = defaultSimulationTerm(realTodayIso);
+    const term = defaultSimulationTerm(currentIso);
     simulation = { term, student: JSON.parse(JSON.stringify(student)) as Student };
     student = simulation.student;
     noteStored(saveSimulation(simulation));
@@ -4701,7 +4728,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         if (picked) setSimulationTerm(picked);
       },
     });
-    for (const t of simulationTerms(realTodayIso)) select.append(option(simulationTermCode(t), termLabel(t), compareTerm(t, term) === 0));
+    for (const t of simulationTerms(currentIso)) select.append(option(simulationTermCode(t), termLabel(t), compareTerm(t, term) === 0));
     return el(
       'section',
       { class: 'card simulation-banner', role: 'note', 'aria-labelledby': 'simulation-lead' },

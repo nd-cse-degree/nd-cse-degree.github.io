@@ -322,6 +322,20 @@ body {
 .theme-choice[aria-checked="true"] { background: var(--band-soft); color: var(--band-on-soft); font-weight: 600; }
 @media print { .theme-toggle, .site-nav { display: none; } }
 .masthead h1 { margin: 0 0 8px; color: var(--band-ink); font: 600 clamp(25px, 2.4vw, 36px)/1.18 var(--serif); letter-spacing: -0.005em; }
+/* The semester the page is for, beside its title, on the course rules and on the
+   self-check (DGS 2026-12-26: the page should show the current semester
+   clearly); under it where the two do not fit on a line. In a frame, which has
+   no title of ours, above the notices. */
+.title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0 0 10px; }
+.masthead .title-line h1 { margin: 0; }
+.semester-line { width: -moz-fit-content; width: fit-content; margin: 0; padding: 4px 14px; border: 1px solid var(--band-gold); border-radius: 999px; color: var(--band-text); font-size: 15px; line-height: 1.4; }
+.semester-line strong { color: var(--band-gold); font-weight: 700; white-space: nowrap; }
+html.embed .semester-line { margin: 0 0 12px; border-color: var(--line); background: var(--card); color: var(--muted); }
+html.embed .semester-line strong { color: var(--ink); }
+@media print {
+  .title-line .semester-line { padding: 1px 9px; border-color: #0c2340; color: #333; font-size: 13px; }
+  .title-line .semester-line strong { color: #0c2340; }
+}
 .masthead .sub { margin: 0; color: var(--band-text); font-size: 16px; line-height: 1.55; }
 .masthead .sub-note { margin: 6px 0 0; color: var(--band-soft); font-size: 14px; }
 .masthead .effective { margin: 6px 0 0; font-size: 14px; color: var(--band-soft); }

@@ -33,11 +33,12 @@
 // (sheet-warnings.ts `scheduleRowsDisagree`).
 //
 // The pages show each course's rule for that semester too, and name it beside
-// their title (`pageSemester`, DGS 2026-12-26).
+// their title (`pageSemester`, DGS 2026-12-26). The self-check's current
+// semester is the same one (`dayInCurrentSemester`, the same day).
 //
 // DOM-free so the rule has a test matrix (tests/schedule-terms.test.ts).
 import { ruleRowIn } from '../data/assemble.ts';
-import { semesterSeq } from '../engine/term.ts';
+import { addDaysIso, endOfTerm, semesterSeq, termOfDate } from '../engine/term.ts';
 import type { Rules } from '../data/types.ts';
 import type { Season, Term } from '../engine/types.ts';
 
@@ -190,7 +191,6 @@ export function lastOfferedTypos<R extends { lastOffered?: Term }>(rows: Iterabl
   return [...rows].filter((r) => r.lastOffered !== undefined && compareTeaching(teachingTermOf(r.lastOffered), limit) > 0);
 }
 
-/** The two cards' semesters: the schedule's semester and the one after. */
 /** What an EMPTY schedule card says (courses-page.ts), from how many of the rows
  * the card could list — active CSE courses — have an answer for its semester
  * (red-team RT-203, 2026-12-11). None: the semester is not on the sheet yet.
@@ -206,6 +206,7 @@ export function emptyScheduleCardText(answered: number, termText: string): strin
   return `No course is listed for ${termText}.`;
 }
 
+/** The two cards' semesters: the schedule's semester and the one after. */
 export function scheduleTerms(semester: Term): { thisTerm: Term; nextTerm: Term } {
   const thisTerm = teachingTermOf(semester);
   return { thisTerm, nextTerm: afterTeachingTerm(thisTerm) };
@@ -222,11 +223,17 @@ export interface PageSemester {
   term: Term;
   /** The calendar has left the schedule's semester. */
   behind: boolean;
-  /** The sheet has moved on to a fall before the spring or the summer is over.
-   * “This semester” would tell a reader in June that classes they cannot
+  /** The sheet has moved on before the semester we are in is over: to the fall
+   * in the spring or the summer, to the spring before the fall's examinations
+   * end. “This semester” would tell a reader in June that classes they cannot
    * register for yet are under way (review R-18, 2026-09-18). */
   coming: boolean;
 }
+
+/** From this day the fall is over: its examinations end between December 13
+ * and 19 in the Registrar's calendars for 2025 to 2032 (registrar.nd.edu). The
+ * calendar's own fall lasts to December 31 (term.ts `termOfDate`). */
+const FALL_IS_OVER = '12-20';
 
 /** DGS 2026-12-26, with the fall over and the sheet moved on to Spring 2027:
  * CSE 50502 satisfied the Algorithms area in Fall 2026 only, so the page should
@@ -234,15 +241,39 @@ export interface PageSemester {
  * each course's rule followed the calendar, which calls 26 December Fall 2026:
  * two semesters on one page, and neither named as the current one.
  *
- * Only what the PAGES show follows this. The self-check judges a course by the
- * rule of the semester it was taken in, and its dates by the calendar. */
-export function pageSemester(rules: Pick<Rules, 'courses'>, today: Term): PageSemester {
+ * `todayIso` is Notre Dame's date. The self-check asks here too, for its own
+ * current semester (`dayInCurrentSemester`); a course on a student's record is
+ * still judged by the rule of the semester it was taken in. */
+export function pageSemester(rules: Pick<Rules, 'courses'>, todayIso: string): PageSemester {
+  const today = termOfDate(todayIso);
+  const fallIsOver = today.season === 'fall' && todayIso.slice(5, 10) >= FALL_IS_OVER;
   const scheduled = teachingTermOf(sheetSemester([...rules.courses.values()].flat(), today).term);
   const behind = compareTeaching(scheduled, teachingTermOf(today)) < 0;
   return {
     scheduled,
     term: behind ? today : scheduled,
     behind,
-    coming: today.season !== 'fall' && compareTeaching(scheduled, today) > 0,
+    coming: compareTeaching(scheduled, today) > 0 && !fallIsOver,
   };
+}
+
+/** The day the self-check counts from: every semester it names, every deadline
+ * and every “in progress” (DGS 2026-12-26, in Korean: “make the self-check's
+ * current semester follow the course pages'”; it said Fall 2026 beside pages
+ * that said Spring 2027). Today — or, once the course pages call the spring the
+ * current semester in the last days of December, the day after the fall's last:
+ * the page then reads what it would read on January 1 anyway.
+ *
+ * A semester the course pages call “coming” is not the current one yet: moving
+ * the sheet on early must not tell every student that the fall's deadlines have
+ * passed while they are sitting its examinations. And a sheet nobody has moved
+ * on holds nothing back: the pages name the calendar's semester then.
+ *
+ * Only for counting. A date the page prints, stamps or compares with one the
+ * student typed stays the calendar's (app.ts `realTodayIso`). */
+export function dayInCurrentSemester(rules: Pick<Rules, 'courses'>, todayIso: string): string {
+  const { term, coming } = pageSemester(rules, todayIso);
+  const today = termOfDate(todayIso);
+  if (coming || compareTeaching(term, today) <= 0) return todayIso;
+  return addDaysIso(endOfTerm(today).date, 1) ?? todayIso;
 }

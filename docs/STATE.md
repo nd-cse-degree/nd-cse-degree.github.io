@@ -2,6 +2,14 @@
 
 Last updated: 2026-12-26
 
+2026-12-26, evening, the last request (DGS, in Korean: the self-check's current semester should follow the course pages', and the app should show it as they do) — **the self-check counts from Spring 2027 now, and says so beside its title.** DECISIONS 2026-12-26 (the self-check's current semester); W-CL1135–W-CL1140; docs/CLAUDE-HANDOFF.md, “The self-check's current semester”.
+- **What a student sees today instead of on January 1:** deadlines of the spring read “due this semester”; Fall 2026 courses without a grade are asked for one; Spring 2027 courses are in progress, not “Registered for”; a student who entered in Fall 2026 can request the credit transfer; an MSCSE student without an advisor sees that row overdue (it was expected by the end of the first semester). Nothing else becomes overdue, and no course counts differently. Compared on 306 invented records; no pinned verdict moved.
+- **Moving the sheet on early is harmless:** before December 20 (before August 15 for a fall) the course pages call the new semester the “coming” one, and the self-check stays in the one that still runs.
+- **What keeps the day:** every printed date and file name, and the deadline of a probation letter.
+- **Seen on the way, and changed:** Add a course started on the fall of the current year, whatever the semester, so from today to August it would have offered Fall 2027. It starts on the current semester.
+- **The browser checks** no longer work a semester out from the date; they read it from the page.
+- **Checked:** `npx tsc --noEmit`; `npm test` (`tests/current-semester.test.ts`, and new cases in `tests/schedule-terms.test.ts`); `npm run build`; `npm run e2e` in Chrome, Safari's engine and Firefox, with one new check (`checkCurrentSemester`).
+
 2026-12-26, evening, the next request (DGS, in Korean: shorten the title) — **the self-check is titled “Graduate Degree Simulation”**, on its heading, its loading card and its opening dialog (`TOOL_NAME`, `src/ui/brand.ts`). The browser tab, LICENSE.md and the department's main page keep their longer names. DECISIONS 2026-12-26 (a shorter title); W-CL1134.
 
 2026-12-26, evening (DGS, in Korean: delete both texts) — **two texts are gone from the pages:** the app's line about the old address (“Used this tool before December 22, 2026? …”, W-CL1043), and the paragraph “Ph.D. students only. Core knowledge and specialization are …” over the qualifier cards of ND CSE courses. DECISIONS 2026-12-26 (two texts removed); W-CL1132–W-CL1133.
@@ -10,7 +18,7 @@ Last updated: 2026-12-26
 
 2026-12-26, last (DGS, in Korean: CSE 50502 should be gone from the Algorithms card now that the page is on Spring 2027, and the page should show the current semester clearly) — **the three course-rules pages are for one semester, name it beside their title, and show each course's rule for it.** It is the schedule's, or the calendar's own once that has passed it. Before, the schedule followed the sheet and the rules followed the calendar. DECISIONS 2026-12-26 (the semester the course pages are for); W-CL1129–W-CL1131; `pageSemester` in `src/ui/schedule-terms.ts`.
 - **What the pages show differently today:** “Current semester: Spring 2027” on all three, and in the frame; CSE 50502 is off the Algorithms card, with No for the Ph.D. and for core knowledge in its row; the cards say “Offered this semester” and “next semester”. No other course has a rule that changes with this semester.
-- **The self-check did not change:** a course is judged by the rule of the semester it was taken in. Its own “current semester” stays the calendar's (Fall 2026 until 1 January), because its deadlines count from it.
+- **The self-check did not change:** a course is judged by the rule of the semester it was taken in. Its own “current semester” stayed the calendar's (Fall 2026 until 1 January); it follows these pages since later that evening (above).
 - **The “Fall ’27” tags** were neither hidden nor forgotten: no row has `offered_next` = yes since the schedule moved on. The key now says that they will appear once that schedule is entered.
 - **The sheet says the same:** one sentence more under `rules_effective_term` in its README tab, and a Changelog row of this day. No course row changed.
 - **Checked:** `npx tsc --noEmit`; `npm test` (new cases in `tests/schedule-terms.test.ts`, which fail under the old rule; no pinned verdict moved); `npm run build`; `npm run e2e` in Chrome, Safari's engine and Firefox, with one new check in Chrome (`checkRuleOfThePagesSemester`).

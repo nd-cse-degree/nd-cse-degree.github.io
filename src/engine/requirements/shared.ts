@@ -267,7 +267,7 @@ export function coAdvisorReviewFlag(ctx: Ctx): string | undefined {
 export function goodStandingRow(ctx: Ctx): RequirementResult | undefined {
   const due = ctx.student.probationLetterDeadline;
   if (due === undefined) return undefined;
-  const passed = due < ctx.today;
+  const passed = due < ctx.calendarDay; // a date typed from the letter
   return {
     id: 'shared.goodStanding',
     group: BASIC_GROUP,

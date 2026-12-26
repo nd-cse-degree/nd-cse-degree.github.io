@@ -16,7 +16,11 @@ import type { Contribution, DetailPart, RequirementResult, Status, Student, Term
 export interface Ctx {
   student: Student;
   rules: Rules;
+  /** The day semesters and deadlines are counted from. */
   today: string;
+  /** The calendar's date (audit.ts `audit`): `today`, except in the last days
+   * of December once the page counts from the spring. */
+  calendarDay: string;
   /** Entry term normalized (summer entry → the following fall, decision Q17c). */
   entry: Term;
   /** The term the DEPARTMENT's qualifier clocks run from — §4.4's four

@@ -25,7 +25,8 @@ import type { Term } from '../src/engine/types.ts';
 import { resolveRuleRow, rulesFromCsvTexts } from '../src/data/assemble.ts';
 import { serializeCsv } from '../src/data/csv.ts';
 import { listCounter, ndCourses } from '../src/ui/course-lists.ts';
-import { afterTeachingTerm, emptyScheduleCardText, latestDatable, pageSemester, rowSchedule, scheduleTerms, sheetSemester, teachingTermOf } from '../src/ui/schedule-terms.ts';
+import { addDaysIso, termOfDate } from '../src/engine/term.ts';
+import { afterTeachingTerm, dayInCurrentSemester, emptyScheduleCardText, latestDatable, pageSemester, rowSchedule, scheduleTerms, sheetSemester, teachingTermOf } from '../src/ui/schedule-terms.ts';
 import { fixtureCsvTexts } from './helpers.ts';
 
 const fall = (year: number): Term => ({ season: 'fall', year });
@@ -35,6 +36,8 @@ const dated = (...terms: (Term | undefined)[]) => terms.map((lastOffered) => (la
 type Row = { lastOffered?: Term; offeredNow?: boolean; offeredNext?: boolean };
 /** So many rows with this date and these marks. */
 const rowsOf = (n: number, lastOffered: Term, marks: Omit<Row, 'lastOffered'> = {}): Row[] => Array.from({ length: n }, () => ({ lastOffered, ...marks }));
+/** Rules whose sheet has moved on to this semester. */
+const sheetOn = (scheduled: Term) => ({ courses: new Map([['CSE 60111', rowsOf(1, scheduled, { offeredNow: true })]]) }) as unknown as Parameters<typeof pageSemester>[0];
 
 describe('the teaching terms a schedule is kept for', () => {
   it('fall is followed by the next spring, spring by the same year’s fall', () => {
@@ -114,28 +117,28 @@ describe('with no course marked as offered now, the latest fall or spring in las
 });
 
 describe('the semester the course pages call current, and show the rules of (DGS 2026-12-26)', () => {
-  /** What the pages name on a day in `today`, with a sheet that has moved on to `scheduled`. */
-  const on = (scheduled: Term, today: Term) => {
-    const courses = new Map([['CSE 60111', rowsOf(1, scheduled, { offeredNow: true })]]);
-    return pageSemester({ courses } as unknown as Parameters<typeof pageSemester>[0], today);
-  };
+  /** What the pages name on a day, with a sheet that has moved on to `scheduled`. */
+  const on = (scheduled: Term, todayIso: string) => pageSemester(sheetOn(scheduled), todayIso);
 
-  it('the sheet’s, in the weeks between the end of the fall and the new year', () => {
-    assert.deepEqual(on(spring(2027), fall(2026)), { scheduled: spring(2027), term: spring(2027), behind: false, coming: false });
-    assert.deepEqual(on(spring(2027), spring(2027)), { scheduled: spring(2027), term: spring(2027), behind: false, coming: false });
+  it('the sheet’s, in the days between the fall’s examinations and the new year', () => {
+    for (const day of ['2026-12-20', '2026-12-26', '2026-12-31', '2027-01-01', '2027-05-31']) assert.deepEqual(on(spring(2027), day), { scheduled: spring(2027), term: spring(2027), behind: false, coming: false }, day);
   });
   it('the calendar’s own once that has passed the sheet’s: a replaced rule is not shown for a sheet nobody has moved on', () => {
-    assert.deepEqual(on(fall(2026), spring(2027)), { scheduled: fall(2026), term: spring(2027), behind: true, coming: false });
-    assert.deepEqual(on(spring(2027), summer(2027)), { scheduled: spring(2027), term: summer(2027), behind: true, coming: false });
-    assert.deepEqual(on(spring(2027), fall(2027)), { scheduled: spring(2027), term: fall(2027), behind: true, coming: false });
+    assert.deepEqual(on(fall(2026), '2027-01-01'), { scheduled: fall(2026), term: spring(2027), behind: true, coming: false });
+    assert.deepEqual(on(spring(2027), '2027-06-01'), { scheduled: spring(2027), term: summer(2027), behind: true, coming: false });
+    assert.deepEqual(on(spring(2027), '2027-08-15'), { scheduled: spring(2027), term: fall(2027), behind: true, coming: false });
   });
   it('a fall the sheet has moved on to in the spring’s last weeks or in the summer is the coming semester, not this one', () => {
-    for (const today of [spring(2027), summer(2027)]) assert.deepEqual(on(fall(2027), today), { scheduled: fall(2027), term: fall(2027), behind: false, coming: true });
+    for (const day of ['2027-04-20', '2027-05-31', '2027-06-01', '2027-08-14']) assert.deepEqual(on(fall(2027), day), { scheduled: fall(2027), term: fall(2027), behind: false, coming: true }, day);
+    assert.equal(on(fall(2027), '2027-08-15').coming, false);
+  });
+  it('and so is a spring the sheet has moved on to before the fall’s examinations are over', () => {
+    for (const day of ['2026-11-16', '2026-12-10', '2026-12-19']) assert.deepEqual(on(spring(2027), day), { scheduled: spring(2027), term: spring(2027), behind: false, coming: true }, day);
   });
   it('with no date on the sheet, the calendar’s', () => {
-    const none = (today: Term) => pageSemester({ courses: new Map() }, today);
-    assert.deepEqual(none(fall(2026)), { scheduled: fall(2026), term: fall(2026), behind: false, coming: false });
-    assert.deepEqual(none(summer(2027)), { scheduled: fall(2027), term: fall(2027), behind: false, coming: true });
+    const none = (todayIso: string) => pageSemester({ courses: new Map() }, todayIso);
+    assert.deepEqual(none('2026-12-26'), { scheduled: fall(2026), term: fall(2026), behind: false, coming: false });
+    assert.deepEqual(none('2027-07-01'), { scheduled: fall(2027), term: fall(2027), behind: false, coming: true });
   });
 
   it('a course that satisfied an area in Fall 2026 only: gone from the pages with Spring 2027, and still right for who took it', () => {
@@ -150,7 +153,7 @@ describe('the semester the course pages call current, and show the rules of (DGS
       { course_id: OWN, title: 'Example Bridge Course', counts_toward_phd: 'no', last_offered: 'Fall 2026', rules_effective_term: 'Spring 2027' },
     ];
     const rules = rulesFromCsvTexts({ ...texts, courses: serializeCsv([cols, ...rows.map((r) => cols.map((c) => ({ ...usual, ...r })[c as keyof typeof usual] ?? ''))]) }, { source: 'snapshot', syncedAt: '2026-12-26T00:00:00Z' });
-    const { term } = pageSemester(rules, fall(2026));
+    const { term } = pageSemester(rules, '2026-12-26');
     assert.deepEqual(term, spring(2027));
     const shown = ndCourses(rules, term).find((r) => r.courseId === OWN)!;
     assert.deepEqual([shown.countsTowardPhd, shown.coreArea], ['no', undefined]);
@@ -168,6 +171,39 @@ describe('the semester the course pages call current, and show the rules of (DGS
       assert.match(src, /\bpageSemester\(rules, /, file);
       assert.doesNotMatch(src, /\b(ndCourses|listCounter|rowNotes)\([^;]*\b(currentTerm|termOfDate)\b(?![^;]*\)\.term)/, file);
     }
+  });
+});
+
+describe('the day the self-check counts from: its current semester is the course pages’ (DGS 2026-12-26)', () => {
+  it('the first day of the spring, from the day the pages call it current; before that and after it, the day itself', () => {
+    const day = (iso: string, sheet: Term = spring(2027)) => dayInCurrentSemester(sheetOn(sheet), iso);
+    for (const d of ['2026-12-20', '2026-12-26', '2026-12-31']) assert.equal(day(d), '2027-01-01', d);
+    for (const d of ['2026-10-01', '2026-12-19', '2027-01-01', '2027-01-08', '2027-03-15']) assert.equal(day(d), d, d);
+  });
+  it('a sheet nobody has moved on holds nothing back, and one moved on to the coming fall moves nothing ahead', () => {
+    for (const d of ['2026-12-26', '2027-01-01', '2027-02-10', '2027-09-01']) assert.equal(dayInCurrentSemester(sheetOn(fall(2026)), d), d, d);
+    for (const d of ['2027-05-20', '2027-06-10', '2027-08-14', '2027-08-15']) assert.equal(dayInCurrentSemester(sheetOn(fall(2027)), d), d, d);
+    assert.equal(dayInCurrentSemester({ courses: new Map() }, '2026-12-26'), '2026-12-26'); // no date on the sheet
+  });
+  it('on every day of two years, whatever the sheet is on: the semester the course pages call current, or the calendar’s while they name a coming one', () => {
+    let ahead = 0;
+    for (const sheet of [fall(2026), spring(2027), fall(2027), spring(2028)]) {
+      const rules = sheetOn(sheet);
+      for (let d = '2026-08-15'; d < '2028-08-15'; d = addDaysIso(d, 1)!) {
+        const page = pageSemester(rules, d);
+        const counted = dayInCurrentSemester(rules, d);
+        assert.deepEqual(termOfDate(counted), page.coming ? termOfDate(d) : page.term, `${d}, sheet on ${sheet.season} ${sheet.year}`);
+        assert.ok(counted >= d, 'time never runs backwards');
+        if (counted === d) continue;
+        ahead += 1;
+        assert.ok(d.slice(5) >= '12-20' && counted === `${Number(d.slice(0, 4)) + 1}-01-01`, `${d} is read as ${counted}`);
+      }
+    }
+    assert.equal(ahead, 24); // December 20 to 31, of the two falls a sheet here is moved on from
+  });
+  it('the page reads no semester from the calendar but the sheet’s own typo guard', () => {
+    const src = readFileSync(new URL('../src/ui/app.ts', import.meta.url), 'utf8');
+    assert.deepEqual([...src.matchAll(/^.*termOfDate\((?:realTodayIso|today\.iso)\).*$/gm)].map((m) => m[0].trim()), ['diagnosticsCard(pageSheetIssues(rules, termOfDate(realTodayIso))),']);
   });
 });
 

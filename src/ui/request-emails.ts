@@ -36,7 +36,10 @@ export interface ShownRecord {
   report: AuditReport;
   classified: readonly ClassifiedCourse[];
   pending: readonly PendingDgsReview[];
+  /** The day the page counted semesters from (app.ts `todayIso`)… */
   todayIso: string;
+  /** …and the calendar's date, which the emails print. */
+  printedIso: string;
   stamp: ResultStamp;
 }
 
@@ -77,8 +80,8 @@ function reviewMessage(button: RequestButton, { student, rules, report, pending,
   };
 }
 
-function gradAdminMessage(kind: GradAdminRequestKind, button: RequestButton, { student, rules, report, classified, todayIso, stamp }: ShownRecord): CopyDialogOptions | undefined {
-  const { requests } = gradAdminRequests(report, student, rules, { todayIso, entryTerm: termLabel(student.entryTerm), priorStudy: priorStudyLabel(student), gpa: student.gpa, history: programHistory(student), stamp: checkedWithLine(stamp) }, classified);
+function gradAdminMessage(kind: GradAdminRequestKind, button: RequestButton, { student, rules, report, classified, todayIso, printedIso, stamp }: ShownRecord): CopyDialogOptions | undefined {
+  const { requests } = gradAdminRequests(report, student, rules, { todayIso, printedIso, entryTerm: termLabel(student.entryTerm), priorStudy: priorStudyLabel(student), gpa: student.gpa, history: programHistory(student), stamp: checkedWithLine(stamp) }, classified);
   const request = requests[kind];
   if (request === undefined) return undefined;
   const decider = deciderContact(student.program);

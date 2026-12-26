@@ -13,7 +13,9 @@
 //
 // The engine stays pure: audit(student, rules, today) is called with the
 // simulated "today" (simulationToday) — the first day of the chosen semester,
-// or the real date when the chosen semester is the real current one.
+// or the date the page itself counts from when the chosen semester is its own
+// current one (app.ts `currentIso`: today, or January 1 once the course pages are on
+// the spring — DGS 2026-12-26). That date is the `todayIso` of the functions here.
 //
 // Everything in this file is DOM-free except the three localStorage calls
 // (mirroring state.ts), so tests/simulation.test.ts can cover the rest.
@@ -47,7 +49,7 @@ function termOfIndex(index: number): Term {
   return { season: SEASONS_IN_ORDER[((index % 3) + 3) % 3]!, year: Math.floor(index / 3) };
 }
 
-/** The semesters the picker offers: from the real current term to the same
+/** The semesters the picker offers: from the page's current term to the same
  * season ten years ahead, summers included — a summer is a semester a student
  * may plan a course in, even where the handbook's clocks skip it. */
 export function simulationTerms(realIso: string): Term[] {
@@ -68,7 +70,7 @@ export function defaultSimulationTerm(realIso: string): Term {
   return nthSemester(base, 2);
 }
 
-/** A term the page can simulate: never before the real current term (a
+/** A term the page can simulate: never before the page's current term (a
  * simulation stored last semester, or a file saved then, must not move time
  * backwards), never past the picker's last option. */
 export function clampSimulationTerm(term: Term, realIso: string): Term {
@@ -80,8 +82,8 @@ export function clampSimulationTerm(term: Term, realIso: string): Term {
   return term;
 }
 
-/** What "today" is inside the simulation: the real date while the simulated
- * semester is the real current one (time never moves backwards — a plan for
+/** What "today" is inside the simulation: the page's own date while the simulated
+ * semester is its current one (time never moves backwards — a plan for
  * "this semester" is the page as it is), otherwise the first day of the
  * simulated semester (startOfTerm; termOfDate reads that day back as the same
  * term, so every "current semester" the engine derives agrees with the picker). */

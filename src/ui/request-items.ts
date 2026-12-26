@@ -147,7 +147,7 @@ export interface RequestItems {
    * on the date given (allocate.ts `firstSemesterComplete`: the entry term
    * has not ended and no finished earlier Notre Dame graduate program meets
    * it — DGS 2026-10-06): that semester, and the day the credit transfer
-   * button becomes active, the day after the term's end. Meanwhile the
+   * button is active by, the day after the term's end. Meanwhile the
    * credit transfer request is not ready, whatever its lines list (DGS
    * 2026-12-20: "Do not enable the credit transfer request button until
    * then"). Not set when no date is given. */

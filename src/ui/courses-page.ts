@@ -250,7 +250,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   // `semester.term`, the same semester unless the calendar has passed it (DGS
   // 2026-12-26). src/ui/schedule-terms.ts has both rules. Only the typo guard on
   // `last_offered` and the dates printed on the page go by Notre Dame's date.
-  const semester = pageSemester(rules, currentTerm);
+  const semester = pageSemester(rules, todayIso);
   /** The band, the notices, the contacts and the footer, as on the other two pages. */
   const frame = courseFrame(rules, today, 'the semester named on the schedule cards is wrong too');
   /** A tab for each of the three lists, with what the search finds in it. */

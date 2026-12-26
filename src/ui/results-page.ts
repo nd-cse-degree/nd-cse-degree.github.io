@@ -39,8 +39,8 @@ import { esc } from './email-html.ts';
  * (state.ts selfCheckFileName, simulation.ts simulationFileName) with
  * "-results.html", so the two are told apart in a downloads folder and
  * "Load a file" is never handed the page. */
-export function resultsFileName(program: Program, auditDate: string, simulationTerm?: Term): string {
-  return simulationTerm ? `cse-degree-audit-${program}-simulation-${termShort(simulationTerm)}-results.html` : `cse-degree-audit-${program}-${auditDate}-results.html`;
+export function resultsFileName(program: Program, savedOn: string, simulationTerm?: Term): string {
+  return simulationTerm ? `cse-degree-audit-${program}-simulation-${termShort(simulationTerm)}-results.html` : `cse-degree-audit-${program}-${savedOn}-results.html`;
 }
 
 /** The night colours' selector, keyed on the reader's device instead of the

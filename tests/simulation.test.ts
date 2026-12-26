@@ -388,10 +388,10 @@ describe('app.ts invariants the mode rests on (read from the source — the page
     assert.match(src, /routeLoadedFile\(raw, \{ student, simulation, realStudent, previewOpen: ndPreviewOpen\(\) \|\| importsBusy\(\) \}/);
     assert.match(src, /if \(simulation \|\| ndPreviewOpen\(\) \|\| importsBusy\(\)\) return;/, 'enterSimulation’s guard');
   });
-  it('the Your standing fold opens off the date the engine reads (todayIso()); the transcript’s own empty semesters keep the real date (D5)', () => {
+  it('the Your standing fold opens off the date the engine reads (todayIso()); the transcript’s own empty semesters are counted to the page’s semester, never the simulated one (D5; DGS 2026-12-26)', () => {
     assert.match(src, /uncoveredRegistrationGaps\(student, todayIso\(\)\) !== undefined/);
     assert.doesNotMatch(src, /uncoveredRegistrationGaps\(student, realTodayIso\)/);
-    assert.match(src, /transcriptGapSemesters\(student, realTodayIso\)/);
+    assert.match(src, /transcriptGapSemesters\(student, currentIso\)/);
   });
   it('the Simulation chip beside the report headline and on the request cards is not gated on the frame', () => {
     // Every headline the sticky bar watches — the phone's summary copy and the report's — not the report's alone (closing e2e 2026-10-09: the phone showed no chip).

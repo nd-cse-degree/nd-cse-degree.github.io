@@ -26,7 +26,7 @@ const shownOf = (sc: ScenarioFile): ShownRecord => {
   const rules = buildRules(sc.rules.patch);
   const report = audit(sc.student, rules, sc.today);
   const { classified } = classify(sc.student, rules, sc.today);
-  return { student: sc.student, rules, report, classified, pending: coursesNeedingDgsReviewFor(classified, sc.student, rules.parameters), todayIso: sc.today, stamp: resultStamp(rules, { commit: 'abc1234', date: '2026-12-24', modified: false }) };
+  return { student: sc.student, rules, report, classified, pending: coursesNeedingDgsReviewFor(classified, sc.student, rules.parameters), todayIso: sc.today, printedIso: sc.today, stamp: resultStamp(rules, { commit: 'abc1234', date: '2026-12-24', modified: false }) };
 };
 
 describe('a request’s button and its email, over every scenario', () => {

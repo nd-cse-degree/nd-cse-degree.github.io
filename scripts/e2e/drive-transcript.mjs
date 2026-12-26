@@ -1951,9 +1951,10 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     if (JSON.stringify(saved) !== JSON.stringify(expected.map(([id, , cr]) => [id, 'IP', Number(cr), 'fall 2026']))) throw new Error('Add must put the four courses on the record, in progress: ' + JSON.stringify(saved));
     // The GPA card (DGS 2026-10-14): in the first semester, before any grade,
     // the semester that brings it is what is in progress (DGS 2026-12-24); once Fall 2026 has ended (this fixture is dated), the GPA
-    // is asked for again — the page runs on the real date.
+    // is asked for again — by the page's own semester, which is the rules sheet's
+    // from the day Fall 2026 is over (DGS 2026-12-26).
     const gpaCard = await s.evalJs(`(() => { const c = [...document.querySelectorAll('.req')].find((e) => /^Cumulative GPA of at least/.test(e.querySelector('.req-title')?.textContent ?? '')); return c ? c.querySelector('.pill').textContent + ' | ' + c.textContent : ''; })()`);
-    const firstSemester = new Date().toISOString().slice(0, 10) <= '2026-12-31';
+    const firstSemester = (await s.evalJs(`document.querySelector('.masthead .semester-line strong').textContent`)) === 'Fall 2026';
     if (firstSemester ? !/^In progress \| .*In progress: Fall 2026 — your GPA comes with its grades\./.test(gpaCard) : !/Enter your graduate-level cumulative GPA/.test(gpaCard)) throw new Error(`the GPA card ${firstSemester ? 'must name the first semester as what brings the GPA' : 'must ask for the GPA once the first semester has ended'}: ` + gpaCard.slice(0, 200));
     await s.evalJs(`document.getElementById('req-shared-gpa')?.scrollIntoView({ block: 'center' })`);
     await s.shot('nd-new-student-gpa-card');

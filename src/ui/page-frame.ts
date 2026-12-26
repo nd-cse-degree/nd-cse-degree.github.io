@@ -16,7 +16,7 @@ import { LICENSE_URL, REPO_URL, mailto, reportToDgs } from './contacts.ts';
 import { el } from './dom.ts';
 import { isEmbedded, openFullPageLink } from './embed.ts';
 import { BETA_NOTICE, BETA_SCOPE_NOTICE, RULES_ACCURACY_NOTICE, handbookLink, rulesDateLine } from './handbook.ts';
-import { mastheadTop } from './page-band.ts';
+import { mastheadTop, titleLine } from './page-band.ts';
 import { sheetSourceNote } from './sheet-source.ts';
 import { diagnosticsContent, tabsNotLoadedNotice } from './sheet-warnings.ts';
 import { siblingAnchorAttrs } from './sibling-links.ts';
@@ -29,6 +29,8 @@ export interface MastheadArgs {
   rules: Rules;
   /** The real date at Notre Dame — the rules' date is a fact about the sheet, real even in simulation mode (D5). */
   realTodayIso: string;
+  /** The semester the page counts from, beside the title (page-band.ts `semesterLine`). */
+  semester: HTMLElement;
   /** The Who-to-contact card's desk-width host (app.ts builds and fills it). */
   contactHost: HTMLElement;
   simulationChip: HTMLElement | null;
@@ -38,7 +40,7 @@ export interface MastheadArgs {
 
 // ---------- masthead ----------
 
-export function masthead({ program, rules, realTodayIso, contactHost, simulationChip, tools }: MastheadArgs): HTMLElement {
+export function masthead({ program, rules, realTodayIso, semester, contactHost, simulationChip, tools }: MastheadArgs): HTMLElement {
   // The two program buttons expose their pressed state (item 5): a screen
   // reader says "M.S. in CSE §3, toggle button, pressed".
   // The program tabs are gone (DGS 2026-09-22): the degree is chosen in the
@@ -66,7 +68,7 @@ export function masthead({ program, rules, realTodayIso, contactHost, simulation
         el(
           'div',
           { class: 'masthead-main' },
-          el('h1', embed ? { tabindex: '-1', class: 'visually-hidden' } : { tabindex: '-1' }, TOOL_NAME),
+          titleLine(TOOL_NAME, semester),
           // Embedded, the WordPress page carries its own introduction: none of
           // the masthead text is shown (DGS 2026-09-16, "get rid of the texts at
           // the top"). The storage warning below stays — it is a safety note.

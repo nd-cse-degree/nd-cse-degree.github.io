@@ -33,7 +33,7 @@ import { semesterOf } from '../engine/requirements/context.ts';
 import type { AuditReport, DetailPart, RequirementResult, Status, Student } from '../engine/types.ts';
 import type { PendingDgsReview } from '../engine/review.ts';
 import { exactCredits, formatCredits } from '../engine/credits.ts';
-import { deadlineTermLabel, dueTermPhrase, termLabel } from '../engine/term.ts';
+import { deadlineTermLabel, dueTermPhrase, termLabel, termOfDate } from '../engine/term.ts';
 import { shortenAfterFirst } from './first-mention.ts';
 import { decisionWording } from '../engine/decider.ts';
 import { ADVISOR_FLAG, graduationSemesterSteps, waitsForEarlierDegrees } from './next-steps.ts';
@@ -48,7 +48,11 @@ export { msLimitPassedClause, whyFor };
 export { FILL_IN_STEP, unofficialTranscriptNote } from './email-html.ts'; // for the button, which loads this file and nothing else of the emails (app.ts advisorSummaryButton)
 
 export interface AdvisorSummaryOptions {
+  /** The day the page counts semesters and deadlines from (app.ts `todayIso`):
+   * the summary names its semester, which “this semester” means here… */
   todayIso: string;
+  /** …and the calendar's date, “as of …”; `todayIso` when left out. */
+  printedIso?: string;
   entryTerm: string;
   /** The "Prior graduate study" choice as the page labels it. */
   priorStudy: string;
@@ -140,8 +144,9 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
         : `${n.met} of ${n.scored} met${n.waiting > 0 ? `, ${n.waiting} conditionally met` : ''}`;
   const subject = `Degree self-check — ${opts.history?.compact ?? `${programShort(report.program)}, entered ${opts.entryTerm}`} — ${headlineFact}`;
   const earlier = opts.history?.earlier ?? '';
-  const asOf = formatYmdLong(opts.todayIso.slice(0, 10)) ?? opts.todayIso.slice(0, 10);
-  const intro = `Here is my current standing from the CSE degree self-check tool, as of ${asOf}.`;
+  const printed = (opts.printedIso ?? opts.todayIso).slice(0, 10);
+  const asOf = formatYmdLong(printed) ?? printed;
+  const intro = `Here is my current standing from the CSE degree self-check tool, as of ${asOf} (current semester: ${termLabel(termOfDate(opts.todayIso))}).`;
   const standing = standingSentence(report, opts);
   // A deadline in this semester or the next is counted in the headline too
   // (DGS 2026-09-28), as the Grad Admin request counts it.

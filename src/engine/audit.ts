@@ -125,7 +125,12 @@ function longestRun(seqs: number[]): number[] {
   return best;
 }
 
-export function audit(asEntered: Student, rules: Rules, today: string): AuditReport {
+/** `today` is the day semesters, deadlines and “in progress” are counted from.
+ * `calendarDay` is the date itself: the page counts from January 1 in the last
+ * days of December (DGS 2026-12-26; src/ui/schedule-terms.ts
+ * `dayInCurrentSemester`), and only a date the student typed, the probation
+ * letter's, is held against the calendar then. */
+export function audit(asEntered: Student, rules: Rules, today: string, calendarDay: string = today): AuditReport {
   // A 0.00 typed in the first semester, before any grade, is the
   // transcript's "0.000 over 0 GPA hours" — no GPA at all, on every row and in
   // every email, not a GPA below the minimum (DGS 2026-10-14; review of the
@@ -209,7 +214,7 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
   const probation = student.probationLetterDeadline;
   if (probation !== undefined) {
     warnings.push(
-      probation < today
+      probation < calendarDay
         ? `On probation: the deadline in your probation letter, ${probation}, has passed. Confirm your standing with the DGS — missing the letter’s stipulations can lead to dismissal (Academic Code §5.7.2, §5.8).`
         : `On probation: the deadline in your probation letter is ${probation}. The letter’s stipulations and that date govern — the deadlines on this page do not extend them, and missing them can lead to dismissal (Academic Code §5.7.2, §5.8).`,
     );
@@ -279,6 +284,7 @@ export function audit(asEntered: Student, rules: Rules, today: string): AuditRep
     student,
     rules,
     today,
+    calendarDay,
     entry,
     qualifierEntry,
     clockShift,

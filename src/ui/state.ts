@@ -17,14 +17,14 @@ import { wellFormedStrings } from '../data/unicode.ts';
 export const LS_KEY = 'cse-degree-audit/v1/student';
 
 /** The name of the file "Save to a file" writes (exportFile below):
- * cse-degree-audit-phd-2026-10-21.json — the day the check was made
- * (`auditDate`, YYYY-MM-DD, the one the stamp carries) in the name, so a
+ * cse-degree-audit-phd-2026-10-21.json — the day it is saved (`savedOn`,
+ * YYYY-MM-DD, Notre Dame's date) in the name, so a
  * student who saves once a semester can tell the copies apart without
  * opening them (blue-team review 2026-10-17, U24; every save was the same
  * name before). Loading accepts any name — it reads `student` alone — and
  * the simulation's file names its semester instead (DGS 2026-10-09). */
-export function selfCheckFileName(program: Student['program'], auditDate: string): string {
-  return `cse-degree-audit-${program}-${auditDate}.json`;
+export function selfCheckFileName(program: Student['program'], savedOn: string): string {
+  return `cse-degree-audit-${program}-${savedOn}.json`;
 }
 
 /** A fresh record. `year` is Notre Dame's current year — the page's today
@@ -839,9 +839,9 @@ export function forgetNotice(): void {
 /** The record's file: when it was saved, what it was checked with and how
  * every row read then (the stamp — DGS 2026-10-11, item 8; `npm run
  * reproduce` re-runs it), and the record. Loading reads `student` alone.
- * `auditDate` (YYYY-MM-DD, the stamp's) names the file (U24). */
-export function exportFile(student: Student, auditDate: string, stamp?: SavedStamp): void {
-  downloadJson(selfCheckFileName(student.program, auditDate), { savedAt: new Date().toISOString(), ...(stamp ? { stamp } : {}), student });
+ * `savedOn` (YYYY-MM-DD) names the file (U24). */
+export function exportFile(student: Student, savedOn: string, stamp?: SavedStamp): void {
+  downloadJson(selfCheckFileName(student.program, savedOn), { savedAt: new Date().toISOString(), ...(stamp ? { stamp } : {}), student });
 }
 
 /** Does a record hold anything the student entered — a course, or a

@@ -1146,7 +1146,7 @@ async function checkTransferWaitsForFirstSemester(s, baseUrl) {
     await s.waitFor(`document.querySelector('[data-key="gradadmin.transfer"]')`);
     const held = JSON.parse(await s.evalJs(readCard));
     console.log('  the first semester not over (2026-12-20):', JSON.stringify({ ...held, lines: held.lines.length + ' line(s)' }));
-    const WAIT = 'Not yet — the Graduate School considers a credit transfer request only after you have completed your first semester in the program (Fall 2026). This becomes active on January 1, 2027.';
+    const WAIT = 'Not yet — the Graduate School considers a credit transfer request only after you have completed your first semester in the program (Fall 2026). This becomes active by January 1, 2027.';
     if (held.ready || held.inactive !== 'true' || held.idle !== WAIT || held.title !== WAIT || held.next !== '') throw new Error('in the first semester the credit transfer button is inactive and says when it opens (DGS 2026-12-20): ' + JSON.stringify(held));
     if (held.lines.length !== 3 || held.lines.some((l) => !/^INFO \d{4} \(Northeastern University\) — transfer 3 credits, recommended by the DGS in the course rules, to be submitted to the Graduate School \((?:CSE )?§5\.2\)$/.test(l))) throw new Error('the courses it will submit are listed under the inactive button: ' + JSON.stringify(held.lines));
     if (held.chip !== 'nothing to request yet') throw new Error('the chip counts no request while the credit transfer waits: ' + JSON.stringify(held.chip));
@@ -1169,6 +1169,131 @@ async function checkTransferWaitsForFirstSemester(s, baseUrl) {
     off();
     await s.send('Fetch.disable');
   }
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl);
+}
+
+/** The self-check's current semester is the course pages' (DGS 2026-12-26), and stands
+ * beside its title as theirs does. In every browser: the two pages name the same one now,
+ * unless the list is on a semester still to come. In Chrome, with a sheet and a day of its
+ * own (the Fetch domain): the sheet on Spring 2027 on December 26 — the page counts from it:
+ * the fall's courses are asked for their grades and the spring's are in progress — while what it prints and the
+ * file it saves keep the day; the same sheet on December 10, when Fall 2026 is not over; and
+ * a sheet nobody has moved on, in February. Then simulation mode, and the page in a frame. */
+async function checkCurrentSemester(s, baseUrl) {
+  const page = (file) => new URL(file, baseUrl).href;
+  const LINE = `[...document.querySelectorAll('.semester-line')].filter((e) => e.getBoundingClientRect().width > 100).map((e) => e.textContent).join(' | ')`;
+  const both = async () => {
+    await s.open(page('courses.html'), '.all-courses table.course-rules');
+    const list = await s.evalJs(LINE);
+    await s.open(baseUrl);
+    return { list, app: await s.evalJs(LINE) };
+  };
+  const now = await both();
+  if (!/^Current semester: (Spring|Summer|Fall) \d{4}$/.test(now.app)) throw new Error('the self-check must name its semester beside the title, once: ' + JSON.stringify(now));
+  if (now.app !== now.list && !/^Coming semester: /.test(now.list)) throw new Error('the self-check’s current semester must be the course pages’: ' + JSON.stringify(now));
+  const beside = JSON.parse(await s.evalJs(`JSON.stringify((() => { const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }; return { title: box('.masthead h1'), line: box('.masthead .semester-line'), width: innerWidth }; })())`));
+  if (beside.width >= 1240 && !(beside.line.left > beside.title.right && beside.line.top < beside.title.bottom && beside.line.bottom > beside.title.top)) throw new Error('on a computer the semester stands beside the title: ' + JSON.stringify(beside));
+  console.log(`  current semester: “${now.app}” beside the self-check’s title, “${now.list}” on the course list`);
+  if (typeof s.serveSheetTabs !== 'function') return;
+
+  const urls = JSON.parse(readFileSync(new URL('../../data/sheet-urls.json', import.meta.url), 'utf8'));
+  const gidOf = (tab) => /gid=([0-9]+)/.exec(urls[tab] ?? '')?.[1];
+  // The test rules, with every course the sheet marks as running dated the semester.
+  const sheetOn = (semester) => {
+    const tabs = { ...fixtureCsvTexts() };
+    for (const tab of ['courses', 'noncse']) {
+      const [head, ...rows] = parseCsv(tabs[tab]);
+      const [NOW, LAST] = [head.indexOf('offered_now'), head.indexOf('last_offered')];
+      if (NOW < 0 || LAST < 0) throw new Error(`the ${tab} tab of the test rules has no offered_now or last_offered`);
+      for (const r of rows) if (r[NOW] === 'yes') r[LAST] = semester;
+      tabs[tab] = serializeCsv([head, ...rows]);
+    }
+    return Object.fromEntries(Object.entries(tabs).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), csv]));
+  };
+  const fall = { season: 'fall', year: 2026 };
+  const spring = { season: 'spring', year: 2027 };
+  const nd = (courseId, credits, term) => ({ courseId, credits, term, grade: 'IP', origin: 'nd' });
+  const record = {
+    schemaVersion: 1,
+    program: 'phd',
+    entryTerm: fall,
+    bachelorsAwarded: { season: 'spring', year: 2026 },
+    priorMs: 'none',
+    background: { bachelors: 'elsewhere', graduate: 'none' },
+    milestones: { advisorIdentified: '2026-09-10', advisorName: 'Prof. Example', advisorTtt: 'yes' },
+    attestations: {},
+    courses: [nd('CSE 60641', 3, fall), nd('CSE 63801', 1, fall), nd('CSE 60111', 3, spring)],
+  };
+  // Hand the page a saved file and read back what one click makes: the record's file.
+  const savedFile = `(async () => {
+    let blob;
+    const files = [];
+    const click = HTMLAnchorElement.prototype.click;
+    const make = URL.createObjectURL;
+    HTMLAnchorElement.prototype.click = function () { if (this.download) { files.push(this.download); return; } return click.call(this); };
+    URL.createObjectURL = function (b) { blob = b; return make.call(URL, b); };
+    try {
+      document.querySelector('[data-key="save.file"]').click();
+      const file = blob ? JSON.parse(await blob.text()) : null;
+      return JSON.stringify({ name: files.join(), counted: file?.stamp?.auditDate ?? '' });
+    } finally {
+      HTMLAnchorElement.prototype.click = click;
+      URL.createObjectURL = make;
+    }
+  })()`;
+  const read = `JSON.stringify({
+    chip: (document.body.textContent.match(/current semester: (Spring|Summer|Fall) \\d{4}/) ?? [''])[0],
+    ended: [...document.querySelectorAll('.warnings .warning-line')].map((e) => e.textContent.replace(/^⚠ /, '')).filter((l) => /has ended and/.test(l)),
+    algorithms: ((r) => (r ? r.querySelector('.pill').textContent + (/Registered for Spring 2027: CSE 60111/.test(r.textContent) ? ', registered' : '') : 'no such row'))(document.getElementById('req-phd-qualifier-core-algorithms')),
+    form: ['season', 'year'].map((k) => { const e = document.querySelector('[data-key="course.new.' + k + '"]'); return e.selectedOptions ? e.selectedOptions[0].textContent : e.value; }).join(' '),
+    printed: document.querySelector('.print-header')?.textContent.match(/printed on (\\d{4}-\\d{2}-\\d{2})/)?.[1] ?? '',
+  })`;
+  const on = async (semester, day, want) => {
+    const restore = await s.serveSheetTabs(sheetOn(semester), `${day}T17:00:00Z`);
+    try {
+      await s.evalJs(`localStorage.clear()`);
+      const lines = await both();
+      if (JSON.stringify(lines) !== JSON.stringify({ list: want.list, app: want.app })) throw new Error(`the sheet on ${semester}, ${day}: ` + JSON.stringify({ got: lines, want }));
+      await loadExampleRecord(s, 'phd', record);
+      const got = { ...JSON.parse(await s.evalJs(read)), saved: JSON.parse(await s.evalJs(savedFile)) };
+      if (got.chip !== want.app.replace('Current', 'current')) throw new Error(`${day}: the Your standing chip names the same semester: ` + JSON.stringify(got));
+      if (got.form !== want.app.replace('Current semester: ', '')) throw new Error(`${day}: Add a course starts on the current semester: ` + JSON.stringify(got));
+      if ((got.ended.length > 0) !== want.fallOver || (want.fallOver && !got.ended[0].startsWith('Fall 2026 has ended and CSE 60641, CSE 63801 still read In progress'))) throw new Error(`${day}: Fall 2026 is ${want.fallOver ? '' : 'not '}over on the page: ` + JSON.stringify(got));
+      if (want.fallOver ? !/^In progress\b/.test(got.algorithms) || /registered/.test(got.algorithms) : !/^Not met\b.*, registered$/.test(got.algorithms)) throw new Error(`${day}: a Spring 2027 course is ${want.fallOver ? 'in progress' : 'registered for, and nothing is under way'}: ` + JSON.stringify(got));
+      if (got.printed !== day || got.saved.name !== `cse-degree-audit-phd-${day}.json` || got.saved.counted !== want.counted) throw new Error(`${day}: what the page prints and names a file with is the day, whatever it counts from: ` + JSON.stringify(got));
+      await want.more?.();
+    } finally {
+      await restore();
+    }
+  };
+  await on('Spring 2027', '2026-12-26', {
+    list: 'Current semester: Spring 2027',
+    app: 'Current semester: Spring 2027',
+    fallOver: true,
+    counted: '2027-01-01',
+    more: async () => {
+      await s.shot('current-semester-app');
+      await s.evalJs(`document.querySelector('[data-key="tools.simulate"]').click()`);
+      await s.waitFor(`document.querySelector('.simulation-banner')`);
+      const simulated = await s.evalJs(LINE);
+      if (simulated !== 'Simulated current semester: Fall 2027') throw new Error('a simulation starts at the semester after the current one, and the line says it is simulated: ' + JSON.stringify(simulated));
+      await s.shot('current-semester-simulated');
+      await s.evalJs(`document.querySelector('[data-key="simulation.exit"]').click()`);
+      await s.waitFor(`document.querySelector('dialog.confirm-check[open] [data-key="confirm.yes"]')`);
+      await s.evalJs(`document.querySelector('[data-key="confirm.yes"]').click()`);
+      await s.waitFor(`!document.querySelector('.simulation-banner')`);
+      if ((await s.evalJs(LINE)) !== 'Current semester: Spring 2027') throw new Error('leaving the simulation brings the page’s own semester back');
+      await s.open(page('?embed=1'));
+      const framed = JSON.parse(await s.evalJs(`JSON.stringify({ lines: ${LINE}, first: document.querySelector('main')?.firstElementChild?.className ?? '' })`));
+      if (framed.lines !== 'Current semester: Spring 2027') throw new Error('in a frame, which has no title, the line stands above the page, once: ' + JSON.stringify(framed));
+      await s.shot('current-semester-framed');
+      console.log('  December 26, the sheet on Spring 2027: ' + JSON.stringify({ simulated, framed }));
+    },
+  });
+  await on('Spring 2027', '2026-12-10', { list: 'Coming semester: Spring 2027', app: 'Current semester: Fall 2026', fallOver: false, counted: '2026-12-10' });
+  await on('Fall 2026', '2027-02-15', { list: 'Current semester: Spring 2027', app: 'Current semester: Spring 2027', fallOver: true, counted: '2027-02-15' });
+  console.log('  the self-check’s semester follows the course list: the sheet’s from December 20, the calendar’s before it and once it has passed the sheet; printed dates and file names keep the day');
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);
 }
@@ -1926,6 +2051,8 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await checkAllMetPhd(s, baseUrl);
   await checkThreeGradAdminRequests(s, baseUrl);
   await checkTransferWaitsForFirstSemester(s, baseUrl);
+  await checkCurrentSemester(s, baseUrl);
+  await checkNotMetNearDeadline(s, baseUrl);
   await checkSummaryNamesReviewCourses(s, baseUrl);
   await checkCopiedMessage(s, baseUrl);
   await checkMscseGradAdminReason(s, baseUrl);
@@ -2123,7 +2250,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await s.waitFor(`!document.querySelector('details.req-more[data-key="${moreKey}"]')?.open`);
   await s.shot('app-example-phd');
   await checkCardStripes(s, ['due']);
-  await checkNotMetRed(s, 'the example', { least: 3, due: true });
+  await checkNotMetRed(s, 'the example', { least: 1 });
 
   // The exam's coursework carries marks (DGS 2026-10-06: "it's hard to
   // see what are met and what are not met"): a met one ✓ and an open one, each
@@ -3338,6 +3465,9 @@ async function checkResultsPage(s) {
   const name = got.files[0];
   if (got.page.label !== 'Print' || got.page.title !== 'Download your results as a web page, without your grades, to share with your advisor') throw new Error('the button keeps its name and says what it does on hover: ' + JSON.stringify(got.page));
   if (!got.toast.includes(`Your results are downloading as ${name} — open it in any browser to read it, print it or keep it.`)) throw new Error('a toast must name the file: ' + got.toast);
+  // The semester the page counts from (DGS 2026-12-26), which the file names.
+  const pageSemester = await s.evalJs(`document.querySelector('.masthead .semester-line strong')?.textContent ?? ''`);
+  if (!/^(Spring|Summer|Fall) \d{4}$/.test(pageSemester)) throw new Error('the page must name its semester beside the title: ' + JSON.stringify(pageSemester));
   // The file, read against the page.
   const file = JSON.parse(await s.evalJs(`JSON.stringify((() => {
     const html = ${JSON.stringify(got.text)};
@@ -3395,7 +3525,7 @@ async function checkResultsPage(s) {
   if (!got.page.gpaShown || !['F', 'B-'].every((g) => got.page.grades.includes(g)) || !got.page.grades.some((g) => g.startsWith('W'))) throw new Error('the page itself must still show the grades and the GPA: ' + JSON.stringify({ grades: got.page.grades, gpa: got.page.gpaShown }));
   if (file.leaks.length > 0) throw new Error('the file must name no grade, mark or GPA figure: ' + JSON.stringify(file.leaks));
   console.log(`  results page names no grade: the page shows ${got.page.grades.join(' ')} and a 2.80 GPA; the file none of them`);
-  if (!new RegExp(`^Checked on [A-Z][a-z]+ \\d{1,2}, \\d{4} — not an official audit; the A?DGS decides eligibility, the Grad Admin processes it\\.$`).test(file.checked)) throw new Error('the checked line: ' + file.checked);
+  if (!new RegExp(`^Checked on [A-Z][a-z]+ \\d{1,2}, \\d{4} \\(current semester: ${pageSemester}\\) — not an official audit; the A?DGS decides eligibility, the Grad Admin processes it\\.$`).test(file.checked)) throw new Error('the checked line, with the semester the page counts from: ' + file.checked);
   if (!new RegExp(`^Checked with: ${STAMP_RE.source}\\.$`).test(file.stamp)) throw new Error('the file must say what it was checked with: ' + file.stamp);
   if (file.cards !== got.page.cards || file.folds !== got.page.folds || file.rows !== got.page.rows) throw new Error('the file must carry every card, fold and course row the page shows: ' + JSON.stringify({ file, page: got.page }));
   if (file.cards < 5 || file.rows < 6) throw new Error('expected the example record’s cards and courses: ' + JSON.stringify(file));
@@ -3564,11 +3694,13 @@ async function checkStamps(s) {
   const datedElsewhere = Object.entries(st.verdicts).filter(([id, v]) => /^date\b/.test(v) && !dated.some(([d]) => d === id));
   if (datedElsewhere.length > 0) throw new Error('only a date line is stamped as a date: ' + JSON.stringify(datedElsewhere));
   console.log('  saved file, the date lines:', JSON.stringify(Object.fromEntries(dated)));
-  // The file is named for the program and the day the check was made — the
-  // stamp's auditDate — so copies saved on different days are told apart
-  // (blue-team review 2026-10-17, U24): cse-degree-audit-phd-2026-10-21.json.
-  const expectedName = `cse-degree-audit-${payload.student.program}-${st.auditDate}.json`;
-  if (saved.files.length !== 1 || saved.files[0] !== expectedName) throw new Error(`the record file must be named for the program and the day checked (${expectedName}): ` + JSON.stringify(saved.files));
+  // The file is named for the program and the day it is saved, so copies saved
+  // on different days are told apart (blue-team review 2026-10-17, U24):
+  // cse-degree-audit-phd-2026-10-21.json. The stamp's auditDate is the day the
+  // check counted from: the same, but for the last days of December (2026-12-26).
+  const expectedName = `cse-degree-audit-${payload.student.program}-${localToday()}.json`;
+  if (saved.files.length !== 1 || saved.files[0] !== expectedName) throw new Error(`the record file must be named for the program and the day it is saved (${expectedName}): ` + JSON.stringify(saved.files));
+  if (st.auditDate < localToday()) throw new Error('the check counts from today, or from the semester about to begin: ' + st.auditDate);
 }
 
 // E2E: simulation mode (DGS 2026-10-09; driven end to end since the review
@@ -3794,7 +3926,9 @@ async function driveSimulation(s, baseUrl) {
   })())`));
   const noteWant = `1 planned course with a grade for a semester after ${later} is left out of this report — pick its semester as the current semester in this simulation to count it.`;
   const lineWant = `Left out of this simulation: graded for ${afterLabel}, after ${later} — pick ${afterLabel} as the current semester in this simulation to count it.`;
-  if (setAside.note !== noteWant || !setAside.line.endsWith(lineWant) || !setAside.excluded || setAside.struck !== false || setAside.typo) throw new Error('a course graded for a semester after the simulated one must be left out, with the banner note and its row line (Q24): ' + JSON.stringify(setAside));
+  // Behind it, in a season the course does not usually run in, its schedule note (2026-10-11).
+  const lineRest = setAside.line.includes(lineWant) ? setAside.line.slice(setAside.line.indexOf(lineWant) + lineWant.length) : 'missing';
+  if (setAside.note !== noteWant || (lineRest !== '' && !/^Schedule: typically offered in (fall|spring); planned for (Fall|Spring) \d{4}\.$/.test(lineRest)) || !setAside.excluded || setAside.struck !== false || setAside.typo) throw new Error('a course graded for a semester after the simulated one must be left out, with the banner note and its row line (Q24): ' + JSON.stringify(setAside));
   await s.shotElement('simulation-set-aside', '.simulation-banner');
   const setAsideKey = await s.evalJs(`[...document.querySelectorAll('table.courses tr')].find((tr) => tr.querySelector('.cid')?.textContent === 'CSE 60884').querySelector('button.remove').dataset.key`);
   await s.shotElement('simulation-set-aside-row', `table.courses tr:has([data-key="${setAsideKey}"])`);
@@ -5593,6 +5727,22 @@ async function checkNotMetRed(s, where, { least, due, overdue }) {
   const late = m.filter((p) => p.text === 'Overdue').length;
   if (notMet.length < least || (due && near === 0) || (overdue !== undefined && overdue !== late > 0)) throw new Error(`${where}: expected other statuses to read “Not met” in red: ` + JSON.stringify(m.map((p) => p.text)));
   console.log(`  “Not met” in red (${where}): ${notMet.length}, ${near} of them near a deadline; ${late} overdue`);
+}
+
+/** “Not met · due this semester” (or next): a first-year Ph.D. student with nothing but
+ * finished courses, in the academic year the page is in — the research seminar is due by
+ * its spring, and nothing under way counts toward it. */
+async function checkNotMetNearDeadline(s, baseUrl) {
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl);
+  const [, season, year] = /^(Spring|Summer|Fall) ([0-9]{4})$/.exec(await s.evalJs(`document.querySelector('.masthead .semester-line strong').textContent`)) ?? [];
+  if (!season) throw new Error('the page must name its semester beside the title');
+  const entry = { season: 'fall', year: Number(year) - (season === 'Fall' ? 0 : 1) };
+  const done = (courseId) => ({ courseId, credits: 3, term: { season: 'fall', year: entry.year - 1 }, grade: 'A', origin: 'nd' });
+  await loadExampleRecord(s, 'phd', { schemaVersion: 1, program: 'phd', entryTerm: entry, bachelorsAwarded: { season: 'spring', year: entry.year }, priorMs: 'none', background: { bachelors: 'elsewhere', graduate: 'none' }, milestones: {}, attestations: {}, courses: ['CSE 60641', 'CSE 60770', 'CSE 60535'].map(done) });
+  await checkNotMetRed(s, `a first year, ${season} ${year}`, { least: 3, due: true });
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl);
 }
 
 // E2E: printing from a desk-width window (cross-browser review, 2026-10-10).

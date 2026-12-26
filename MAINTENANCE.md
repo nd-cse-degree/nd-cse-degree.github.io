@@ -122,12 +122,27 @@ passed it. Every list shows each course's rule for it.
 
 | the sheet's schedule is | beside the title | the rule shown for each course | the cards |
 |---|---|---|---|
-| the calendar's semester, or already the next one | Current semester: Spring 2027 | the schedule's semester's | “Offered this semester — …”, “Offered next semester — …” |
-| already the coming fall, in the spring or the summer | Coming semester: Fall 2027 | the schedule's semester's | “Offered this coming semester — …”, “Offered the semester after — …” |
+| the calendar's semester; or already the spring, from December 20 | Current semester: Spring 2027 | the schedule's semester's | “Offered this semester — …”, “Offered next semester — …” |
+| already the next semester, while the one before it still runs: the spring before December 20, the fall before August 15 | Coming semester: Fall 2027 | the schedule's semester's | “Offered this coming semester — …”, “Offered the semester after — …” |
 | behind the calendar | Current semester: the calendar's | the calendar's semester's | “Offered in Fall 2026”, and “The schedule in the course rules was last updated for Fall 2026.” |
 
-The self-check does not follow this: it judges a course by the rule of the semester it was taken in,
-and counts deadlines by the calendar. **To roll the schedule over**, in
+December 20, because the fall's examinations end between December 13 and 19 in the Registrar's
+calendars for 2025 to 2032 (`FALL_IS_OVER`; the calendar's own fall lasts to December 31).
+
+**The self-check's current semester is the one these pages call current** (DGS 2026-12-26;
+`dayInCurrentSemester` in the same file), and it stands beside its title too. A “coming” semester
+is not current yet: the self-check stays in the one that still runs. So the sheet moves the
+self-check only between December 20 and 31, when it has moved on to the spring: the page then reads
+what it would read on January 1.
+
+| what the self-check takes from its current semester | what it does not |
+|---|---|
+| what is due this semester or next, and what is overdue | the rule a course is judged by: always the one of the semester it was taken in |
+| which courses are in progress, and which are asked for a grade | every date it prints, stamps or names a file with: the day |
+| when a student who entered that fall can request the credit transfer | the deadline of a probation letter, which the student types: held against the day |
+| the empty semesters on a transcript, and the semester a simulation starts from | |
+
+**To roll the schedule over**, once the semester's examinations are over, in
 one sitting and in both tabs: date and mark the courses running in the new semester (`last_offered`,
 `offered_now` = yes), blank `offered_now` on the rest, and re-mark `offered_next` for every course.
 Once most of the marked rows are dated the new semester, every `offered_next` is read as the

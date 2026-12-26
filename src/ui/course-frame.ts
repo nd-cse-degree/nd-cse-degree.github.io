@@ -13,7 +13,7 @@ import { listCounter } from './course-lists.ts';
 import { el } from './dom.ts';
 import { isEmbedded, openFullPageLink, postScrollTo } from './embed.ts';
 import { handbookLink, rulesDateLine } from './handbook.ts';
-import { clockBanner, mastheadTop } from './page-band.ts';
+import { clockBanner, mastheadTop, semesterLine, titleLine } from './page-band.ts';
 import { pageSemester } from './schedule-terms.ts';
 import { coursesPageWarnings, pageSheetIssues, sheetWarningText } from './sheet-warnings.ts';
 import { sectionRef } from './section-ref.ts';
@@ -220,8 +220,8 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
   /** The semester the lists are for, named beside the title of all three pages
    * (DGS 2026-12-26). In a frame the title is the host page's: the line heads
    * the notices instead. */
-  const semester = pageSemester(rules, currentTerm);
-  const semesterLine = (): HTMLElement => el('p', { class: 'semester-line' }, `${semester.coming ? 'Coming' : 'Current'} semester: `, el('strong', {}, termLabel(semester.term)));
+  const semester = pageSemester(rules, todayIso);
+  const thisSemester = (): HTMLElement => semesterLine(semester.coming ? 'Coming semester' : 'Current semester', semester.term);
 
   // The contact card lives in one of two places by width (trim review P-21).
   // Two empty hosts and one node moved between them, so there is only ever one
@@ -275,7 +275,7 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
           el(
             'div',
             { class: 'masthead-main' },
-            embed ? el('h1', { tabindex: '-1', class: 'visually-hidden' }, 'Graduate Course Rules') : el('div', { class: 'title-line' }, el('h1', { tabindex: '-1' }, 'Graduate Course Rules'), semesterLine()),
+            titleLine('Graduate Course Rules', thisSemester()),
             // Embedded, the WordPress page carries its own introduction: none of
             // the masthead text is shown (DGS 2026-09-16, "get rid of the texts at
             // the top"); the contact card and the dated line live in the footer.
@@ -329,7 +329,7 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
 
   function notices(): HTMLElement[] {
     const out: HTMLElement[] = [
-      ...(isEmbedded() ? [semesterLine()] : []),
+      ...(isEmbedded() ? [thisSemester()] : []),
       ...sheetWarnings('notices'),
       // Two sentences, at the DGS's request (2026-09-18): the caveats about
       // Pending rows, "typically offered" and the retired switch were cut —

@@ -199,7 +199,9 @@ export function askGradAdminCard(args: RequestCardArgs, items: RequestItems, rep
   // The credit transfer waits for the first semester (DGS 2026-12-20: "Credit
   // transfer can be requested after the student finish the first semester. Do
   // not enable the credit transfer request button until then."): the semester,
-  // and the day its button becomes active (request-items.ts `firstSemester`).
+  // and the day its button is active by (request-items.ts `firstSemester`) —
+  // after a fall, up to twelve days before it, once the course rules are on the
+  // spring (schedule-terms.ts `dayInCurrentSemester`; DGS 2026-12-26).
   const held = items.firstSemester;
   const opensOn = held !== undefined ? (formatYmdLong(held.opens) ?? held.opens) : '';
 
@@ -228,13 +230,13 @@ export function askGradAdminCard(args: RequestCardArgs, items: RequestItems, rep
       idle:
         held !== undefined && toSubmit.length > 0
           ? // Courses to submit, and the first semester not over (DGS 2026-12-20).
-            `Not yet — the Graduate School considers a credit transfer request only after you have completed your first semester in the program (${termLabel(held.term)}). This becomes active on ${opensOn}.`
+            `Not yet — the Graduate School considers a credit transfer request only after you have completed your first semester in the program (${termLabel(held.term)}). This becomes active by ${opensOn}.`
           : items.transfers.length > 0
             ? 'Nothing to transfer now: every course recommended for transfer is ticked as recorded on your Notre Dame record.'
             : items.transfersOverCap.length > 0
               ? // Only courses a cap leaves out (shown above the button, never submitted).
                 `Nothing to transfer now: ${items.transfersOverCap.length === 1 ? 'the course listed here is not submitted, for the reason beside it' : 'the courses listed here are not submitted, for the reason beside each'}.`
-              : `No course is ready to transfer yet. This becomes active once the ${who} has recommended a course from your earlier graduate study for transfer — ask with the review request — and its final grade is on your transcript${held !== undefined ? `, and not before ${opensOn}, after your first semester (${termLabel(held.term)})` : ''}.`,
+              : `No course is ready to transfer yet. This becomes active once the ${who} has recommended a course from your earlier graduate study for transfer — ask with the review request — and its final grade is on your transcript${held !== undefined ? `, and not before your first semester (${termLabel(held.term)}) is over` : ''}.`,
     },
     // The MSCSE has no qualifier.
     ...(phd

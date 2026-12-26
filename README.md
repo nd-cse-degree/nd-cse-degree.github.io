@@ -126,12 +126,14 @@ most rows marked `offered_now` = yes have in `last_offered` (the last term the c
 offered; DGS, 2026-09-18), counted over both tabs, and the next-semester card is the one after it.
 So the date of one course never moves the schedule (DGS, 2026-12-26). The course-rules pages name
 that semester beside their title (“Current semester: Spring 2027”) and show each course's rule for it
-(A3). `offered_next` = yes lists a
+(A3). The self-check names the same one, and counts what is due and what is in progress from it (DGS,
+2026-12-26). `offered_next` = yes lists a
 course on the next card whatever its own `last_offered` (a course not running now is still listed for
 next semester); `offered_now` = yes lists it on the current card only when its `last_offered` names
 that semester, since a course running now was last offered now.
 
-**To roll the schedule over**, do three things in one sitting, in both tabs:
+**To roll the schedule over**, once the semester's examinations are over, do three things in one
+sitting, in both tabs:
 
 1. On each course running in the new semester, put that semester in `last_offered` and `yes` in
    `offered_now`.
@@ -141,7 +143,10 @@ that semester, since a course running now was last offered now.
 The page moves to the new semester once most of the marked rows are dated it, and from then on it
 reads every `offered_next` as the semester after. Until then, a course already dated the new semester
 is off the current card. Anything the page leaves out is counted, with the reason, in a "not shown"
-line under the cards.
+line under the cards. If you roll it over while a semester still runs (before December 20 for a
+spring, before August 15 for a fall), the course-rules pages say “Coming semester: …” and the
+self-check stays in the current one. If you forget, both go by the calendar from January 1 or
+August 15.
 
 A course with two rows (A3) has these three columns on each, and each card reads the course's row
 in effect in **its own** semester (DGS, 2026-12-11): the Spring 2027 card reads the row that starts
