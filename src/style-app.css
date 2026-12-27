@@ -227,7 +227,7 @@ table.courses .line-label { font-weight: 600; }
    has no summary: its panel stays, and says "Getting started". Screen only:
    portrait paper is under 900 px, and the printed report has the one panel. */
 @media screen and (max-width: 900px) {
-  .audit:not(.untouched) > .scorehead, .audit:not(.untouched) > .meters { display: none; }
+  .audit:not(.untouched, .transcripts-first) > .scorehead, .audit:not(.untouched) > .meters { display: none; } /* the missing transcripts' list has no score and stands on its own */
 }
 /* The report's heading: read by a screen reader at every width, and shown where
    the report is not beside the inputs — "Report ↓" landed on a link and a fold
@@ -816,8 +816,46 @@ ul.req-detail.detail-list li.check > .mark { position: absolute; left: -1.3em; t
   }
   .meters .bar { border: 1px solid #bbb; }
   .meters .bar i { background: #0c2340; }
-  .req::before, .meters .bar i, .headline .key-dot, .allowance-meter .bar, .allowance-meter .bar i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .req::before, .transcript::before, .meters .bar i, .headline .key-dot, .allowance-meter .bar, .allowance-meter .bar i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* The transcripts still to import, where the results would be (DGS 2026-12-27;
+   transcripts-first.ts): the report's panel, its ruled rows and its marks, so it
+   reads as "your results, once these are in". At the top of a phone's page they
+   stand on the navy panel, whose inks the tokens below already read. */
+.transcripts-first .scorehead > div { min-height: 0; } /* no ring to be as tall as */
+.audit.transcripts-first > .scorehead { padding-bottom: 18px; margin-bottom: 4px; }
+.transcript-list { list-style: none; margin: 0; padding: 0; }
+.transcript { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.transcript::before { content: ''; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--control-line); background: center / 16px no-repeat; }
+.transcript.is-in::before { border-color: var(--ok); background-color: var(--ok); background-image: var(--i-check); }
+.transcript-name { font-weight: 600; font-size: 16px; line-height: 1.4; }
+.transcript-word { font-size: 14px; color: var(--muted); }
+.transcript.is-in .transcript-word { color: var(--ok); }
+.transcript.is-missing .transcript-word { color: var(--bad); font-weight: 600; }
+.new-record .transcript.is-missing .transcript-word { color: var(--muted); }
+.transcript-why { grid-column: 2 / -1; color: var(--muted); font-size: 14px; }
+.transcript .btn, .go-on .btn { margin-left: 0; }
+.go-on { margin-top: 18px; }
+.go-on .btn { background: none; border-color: var(--control-line); } /* quieter than the Imports it lets one pass */
+.go-on .btn:hover { background: var(--btn); }
+.go-on .hint { margin: 6px 0 0; font-size: 14px; }
+/* …and what stays on the results once the student went on without one: right under
+   the score, on its navy panel where the panel has it (over 900 px, on a screen). */
+.not-imported { margin: 8px 0 12px; font-size: 14px; }
+.not-imported p { margin: 0; font-size: inherit; }
+.not-imported-box { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 8px; padding: 8px 12px; color: var(--warn-ink); }
+.not-imported-skipped { color: var(--muted); }
+.not-imported-box + .not-imported-skipped { margin-top: 6px; }
+.not-imported .btn { background: var(--card); color: var(--ink); margin-left: 2px; }
+@media screen { @media not all and (max-width: 900px) {
+  .audit > .not-imported { --muted: var(--band-soft); margin: 0 -22px; padding: 0 22px 12px; background: var(--band); }
+} }
+/* Buttons on the phone's navy panel: the band's own white and navy, since the
+   panel's inks turn a button's navy letters white. */
+.summary-mobile .btn, .summary-mobile .btn:hover { background: var(--band-ink); color: var(--band); }
+.summary-mobile .btn.inactive[aria-disabled="true"] { background: var(--band-track); color: var(--band-soft); }
+.summary-mobile .go-on .btn { background: none; color: var(--band-ink); border-color: var(--band-soft); }
 
 /* transcript upload */
 .transcript-upload { margin: 0 0 12px; }
@@ -1182,6 +1220,6 @@ h2 .chip-simulation, .headline .chip-simulation { margin-left: 8px; }
   .card, .audit, .summary-mobile, .masthead-tools { border: 1px solid; }
   /* The status marks are colour and a white drawing: on a forced ground the drawing
      went with it. The word beside each says the same. */
-  .req::before { forced-color-adjust: none; }
+  .req::before, .transcript::before { forced-color-adjust: none; }
   .dial-text { fill: CanvasText; }
 }

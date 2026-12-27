@@ -22,6 +22,38 @@ export const settleIn = (evalJs) => (ms = 150) => evalJs(`new Promise(r => reque
 let failureShotTaken = false;
 let consentShotTaken = false;
 
+/** Where the page keeps "Continue without them for now" for the visit
+ * (src/ui/state.ts `rememberContinued`). */
+export const WITHOUT_KEY = 'cse-degree-audit/v1/without-transcripts';
+
+/** The checks look at results, and since DGS 2026-12-27 the list of missing
+ * transcripts stands in their place until every one is in or the student goes
+ * on without it. So `open` below goes on, as a student would for this visit:
+ * for whichever transcript is missing, now or after a later change. The check
+ * of the list itself (drive-a11y.mjs checkMissingTranscripts) takes this back
+ * with `forget`. Run in the page: its own clock says which Notre Dame day it is. */
+const EVERY_TRANSCRIPT = JSON.stringify(['import.nd', 'import:bachelors', 'import:masters', 'import:phd', 'step:earlier-degrees']);
+export const goOnWithout = (forget = false) => `(() => {
+  try {
+    ${forget
+      ? `sessionStorage.removeItem('${WITHOUT_KEY}');`
+      : `sessionStorage.setItem('${WITHOUT_KEY}', JSON.stringify({ day: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Indiana/Indianapolis', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()), ids: ${EVERY_TRANSCRIPT}, newRecord: false }));`}
+  } catch { /* a page that may store nothing */ }
+})()`;
+
+/** The list still there — a check that serves the page another day, which the
+ * line above cannot know: its button, and what the page then keeps, under its
+ * own day, made to last as above. */
+const pressContinue = `(() => {
+  const go = document.querySelector('[data-key="transcripts.without"]');
+  if (!go) return;
+  go.click();
+  try {
+    const kept = JSON.parse(sessionStorage.getItem('${WITHOUT_KEY}'));
+    if (kept) sessionStorage.setItem('${WITHOUT_KEY}', JSON.stringify({ ...kept, ids: ${EVERY_TRANSCRIPT}, newRecord: false }));
+  } catch { /* a page that may store nothing */ }
+})()`;
+
 export function sessionHelpers({ navigate, evalJs, shot }) {
   const waitFor = async (expression, timeoutMs = 20000) => {
     const t0 = Date.now();
@@ -77,6 +109,7 @@ export function sessionHelpers({ navigate, evalJs, shot }) {
       await evalJs(`document.querySelector('.load-card.failed button.use-saved').click()`);
       await waitFor(`document.querySelector('${readySelector}')`);
     }
+    await evalJs(goOnWithout()); // before the notice's Continue, which draws the page
     // Department-approval gate (2026-09-03): screenshot the first one, then
     // Agree so the scripts can click the page beneath.
     if (await evalJs(`!!document.querySelector('.consent-overlay')`)) {
@@ -115,6 +148,7 @@ export function sessionHelpers({ navigate, evalJs, shot }) {
       await evalJs(`document.querySelector('.consent-overlay button.btn').click()`);
       await waitFor(`!document.querySelector('.consent-overlay')`);
     }
+    await evalJs(pressContinue); // a record already here was drawn before this tab had gone on
   };
 
   return { waitFor, open };

@@ -771,14 +771,16 @@ function courseListLink(r: RequirementResult): HTMLElement | undefined {
  * time at the TOP of the page on phones and small tablets, where the full
  * report sits below every input card (usability review 2026-09-05, item 2).
  * The links jump between the two halves of the page. */
-export function renderSummary(report: AuditReport, next?: NextInfo): HTMLElement {
+export function renderSummary(report: AuditReport, next?: NextInfo, notImported: HTMLElement | null = null): HTMLElement {
   currentNext = next;
-  // The first step travels with the summary on a phone (2026-09-27).
-  const first = next?.steps[0];
+  // The first step travels with the summary on a phone (2026-09-27) — the
+  // missing transcripts are on the line under the score already.
+  const first = next?.steps.find((s) => s.key !== 'transcripts');
   return el(
     'section',
     { class: 'summary-mobile', 'aria-label': 'Your result so far' },
     dial(report),
+    notImported, // what these results leave out (DGS 2026-12-27)
     meters(report),
     first ? el('p', { class: 'next-first' }, el('strong', {}, 'Next: '), first.href ? el('a', { href: first.href }, first.text) : first.text) : null,
     el('a', { class: 'jump-link', href: '#report' }, 'See the full report ↓'),
@@ -797,7 +799,7 @@ export function scoreLine(report: AuditReport): string {
   return `${met} of ${scored} met${conditional > 0 ? ` · ${conditional} conditionally met` : ''}`;
 }
 
-export function renderReport(report: AuditReport, untouched = false, next?: NextInfo, opts: { problemHref?: (r: RequirementResult, pill: string) => string | undefined; why?: (card: string) => HTMLElement | null } = {}): HTMLElement {
+export function renderReport(report: AuditReport, untouched = false, next?: NextInfo, opts: { problemHref?: (r: RequirementResult, pill: string) => string | undefined; why?: (card: string) => HTMLElement | null; notImported?: HTMLElement | null } = {}): HTMLElement {
   currentNext = next;
   problemHrefOf = opts.problemHref;
   whyOf = opts.why;
@@ -903,6 +905,9 @@ export function renderReport(report: AuditReport, untouched = false, next?: Next
   panel.append(
     el('a', { class: 'jump-link back-link', href: '#main' }, '↑ Back to your inputs'),
     dial(report, untouched),
+    // The transcripts these results are without (DGS 2026-12-27): right under
+    // the score, and in the panel, so the file Print makes says it too.
+    ...(opts.notImported ? [opts.notImported] : []),
     meters(report),
     ...(warningsFold ? [warningsFold] : []),
     ...trackNotes,

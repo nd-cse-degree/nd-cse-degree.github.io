@@ -1950,6 +1950,9 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
                   ? 'only courses relevant to the Alg, OS, and Comp Arch core-knowledge areas (§4.4.1) — or already reviewed by the DGS — are shown and added'
                   : 'only Notre Dame coursework that can still count toward the MSCSE is shown and added'
               }${leftOut ? ` (${leftOut} other course${leftOut === 1 ? ' was' : 's were'} read and left out)` : ''}.`,
+              // Nothing on it to add: how to finish the row all the same (the
+              // results wait for it, DGS 2026-12-27).
+              ...(student.program === 'phd' && leftOut > 0 && leftOut === p.rows.length ? [el('strong', { 'data-key': 'ext.preview.noneCounts' }, ' None of its courses can count here, so there is nothing to add: choose Cancel, then press “Skip” on this row.')] : []),
             ),
             ...(p.takenAsByAnswer ? [el('p', { class: 'hint warn', 'data-key': 'ext.preview.byAnswer' }, takenAsByAnswerNote(p.takenAsByAnswer)!)] : []),
           ]

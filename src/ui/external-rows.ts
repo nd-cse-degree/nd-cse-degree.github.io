@@ -525,51 +525,61 @@ function slotRow(slot: { level: DegreeLevel; label: string }, args: ExternalCard
       importButton({ class: 'btn', 'data-key': `ext.import.${slot.level}`, 'aria-label': `Import from PDF — ${slot.label}`, /* label first (RT-321) */ onclick: pickFile }, 'Import from PDF'),
       fileInput,
     );
-    // The Undergraduate row may be one to skip (DGS 2026-10-27): on the Ph.D.
-    // an undergraduate course counts only toward §4.4.1's core knowledge — its
-    // credits do not transfer (§5.2), and the preview offers only the rows
-    // that can serve an area (keepRelevantRows). The areas are the sheet's.
-    if (slot.level === 'bachelors' && student.program === 'phd') {
-      const areas = args.rules.coreAreas.map((a) => a.name);
-      const named = areas.length <= 1 ? areas.join('') : `${areas.slice(0, -1).join(', ')} or ${areas[areas.length - 1]}`;
-      // Skip (DGS 2026-11-07: "Keep pulsing, but allow students to skip the
-      // step and move on to the next"): saved on the record, the row is never
-      // the highlighted "Next step" again, and the next one is highlighted
-      // (next-step.ts `skippedBetween`). The Import stays. Not in simulation
-      // mode, where the row's Import is inactive and nothing is highlighted.
-      const skipped = student.skippedSteps?.includes('import:bachelors') === true;
-      const skip = args.simulation
+    // Skip (DGS 2026-11-07: "Keep pulsing, but allow students to skip the
+    // step and move on to the next"): saved on the record, the row is never
+    // the highlighted "Next step" again, and the next one is highlighted
+    // (next-step.ts `skippedBetween`); nor do the results wait for it
+    // (missing-transcripts.ts). The Import stays. Not in simulation mode,
+    // where the row's Import is inactive and nothing is highlighted.
+    const step = `import:${slot.level}`;
+    const skipped = student.skippedSteps?.includes(step) === true;
+    const skip = (): (Node | string)[] =>
+      args.simulation
         ? []
         : skipped
-          ? [' ', el('span', { class: 'slot-skipped', 'data-key': 'ext.skipped.bachelors' }, el('strong', {}, 'Skipped'), ' — you can still import it.')]
+          ? [' ', el('span', { class: 'slot-skipped', 'data-key': `ext.skipped.${slot.level}` }, el('strong', {}, 'Skipped'), ' — you can still import it.')]
           : [
               ' ',
               // The row's own `button`: inactive, saying why, while a preview is open.
               button(
                 {
                   class: 'btn tiny skip',
-                  'data-key': 'ext.skip.bachelors',
+                  'data-key': `ext.skip.${slot.level}`,
                   'aria-label': `Skip the ${slot.label}`,
                   onclick: () => {
                     // The button goes with this render: focus the row's Import
                     // unless the next step takes it.
                     args.setFocusAfterRender?.(`ext.import.${slot.level}`);
                     update((s) => {
-                      s.skippedSteps = [...(s.skippedSteps ?? []).filter((id) => id !== 'import:bachelors'), 'import:bachelors'];
+                      s.skippedSteps = [...(s.skippedSteps ?? []).filter((id) => id !== step), step];
                     });
                   },
                 },
                 'Skip',
               ),
             ];
+    // The Undergraduate row says what it is for (DGS 2026-10-27): on the Ph.D.
+    // an undergraduate course counts only toward §4.4.1's core knowledge — its
+    // credits do not transfer (§5.2), and the preview offers only the rows
+    // that can serve an area (keepRelevantRows). The areas are the sheet's.
+    // "You may not need this one" until 2026-12-27, when the DGS found that
+    // students import only their Notre Dame transcript.
+    if (slot.level === 'bachelors' && student.program === 'phd') {
+      const areas = args.rules.coreAreas.map((a) => a.name);
+      const named = areas.length <= 1 ? areas.join('') : `${areas.slice(0, -1).join(', ')} or ${areas[areas.length - 1]}`;
       parts.push(
         el(
           'p',
           { class: 'hint slot-note', 'data-key': 'ext.optional.bachelors' },
-          `You may not need this one: an undergraduate course counts only toward core knowledge (§4.4.1)${named ? ` — ${named}` : ''}. If your bachelor’s had no such course, skip it.`,
-          ...skip,
+          `Import this one too: an undergraduate course can satisfy core knowledge (§4.4.1)${named ? ` — ${named}. Skip it only if your bachelor’s had no such course.` : '.'}`,
+          ...skip(),
         ),
       );
+    }
+    // One of each degree (DGS 2026-12-27: every transcript is asked for): a
+    // university may print both on one, and then the other row has none coming.
+    if (slot.level !== 'bachelors' && (student.background ?? student.backgroundDraft)?.elsewhereDegree === 'both' && (skipped || coursesInSlot(student, slot.level === 'phd' ? 'masters' : 'phd').length > 0)) {
+      parts.push(el('p', { class: 'hint slot-note', 'data-key': `ext.optional.${slot.level}` }, `Is your ${slot.level === 'phd' ? 'Ph.D.' : 'master’s'} on a transcript you already imported? Then skip this one.`, ...skip()));
     }
   }
   // Where the one transcript for both degrees goes (DGS 2026-12-08): said on

@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-27
 
+2026-12-27, afternoon (DGS, in Korean: students put in only their Notre Dame transcript and do not know the others belong on the page; then, choosing: the list first) — **while a transcript is missing, a list of the transcripts stands where the results would**, until every one is in or the student presses “Continue without them for now”. The results then say what is not in them: under the score, first among the Next steps, in the Print file and in the advisor summary. DECISIONS 2026-12-27 (the missing transcripts first); W-CL1208–W-CL1219; docs/CLAUDE-HANDOFF.md, “The missing transcripts first”.
+- **Which ones:** the Notre Dame transcript, and the Previous rows the earlier-degree answers call for. Courses typed by hand count as in; a row's Skip counts as answered.
+- **Continue** lasts for the visit and for what was missing when it was pressed; Reset forgets it. Nothing of it is saved with the record.
+- **While the list stands,** Print and “Send summary to advisor” wait and say why. No requirement and no verdict changed.
+- **Not tried** on a real phone.
+
 2026-12-27, afternoon (DGS, in Korean: where a bachelor's and a master's were awarded together at the end of the fifth year, make that year's graduate courses candidates for transfer) — **the graduate courses of a combined program elsewhere that gave both degrees together wait for the DGS**, where all of them counted for nothing. Each waits, also on a `yes` row; the review request asks, and the tick on the course records the answer. DECISIONS 2026-12-27 (both degrees of a combined program together); W-CL1201–W-CL1207; the Changelog tab's row of 2026-12-27.
 - **Unchanged:** a course dated by the award in any other record is refused as before. No verdict of an existing scenario moved; two scenarios and `tests/combined-degrees-together.test.ts` are new.
 - **A master's finished later than the bachelor's** (graduate courses on both sides of the award) keeps the award as the line, so graduate courses of a fifth year that ends with the bachelor's alone still count for nothing.

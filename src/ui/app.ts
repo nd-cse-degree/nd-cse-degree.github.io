@@ -70,7 +70,9 @@ import { qualifierClockStart, qualifierPriorRulesEligible } from '../engine/requ
 import { candidacySemesters, candidacySemestersPhrase, candidacyShiftClause, nonCseWord, timeLimitYearsWord, transferWindowWord } from './sheet-numbers.ts';
 import { applyBackground, backgroundQuestions, choiceRow, completeBackground, describeBackground, isFourPlusOne, openBackgroundDialog, TOGETHER_EXCEPTION, transferClocksClause, type Background } from './background.ts';
 import { draftForProgram, mergeReading } from './background-read.ts';
-import { DEGREE_SLOTS, importsBusy, ndTranscriptSkippable, priorTranscriptSection, resetPriorImports } from './external-rows.ts';
+import { DEGREE_SLOTS, importsBusy, priorTranscriptSection, resetPriorImports } from './external-rows.ts';
+import { EARLIER_OPEN, askedTranscripts, listComesFirst, listHeading, missingCount, missingForSummary, missingInBar, resultsWaitNote, skipsOf, transcriptsState, waitingFor } from './missing-transcripts.ts';
+import { notImportedNote, transcriptsFirst, transcriptsFirstSummary, type ListActions } from './transcripts-first.ts';
 import { statusMark } from './marks.ts';
 import { courseCellLines } from '../engine/course-lines.ts';
 import { hasBegun } from '../engine/requirements/context.ts';
@@ -103,7 +105,7 @@ import { diagnosticsCard, footer, masthead, noticeStrip, snapshotBanner, tabsNot
 import { type RequestCardArgs, askDgsCard, askGradAdminCard } from './request-cards.ts';
 import { renderReport, renderSummary, reqAnchorId, scoreLine } from './report.ts';
 import { courseworkSentence, nearestDeadline, nextSteps, type NextStep } from './next-steps.ts';
-import { finishedIn, keepRing, nextAfter, pendingOn, showNextStep, skippedBetween, skippedOf, stillToDo, targetOf, type PendingId } from './next-step.ts';
+import { finishedIn, importKey, keepRing, nextAfter, pendingOn, showNextStep, skippedBetween, stillToDo, targetOf, type PendingId } from './next-step.ts';
 import { pageSheetIssues } from './sheet-warnings.ts'; // + a last_offered too late to be true (DGS 2026-11-08) and rows that disagree on the schedule (Q16, 2026-12-11)
 import { mergeOrder, undoPosition } from './undo-order.ts';
 import { unlistedNumberNote } from './unlisted-note.ts';
@@ -116,11 +118,13 @@ import {
   SEASONS,
   clearLocal,
   clearSetAside,
+  continuedWithout,
   downloadJson,
   downloadText,
   emptyStudent,
   exampleRowsRemovedNote,
   exportFile,
+  forgetContinued,
   forgetNotice,
   isIsoDate,
   loadLocal,
@@ -128,22 +132,15 @@ import {
   noticeSeen,
   parseSavedFile,
   recordHoldsEntries,
+  rememberContinued,
   rememberNotice,
   saveLocal,
   setAsideRecord,
   storageWorks,
 } from './state.ts';
 
-/** The steps this record skipped, as the page counts them (next-step.ts
- * `skippedOf`): the Notre Dame transcript's Skip only while a Previous row is
- * on the page — with none it is the one transcript, so a Skip saved before
- * the earlier-degrees answer changed no longer keeps it from being the next
- * step (DGS 2026-12-08: "it cannot be skipped"). */
-function skipsOf(s: Student): Set<PendingId> {
-  const out = skippedOf(s);
-  if (!ndTranscriptSkippable(s)) out.delete('import.nd');
-  return out;
-}
+/** Nothing entered yet: no course, milestone or GPA. */
+const nothingEntered = (s: Student): boolean => s.courses.length === 0 && Object.keys(s.milestones).length === 0 && s.gpa === undefined;
 
 // (The §4.4.1 core-title keywords moved to src/engine/core-title.ts on
 // 2026-09-04 so the classifier and the import preview share them.)
@@ -318,7 +315,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
    * after a look at the course rules (DGS 2026-11-05: “keep blinking until
    * students perform that step”). */
   const startAtImport = (): void =>
-    showNextStep(stillToDo(askedFor, skipsOf(student)).has('import.nd') ? targetOf(document, 'import.nd', stepsShown, student.program) : undefined, nextStepNote, student);
+    showNextStep(nothingEntered(student) && stillToDo(askedFor, skipsOf(student)).has('import.nd') ? targetOf(document, 'import.nd', stepsShown, student.program) : undefined, nextStepNote, student);
   const openOpeningDialog = (prefill: Student | undefined): void => {
   // "Continue" (DGS 2026-09-29): the acknowledgement is a tick box INSIDE the
   // notice it acknowledges — "I understand — continue" at the foot of the
@@ -1307,8 +1304,16 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // Nothing entered yet: the report describes the degree, not the student
     // (2026-09-08). Every row would otherwise read "Not yet" as if the student
     // had failed thirteen checks they have not been asked about.
-    const untouched =
-      student.courses.length === 0 && Object.keys(student.milestones).length === 0 && student.gpa === undefined;
+    const untouched = nothingEntered(student);
+    // The transcripts this record waits for (DGS 2026-12-27): while one is
+    // missing, the list of them stands where the results would, until every one
+    // is in or the student continues without it — and then the results say what
+    // is not in them (missing-transcripts.ts). Not in simulation mode, where
+    // nothing can be imported: a plan always shows its results, with that line.
+    const transcripts = transcriptsState(student);
+    const listFirst = !simulation && listComesFirst(transcripts, continuedWithout(realTodayIso), untouched);
+    resultsWait = listFirst ? resultsWaitNote(transcripts) : undefined;
+    const notImported = (key: string): HTMLElement | null => (untouched ? null : notImportedNote(transcripts, key, simulation ? undefined : toFirstMissing));
     groupChoices = report.requirements.find((r) => r.id === 'phd.qualifier.categories')?.groupChoices ?? {};
     setAsideRows = new Set(plan?.setAside.map((x) => x.index) ?? []);
     // The engine's classification of the record, once per render: the review
@@ -1341,6 +1346,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       steps: nextSteps({
         report,
         student: audited,
+        ...(simulation || untouched ? {} : { missingTranscripts: transcripts.missing.length }),
         needsAnswer,
         review: { unlisted: pending.filter((p) => p.unlisted).length, caseByCase: pending.filter((p) => !p.unlisted).length, earlierOnly: pending.length > 0 && pending.every((p) => p.kind !== 'nd'), transfers: pending.filter((p) => p.decidesTransfer === true).length },
         // A credit transfer held for the first semester (DGS 2026-12-20) is
@@ -1410,7 +1416,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         // "Getting started" between the student and the first control when
         // there is not (blue-team B1, 2026-09-18). An untouched record shows it
         // at the bottom with the rest of the report instead.
-        untouched ? null : renderSummary(report, next),
+        untouched ? null : listFirst ? transcriptsFirstSummary(transcripts, transcriptActions) : renderSummary(report, next, notImported('summary.notImported')),
         el(
           'div',
           { class: 'layout' },
@@ -1438,10 +1444,13 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
             // The warnings live inside the report since 2026-09-27, folded
             // under the meters (report.ts).
             // "Does this look wrong?" on every card (item 18), except in a plan.
-            renderReport(report, untouched, next, {
-              ...(simulation ? {} : { problemHref: (r, pill) => requirementProblemHref(r, pill, checkedWithLine(stamp), deciderContact(student.program)) }),
-              why: (card) => cardWhy(card, audited, rules, report),
-            }),
+            listFirst
+              ? transcriptsFirst(transcripts, transcriptActions, untouched)
+              : renderReport(report, untouched, next, {
+                  ...(simulation ? {} : { problemHref: (r, pill) => requirementProblemHref(r, pill, checkedWithLine(stamp), deciderContact(student.program)) }),
+                  why: (card) => cardWhy(card, audited, rules, report),
+                  notImported: notImported('report.notImported'),
+                }),
             // The finish card that stood here (R7, 2026-09-18: Reset at the
             // end for a shared machine) repeated the storage card's sentence
             // and its Save button; the DGS removed it on 2026-09-22 — Reset
@@ -1461,7 +1470,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
           // On a phone the mode is said HERE, in the one fixed bar the page
           // already has (D9) — a second fixed strip would eat the small screen. It leads
           // to the mode's own card, where Exit is (design review 2026-12-22).
-          el('span', { class: 'sticky-text' }, simulation ? el('a', { class: 'sticky-sim', href: '#simulation-lead' }, `Simulation · ${termLabel(simulation.term)}`) : null, simulation ? ' — ' : null, scoreLine(report)),
+          el('span', { class: 'sticky-text' }, simulation ? el('a', { class: 'sticky-sim', href: '#simulation-lead' }, `Simulation · ${termLabel(simulation.term)}`) : null, simulation ? ' — ' : null, listFirst ? missingInBar(transcripts) : scoreLine(report)),
           el('a', { href: '#inputs' }, 'Inputs ↑'),
           el('a', { href: '#report' }, 'Report ↓'),
         ),
@@ -1500,15 +1509,15 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     root.querySelector('.attention.floating .attention-toggle')?.addEventListener('click', () => requestAnimationFrame(layoutFloats));
     restoreFocus(memo);
     // What the page asks for now — a later change is measured against it (next-step.ts).
-    askedFor = pendingOn(root, next.steps, untouched);
+    askedFor = pendingOn(root, next.steps, askedTranscripts(student));
     stepsShown = next.steps;
     // The next step stays ringed until it is done (DGS 2026-11-05) — or skipped (2026-11-07).
     keepRing(document, stillToDo(askedFor, skipsOf(student)), stepsShown, student.program, student);
     // Announce the recomputed result to screen readers — only when it changed,
     // so a keystroke in a title field does not chatter.
-    const headline = root.querySelector('.scorehead .headline')?.textContent?.trim() ?? '';
+    const headline = listFirst ? [`${listHeading(transcripts)}.`, missingCount(transcripts)].filter(Boolean).join(' ') : (root.querySelector('.scorehead .headline')?.textContent?.trim() ?? '');
     if (headline && headline !== lastHeadline) {
-      if (lastHeadline !== '') srStatus.textContent = `Report updated: ${headline}.`;
+      if (lastHeadline !== '') srStatus.textContent = listFirst ? headline : `Report updated: ${headline}.`;
       lastHeadline = headline;
     }
     if (autoNotices.length > 0) {
@@ -1533,7 +1542,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       // one import path.
       el('button', { class: 'btn', 'data-key': 'tools.save', onclick: saveActiveToFile }, 'Save to a file'),
       el('button', { class: 'btn', 'data-key': 'tools.load', onclick: () => document.querySelector<HTMLInputElement>('[data-key="save.fileinput"]')?.click() }, 'Load a file'),
-      el('button', { class: 'btn', 'data-key': 'tools.print', title: PRINT_TITLE, onclick: () => void printResults() }, 'Print'),
+      printButton('tools.print'),
       // Before Reset (DGS 2026-09-22); it was at the end of the report from
       // the trim review (P-72) until then.
       advisorSummaryButton(),
@@ -1543,6 +1552,47 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       resetButton('tools.reset'),
     ];
   }
+
+  // ---------- the missing transcripts (DGS 2026-12-27; missing-transcripts.ts) ----------
+
+  /** Why Print and the advisor summary wait, while the list of missing
+   * transcripts stands where the results would; undefined while the results
+   * show. Set by each render, before the cards are built. */
+  let resultsWait: string | undefined;
+
+  /** The list's buttons. An Import presses the row's own, so that the card's
+   * rules — one transcript at a time, the preview, the Add — are the same from
+   * here; while that one is inactive, so is this. */
+  const transcriptActions: ListActions = {
+    importButton: (t, key) => {
+      const attrs = { class: 'btn', type: 'button', 'data-key': key, 'aria-label': `Import — ${t.label}` };
+      return ndPreviewOpen() || importsBusy()
+        ? inactiveButton(attrs, busyNote(), toast, 'Import')
+        : el('button', { ...attrs, onclick: () => root.querySelector<HTMLElement>(`[data-key="${importKey(t.id)}"]`)?.click() }, 'Import');
+    },
+    answerButton: (key) => el('button', { class: 'btn', type: 'button', 'data-key': key, onclick: () => openBackgroundDialog(student, update, key) }, 'Answer'),
+    goOn: (key) => {
+      rememberContinued(realTodayIso, { ids: waitingFor(transcriptsState(student)), newRecord: nothingEntered(student) });
+      dismissToast(); // “Your results are not shown yet”, if Print had just said so
+      render();
+      // The button went with the list: focus is on what took its place.
+      const results = key.startsWith('transcripts.top.') ? root.querySelector<HTMLElement>('.summary-mobile') : document.getElementById('report');
+      if (!results) return;
+      results.tabIndex = -1;
+      results.focus({ preventScroll: true });
+      if (results.getBoundingClientRect().top < 0) results.scrollIntoView({ block: 'start' });
+    },
+  };
+
+  /** From the line on the results: the first missing transcript's row, ringed
+   * as a next step is. */
+  const toFirstMissing = (): void => {
+    const [first] = waitingFor(transcriptsState(student));
+    const target = first === undefined ? undefined : targetOf(document, first, stepsShown, student.program);
+    if (target) showNextStep(target, nextStepNote, student);
+    else if (ndPreviewOpen() || importsBusy()) toast(busyNote());
+    else document.getElementById(first === EARLIER_OPEN ? 'earlier-degrees' : 'transcripts')?.scrollIntoView({ block: 'center' });
+  };
 
   /** What the two request cards (request-cards.ts) read, built per call —
    * the record as it is now, never captured. */
@@ -2856,7 +2906,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       // itself cannot be.
       { class: 'card external-card', id: 'transcripts' },
       el('h2', {}, el('span', { class: 'step-no' }, '1. '), 'Transcripts ', ...(fresh ? [el('span', { class: 'chip-start' }, 'Start here')] : [])),
-      ...(fresh ? [el('p', { class: 'start-callout' }, 'Import your transcripts, and most of the page below fills itself in.')] : []), // the badge beside the title already says START HERE (DGS 2026-09-19, P-52)
+      ...(fresh ? [el('p', { class: 'start-callout' }, 'Import all your transcripts here. Most of the page below then fills itself in.')] : []), // the badge beside the title already says START HERE (DGS 2026-09-19, P-52)
       // Shorter sentences (usability review 2026-09-05, item 10): the same
       // facts, none over 25 words. "Nothing is uploaded" is the strip line
       // above, the toast during the read and the OCR opt-in; the card keeps
@@ -3372,7 +3422,8 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         rows.forEach((r, i) => {
           if (i > 0) list.append(el('span', { class: 'sep', 'aria-hidden': 'true' }, ' · '));
           // The short name in the list, the full requirement title on hover.
-          list.append(el('a', { class: 'req-link', href: `#${reqAnchorId(r.id)}`, title: r.long }, r.title));
+          // While the missing transcripts are listed in the results' place, there is no card to go to.
+          list.append(el('a', { class: 'req-link', href: resultsWait === undefined ? `#${reqAnchorId(r.id)}` : '#report', title: r.long }, r.title));
         });
         countsCell.append(list);
       }
@@ -4185,6 +4236,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   function advisorSummaryButton(key = 'save.copy'): HTMLElement {
     // In simulation mode the summary is not sent (D7): inactive with its reason.
     if (simulation) return inactiveButton({ class: 'btn', 'data-key': key }, simulationSendNote('the summary to your advisor'), toast, 'Send summary to advisor');
+    if (resultsWait !== undefined) return inactiveButton({ class: 'btn', 'data-key': key }, resultsWait, toast, 'Send summary to advisor');
     return el(
       'button',
       {
@@ -4227,6 +4279,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
             qualifierFrom: qualifierTransferTerm(),
             stamp: checkedWithLine(stamp),
             sources: sourcesLine(student),
+            notImported: missingForSummary(transcriptsState(student)),
           });
           void copyDialog({
             what: 'Summary for your advisor',
@@ -4391,7 +4444,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         { class: 'save-buttons' },
         el('button', { class: 'btn primary', 'data-key': 'save.file', onclick: saveActiveToFile }, 'Save to a file'),
         el('button', { class: 'btn', 'data-key': 'save.load', onclick: () => (fileInput as HTMLInputElement).click() }, 'Load a file'),
-        el('button', { class: 'btn', 'data-key': 'save.print', title: PRINT_TITLE, onclick: () => void printResults() }, 'Print'),
+        printButton('save.print'),
         // Reset beside Print (DGS 2026-09-22) — the card whose sentence tells a
         // student on a shared machine to clear the record holds the button.
         // Also here (DGS 2026-09-23), with its own key so focus returns to
@@ -4441,6 +4494,13 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // reload: the file first (review 2026-12-24).
     if (storageFailed) toastWithAction(clickLoadMessage(action, replaced, false), 'Save to a file', saveActiveToFile, { ttlMs: 20000 });
     else toastWithAction(clickLoadMessage(action, replaced), 'Reload the page', () => location.reload(), { ttlMs: 20000 });
+  }
+
+  /** Print, in the tools row and the storage card: inactive while the list of
+   * missing transcripts stands where the results would (DGS 2026-12-27). */
+  function printButton(key: string): HTMLElement {
+    if (resultsWait !== undefined) return inactiveButton({ class: 'btn', 'data-key': key }, resultsWait, toast, 'Print');
+    return el('button', { class: 'btn', 'data-key': key, title: PRINT_TITLE, onclick: () => void printResults() }, 'Print');
   }
 
   /** "Print" (DGS 2026-11-22): the results as a web page, downloaded —
@@ -4786,6 +4846,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     student = emptyStudent(ndYear);
     clearLocal();
     forgetNotice();
+    forgetContinued();
     forgetCachedOcrModel(); // the text reader's model an earlier build kept in this browser (red-team RT-294)
     // …and any simulation copy of it this page is not showing — one it cannot
     // read, or one another tab made — which the next visit would open with

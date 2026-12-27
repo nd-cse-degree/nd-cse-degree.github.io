@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs';
 import { parseCsv, serializeCsv } from '../../src/data/csv.ts';
 import { createRequire } from 'node:module';
 import { exampleRecord, loadExampleRecord } from './example-record.mjs';
-import { hideForShot, showAfterShot } from './session-common.mjs';
+import { copiedMessage, goOnWithout, hideForShot, recordCopies, showAfterShot } from './session-common.mjs';
 
 const require = createRequire(import.meta.url);
 const AXE_SOURCE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -96,6 +96,7 @@ export async function driveA11y(s, baseUrl) {
   await checkNextStepAfterAnswers(s);
   await checkQuietChanges(s, baseUrl);
   await checkRingedQuestion(s);
+  await checkMissingTranscripts(s, baseUrl);
   await loadExampleRecord(s, 'phd'); // the record the checks below were written against
   await checkNamesHoldLabels(s, 'self-check page (example student)');
   await checkAxe(s, 'self-check page (example student)');
@@ -356,7 +357,7 @@ async function checkOpeningNotes(s, baseUrl) {
   record.milestones = { ...record.milestones, msCandidacyApplied: '2029-02-31', advisorIdentified: '0002-03-09', defensePassed: '2029-02-31' };
   const first = record.courses[0].courseId;
   await s.open(baseUrl);
-  await s.evalJs(`sessionStorage.clear(); localStorage.clear(); localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(record))})`); // a new visit, so the notice opens
+  await s.evalJs(`sessionStorage.clear(); localStorage.clear(); localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(record))}); ${goOnWithout()}`); // a new visit, so the notice opens
   await s.send('Page.navigate', { url: baseUrl });
   await s.waitFor(`document.querySelector('.masthead h1') || document.querySelector('.load-card.failed')`, 60000);
   if (await s.evalJs(`!!document.querySelector('.load-card.failed')`)) {
@@ -1208,6 +1209,149 @@ async function checkRingedQuestion(s) {
   if (ring.tag !== 'FIELDSET' || !ring.legend.startsWith('Is your advisor tenured or tenure-track CSE faculty?') || ring.answers !== 3 || shown.focused !== 'milestone.advisorTtt.yes') throw new Error('the tenure question is ringed whole, focus on its first answer (RT-176): ' + JSON.stringify({ ...ring, focused: shown.focused }));
   console.log('  the tenure question as the next step: the whole question ringed, focus on its first answer');
   await s.shotElement('next-step-question-ringed', '.next-step-ring');
+}
+
+/** The list of missing transcripts, in the place of the results (DGS
+ * 2026-12-27; src/ui/missing-transcripts.ts): students imported their Notre
+ * Dame transcript and did not know that the earlier ones belong on the page.
+ * Every other check goes on past it as `open` does; this one takes that back.
+ * The record is invented and has its Notre Dame courses only. The transcripts
+ * themselves are imported in drive-transcript.mjs (checkListUntilAllIn). */
+async function checkMissingTranscripts(s, baseUrl) {
+  const UG = 'Previous Undergraduate Transcript';
+  const MS = 'Previous Master’s Transcript';
+  const ND = 'Current ND Unofficial Ph.D. Transcript';
+  const same = (what, got, want) => {
+    if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`the missing transcripts: ${what}\n   got ${JSON.stringify(got)}\n  want ${JSON.stringify(want)}`);
+  };
+  /** The page drawn again in the same visit; with `forgotten`, as a visit that has not gone on. */
+  const again = async (forgotten) => {
+    await s.evalJs(`${forgotten ? goOnWithout(true) + ';' : ''} window.__leaving = true; location.reload()`);
+    await s.waitFor(`!window.__leaving && (document.querySelector('.masthead h1') || document.querySelector('.load-card.failed'))`, 60000);
+    if (await s.evalJs(`!!document.querySelector('.load-card.failed')`)) {
+      await s.evalJs(`document.querySelector('.load-card.failed button.use-saved').click()`);
+      await s.waitFor(`document.querySelector('.masthead h1')`);
+    }
+    await s.settle(300);
+  };
+  const read = async (panel = '#report .audit') =>
+    JSON.parse(await s.evalJs(`JSON.stringify((() => {
+      const box = document.querySelector('${panel}');
+      const text = (sel) => box?.querySelector(sel)?.textContent.trim() ?? null;
+      return {
+        head: text('.headline'),
+        count: text('.subline'),
+        rows: [...(box?.querySelectorAll('.transcript') ?? [])].map((li) => [li.querySelector('.transcript-name').textContent, li.querySelector('.transcript-word').textContent, li.querySelector('button')?.textContent ?? '']),
+        go: text('.go-on .btn'),
+        note: text('.not-imported'),
+        cards: document.querySelectorAll('#report .req').length,
+        waits: [...document.querySelectorAll('.btn.inactive[aria-disabled="true"]')].filter((b) => ['tools.print', 'save.copy', 'save.print', 'save.summary'].includes(b.dataset.key)).length,
+        focus: document.activeElement?.dataset?.key ?? document.activeElement?.id ?? '',
+      };
+    })())`));
+  const record = exampleRecord('phd');
+  record.courses = record.courses.filter((c) => c.origin === 'nd');
+  record.background = { bachelors: 'elsewhere', graduate: 'elsewhere', elsewhereDegree: 'masters', samePlace: false, finished: true };
+  const added = `Added · ${record.courses.length} courses`;
+  await loadExampleRecord(s, 'phd', record);
+  await again(true);
+  // On a computer: the list where the results would be, and nothing of them.
+  const list = await read();
+  same('the list stands where the results would', list, {
+    head: 'Import all your transcripts to see your results',
+    count: '2 of 3 are still missing.',
+    rows: [[ND, added, ''], [UG, 'Missing', 'Import'], [MS, 'Missing', 'Import']],
+    go: 'Continue without them for now',
+    note: null,
+    cards: 0,
+    waits: 4,
+    focus: list.focus,
+  });
+  await checkNamesHoldLabels(s, 'self-check page with transcripts missing');
+  await checkAxe(s, 'self-check page with transcripts missing');
+  await s.shot('app-first');
+  await checkNightMode(s, 'app-first', 'self-check page with transcripts missing');
+  await s.evalJs(`document.querySelector('[data-key="tools.print"]').click()`);
+  await s.waitFor(`[...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Your results are not shown yet: 2 transcripts missing. Import them, or press “Continue without them for now” first.'))`);
+  // Its Import is the row's own (the file chooser itself is the browser's).
+  same('Import presses the row’s own', await s.evalJs(`(() => {
+    let pressed = null;
+    const hold = (e) => { const b = e.target.closest?.('[data-key^="ext.import."], [data-key="import.nd"]'); if (b) { pressed = b.dataset.key; e.preventDefault(); e.stopImmediatePropagation(); } };
+    window.addEventListener('click', hold, true);
+    document.querySelector('#report [data-key="transcripts.import:masters"]').click();
+    window.removeEventListener('click', hold, true);
+    return pressed;
+  })()`), 'ext.import.masters');
+  // A row skipped is not waited for.
+  await s.evalJs(`document.querySelector('[data-key="ext.skip.bachelors"]').click()`);
+  await s.settle(300);
+  const skipped = await read();
+  same('a skipped row', [skipped.count, skipped.rows, skipped.go], ['1 of 3 is still missing.', [[ND, added, ''], [UG, 'Skipped', ''], [MS, 'Missing', 'Import']], 'Continue without it for now']);
+  // On a phone it is at the top too, on the navy panel, and in the bar.
+  await s.setViewport({ width: 390, height: 844, mobile: true, deviceScaleFactor: 2 });
+  await s.settle(300);
+  const top = await read('.summary-mobile');
+  same('the top of a phone', [top.head, top.count, top.rows, top.go], [skipped.head, skipped.count, skipped.rows, skipped.go]);
+  const phone = JSON.parse(await s.evalJs(`JSON.stringify((() => {
+    const box = document.querySelector('.summary-mobile');
+    return { shown: box.getBoundingClientRect().height > 0, wide: document.documentElement.scrollWidth, small: [...document.querySelectorAll('.transcripts-first button')].filter((b) => b.getBoundingClientRect().height < 40).map((b) => b.textContent), bar: document.querySelector('.sticky-text').textContent };
+  })())`));
+  same('on a phone', phone, { shown: true, wide: 390, small: [], bar: '1 transcript missing' });
+  await s.shotElement('app-first-phone', '.summary-mobile');
+  await s.evalJs(`document.querySelector('[data-key="transcripts.top.without"]').click()`);
+  await s.settle(300);
+  const onPhone = await read('.summary-mobile');
+  const NOTE = `⚠ Not imported yet: ${MS}. Its courses are not in these results. Import itSkipped: ${UG}.`;
+  same('Continue on a phone shows the score, with what is not in it', [onPhone.rows, /\d+ of \d+ met/.test(onPhone.head), onPhone.note, await s.evalJs(`document.activeElement?.classList.contains('summary-mobile')`)], [[], true, NOTE, true]);
+  if (await s.evalJs(`[...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('not shown yet'))`)) throw new Error('missing transcripts: the results are on the page, and a message still says they are not shown yet');
+  await s.shotElement('app-first-phone-continued', '.summary-mobile');
+  await s.setViewport({ width: 1280, height: 900 });
+  // The results, for the rest of the visit, with the mark that stays.
+  await again(true);
+  await s.evalJs(`document.querySelector('[data-key="transcripts.without"]').click()`);
+  await s.settle(300);
+  const on = await read();
+  same('Continue shows the results, focus on them', [on.rows, on.cards > 5, on.note, on.waits, on.focus], [[], true, NOTE, 0, 'report']);
+  // On a computer the Next steps box floats over the report and may cover that line: it says so first.
+  same('the first of the Next steps', await s.evalJs(`document.querySelector('[data-key="report.nextsteps"].floating .next-steps li')?.textContent ?? null`), 'Import your missing transcript — its courses are not in these results.');
+  await checkAxe(s, 'self-check page gone on without a transcript');
+  await s.shot('app-first-continued');
+  await again(false);
+  const later = await read();
+  same('a reload is the same visit', [later.rows, later.note], [[], NOTE]);
+  // What leaves the page says it too: the Print file and the advisor's email.
+  const printed = await s.evalJs(`(async () => {
+    const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
+    let blob;
+    URL.createObjectURL = (b) => { blob = b; return make.call(URL, b); };
+    HTMLAnchorElement.prototype.click = function () { if (!this.download) click.call(this); };
+    try {
+      document.querySelector('[data-key="tools.print"]').click();
+      for (let i = 0; i < 100 && !blob; i++) await new Promise((r) => setTimeout(r, 100));
+      const page = new DOMParser().parseFromString(await blob.text(), 'text/html');
+      return page.querySelector('.not-imported')?.textContent ?? null;
+    } finally { URL.createObjectURL = make; HTMLAnchorElement.prototype.click = click; }
+  })()`);
+  same('the Print file', printed, NOTE.replace('Import it', ''));
+  await recordCopies(s);
+  await s.evalJs(`document.querySelector('[data-key="save.copy"]').click()`);
+  await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
+  const email = await copiedMessage(s);
+  if (!JSON.stringify(email).includes(`Not imported: ${MS} and ${UG} (I skipped it). Their courses are not in these results.`)) throw new Error('the advisor’s summary must say what is not in it: ' + JSON.stringify(email).slice(0, 900));
+  await s.evalJs(`document.querySelector('dialog.copy-check').close()`);
+  await s.settle();
+  await s.evalJs(`document.querySelector('[data-key="report.notImported.import"]').click()`);
+  const led = await nextStepShown(s);
+  if (led.focused !== 'ext.import.masters' || led.note !== `Next step: import your ${MS} (highlighted).`) throw new Error('“Import it” leads to the row: ' + JSON.stringify(led));
+  // A new record: what there is to do, in the report's place; on a phone the
+  // Transcripts card comes first, with no list above it (blue-team B1).
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl);
+  await again(true);
+  const fresh = await read();
+  same('a new record', [fresh.count, fresh.rows.map((r) => r[1]), fresh.cards, fresh.focus, await s.evalJs(`!!document.querySelector('.summary-mobile')`)], ['All 4 are still missing.', ['Missing', 'Missing', 'Missing', 'Missing'], 0, 'import.nd', false]);
+  await s.evalJs(goOnWithout());
+  console.log('  missing transcripts: the list first, on a computer and a phone; Skip, Continue, a reload; the mark on the results, in the Print file and in the advisor’s email');
 }
 
 async function checkNextStepAfterAnswers(s) {

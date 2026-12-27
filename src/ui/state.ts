@@ -9,6 +9,7 @@ import { GRADES } from '../engine/grades.ts';
 import { COURSE_CREDITS_RANGE, GPA_RANGE, PRINTED_CREDITS_RANGE, SEMESTER_COUNT_RANGE, inRange, isUsableYear, rangeRefusal } from '../engine/ranges.ts';
 import { IMPORTED_FIELDS, UNREAD_MILESTONE_KEYS, type CourseEntry, type Season, type Student, type Term } from '../engine/types.ts';
 import { plural } from './words.ts';
+import type { ContinuedWithout } from './missing-transcripts.ts'; // a type: that module reads the record, this one keeps it
 import { asksAlsoElsewhere, refileEarlyStartCourses, settleAnsweredPriorMs } from './prior-nd.ts';
 import { wellFormedStrings } from '../data/unicode.ts';
 
@@ -853,6 +854,46 @@ export function rememberNotice(todayIso: string): void {
 export function forgetNotice(): void {
   try {
     sessionStorage.removeItem(NOTICE_KEY);
+  } catch {
+    /* nothing was kept */
+  }
+}
+
+/** "Continue without them for now" (DGS 2026-12-27; missing-transcripts.ts): the
+ * results shown although a transcript is missing, for this visit — a visit as
+ * the opening notice counts it, one tab on one Notre Dame day. The next visit
+ * lists what is missing again. What is kept: the day, which transcripts, and
+ * whether the record was empty; nothing of a course. A browser that stores
+ * nothing keeps it until the page is left. */
+const WITHOUT_KEY = 'cse-degree-audit/v1/without-transcripts';
+let continuedHere: (ContinuedWithout & { day: string }) | undefined;
+
+export function continuedWithout(todayIso: string): ContinuedWithout | undefined {
+  let kept: unknown;
+  try {
+    kept = JSON.parse(sessionStorage.getItem(WITHOUT_KEY) ?? 'null');
+  } catch {
+    /* storage refused, or not ours to read */
+  }
+  kept ??= continuedHere; // what this page remembers, where nothing could be stored
+  const k = kept as Partial<ContinuedWithout & { day: string }> | undefined;
+  return k?.day === todayIso && Array.isArray(k.ids) ? { ids: k.ids.filter((id) => typeof id === 'string'), newRecord: k.newRecord === true } : undefined;
+}
+
+export function rememberContinued(todayIso: string, without: ContinuedWithout): void {
+  continuedHere = { day: todayIso, ...without };
+  try {
+    sessionStorage.setItem(WITHOUT_KEY, JSON.stringify(continuedHere));
+  } catch {
+    /* kept in the page alone */
+  }
+}
+
+/** Reset: the next person is shown what is missing. */
+export function forgetContinued(): void {
+  continuedHere = undefined;
+  try {
+    sessionStorage.removeItem(WITHOUT_KEY);
   } catch {
     /* nothing was kept */
   }

@@ -17,7 +17,7 @@ import { plural } from './words.ts'; // the one plural (W9, 2026-10-22): this fi
  * the next things to do"): a key that was on the list and is gone is a step
  * the student finished, and next-step.ts highlights the one after it. In the
  * order the steps are listed. */
-export const STEP_KEYS = ['standing.entry', 'standing.check', 'grades.update', 'earlier-degrees', 'transfer-term', 'coursework.degrees', 'review.send', 'advisor.faculty', 'dual-plan', 'advisor.name', 'advisor.tenure', 'advisor.approved', 'review.wait', 'transfer.send', 'qualifier.send', 'ms-candidacy', 'masters.send', 'incomplete', 'graduation', 'advisor-summary', 'simulation'] as const;
+export const STEP_KEYS = ['transcripts', 'standing.entry', 'standing.check', 'grades.update', 'earlier-degrees', 'transfer-term', 'coursework.degrees', 'review.send', 'advisor.faculty', 'dual-plan', 'advisor.name', 'advisor.tenure', 'advisor.approved', 'review.wait', 'transfer.send', 'qualifier.send', 'ms-candidacy', 'masters.send', 'incomplete', 'graduation', 'advisor-summary', 'simulation'] as const;
 export type StepKey = (typeof STEP_KEYS)[number];
 
 export interface NextStep {
@@ -61,6 +61,11 @@ export interface NextStepsInput {
   /** Courses waiting for the student's answer — which degrees they already
    * counted toward (UI review, 2026-10-08). */
   needsAnswer?: string[];
+  /** How many of the student's transcripts these results are without (DGS
+   * 2026-12-27; missing-transcripts.ts): the first step, because this box
+   * floats over the report on a computer and can cover the line under the
+   * score that names them. */
+  missingTranscripts?: number;
   /** Simulation mode (DGS 2026-10-09: "no DGS request, grad admin request,
    * or advisor report should be possible"): true while the mode is on. The
    * steps that send something — the review request, the requests to the Grad
@@ -221,6 +226,10 @@ export function nextSteps(input: NextStepsInput): NextStep[] {
   const requests: GradAdminReady = input.requests ?? { transfer: 0, qualifier: false, masters: false };
   const steps: NextStep[] = [];
   const hasCourses = student.courses.length > 0;
+  // 0. The student went on without a transcript the results need.
+  const missing = input.missingTranscripts ?? 0;
+  if (missing > 0)
+    steps.push({ key: 'transcripts', href: '#transcripts', text: missing === 1 ? 'Import your missing transcript — its courses are not in these results.' : `Import your ${missing} missing transcripts — their courses are not in these results.` });
   // 1. What the transcript set and the student has not yet confirmed.
   const settings: string[] = [];
   // A Ph.D. student who finished the Notre Dame MSCSE first: the term read is

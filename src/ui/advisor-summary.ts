@@ -89,6 +89,9 @@ export interface AdvisorSummaryOptions {
    * ticks are the student's own (src/ui/provenance.ts sourcesLine; DGS
    * 2026-10-11, item 6): a line under the standing. */
   sources?: string;
+  /** The transcripts the results are without (missing-transcripts.ts
+   * `missingForSummary`; DGS 2026-12-27): after where the courses came from. */
+  notImported?: string;
 }
 
 /** P3-emails-1: what the credit transfer request would carry. */
@@ -303,7 +306,7 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
   const actionsHeading = actionsTitle.toUpperCase();
   const actionsText = `${actionsHeading}\n${todo.advisor.length > 0 ? todo.advisor.map((i, k) => `${k + 1}. ${i}`).join('\n') : 'Nothing at the moment.'}\n\n`;
   const text =
-    `Subject: ${subject}\n\nDear ${salutation},\n\n${STUDENT_LINE}\n\n${intro}\n${standing}\n${opts.sources ? `${opts.sources}\n` : ''}${earlier ? `${earlier}\n` : ''}${opts.unofficialNote ? `${opts.unofficialNote}\n` : ''}${counts}.\n${nextDeadline ? `${nextDeadline}\n` : ''}\n` +
+    `Subject: ${subject}\n\nDear ${salutation},\n\n${STUDENT_LINE}\n\n${intro}\n${standing}\n${opts.sources ? `${opts.sources}\n` : ''}${opts.notImported ? `${opts.notImported}\n` : ''}${earlier ? `${earlier}\n` : ''}${opts.unofficialNote ? `${opts.unofficialNote}\n` : ''}${counts}.\n${nextDeadline ? `${nextDeadline}\n` : ''}\n` +
     actionsText +
     'MY STANDING, REQUIREMENT BY REQUIREMENT\n\n' +
     sections.map((s) => `${upperHeading(s.heading)}\n${s.rows.map(line).join('\n')}\n\n`).join('') +
@@ -348,7 +351,7 @@ export function advisorSummary(report: AuditReport, opts: AdvisorSummaryOptions)
   const statusHtml = esc(statusNote).replace(`CSE Graduate Studies Handbook (${esc(HANDBOOK_URL)})`, `<a href="${esc(HANDBOOK_URL)}" style="color:${LOOK.link}">CSE Graduate Studies Handbook</a>`);
   const html = htmlMessage(
     `<p>Subject: ${esc(subject)}</p><p>Dear ${esc(salutation)},</p>${studentLineHtml()}` +
-      `<p>${esc(intro)}<br>${esc(standing)}${opts.sources ? `<br>${esc(opts.sources)}` : ''}${earlier ? `<br>${esc(earlier)}` : ''}${opts.unofficialNote ? `<br><strong>${esc(opts.unofficialNote)}</strong>` : ''}</p>` +
+      `<p>${esc(intro)}<br>${esc(standing)}${opts.sources ? `<br>${esc(opts.sources)}` : ''}${opts.notImported ? `<br><strong>${esc(opts.notImported)}</strong>` : ''}${earlier ? `<br>${esc(earlier)}` : ''}${opts.unofficialNote ? `<br><strong>${esc(opts.unofficialNote)}</strong>` : ''}</p>` +
       panel +
       actionsHtml +
       `<p style="margin:26px 0 -10px;page-break-after:avoid"><strong>My standing, requirement by requirement</strong></p>` +

@@ -303,7 +303,9 @@ then reads "are effective as of <date>" instead — and keeps doing so until you
 ### A6b. A student asks about a course from another university
 
 Students import prior coursework (Previous Undergraduate — Ph.D. tab only — / Master's / Ph.D. transcripts) and the app
-checks them against the **ExternalCourses** tab. When a student emails you a
+checks them against the **ExternalCourses** tab. While a transcript their answers call for is
+missing, a list of the missing ones stands where the results would; “Continue without them for now”
+shows the results, which then name what is not in them (DGS 2026-12-27). When a student emails you a
 review request (the app writes ONE request covering their Notre Dame and
 external courses together), the email names the student (a line they fill in
 with their name, netID and NDID), their Notre Dame programs and entry terms in

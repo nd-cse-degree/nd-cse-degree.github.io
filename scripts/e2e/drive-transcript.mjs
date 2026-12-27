@@ -7,7 +7,7 @@
 // `pdfs` is the name → path map run.mjs builds from tests/fixtures/.
 import { copyFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { STAMP_RE, copiedMessage, hideForShot, recordCopies, showAfterShot } from './session-common.mjs';
+import { STAMP_RE, copiedMessage, goOnWithout, hideForShot, recordCopies, showAfterShot } from './session-common.mjs';
 import { runFile } from './example-record.mjs';
 import { nextStepShown } from './drive-a11y.mjs';
 
@@ -38,6 +38,11 @@ const OCR_MODEL_KEPT = `new Promise((resolve) => {
     g.onerror = () => { db.close(); resolve(false); };
   };
 })`;
+
+/** The opening dialog's Continue after a Reset, which asks for the transcripts
+ * again (DGS 2026-12-27): what follows looks at results, so it goes on without
+ * them, as `open` does. */
+const CONTINUE_AFTER_RESET = `${goOnWithout()}; document.querySelector('.consent-overlay button.btn').click()`;
 
 /** The connection drops while the student is choosing the file, so what the preview needs
  * cannot load, and is back at the second try (2026-12-24). The first says it could not read
@@ -485,16 +490,17 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     `[...document.querySelectorAll('.external-card button')].find(b => /^Add \\d+ selected course/.test(b.textContent)).click()`,
   );
   await s.waitFor(`!document.querySelector('.external-card .transcript-preview') && [...document.querySelectorAll('h3.subhead')].some(h => h.textContent.includes('Purdue University'))`);
-  // The DGS's case (2026-10-27): a bachelor's and a finished master's from
-  // other universities, the Master's transcript imported first. The next step
-  // follows the earlier-degrees answer — the Undergraduate row, still empty —
-  // and never the Ph.D. row: the one graduate degree is in. The Undergraduate
-  // row says when it can be skipped (W-CL569).
+  // The Master's transcript imported first (the DGS's case, 2026-10-27): the
+  // next step follows the earlier-degrees answer — the Undergraduate row, still
+  // empty, which says what it is for and when it can be skipped (W-CL1217).
+  // Then the Ph.D. row, because this student answered a master's AND a Ph.D.
+  // (DGS 2026-12-27; with one graduate degree it is never next —
+  // tests/next-step-after-each.test.ts).
   const afterMasters = await nextStepShown(s);
   console.log('  after the Master’s row’s Add, the next step:', JSON.stringify(afterMasters));
   if (afterMasters.focused !== 'ext.import.bachelors' || afterMasters.note !== 'Next step: import your Previous Undergraduate Transcript (highlighted).') throw new Error('after the Master’s transcript, the Undergraduate row must be next: ' + JSON.stringify(afterMasters));
   const ugNotice = await s.evalJs(`document.querySelector('.next-step-ring [data-key="ext.optional.bachelors"]')?.textContent ?? ''`);
-  if (!/^You may not need this one: an undergraduate course counts only toward core knowledge \(CSE §4\.4\.1\) — .+\. If your bachelor’s had no such course, skip it\. Skip$/.test(ugNotice)) throw new Error('the Undergraduate row must say when it can be skipped: ' + ugNotice);
+  if (!/^Import this one too: an undergraduate course can satisfy core knowledge \(CSE §4\.4\.1\) — .+\. Skip it only if your bachelor’s had no such course\. Skip$/.test(ugNotice)) throw new Error('the Undergraduate row must say what it is for, and when it can be skipped: ' + ugNotice);
   console.log('  the Undergraduate row’s notice:', ugNotice);
   await s.shotElement('next-step-undergraduate', '.next-step-ring');
   // Skip (DGS 2026-11-07: "Keep pulsing, but allow students to skip the step
@@ -503,13 +509,20 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   await s.evalJs(`document.querySelector('.next-step-ring [data-key="ext.skip.bachelors"]').click()`);
   const afterSkip = await nextStepShown(s);
   console.log('  the Undergraduate row skipped, the next step:', JSON.stringify(afterSkip));
-  if (afterSkip.focused !== 'review.copy' || !afterSkip.note.startsWith('Next step: Send the review request')) throw new Error('Skip must move the highlight on, to the review request: ' + JSON.stringify(afterSkip));
+  if (afterSkip.focused !== 'ext.import.phd' || afterSkip.note !== 'Next step: import your Previous Ph.D. Transcript (highlighted).') throw new Error('Skip must move the highlight on, to the Ph.D. row of a student with one of each: ' + JSON.stringify(afterSkip));
   const skippedRow = JSON.parse(await s.evalJs(`JSON.stringify({ note: document.querySelector('[data-key="ext.skipped.bachelors"]')?.textContent ?? '', button: !!document.querySelector('[data-key="ext.skip.bachelors"]'), importStays: !!document.querySelector('[data-key="ext.import.bachelors"]'), ringedRow: !!document.querySelector('.next-step-ring [data-key="ext.import.bachelors"]'), saved: JSON.parse(localStorage.getItem('cse-degree-audit/v1/student')).skippedSteps })`));
   console.log('  the skipped row:', JSON.stringify(skippedRow));
   if (skippedRow.note !== 'Skipped — you can still import it.' || skippedRow.button || !skippedRow.importStays || skippedRow.ringedRow || JSON.stringify(skippedRow.saved) !== '["import:bachelors"]') throw new Error('the skipped row must say so, keep its Import, lose its ring and be saved: ' + JSON.stringify(skippedRow));
   await s.evalJs(`document.querySelector('[data-key="ext.skipped.bachelors"]').closest('.external-slot').id = 'e2e-skipped-row'`);
   await s.shotElement('next-step-undergraduate-skipped', '#e2e-skipped-row');
   await s.evalJs(`document.getElementById('e2e-skipped-row')?.removeAttribute('id')`);
+  // One transcript may hold both graduate degrees, so the empty row beside the
+  // Master's can be skipped too; then the Next steps list goes on.
+  const phdNotice = await s.evalJs(`document.querySelector('.next-step-ring [data-key="ext.optional.phd"]')?.textContent ?? ''`);
+  if (phdNotice !== 'Is your Ph.D. on a transcript you already imported? Then skip this one. Skip') throw new Error('the empty Ph.D. row must say when it can be skipped: ' + phdNotice);
+  await s.evalJs(`document.querySelector('.next-step-ring [data-key="ext.skip.phd"]').click()`);
+  const afterBoth = await nextStepShown(s);
+  if (afterBoth.focused !== 'review.copy' || !afterBoth.note.startsWith('Next step: Send the review request')) throw new Error('with both rows skipped, the review request must be next: ' + JSON.stringify(afterBoth));
   // The DGS's rulings live on each course's line in the coursework table
   // (2026-09-06 — the separate verdicts block was removed as redundant): the
   // 3 Purdue courses are unreviewed §5.2 transfer CANDIDATES, amber (later
@@ -1072,13 +1085,12 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   // answer exists (DGS 2026-09-22): the consent helper answered "finished".
   if (!combinedToast.includes('(2 undergraduate, 2 graduate)')) throw new Error('combined import must report the level split');
   // An earlier transcript added is a finished step (DGS 2026-10-17). The
-  // Ph.D. row is still empty, but it is not next (DGS 2026-10-27): the one
-  // graduate degree the earlier degrees name is in the Master's row, and the
-  // Undergraduate row holds courses — so the Next steps list goes on: the
-  // review request the new courses added to.
+  // Ph.D. row is still empty, but it was skipped above, and the Undergraduate
+  // row holds courses — so the Next steps list goes on: the review request the
+  // new courses added to.
   const afterRow = await nextStepShown(s);
   console.log('  after the combined transcript’s Add, the next step:', JSON.stringify(afterRow));
-  if (afterRow.focused !== 'review.copy' || !afterRow.note.startsWith('Next step: Send the review request')) throw new Error('with the graduate degree in, the Ph.D. row must not be next: ' + JSON.stringify(afterRow));
+  if (afterRow.focused !== 'review.copy' || !afterRow.note.startsWith('Next step: Send the review request')) throw new Error('the Ph.D. row was skipped, so it must not be next: ' + JSON.stringify(afterRow));
   if ((await s.evalJs(`JSON.parse(localStorage.getItem('cse-degree-audit/v1/student')).priorMs`)) !== 'completed') throw new Error('prior study must stay as the earlier-degrees answer set it');
   // The hand-set award term (3c) is kept — an import only replaces an inferred one (2026-09-06).
   if (combinedToast.includes('Bachelor’s degree awarded')) throw new Error('a hand-set award term must not be replaced by an import');
@@ -1662,7 +1674,7 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     // The earlier degrees are the notice's again (DGS 2026-12-08), under the program.
     await s.evalJs(`document.querySelector('[data-key="consent.program.${program}"]').click()`);
     for (const k of ['consent.ack', 'consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.elsewheredegree.both', 'consent.finished.yes']) await s.evalJs(`document.querySelector('[data-key="${k}"]').click()`);
-    await s.evalJs(`document.querySelector('.consent-overlay button.btn').click()`);
+    await s.evalJs(CONTINUE_AFTER_RESET);
     await s.waitFor(`!document.querySelector('.consent-overlay')`);
   };
   await chooseViaReset('mscse');
@@ -1892,7 +1904,7 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     await s.evalJs(`document.querySelector('[data-key="consent.program.phd"]').click()`);
     if (!(await s.evalJs(`!!document.querySelector('dialog.consent [data-key="consent.bachelors.nd-cse"]')`))) throw new Error('the opening dialog must ask the earlier degrees under the program (DGS 2026-12-08)');
     for (const k of ['consent.ack', 'consent.bachelors.nd-cse', 'consent.graduate.none', 'consent.ndintegrated.no']) await s.evalJs(`document.querySelector('[data-key="${k}"]').click()`);
-    await s.evalJs(`document.querySelector('.consent-overlay button.btn').click()`);
+    await s.evalJs(CONTINUE_AFTER_RESET);
     await s.waitFor(`!document.querySelector('.consent-overlay')`);
     const answerLine = await s.evalJs(`document.querySelector('[data-key="transcripts.background"]')?.textContent ?? ''`);
     if (!/^Bachelor’s: Notre Dame CSE · Graduate degree before this program: none — Change\.$/.test(answerLine) || (await s.evalJs(`!!document.querySelector('.external-slot [data-key^="ext.import."]')`))) throw new Error('a Notre Dame bachelor’s and no graduate degree: the answer line and no Previous row — ' + answerLine);
@@ -1937,7 +1949,7 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     await s.waitFor(`document.querySelector('.consent-overlay')`);
     await s.evalJs(`document.querySelector('[data-key="consent.program.phd"]').click()`);
     for (const k of ['consent.ack', 'consent.bachelors.elsewhere', 'consent.graduate.none']) await s.evalJs(`document.querySelector('[data-key="${k}"]').click()`);
-    await s.evalJs(`document.querySelector('.consent-overlay button.btn').click()`);
+    await s.evalJs(CONTINUE_AFTER_RESET);
     await s.waitFor(`!document.querySelector('.consent-overlay')`);
     await s.setFileInput('.transcript-upload input[type=file]', ndParchmentNewPdf);
     await s.waitFor(`document.querySelector('.transcript-preview') || document.querySelector('[data-key="import.nd.error"]')`);
@@ -1981,7 +1993,76 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     await checkEntryTermOffer(s, baseUrl, pdfs);
     await checkUndoKeepsAnswer(s, baseUrl, pdfs);
     await checkPreviewFocus(s, baseUrl, pdfs);
+    await checkListUntilAllIn(s, baseUrl, pdfs);
   }
+}
+
+/** The list of missing transcripts, until every one is in (DGS 2026-12-27): it
+ * stands where the results would, each Add takes its row off, and the results
+ * come by themselves with the last one — nothing else is pressed. A row skipped
+ * counts as answered; a transcript removed brings the list back. The rest of
+ * the list is drive-a11y.mjs's (checkMissingTranscripts). Invented PDFs. */
+async function checkListUntilAllIn(s, baseUrl, pdfs) {
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl, '.transcript-upload'); // a bachelor's elsewhere, and a finished master's AND Ph.D. elsewhere
+  await s.evalJs(`${goOnWithout(true)}; window.__leaving = true; location.reload()`);
+  await s.waitFor(`!window.__leaving && (document.querySelector('.transcript-upload') || document.querySelector('.load-card.failed'))`, 60000);
+  if (await s.evalJs(`!!document.querySelector('.load-card.failed')`)) {
+    await s.evalJs(`document.querySelector('.load-card.failed button.use-saved').click()`);
+    await s.waitFor(`document.querySelector('.transcript-upload')`);
+  }
+  await s.settle();
+  const list = async () =>
+    JSON.parse(await s.evalJs(`JSON.stringify({
+      count: document.querySelector('#report .transcripts-first .subline')?.textContent ?? null,
+      words: [...document.querySelectorAll('#report .transcript .transcript-word')].map((e) => e.textContent.replace(/\\d+ courses?/, 'n courses')),
+      waits: [...document.querySelectorAll('#report .transcript .btn.inactive[aria-disabled="true"]')].length,
+      results: document.querySelectorAll('#report .req').length > 5,
+      note: document.querySelector('#report .not-imported')?.textContent ?? null,
+    })`));
+  const same = (what, got, want) => {
+    if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`the list until every transcript is in: ${what}\n   got ${JSON.stringify(got)}\n  want ${JSON.stringify(want)}`);
+  };
+  const shown = (count, words, waits = 0) => ({ count, words, waits, results: false, note: null });
+  same('a new record', await list(), shown('All 4 are still missing.', ['Missing', 'Missing', 'Missing', 'Missing']));
+  await s.setFileInput('.transcript-upload input[type=file]', pdfs.nd);
+  await s.waitFor(`document.querySelector('[data-key="preview.add"]')`, 30000);
+  same('a preview open holds the other Imports', (await list()).waits, 4);
+  await s.evalJs(`document.querySelector('[data-key="preview.add"]').click()`);
+  await s.waitFor(`document.querySelector('[data-key="import.nd.remove"]')`);
+  await s.settle(300);
+  const afterNd = await list();
+  same('the Notre Dame transcript in', afterNd, shown('3 of 4 are still missing.', ['Added · n courses', 'Missing', 'Missing', 'Missing']));
+  await s.shot('transcripts-list');
+  const add = async (slot, pdf) => {
+    await s.setFileInput(`.external-file-${slot}`, pdf);
+    await s.waitFor(`document.querySelector('[data-key="ext.preview.add"]')`, 30000);
+    await s.evalJs(`document.querySelector('[data-key="ext.preview.add"]').click()`);
+    await s.waitFor(`document.querySelector('[data-key="ext.remove.${slot}"]')`, 10000);
+    await s.settle(300);
+  };
+  await add('masters', pdfs.external);
+  same('the master’s in', await list(), shown('2 of 4 are still missing.', ['Added · n courses', 'Missing', 'Added · n courses', 'Missing']));
+  // The university may print both graduate degrees on one transcript: the other row can be skipped.
+  await s.evalJs(`document.querySelector('[data-key="ext.skip.phd"]').click()`);
+  await s.settle(300);
+  same('the Ph.D. row skipped', await list(), shown('1 of 4 is still missing.', ['Added · n courses', 'Missing', 'Added · n courses', 'Skipped']));
+  await add('bachelors', pdfs.undergradScholarship);
+  same('the last one in: the results, by themselves', await list(), { count: null, words: [], waits: 0, results: true, note: 'Skipped: Previous Ph.D. Transcript.' });
+  await s.evalJs(`(() => { window.confirm = () => true; document.querySelector('[data-key="ext.remove.masters"]').click(); })()`);
+  await s.waitFor(`!document.querySelector('[data-key="ext.remove.masters"]')`);
+  await s.settle(300);
+  same('a transcript removed', await list(), shown('1 of 4 is still missing.', ['Added · n courses', 'Added · n courses', 'Missing', 'Skipped']));
+  // An undergraduate transcript with nothing the page can use: its preview says
+  // how to finish the row all the same (W-CL1219).
+  await s.evalJs(`document.querySelector('[data-key="ext.remove.bachelors"]').click()`);
+  await s.waitFor(`!document.querySelector('[data-key="ext.remove.bachelors"]')`);
+  await s.setFileInput('.external-file-bachelors', pdfs.externalUnofficial);
+  await s.waitFor(`document.querySelector('[data-key="ext.preview.add"]')`, 30000);
+  same('nothing on it can count', JSON.parse(await s.evalJs(`JSON.stringify([document.querySelector('[data-key="ext.preview.add"]').textContent, document.querySelector('[data-key="ext.preview.noneCounts"]')?.textContent.trim() ?? null])`)), ['Add 0 selected courses', 'None of its courses can count here, so there is nothing to add: choose Cancel, then press “Skip” on this row.']);
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl, '.transcript-upload');
+  console.log('  the list of missing transcripts: each Add takes its row off, the last one brings the results, a Remove brings the list back; a transcript with nothing to add says to skip its row');
 }
 
 // Focus around a transcript preview (red-team RT-231, 2026-12-11): a preview
@@ -2224,7 +2305,7 @@ async function checkOcrStartHeld(s, baseUrl, pdfs) {
   await s.waitFor(`document.querySelector('.consent-overlay')`);
   await s.evalJs(`document.querySelector('[data-key="consent.program.phd"]').click()`);
   for (const k of ['consent.ack', 'consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.elsewheredegree.both', 'consent.finished.yes']) await s.evalJs(`document.querySelector('[data-key="${k}"]').click()`);
-  await s.evalJs(`document.querySelector('.consent-overlay button.btn').click()`);
+  await s.evalJs(CONTINUE_AFTER_RESET);
   await s.waitFor(`!document.querySelector('.consent-overlay')`);
   await s.settle();
   if (await s.evalJs(OCR_MODEL_KEPT)) throw new Error('Reset must delete the text reader’s model an earlier build kept (red-team RT-294)');
@@ -2282,7 +2363,7 @@ async function checkReadInFlight(s, baseUrl, pdfs) {
   await s.waitFor(`document.querySelector('.consent-overlay')`);
   await s.evalJs(`document.querySelector('[data-key="consent.program.phd"]').click()`);
   for (const k of ['consent.ack', 'consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.elsewheredegree.both', 'consent.finished.yes']) await s.evalJs(`document.querySelector('[data-key="${k}"]').click()`);
-  await s.evalJs(`document.querySelector('.consent-overlay button.btn').click()`);
+  await s.evalJs(CONTINUE_AFTER_RESET);
   await s.waitFor(`!document.querySelector('.consent-overlay')`);
   await s.waitFor(`document.querySelector('[data-key="tools.simulate"]')?.getAttribute('aria-disabled') !== 'true'`, 120000); // the read has ended
   await s.settle();

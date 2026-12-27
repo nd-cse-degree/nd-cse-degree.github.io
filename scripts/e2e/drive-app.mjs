@@ -5,7 +5,7 @@ import { SHEET_TABS } from '../../src/data/types.ts';
 import { semesterSeq, termLabel, termOfDate } from '../../src/engine/term.ts';
 import { afterTeachingTerm, sameTeachingTerm, teachingTermOf } from '../../src/ui/schedule-terms.ts';
 import { applyPatch, fixtureCsvTexts } from '../../tests/helpers.ts';
-import { STAMP_RE, copiedMessage, recordCopies } from './session-common.mjs';
+import { STAMP_RE, WITHOUT_KEY, copiedMessage, goOnWithout, recordCopies } from './session-common.mjs';
 import { exampleRecord, loadExampleRecord, localToday, runFile } from './example-record.mjs';
 import { checkAxe } from './drive-a11y.mjs';
 
@@ -827,7 +827,7 @@ async function checkPrototypeNamedCourse(s, baseUrl) {
   const record = exampleRecord('mscse');
   record.courses.push({ courseId: 'constructor', title: 'Invented Course', credits: 3, term: record.courses[0].term, grade: 'A', origin: 'nd' });
   await s.open(baseUrl);
-  await s.evalJs(`sessionStorage.clear(); localStorage.clear(); localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(record))})`); // a new visit, so the notice opens
+  await s.evalJs(`sessionStorage.clear(); localStorage.clear(); localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(record))}); ${goOnWithout()}`); // a new visit, so the notice opens
   await s.send('Page.navigate', { url: baseUrl });
   await s.waitFor(`document.querySelector('.masthead h1') || document.querySelector('.load-card.failed')`, 60000);
   if (await s.evalJs(`!!document.querySelector('.load-card.failed')`)) {
@@ -3048,6 +3048,8 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   // loaded from a file over the fresh MSCSE one.
   await s.evalJs(`(() => { window.__confirm = window.confirm; window.confirm = () => true; document.querySelector('[data-key="tools.reset"]').click(); })()`);
   await s.waitFor(`document.querySelector('.consent-overlay')`);
+  if (await s.evalJs(`sessionStorage.getItem('${WITHOUT_KEY}') !== null`)) throw new Error('Reset must forget “Continue without them for now” (the next person has not pressed it)');
+  await s.evalJs(goOnWithout()); // and this check looks at results
   // The earlier degrees are the notice's again (DGS 2026-12-08), under the program.
   await s.evalJs(`document.querySelector('[data-key="consent.program.mscse"]').click()`);
   for (const k of ['consent.ack', 'consent.bachelors.elsewhere', 'consent.graduate.none']) await s.evalJs(`document.querySelector('[data-key="${k}"]').click()`);
@@ -3298,6 +3300,7 @@ async function checkAppAnchorRelay(s, baseUrl) {
     await s.evalJs(`(async () => {
       localStorage.setItem('cse-degree-audit/v1/student', ${JSON.stringify(JSON.stringify(record))});
       sessionStorage.clear(); // a new visit: this frame shares the tab's
+      ${goOnWithout()};
       window.__posted = [];
       const original = window.postMessage;
       window.postMessage = function (msg, origin) { window.__posted.push({ type: msg && msg.type, origin, msg }); };

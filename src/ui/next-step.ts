@@ -6,10 +6,12 @@
 //
 // What the page asks for is read off the page after every render
 // (`pendingOn`), in the order a student takes it (`ORDER`): the Notre Dame
-// import while the record is new (the card's "Start here"); what the
-// transcript set (Your standing); the earlier-degrees questions and their
-// Done; each earlier-transcript row still without its courses; then the
-// Next steps list, item by item (next-steps.ts STEP_KEYS). When a change the
+// import; what the transcript set (Your standing); the earlier-degrees
+// questions and their Done; each earlier-transcript row still without its
+// courses; then the Next steps list, item by item (next-steps.ts STEP_KEYS).
+// Which transcripts it asks for is missing-transcripts.ts's to say (DGS
+// 2026-12-27: students did not know that every one belongs here): the same
+// list that stands where the results would while one is missing. When a change the
 // student made (app.ts `update`) leaves one of them no longer asked for, that
 // step is finished (`finishedBetween`), and the next one (`nextAfter`) — the
 // first still asked for AFTER it, else the first still asked for; after an
@@ -46,32 +48,21 @@ const rank = (id: PendingId): number => {
   return i < 0 ? ORDER.length : i;
 };
 
-/** What the page asks for now. `newRecord`: nothing entered yet — no
- * course, milestone or GPA (app.ts `untouched`). */
-export function pendingOn(doc: ParentNode, steps: readonly NextStep[], newRecord = false): Set<PendingId> {
+/** What the page asks for now. `transcripts`: the ones wanted and not on the
+ * record (missing-transcripts.ts `askedTranscripts`) — asked for where the page
+ * has their Import. Where the page starts is app.ts's `startAtImport`: at the
+ * Notre Dame import for a new record only (DGS 2026-10-17). */
+export function pendingOn(doc: ParentNode, steps: readonly NextStep[], transcripts: readonly PendingId[] = []): Set<PendingId> {
   const out = new Set<PendingId>();
-  // The Notre Dame import, while the record is new (the card's "Start here";
-  // DGS 2026-10-17, "New record only"): a record with courses typed or loaded
-  // is not sent back to it.
-  if (newRecord && doc.querySelector('[data-key="import.nd"]') && !doc.querySelector('[data-key="import.nd.remove"]')) out.add('import.nd');
+  for (const id of transcripts) if (doc.querySelector(`[data-key="${importKey(id)}"]`)) out.add(id);
   if (doc.querySelector('[data-key="earlier.done"]')) out.add('earlier.done');
-  // An earlier-transcript row offers Import while it has no courses (Remove once it has).
-  const slotsWith = (prefix: string): string[] => [...doc.querySelectorAll<HTMLElement>(`.external-slot [data-key^="${prefix}"]`)].map((b) => b.getAttribute('data-key')!.slice(prefix.length));
-  for (const slot of importsAsked(slotsWith('ext.import.'), slotsWith('ext.remove.'))) out.add(`import:${slot}`);
-  for (const s of steps) out.add(`step:${s.key}`);
+  // The missing transcripts are asked for one by one, by their own Imports above.
+  for (const s of steps) if (s.key !== 'transcripts') out.add(`step:${s.key}`);
   return out;
 }
 
-/** The earlier-transcript rows still asked for: those offering Import
- * (`offering`), less the second graduate row once one holds courses
- * (`holding`). The earlier-degrees answer says "a graduate degree at another
- * university", not which, so its transcript goes in the Master's row or the
- * Ph.D. row, once (DGS 2026-10-27: after a Master's transcript, the Ph.D.
- * row was highlighted next). The other row stays on the page. */
-export function importsAsked(offering: readonly string[], holding: readonly string[]): string[] {
-  const graduateIn = holding.some((slot) => slot !== 'bachelors');
-  return offering.filter((slot) => slot === 'bachelors' || !graduateIn);
-}
+/** The `data-key` of a transcript's own Import in the Transcripts card. */
+export const importKey = (id: PendingId): string => (id === 'import.nd' ? 'import.nd' : `ext.import.${id.slice('import:'.length)}`);
 
 /** What was asked for before and is not any more: the steps just finished. */
 export function finishedBetween(before: ReadonlySet<PendingId>, now: ReadonlySet<PendingId>): PendingId[] {
@@ -145,7 +136,9 @@ export function nextOrder(finished: readonly PendingId[], now: ReadonlySet<Pendi
   // first — what the student came for — after the earlier-degrees answer
   // when a record still lacks one.
   const earlier: PendingId[] = skipped.includes('import.nd') ? open.filter((id) => id === 'step:earlier-degrees' || id === 'earlier.done' || id.startsWith('import:')) : [];
-  const rows = finished.some(isRow) ? open.filter(isRow) : [];
+  // …and then the Notre Dame transcript, when it is not in either: every
+  // transcript before the Next steps list (DGS 2026-12-27).
+  const rows = finished.some(isRow) ? [...open.filter(isRow), ...open.filter((id) => id === 'import.nd')] : [];
   const rest = open.filter((id) => !rows.includes(id) && !earlier.includes(id));
   return [...earlier, ...rows, ...rest.filter((id) => rank(id) > from), ...rest.filter((id) => rank(id) <= from)];
 }
@@ -228,8 +221,7 @@ export function targetOf(doc: Document, id: PendingId, steps: readonly NextStep[
 }
 
 function placeOf(doc: Document, id: PendingId, steps: readonly NextStep[], program: 'mscse' | 'phd'): Omit<NextStepTarget, 'id'> | undefined {
-  if (id === 'import.nd') return importTarget(doc.querySelector('[data-key="import.nd"]'));
-  if (id.startsWith('import:')) return importTarget(doc.querySelector(`[data-key="ext.import.${id.slice('import:'.length)}"]`));
+  if (id === 'import.nd' || id.startsWith('import:')) return importTarget(doc.querySelector(`[data-key="${importKey(id)}"]`));
   if (id === 'earlier.done') {
     const done = doc.querySelector('[data-key="earlier.done"]');
     return usable(done) ? { box: boxOf(done), focus: done, message: 'Next step: click Done to save your answers about your earlier degrees (highlighted).' } : undefined;

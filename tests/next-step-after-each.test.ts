@@ -9,10 +9,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { AuditReport, RequirementResult, Student } from '../src/engine/types.ts';
-import { EARLIER_ANSWER_FINISHES, finishedBetween, finishedIn, importsAsked, nextOrder, ORDER, skippedBetween, skippedOf, stillToDo } from '../src/ui/next-step.ts';
+import { EARLIER_ANSWER_FINISHES, finishedBetween, finishedIn, nextOrder, ORDER, skippedBetween, skippedOf, stillToDo } from '../src/ui/next-step.ts';
 import { nextSteps, STEP_KEYS } from '../src/ui/next-steps.ts';
+import { askedTranscripts } from '../src/ui/missing-transcripts.ts';
 import { dropExampleRows, exampleRowsRemovedNote, validateStudent, type LoadCleanup } from '../src/ui/state.ts';
-import { ndCourse, phdStudent } from './helpers/student.ts';
+import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
 
 const row = (id: string, status: RequirementResult['status']): RequirementResult =>
   ({ id, group: 'g', title: id, status, detail: '', citation: { section: '§', quote: '' } }) as RequirementResult;
@@ -62,10 +63,13 @@ describe('which step is next', () => {
 
 describe('the earlier transcripts follow the earlier-degrees answer (DGS 2026-10-27)', () => {
   it('one graduate transcript: once the Master’s or the Ph.D. row holds courses, the other is not asked for', () => {
-    assert.deepEqual(importsAsked(['bachelors', 'masters', 'phd'], []), ['bachelors', 'masters', 'phd']);
-    assert.deepEqual(importsAsked(['bachelors', 'phd'], ['masters']), ['bachelors']);
-    assert.deepEqual(importsAsked(['bachelors', 'masters'], ['phd']), ['bachelors']);
-    assert.deepEqual(importsAsked(['masters', 'phd'], ['bachelors']), ['masters', 'phd'], 'the bachelor’s transcript settles no graduate row');
+    // Which rows are asked for: missing-transcripts.ts, the list that stands where the results would.
+    const rows = (...held: ('bachelors' | 'masters' | 'phd')[]): string[] =>
+      askedTranscripts(phdStudent({ courses: held.map((transcript) => transferCourse('CS 501', undefined, { degreeLevel: transcript, imported: { transcript, on: '2026-10-27', app: 'test' } })) })).filter((id) => id !== 'import.nd');
+    assert.deepEqual(rows(), ['import:bachelors', 'import:masters', 'import:phd']);
+    assert.deepEqual(rows('masters'), ['import:bachelors']);
+    assert.deepEqual(rows('phd'), ['import:bachelors']);
+    assert.deepEqual(rows('bachelors'), ['import:masters', 'import:phd'], 'the bachelor’s transcript settles no graduate row');
   });
   it('a Master’s transcript imported first: the Undergraduate row is next, not the Ph.D. row or the Next steps list', () => {
     const finished = finishedBetween(new Set(['import:bachelors', 'import:masters', 'import:phd', 'step:advisor.name']), new Set(['import:bachelors', 'step:coursework.degrees', 'step:advisor.name']));
