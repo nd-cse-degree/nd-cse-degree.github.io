@@ -2125,7 +2125,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
     }
     // A combined bachelor's + master's record needs the award term (DGS 2026-09-06 evening).
     if (p.bachelorsRequired && p.bachelorsAwarded === undefined) {
-      problem('Enter the semester your bachelor’s degree was awarded — required for a combined bachelor’s + master’s transcript: courses dated in or before it count as undergraduate coursework (§5.2).', 'ext.preview.bachelors.year');
+      problem('Enter the semester your bachelor’s degree was awarded — required for a transcript that covers both degrees: courses dated in or before it count as undergraduate coursework (§5.2).', 'ext.preview.bachelors.year');
       return;
     }
     // A row that cannot matter is never added, however it came to be ticked
@@ -2567,7 +2567,7 @@ function bachelorsField(p: ExternalPreview, rules: Rules, render: () => void, pr
       : p.bachelorsAwarded && p.bachelorsSource === 'transcript'
       ? `Read from your transcript (bachelor’s degree conferred ${p.bachelorsConferredOn}) — check it. Courses dated in or before this term count as undergraduate coursework${ugTail}`
       : p.bachelorsRequired
-        ? `Required for a combined bachelor’s + master’s record: enter the semester your bachelor’s degree was awarded. Courses dated in or before it count as undergraduate coursework${ugTail.replace(/\.$/, '')}; ${p.byYears ? 'if that was before the end of your fourth year, “Taken as” is filled in again for the courses after it' : 'changing it re-fills “Taken as” for every row'}.`
+        ? `Required for a transcript that covers both degrees: enter the semester your bachelor’s degree was awarded. Courses dated in or before it count as undergraduate coursework${ugTail.replace(/\.$/, '')}; ${p.byYears ? 'if that was before the end of your fourth year, “Taken as” is filled in again for the courses after it' : 'changing it re-fills “Taken as” for every row'}.`
         : p.slot === 'masters'
           // A standalone master's transcript (DGS 2026-09-20): not required —
           // left blank, the award reads "Before <first semester on it>".
