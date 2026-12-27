@@ -750,8 +750,9 @@ a second engine or a bigger model must clear with you first.
   Google Docs the DGS owns (once in the non-commercial one, three times in the commercial one);
   `old-address/` and the old repository (next item); `LICENSE.md`, `README.md`, `index.html` and
   `degree-check/index.html` of `nd-cse/nd-cse.github.io`; the README tab of the rules sheet; the menu
-  of the department's WordPress site (sites.nd.edu/csedept, *Student Information → CSE Graduate*); and on
-  GitHub, this repository's description and the profile of the organization `nd-cse-degree`.
+  of the department's WordPress site (sites.nd.edu/csedept, *Student Information → CSE Graduate*) and the
+  list on its page *Graduate Student Information*; and on GitHub, this repository's description and the
+  profile of the organization `nd-cse-degree`.
   `tests/one-name.test.ts` checks the files of this repository. **The addresses do not follow the name:**
   never rename a repository or an organization for it, nor the browser storage's keys or the saved files
   (`cse-degree-audit…`).
