@@ -1036,10 +1036,10 @@ export function earlierTransferPrograms(classified: readonly ClassifiedCourse[],
   return programs.flatMap((p) => (p.name !== 'NOTRE DAME' && p.levels.size === 2 ? [`a master’s at ${p.label}`, `a Ph.D. at ${p.label}`] : [p.label]));
 }
 
-/** Whether the earlier-degrees questions ask "Was it a master's or a Ph.D.?"
- * (DGS 2026-12-08): of a graduate degree at another university that is not at
- * the bachelor's university (a 4+1 or 5+1 there is a master's), and of one
- * held or started beside the Notre Dame MSCSE. The page asks by this same test
+/** Whether the earlier-degrees answer names the degree, a master's or a Ph.D.
+ * (DGS 2026-12-08): that of a graduate degree at another university, unless it
+ * is a master's at the bachelor's university, which its own answers name (DGS
+ * 2026-12-27), and of one held or started beside the Notre Dame MSCSE. The page asks by this same test
  * (src/ui/background.ts asksElsewhereDegree). */
 export function asksElsewhereDegree(b: { bachelors?: string; graduate?: string; samePlace?: boolean; alsoElsewhere?: boolean }): boolean {
   const ndBachelors = b.bachelors === 'nd-cse' || b.bachelors === 'nd-other';
@@ -1049,10 +1049,10 @@ export function asksElsewhereDegree(b: { bachelors?: string; graduate?: string; 
 /** Whether the earlier program that was not finished was a Ph.D. — Academic
  * Code §4.6 and CSE §5.2 state six transfer credits for an unfinished
  * MASTER'S and no figure for an unfinished Ph.D. (P4-transfer-4, DGS
- * 2026-10-12). The answer to "Was it a master's or a Ph.D.?" decides (red-team
+ * 2026-10-12). The answer to "Which degree was it?" decides (red-team
  * RT-060; DGS 2026-12-11, question 6: answer (a)): "a Ph.D." is one, "a
  * master's" is not, even beside a transfer course filed at the Ph.D. level.
- * Unanswered, or answered "One of each", a transfer course filed at the Ph.D.
+ * Unanswered, or answered "Both", a transfer course filed at the Ph.D.
  * level (an import into the Previous Ph.D. Transcript row) decides, as it did
  * alone before the question was asked. The one test behind the posted credit
  * counted in full (classifyPosted), the transfer card's "The 6 is …"

@@ -108,7 +108,7 @@ export function sessionHelpers({ navigate, evalJs, shot }) {
         if (!document.querySelector('.consent-overlay input[name="consent-program"]:checked')) document.querySelector('[data-key="consent.program.phd"]').click();
       })()`);
       if (await evalJs(`document.querySelector('.consent-overlay button.btn').hasAttribute('disabled')`)) {
-        for (const k of ['consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.sameplace.no', 'consent.elsewheredegree.both', 'consent.finished.yes']) {
+        for (const k of ['consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.elsewheredegree.both', 'consent.finished.yes']) {
           await evalJs(`document.querySelector('[data-key="${k}"]')?.click()`);
         }
       }

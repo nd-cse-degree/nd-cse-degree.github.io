@@ -386,7 +386,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     }
     earlierBox.replaceChildren(
       el('p', { class: 'consent-earlier-title' }, 'Your earlier degrees'),
-      el('p', { class: 'hint' }, 'These answers decide which transcripts you import here and how §5.2 applies to them. You can change them later from the Transcripts card.'),
+      el('p', { class: 'hint' }, 'Your answers decide which transcripts to import. You can change them later on the Transcripts card.'),
       backgroundQuestions(
         earlier,
         'consent',
@@ -2957,7 +2957,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // Undergraduate (before it; earns no transfer credit but can satisfy
     // §4.4.1 core knowledge once the DGS confirms it). The Master's/Ph.D.
     // distinction stays with the transcript slots and the earlier-degrees
-    // answer ("Was it a master's or a Ph.D.?", which decides — RT-060).
+    // answer ("Which degree was it?", which decides — RT-060).
     const levelSel = el('select', { 'data-key': 'course.new.level' });
     // "… student" (DGS 2026-09-06, late evening): the choice is the student's
     // status at the time, never the course's level.

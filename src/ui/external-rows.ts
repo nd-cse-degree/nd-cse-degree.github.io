@@ -16,7 +16,7 @@ import { normalizeUniversity } from '../data/external.ts';
 import { compareTerm, termBefore, termIndex } from '../engine/term.ts';
 import type { Rules } from '../data/types.ts';
 import type { CourseEntry, Program, Student, Term } from '../engine/types.ts';
-import { describeBackground, openBackgroundDialog, priorSlotsFor, priorSlotsForDraft, samePlaceOf } from './background.ts';
+import { asksOneTranscript, describeBackground, isFourPlusOne, mastersAtBachelors, openBackgroundDialog, priorSlotsFor, priorSlotsForDraft } from './background.ts';
 import { earlierDegreesState, forgetReadings, restoreEarlierDegrees, restorePriorMs } from './background-read.ts';
 import { blockRowBack } from './nd-posted.ts';
 import { BROWSER_TOO_OLD_FOR_PDFS, PASSWORD_PROTECTED_PDF, READ_BUT_NOT_SHOWN, browserTooOldForPdfs, isPasswordProtected } from './pdf-support.ts';
@@ -201,29 +201,29 @@ export function ndTranscriptSkippable(student: Student): boolean {
   return previousRowsShown(student).length > 0;
 }
 
-/** One transcript for a 4+1 or 5+1's two degrees, on the Ph.D. (DGS
- * 2026-12-08): the answer says so. */
+/** One transcript for a bachelor's and a master's from one university, on the
+ * Ph.D. (DGS 2026-12-08): the answer says so. A 4+1 or 5+1, or two separate
+ * programs (DGS 2026-12-27). */
 function oneTranscriptRow(student: Student): boolean {
   const b = student.background ?? student.backgroundDraft;
-  return student.program === 'phd' && b?.graduate === 'elsewhere' && samePlaceOf(b) === true && b.oneTranscript === true;
+  return b !== undefined && asksOneTranscript(b, student.program) && b.oneTranscript === true;
 }
 
 /** A row's name (DGS 2026-12-08, "Rename the row"): the Master's row is the
- * 4+1 or 5+1's one transcript when that is what the student has; else the
- * row's own. */
+ * one transcript for both degrees when that is what the student has, a 4+1's
+ * named so; else the row's own. */
 export function slotLabelFor(level: DegreeLevel, student: Student): string {
-  if (level === 'masters' && oneTranscriptRow(student)) return 'Previous Bachelor’s and Master’s Transcript (4+1 or 5+1)';
+  if (level === 'masters' && oneTranscriptRow(student)) return `Previous Bachelor’s and Master’s Transcript${isFourPlusOne(student.background ?? student.backgroundDraft!) ? ' (4+1 or 5+1)' : ''}`;
   return DEGREE_SLOTS.find((s) => s.level === level)!.label;
 }
 
-/** The Master's row's word on a 4+1 or 5+1 (DGS 2026-12-08): on the Ph.D.,
- * when one transcript covers both degrees — the row named for it, the note
- * says what goes there; on the MSCSE, which has no Undergraduate row,
- * whenever the master's is from the bachelor's university. Undefined
- * otherwise. */
+/** The Master's row's word on a master's from the bachelor's university (DGS
+ * 2026-12-08): on the Ph.D., when one transcript covers both degrees — the row
+ * named for it, the note says what goes there; on the MSCSE, which has no
+ * Undergraduate row, always. Undefined otherwise. */
 export function combinedTranscriptNote(student: Student): string | undefined {
   const b = student.background ?? student.backgroundDraft;
-  if (b?.graduate !== 'elsewhere' || samePlaceOf(b) !== true) return undefined;
+  if (b === undefined || !mastersAtBachelors(b)) return undefined;
   if (student.program === 'phd') {
     return oneTranscriptRow(student)
       ? 'Import the one transcript that covers both degrees. Whether you took each course as an undergraduate or a graduate student is read from it, for you to check.'
@@ -572,7 +572,7 @@ function slotRow(slot: { level: DegreeLevel; label: string }, args: ExternalCard
       );
     }
   }
-  // Where the one transcript for a 4+1 or 5+1 goes (DGS 2026-12-08): said on
+  // Where the one transcript for both degrees goes (DGS 2026-12-08): said on
   // the Master's row while it is still empty.
   const combined = slot.level === 'masters' && have.length === 0 ? combinedTranscriptNote(student) : undefined;
   if (combined) parts.push(el('p', { class: 'hint slot-note', 'data-key': 'ext.combined.masters' }, combined));

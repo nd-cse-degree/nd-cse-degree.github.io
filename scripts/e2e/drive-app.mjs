@@ -285,7 +285,7 @@ async function checkNoNumberLines(s, baseUrl) {
     ...base,
     bachelorsAwarded: { season: 'spring', year: 2023 },
     priorMs: 'completed',
-    background: { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, oneTranscript: true, finished: true, elsewhereDegree: 'masters' },
+    background: { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, combinedProgram: true, oneTranscript: true, finished: true },
     courses: [nd, row('Operating Systems Principles', 3, fall23, 'A', 'bachelors'), row('Network Security', 3, fall23, 'C', 'masters'), row('Probabilistic Models', 3, fall23, 'A', 'masters')],
   });
   const b = await cells(['Operating Systems Principles', 'Network Security', 'Probabilistic Models']);
@@ -808,7 +808,7 @@ async function checkPrototypeNamedCourse(s, baseUrl) {
   await s.evalJs(`(() => { const ack = document.querySelector('[data-key="consent.ack"]'); if (ack && !ack.checked) ack.click(); document.querySelector('[data-key="consent.program.phd"]').click(); })()`);
   await s.settle();
   if (await s.evalJs(`document.querySelector('.consent-overlay button.btn').hasAttribute('disabled')`)) {
-    for (const k of ['consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.sameplace.no', 'consent.elsewheredegree.both', 'consent.finished.yes']) await s.evalJs(`document.querySelector('[data-key="${k}"]')?.click()`);
+    for (const k of ['consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.elsewheredegree.both', 'consent.finished.yes']) await s.evalJs(`document.querySelector('[data-key="${k}"]')?.click()`);
   }
   await s.evalJs(`document.querySelector('.consent-overlay button.btn').click()`);
   await s.waitFor(`!document.querySelector('.consent-overlay')`, 10000);
@@ -2332,6 +2332,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
     await s.waitFor(`document.querySelector('dialog.background-dialog[open]')`);
     // The Notre Dame MSCSE answers ask about a degree elsewhere too
     // (P3-prior-programs-1/-2, 2026-10-07): "No" here, so Save is enabled.
+    if (value.startsWith('nd-')) await s.evalJs(`document.querySelector('[data-key="background.graduate.nd"]').click()`);
     await s.evalJs(`(() => { document.querySelector('[data-key="background.graduate.${value}"]').click(); const no = document.querySelector('[data-key="background.alsoelsewhere.no"]'); if (no && !no.closest('fieldset').hidden) no.click(); document.querySelector('[data-key="background.save"]').click(); })()`);
     await s.waitFor(`!document.querySelector('dialog.background-dialog')`);
   };
@@ -2341,31 +2342,38 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   // under "Notre Dame — CSE" a "Yes" to the 4+1 hides the regular-master's
   // MSCSE and puts the finished 4+1 first, a "No" hides the 4+1 one; an answer
   // a later click rules out is dropped, and Save waits. The order checked is
-  // the rows' order on the page, not the options' order in the code.
+  // the rows' order on the page, not the options' order in the code. Since
+  // 2026-12-27 the four at Notre Dame are one “Yes, at Notre Dame”, with
+  // “Which one?” just under it.
   await s.evalJs(`document.querySelector('[data-key="standing.background.change"]').click()`);
   await s.waitFor(`document.querySelector('dialog.background-dialog[open]')`);
-  const shownGraduate = async () => JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('dialog.background-dialog [data-key^="background.graduate."]')].filter((i) => !i.closest('label').hidden).sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) ? -1 : 1).map((i) => i.dataset.key.slice('background.graduate.'.length)))`));
+  const shownGraduate = async () => JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('dialog.background-dialog [data-key^="background.graduate."]')].filter((i) => i.closest('label').offsetParent !== null).map((i) => i.dataset.key.slice('background.graduate.'.length)))`));
   const expectGraduate = async (want, after) => {
     const got = await shownGraduate();
     if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`graduate options ${after}: ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
   };
-  await expectGraduate(['none', 'elsewhere', 'nd-mscse', 'nd-mscse-transfer', 'nd-other'], 'with a bachelor’s from another university');
+  const pressed = async () => JSON.parse(await s.evalJs(`JSON.stringify({ chosen: [...document.querySelectorAll('dialog.background-dialog [data-key^="background.graduate."]:checked')].map((i) => i.dataset.key.slice('background.graduate.'.length)), saveDisabled: document.querySelector('[data-key="background.save"]').disabled })`));
+  await expectGraduate(['none', 'elsewhere', 'nd'], 'with a bachelor’s from another university');
+  await s.evalJs(`document.querySelector('[data-key="background.graduate.nd"]').click()`);
+  await expectGraduate(['none', 'elsewhere', 'nd', 'nd-mscse', 'nd-mscse-transfer', 'nd-other'], 'after “Yes, at Notre Dame”');
+  const half = await pressed();
+  if (JSON.stringify(half) !== JSON.stringify({ chosen: ['nd'], saveDisabled: true })) throw new Error('“Yes, at Notre Dame” alone is no answer yet: Save waits for “Which one?” — ' + JSON.stringify(half));
   await s.evalJs(`document.querySelector('[data-key="background.bachelors.nd-cse"]').click()`);
-  await expectGraduate(['none', 'nd-4plus1', 'nd-mscse', 'nd-mscse-transfer', 'elsewhere', 'nd-other'], 'with Notre Dame CSE and the 4+1 still open');
+  await expectGraduate(['none', 'nd', 'nd-4plus1', 'nd-mscse', 'nd-mscse-transfer', 'nd-other', 'elsewhere'], 'with Notre Dame CSE and the 4+1 still open');
   await s.evalJs(`document.querySelector('[data-key="background.graduate.nd-mscse"]').click()`);
   await s.evalJs(`document.querySelector('[data-key="background.ndintegrated.yes"]').click()`);
-  await expectGraduate(['nd-4plus1', 'nd-mscse-transfer', 'elsewhere', 'nd-other'], 'after Yes to the 4+1 (no "No": the 4+1 is a graduate program started)');
-  const dropped = JSON.parse(await s.evalJs(`JSON.stringify({ checked: !!document.querySelector('dialog.background-dialog [data-key^="background.graduate."]:checked'), saveDisabled: document.querySelector('[data-key="background.save"]').disabled })`));
-  if (dropped.checked || !dropped.saveDisabled) throw new Error('a graduate answer the 4+1 answer rules out must be dropped, with Save waiting: ' + JSON.stringify(dropped));
+  await expectGraduate(['nd', 'nd-4plus1', 'nd-mscse-transfer', 'nd-other', 'elsewhere'], 'after Yes to the 4+1 (no "No": the 4+1 is a graduate program started)');
+  const dropped = await pressed();
+  if (JSON.stringify(dropped) !== JSON.stringify({ chosen: ['nd'], saveDisabled: true })) throw new Error('a graduate answer the 4+1 answer rules out must be dropped, with Save waiting: ' + JSON.stringify(dropped));
   // Choosing the MSCSE through the 4+1 keeps the order (DGS 2026-10-08: it
   // went back to the open-4+1 order) and the 4+1 follow-up, answered Yes.
   await s.evalJs(`document.querySelector('[data-key="background.graduate.nd-4plus1"]').click()`);
-  await expectGraduate(['nd-4plus1', 'nd-mscse-transfer', 'elsewhere', 'nd-other'], 'after choosing the MSCSE through the 4+1');
+  await expectGraduate(['nd', 'nd-4plus1', 'nd-mscse-transfer', 'nd-other', 'elsewhere'], 'after choosing the MSCSE through the 4+1');
   const stay = JSON.parse(await s.evalJs(`JSON.stringify((() => { const y = document.querySelector('[data-key="background.ndintegrated.yes"]'); return { yes: y.checked, shown: !y.closest('fieldset').hidden, chosen: document.querySelector('[data-key="background.graduate.nd-4plus1"]').checked }; })())`));
   if (!stay.yes || !stay.shown || !stay.chosen) throw new Error('choosing the MSCSE through the 4+1 keeps the 4+1 follow-up shown and at Yes: ' + JSON.stringify(stay));
   await s.evalJs(`document.querySelector('[data-key="background.ndintegrated.no"]').click()`);
-  await expectGraduate(['none', 'nd-mscse', 'nd-mscse-transfer', 'elsewhere', 'nd-other'], 'after No to the 4+1');
-  if (await s.evalJs(`!!document.querySelector('dialog.background-dialog [data-key^="background.graduate."]:checked')`)) throw new Error('No to the 4+1 must drop the MSCSE-through-the-4+1 answer');
+  await expectGraduate(['none', 'nd', 'nd-mscse', 'nd-mscse-transfer', 'nd-other', 'elsewhere'], 'after No to the 4+1');
+  if (JSON.stringify((await pressed()).chosen) !== JSON.stringify(['nd'])) throw new Error('No to the 4+1 must drop the MSCSE-through-the-4+1 answer');
   await s.evalJs(`document.querySelector('[data-key="background.cancel"]').click()`);
   await s.waitFor(`!document.querySelector('dialog.background-dialog')`);
   console.log('  earlier degrees: the graduate options follow the bachelor’s and 4+1 answers; an answer they rule out is dropped');
@@ -2378,6 +2386,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   // term goes on the emails' subject lines; the entry term is untouched.
   await s.evalJs(`document.querySelector('[data-key="standing.background.change"]').click()`);
   await s.waitFor(`document.querySelector('dialog.background-dialog[open]')`);
+  await s.evalJs(`document.querySelector('[data-key="background.graduate.nd"]').click()`);
   await s.evalJs(`document.querySelector('[data-key="background.graduate.nd-mscse-transfer"]').click()`);
   const transferAsk = JSON.parse(await s.evalJs(`JSON.stringify((() => { const y = document.querySelector('[data-key="background.transferred.year"]'); const box = y?.closest('fieldset'); return { shown: !!box && !box.hidden, legend: box?.querySelector('legend')?.textContent.slice(0, 40) }; })())`));
   console.log('  transfer question:', JSON.stringify(transferAsk));
@@ -2385,16 +2394,16 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await s.evalJs(`(() => { const se = document.querySelector('[data-key="background.transferred.season"]'); se.value = 'spring'; se.dispatchEvent(new Event('change')); const y = document.querySelector('[data-key="background.transferred.year"]'); y.value = '2027'; y.dispatchEvent(new Event('change')); })()`);
   // …and whether a degree elsewhere came too (policy review round 3,
   // P3-prior-programs-2; DGS 2026-10-07: option (a)): Save waits for the
-  // answer, and a yes asks "Did you finish that degree?".
+  // answer, and a yes asks which degree and whether it was finished.
   const alsoAsk = JSON.parse(await s.evalJs(`JSON.stringify((() => { const box = document.querySelector('[data-key="background.alsoelsewhere.yes"]')?.closest('fieldset'); return { shown: !!box && !box.hidden, legend: box?.querySelector('legend')?.textContent ?? '', saveDisabled: document.querySelector('[data-key="background.save"]').disabled }; })())`));
   console.log('  degree-elsewhere question:', JSON.stringify(alsoAsk));
-  if (!alsoAsk.shown || alsoAsk.legend !== 'Did you also hold, or start, a graduate degree at another university?' || !alsoAsk.saveDisabled) throw new Error('the transfer answer must ask about a degree elsewhere before Save: ' + JSON.stringify(alsoAsk));
+  if (!alsoAsk.shown || alsoAsk.legend !== 'Did you also start a graduate degree at another university, finished or not?' || !alsoAsk.saveDisabled) throw new Error('the transfer answer must ask about a degree elsewhere before Save: ' + JSON.stringify(alsoAsk));
   await s.evalJs(`document.querySelector('[data-key="background.alsoelsewhere.yes"]').click()`);
   const finishedAsk = await s.evalJs(`(() => { const box = document.querySelector('[data-key="background.finished.yes"]')?.closest('fieldset'); return !!box && !box.hidden && document.querySelector('[data-key="background.save"]').disabled; })()`);
-  if (finishedAsk !== true) throw new Error('a yes must ask "Did you finish that degree?" before Save');
+  if (finishedAsk !== true) throw new Error('a yes must ask whether the degree was finished before Save');
   await s.evalJs(`document.querySelector('[data-key="background.finished.yes"]').click()`);
   // …and which degree it was (DGS 2026-12-08): Save waits for it too.
-  if (!(await s.evalJs(`document.querySelector('[data-key="background.save"]').disabled && !document.querySelector('[data-key="background.elsewheredegree.masters"]').closest('fieldset').hidden`))) throw new Error('a degree elsewhere must ask "Was it a master’s or a Ph.D.?" before Save');
+  if (!(await s.evalJs(`document.querySelector('[data-key="background.save"]').disabled && !document.querySelector('[data-key="background.elsewheredegree.masters"]').closest('fieldset').hidden`))) throw new Error('a degree elsewhere must ask "Which degree was it?" before Save');
   await s.evalJs(`document.querySelector('[data-key="background.elsewheredegree.masters"]').click()`);
   await s.shot('background-transfer-also-elsewhere');
   await s.evalJs(`document.querySelector('[data-key="background.save"]').click()`);

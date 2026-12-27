@@ -81,7 +81,9 @@ export function sameUniversityReading(a: string, b: string): boolean | undefined
  * university when that is known — the bachelor's at Notre Dame (not the same
  * place), or a single earlier bachelor's transcript. A transcript that also
  * prints the bachelor's conferral (one transcript for a B.S. + M.S.) says the
- * bachelor's was there too. */
+ * bachelor's was there too. Whether those two were one program, a 4+1, or two
+ * separate ones no transcript says (DGS 2026-12-27): the student answers it. A
+ * Ph.D. is asked neither where the bachelor's was nor about its transcript. */
 export function readBackgroundFromPriorGraduate(args: {
   university?: string;
   conferred?: boolean;
@@ -106,6 +108,9 @@ export function readBackgroundFromPriorGraduate(args: {
   if (args.bachelorsOnThisTranscript) {
     out.answer.bachelors = 'elsewhere';
     out.how.bachelors = `your previous ${args.slot === 'phd' ? 'Ph.D.' : 'master’s'} transcript${where} also shows your bachelor’s degree conferred`;
+  }
+  if (args.slot === 'phd') return out;
+  if (args.bachelorsOnThisTranscript) {
     out.answer.samePlace = true;
     out.how.samePlace = 'one transcript shows both degrees';
     out.answer.oneTranscript = true;

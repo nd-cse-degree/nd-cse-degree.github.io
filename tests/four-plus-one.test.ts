@@ -8,7 +8,7 @@ import { parseCourseNumbers, type CourseNumbers } from '../src/data/course-numbe
 import type { Season } from '../src/engine/types.ts';
 import { parseExternalTranscript } from '../src/transcript/external.ts';
 import type { Background } from '../src/ui/background.ts';
-import { changedFields, levelNote, missingOf, previewRowOf, readyToAdd, relevelByAward, refillByYears, takenAsByAnswerNote } from '../src/ui/external-upload.ts';
+import { changedFields, levelNote, missingOf, previewRowOf, readyToAdd, relevelByAward, refillTakenAs, takenAsByAnswerNote } from '../src/ui/external-upload.ts';
 import { coversBothDegrees, fillByYears, studyYears } from '../src/ui/four-plus-one.ts';
 import { fillTakenAs, type TakenAsRow } from '../src/ui/taken-as.ts';
 import { buildRules } from './helpers.ts';
@@ -208,7 +208,7 @@ describe('a transcript for each degree', () => {
 
 describe('filled in again when something it goes by changes', () => {
   const rules = buildRules({ universities: [{ university: 'Sample Lakeside University', course_numbers: NUMBERS_TEXT }] });
-  type Preview = Parameters<typeof refillByYears>[0];
+  type Preview = Parameters<typeof refillTakenAs>[0];
   function preview(university: string): Preview {
     const o = opened(transcript({ terms: [...FOUR, ...FIFTH] }), 'masters', ONE);
     for (const r of o.rows) r.read = { course: r.courseId, title: r.title, credits: r.credits, season: r.season, year: r.year, grade: r.grade, level: r.level, levelSource: r.levelSource, ...(r.levelOpen ? { levelOpen: true as const } : {}) };
@@ -220,7 +220,7 @@ describe('filled in again when something it goes by changes', () => {
     const p = preview('');
     assert.equal(p.rows.filter((r) => r.levelOpen).length, 4);
     p.university = 'SAMPLE LAKESIDE UNIVERSITY';
-    assert.equal(refillByYears(p, rules, 'phd'), true);
+    assert.equal(refillTakenAs(p, rules, 'phd'), true);
     assert.deepEqual(p.rows.filter((r) => r.levelOpen).map((r) => r.courseId), ['CSCI 550']);
     assert.deepEqual([row(p, '720').level, row(p, '450').level], ['graduate', 'undergraduate']);
     // An undergraduate row that cannot matter leaves the ticked ones, as on import.
@@ -232,13 +232,13 @@ describe('filled in again when something it goes by changes', () => {
     Object.assign(row(p, '720'), { level: 'undergraduate', levelSource: 'student' });
     delete row(p, '720').levelOpen;
     p.university = 'Sample Lakeside University';
-    refillByYears(p, rules, 'phd');
+    refillTakenAs(p, rules, 'phd');
     assert.deepEqual([row(p, '720').level, row(p, '730').level], ['undergraduate', 'graduate']);
   });
 
   it('the award semester the student sets ends the undergraduate years, and emptying the box undoes it', () => {
     const p = preview('Sample Lakeside University');
-    refillByYears(p, rules, 'phd');
+    refillTakenAs(p, rules, 'phd');
     assert.equal(row(p, '710').level, 'undergraduate');
     p.bachelorsAwarded = { season: 'fall', year: 2032 };
     p.bachelorsSource = 'student';
@@ -255,24 +255,24 @@ describe('filled in again when something it goes by changes', () => {
   it('a year or a course number the student types', () => {
     const p = preview('Sample Lakeside University');
     p.rows.push({ include: true, courseId: 'CSCI 740', title: 'Sample Topic', credits: 3, grade: 'A', season: 'fall', year: undefined, level: 'graduate', levelSource: 'slot', manual: true } as Preview['rows'][number]);
-    refillByYears(p, rules, 'phd');
+    refillTakenAs(p, rules, 'phd');
     const typed = row(p, '740');
     assert.equal(typed.levelOpen, true, 'a graduate number may be from any year');
     typed.year = 2030;
-    refillByYears(p, rules, 'phd');
+    refillTakenAs(p, rules, 'phd');
     assert.deepEqual([typed.level, typed.levelSource], ['undergraduate', 'years']);
     typed.year = 2033;
-    refillByYears(p, rules, 'phd');
+    refillTakenAs(p, rules, 'phd');
     assert.deepEqual([typed.level, typed.levelSource], ['graduate', 'number']);
     typed.courseId = 'CSCI 540';
-    refillByYears(p, rules, 'phd');
+    refillTakenAs(p, rules, 'phd');
     assert.equal(typed.levelOpen, true);
   });
 
   it('every other transcript is left alone', () => {
     const p = { ...preview(''), byYears: undefined } as Preview;
     const before = JSON.stringify(p.rows);
-    assert.equal(refillByYears(p, rules, 'phd'), false);
+    assert.equal(refillTakenAs(p, rules, 'phd'), false);
     assert.equal(JSON.stringify(p.rows), before);
   });
 
@@ -283,7 +283,7 @@ describe('filled in again when something it goes by changes', () => {
     const noYear = { ...r, year: undefined };
     assert.deepEqual(missingOf(noYear), ['a year'], 'the year may settle it');
     p.university = 'Sample Lakeside University';
-    refillByYears(p, rules, 'phd');
+    refillTakenAs(p, rules, 'phd');
     assert.deepEqual([readyToAdd(r), changedFields(r)], [true, []]);
     const shared = row(p, '550');
     shared.levelSource = 'student'; // chosen: “Grad student”, the menu's own value
@@ -293,7 +293,7 @@ describe('filled in again when something it goes by changes', () => {
 
   it('the note counts each reason', () => {
     const p = preview('Sample Lakeside University');
-    refillByYears(p, rules, 'phd');
+    refillTakenAs(p, rules, 'phd');
     assert.equal(
       levelNote(p, NUMBERS),
       '16 rows as “UG student”, because they are from your first four years at this university; 3 rows by the university’s course numbers (undergraduate 1–499, shared 500–699, graduate 700–999); 1 row left for you to choose, because neither the transcript nor the course number says.',

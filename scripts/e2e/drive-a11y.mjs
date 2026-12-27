@@ -436,7 +436,7 @@ async function checkRefusedTermYears(s, baseUrl) {
     s.evalJs(`JSON.stringify((() => { const i = document.querySelector('[data-key="${k}"]'); const e = document.getElementById('${errorId}'); const h = document.querySelector('${hint}'); const r = JSON.parse(localStorage.getItem('cse-degree-audit/v1/student') ?? 'null'); return { value: i?.value ?? null, invalid: i?.getAttribute('aria-invalid') ?? null, describedBy: i?.getAttribute('aria-describedby') ?? null, message: e && !e.classList.contains('hidden') ? e.textContent : '', role: e?.getAttribute('role') ?? null, held: document.querySelector('${button}')?.hasAttribute('disabled') ?? null, hint: h && !h.hidden ? h.textContent : '', stored: (r?.student ?? r)?.background?.transferredTerm ?? null }; })())`).then(JSON.parse);
   // (a) The opening notice: a transfer year of 26.
   await fresh();
-  for (const k of ['consent.program.phd', 'consent.ack', 'consent.bachelors.elsewhere', 'consent.graduate.nd-mscse-transfer', 'consent.alsoelsewhere.no']) await click(k);
+  for (const k of ['consent.program.phd', 'consent.ack', 'consent.bachelors.elsewhere', 'consent.graduate.nd', 'consent.graduate.nd-mscse-transfer', 'consent.alsoelsewhere.no']) await click(k);
   await typeInto('consent.transferred.year', '26');
   const notice = await boxState('consent.transferred.year', 'consent-transferred-year-error', 'dialog.consent .btn.primary', '.consent-hint');
   console.log('  the notice, transfer year 26:', JSON.stringify(notice));
@@ -491,7 +491,8 @@ async function checkRefusedTermYears(s, baseUrl) {
   await fresh();
   for (const k of ['consent.program.mscse', 'consent.ack', 'consent.bachelors.nd-cse', 'consent.ndintegrated.yes']) await click(k);
   await typeInto('consent.admitted.year', '203');
-  await click('consent.graduate.none');
+  // In the 4+1 now, no graduate degree came before this program: not asked (2026-12-27), so only the year holds Continue.
+  if (await s.evalJs(`document.querySelector('[data-key="consent.graduate.none"]').closest('fieldset').offsetParent !== null`)) throw new Error('the notice: an MSCSE student in the 4+1 is not asked about an earlier graduate degree');
   const admitted = await boxState('consent.admitted.year', 'consent-admitted-year-error', 'dialog.consent .btn.primary', '.consent-hint');
   console.log('  the notice, 4+1 admission year 203:', JSON.stringify(admitted));
   if (admitted.value !== '203' || admitted.invalid !== 'true' || !/203 was not saved/.test(admitted.message) || !admitted.held || admitted.hint !== 'Correct the year you were admitted to the Integrated program above, or empty its box, to continue.') throw new Error('the notice: a 4+1 admission year of 203 must be refused, with Continue held: ' + JSON.stringify(admitted));
@@ -581,28 +582,34 @@ async function checkDialog(s, baseUrl) {
   const first = await askedNow();
   if (JSON.stringify(first) !== JSON.stringify(['Which degree are you working toward?', 'Where is your bachelor’s degree from?'])) throw new Error('opening dialog: after the program, its first earlier-degrees question alone — ' + JSON.stringify(first));
   if ((await s.evalJs(`document.querySelector('.consent-hint')?.textContent ?? ''`)) !== 'To continue, acknowledge the notice at the top by checking its box, and answer the questions about your earlier degrees.') throw new Error('opening dialog: the hint must name the questions');
-  for (const k of ['consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.sameplace.no', 'consent.elsewheredegree.masters']) {
+  for (const k of ['consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.elsewheredegree.masters']) {
     await s.evalJs(`(() => { const i = document.querySelector('[data-key="${k}"]'); i.focus(); i.click(); })()`);
     await s.settle();
     const at = await s.evalJs(`document.activeElement?.dataset?.key ?? document.activeElement?.tagName`);
     if (at !== k) throw new Error(`opening dialog: answering ${k} must keep its focus, not move it to ${at}`);
   }
-  const under = await s.evalJs(`(() => { const row = document.querySelector('[data-key="consent.graduate.elsewhere"]').closest('label'); const next = row?.nextElementSibling; return !!next && next.matches('fieldset') && !next.hidden && !!next.querySelector('[data-key="consent.sameplace.yes"]'); })()`);
-  if (!under) throw new Error('opening dialog: "same university?" must sit just below "Yes, at another university"');
-  // A Notre Dame bachelor's (red-team RT-125, 2026-12-10): a degree at
-  // another university is not at the bachelor's, so "same university?" is not
-  // asked and "master's or Ph.D.?" is; back to another university, the
-  // student's own answer is there again — nothing was stored for them.
-  const shown = (k) => s.evalJs(`(() => { const f = document.querySelector('[data-key="${k}"]')?.closest('fieldset'); return !!f && !f.hidden && f.offsetParent !== null; })()`);
+  const under = await s.evalJs(`(() => { const row = document.querySelector('[data-key="consent.graduate.elsewhere"]').closest('label'); const next = row?.nextElementSibling; return !!next && next.matches('fieldset') && !next.hidden && !!next.querySelector('[data-key="consent.elsewheredegree.combined"]'); })()`);
+  if (!under) throw new Error('opening dialog: "Which degree was it?" must sit just below "Yes, at another university"');
+  // A Notre Dame bachelor's (red-team RT-125, 2026-12-10): a degree at another university is not at the
+  // bachelor's, so the answers there name the degree alone, and "a master's" stays chosen. Back to another
+  // university, where a master's may be at the bachelor's, the question is open again: nothing is taken for
+  // the student's answer that they did not give.
+  const degreeAnswers = () => s.evalJs(`JSON.stringify([...document.querySelectorAll('[data-key^="consent.elsewheredegree."]')].filter((i) => i.closest('label').offsetParent !== null).map((i) => i.dataset.key.split('.').pop() + (i.checked ? ' (chosen)' : '')))`).then(JSON.parse);
   await s.evalJs(`document.querySelector('[data-key="consent.bachelors.nd-other"]').click()`);
   await s.settle();
-  if (await shown('consent.sameplace.yes')) throw new Error('opening dialog: "same university?" is not asked beside a Notre Dame bachelor’s (RT-125)');
-  if (!(await shown('consent.elsewheredegree.masters'))) throw new Error('opening dialog: "master’s or Ph.D.?" is asked beside a Notre Dame bachelor’s (RT-125)');
+  const besideNd = await degreeAnswers();
+  if (JSON.stringify(besideNd) !== JSON.stringify(['masters (chosen)', 'phd', 'both'])) throw new Error('opening dialog: beside a Notre Dame bachelor’s only the degree is asked (RT-125): ' + JSON.stringify(besideNd));
   await s.evalJs(`document.querySelector('[data-key="consent.bachelors.elsewhere"]').click()`);
   await s.settle();
-  if (!(await shown('consent.sameplace.yes')) || !(await s.evalJs(`document.querySelector('[data-key="consent.sameplace.no"]').checked && !document.querySelector('[data-key="consent.sameplace.yes"]').checked`))) throw new Error('opening dialog: back to another university, "same university?" is asked again with the student’s own answer (RT-125)');
-  console.log('  a Notre Dame bachelor’s: "same university?" not asked, "master’s or Ph.D.?" asked; back to another university, the answer kept');
-  if (!(await s.evalJs(`document.querySelector('dialog.consent .btn.primary')?.hasAttribute('disabled')`))) throw new Error('opening dialog: the button must wait for "Did you finish that degree?"');
+  const besideOther = await degreeAnswers();
+  if (JSON.stringify(besideOther) !== JSON.stringify(['masters', 'combined', 'same', 'phd', 'both'])) throw new Error('opening dialog: back to another university, "Which degree was it?" is asked again, with nothing chosen (RT-125): ' + JSON.stringify(besideOther));
+  if (await s.evalJs(`document.querySelector('[data-key="consent.finished.yes"]').closest('fieldset').offsetParent !== null`)) throw new Error('opening dialog: "Did you finish …?" waits until the degree is named');
+  await s.evalJs(`document.querySelector('[data-key="consent.elsewheredegree.masters"]').click()`);
+  await s.settle();
+  const finishAsked = await s.evalJs(`(() => { const f = document.querySelector('[data-key="consent.finished.yes"]').closest('fieldset'); return f.offsetParent === null ? '' : f.querySelector('legend').textContent; })()`);
+  if (finishAsked !== 'Did you finish the master’s?') throw new Error('opening dialog: the finish question names the degree: ' + JSON.stringify(finishAsked));
+  console.log('  a Notre Dame bachelor’s: the degree alone is asked; back to another university, asked again with the 4+1 and the separate program; then “Did you finish the master’s?”');
+  if (!(await s.evalJs(`document.querySelector('dialog.consent .btn.primary')?.hasAttribute('disabled')`))) throw new Error('opening dialog: the button must wait for "Did you finish the master’s?"');
   await s.evalJs(`(() => { const i = document.querySelector('[data-key="consent.finished.yes"]'); i.focus(); i.click(); })()`);
   await s.settle();
   // The program unnumbered; the earlier-degrees questions numbered from 1 (DGS 2026-12-08).

@@ -1661,7 +1661,7 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     await s.waitFor(`document.querySelector('.consent-overlay')`);
     // The earlier degrees are the notice's again (DGS 2026-12-08), under the program.
     await s.evalJs(`document.querySelector('[data-key="consent.program.${program}"]').click()`);
-    for (const k of ['consent.ack', 'consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.sameplace.no', 'consent.elsewheredegree.both', 'consent.finished.yes']) await s.evalJs(`document.querySelector('[data-key="${k}"]').click()`);
+    for (const k of ['consent.ack', 'consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.elsewheredegree.both', 'consent.finished.yes']) await s.evalJs(`document.querySelector('[data-key="${k}"]').click()`);
     await s.evalJs(`document.querySelector('.consent-overlay button.btn').click()`);
     await s.waitFor(`!document.querySelector('.consent-overlay')`);
   };
@@ -1857,9 +1857,11 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   // reset right after the preview below.
   await s.evalJs(`document.querySelector('[data-key="standing.background.change"]').click()`);
   await s.waitFor(`document.querySelector('dialog.background-dialog[open]')`);
-  if (!(await s.evalJs(`document.querySelector('[data-key="background.graduate.elsewhere"]').closest('label').hidden`))) throw new Error('an MSCSE student in the 4+1 must not be offered a graduate degree elsewhere');
+  // …and, with only “No” left to answer, is not asked (2026-12-27); Save does not wait for it.
+  const askedOf4plus1 = JSON.parse(await s.evalJs(`JSON.stringify({ shown: [...document.querySelectorAll('[data-key^="background.graduate."]')].some((i) => i.closest('label').offsetParent !== null), saveDisabled: document.querySelector('[data-key="background.save"]').disabled })`));
+  if (askedOf4plus1.shown || askedOf4plus1.saveDisabled) throw new Error('an MSCSE student in the 4+1 must not be asked about an earlier graduate degree: ' + JSON.stringify(askedOf4plus1));
   await s.evalJs(`document.querySelector('[data-key="background.ndintegrated.no"]').click()`);
-  await s.evalJs(`(() => { for (const k of ['background.graduate.elsewhere', 'background.sameplace.no', 'background.elsewheredegree.masters', 'background.finished.yes']) document.querySelector('[data-key="' + k + '"]').click(); document.querySelector('[data-key="background.save"]').click(); })()`);
+  await s.evalJs(`(() => { for (const k of ['background.graduate.elsewhere', 'background.elsewheredegree.masters', 'background.finished.yes']) document.querySelector('[data-key="' + k + '"]').click(); document.querySelector('[data-key="background.save"]').click(); })()`);
   await s.waitFor(`!document.querySelector('dialog.background-dialog') && !!document.querySelector('[data-key="ext.import.masters"]')`);
   await s.setFileInput('.external-file-masters', combinedPdf);
   await s.waitFor(`document.querySelector('.external-card .transcript-preview table tr:nth-child(2)')`);
@@ -1972,6 +1974,7 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     await checkHandSetAwardLevels(s, baseUrl, pdfs);
     await checkAnswersDecideTakenAs(s, baseUrl, pdfs);
     await checkFourPlusOne(s, baseUrl, pdfs);
+    await checkSeparatePrograms(s, baseUrl, pdfs);
     await checkReadInFlight(s, baseUrl, pdfs);
     await checkOcrStartHeld(s, baseUrl, pdfs);
     await checkZeroCreditRows(s, baseUrl, pdfs);
@@ -2220,7 +2223,7 @@ async function checkOcrStartHeld(s, baseUrl, pdfs) {
   await s.evalJs(`(() => { window.confirm = () => true; document.querySelector('[data-key="tools.reset"]').click(); })()`);
   await s.waitFor(`document.querySelector('.consent-overlay')`);
   await s.evalJs(`document.querySelector('[data-key="consent.program.phd"]').click()`);
-  for (const k of ['consent.ack', 'consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.sameplace.no', 'consent.elsewheredegree.both', 'consent.finished.yes']) await s.evalJs(`document.querySelector('[data-key="${k}"]').click()`);
+  for (const k of ['consent.ack', 'consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.elsewheredegree.both', 'consent.finished.yes']) await s.evalJs(`document.querySelector('[data-key="${k}"]').click()`);
   await s.evalJs(`document.querySelector('.consent-overlay button.btn').click()`);
   await s.waitFor(`!document.querySelector('.consent-overlay')`);
   await s.settle();
@@ -2278,7 +2281,7 @@ async function checkReadInFlight(s, baseUrl, pdfs) {
   if (!inFlight) throw new Error('the slow Notre Dame PDF was read before Reset — make scripts/e2e/slow-pdf.mjs slower');
   await s.waitFor(`document.querySelector('.consent-overlay')`);
   await s.evalJs(`document.querySelector('[data-key="consent.program.phd"]').click()`);
-  for (const k of ['consent.ack', 'consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.sameplace.no', 'consent.elsewheredegree.both', 'consent.finished.yes']) await s.evalJs(`document.querySelector('[data-key="${k}"]').click()`);
+  for (const k of ['consent.ack', 'consent.bachelors.elsewhere', 'consent.graduate.elsewhere', 'consent.elsewheredegree.both', 'consent.finished.yes']) await s.evalJs(`document.querySelector('[data-key="${k}"]').click()`);
   await s.evalJs(`document.querySelector('.consent-overlay button.btn').click()`);
   await s.waitFor(`!document.querySelector('.consent-overlay')`);
   await s.waitFor(`document.querySelector('[data-key="tools.simulate"]')?.getAttribute('aria-disabled') !== 'true'`, 120000); // the read has ended
@@ -2377,7 +2380,7 @@ async function checkAnswersDecideTakenAs(s, baseUrl, pdfs) {
   if (masters.wrongRow !== 'If this is your undergraduate transcript, press Cancel and import it in its own row.') throw new Error('the Master’s row must say what to do with an undergraduate transcript: ' + JSON.stringify(masters));
 
   // The undergraduate transcript of a 4+1 that has one for each degree.
-  const own = await importInto('bachelors', record({ background: { ...answers, samePlace: true, oneTranscript: false } }));
+  const own = await importInto('bachelors', record({ background: { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, combinedProgram: true, oneTranscript: false, finished: true } }));
   const ownSaid = 'Every course is filled in as “UG student”, because you answered that each degree has its own transcript. Change a row if that is wrong.';
   if (own.graduate !== 0 || own.mixed || own.byAnswer !== ownSaid) throw new Error('the undergraduate transcript of a 4+1 holds the bachelor’s courses alone: ' + JSON.stringify(own));
   console.log('  the same transcript in the Master’s row, and as the undergraduate one of a 4+1:', JSON.stringify({ masters: masters.wrongRow, own: own.byAnswer }));
@@ -2389,7 +2392,7 @@ async function checkAnswersDecideTakenAs(s, baseUrl, pdfs) {
 // not settle waits for the student. The Universities tab is served by the check: no real one lists the invented
 // university. (Chrome only, as every check of this file.)
 async function checkFourPlusOne(s, baseUrl, pdfs) {
-  const record = { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2025 }, priorMs: 'completed', background: { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, oneTranscript: true, finished: true }, courses: [] };
+  const record = { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2025 }, priorMs: 'completed', background: { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, combinedProgram: true, oneTranscript: true, finished: true }, courses: [] };
   const importIt = async () => {
     await s.evalJs(`localStorage.clear(); localStorage.setItem('cse-degree-audit/v1/student', ${JSON.stringify(JSON.stringify(record))})`);
     await s.open(baseUrl, '.transcript-upload');
@@ -2458,6 +2461,43 @@ async function checkFourPlusOne(s, baseUrl, pdfs) {
   }
 }
 
+// Two separate programs of one university on one transcript (DGS 2026-12-27): the semester the bachelor's was
+// awarded parts the courses, whatever their numbers. The invented transcript dates only a scholarship, so every
+// course waits for the student to enter that semester, and Add says so.
+async function checkSeparatePrograms(s, baseUrl, pdfs) {
+  const record = { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2025 }, priorMs: 'completed', background: { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, combinedProgram: false, oneTranscript: true, finished: true }, courses: [] };
+  await s.evalJs(`localStorage.clear(); localStorage.setItem('cse-degree-audit/v1/student', ${JSON.stringify(JSON.stringify(record))})`);
+  await s.open(baseUrl, '.transcript-upload');
+  await s.setFileInput('.external-file-masters', pdfs.fourPlusOne);
+  await s.waitFor(`document.querySelector('.external-card .transcript-preview [data-key="ext.preview.add.top"]')`);
+  const read = async () => JSON.parse(await s.evalJs(`JSON.stringify((() => {
+    const p = document.querySelector('.external-card .transcript-preview');
+    const rows = [...p.querySelectorAll('table tr')].filter((tr) => tr.querySelector('select.row-level'));
+    const of = (value) => rows.filter((tr) => tr.querySelector('select.row-level').value === value).map((tr) => tr.querySelector('.cell-course .course-id')?.textContent);
+    return { graduate: of('graduate'), undergraduate: of('undergraduate').length, choose: of('').length, marked: p.querySelectorAll('select.row-level[aria-invalid="true"]').length, note: p.querySelector('.mixed-note')?.textContent ?? '', add: p.querySelector('[data-key="ext.preview.add.top"]').textContent };
+  })())`));
+  const opened = await read();
+  await s.shotElement('separate-programs-waiting', '.external-card .transcript-preview');
+  await s.evalJs(`document.querySelector('[data-key="ext.preview.add.top"]').click()`);
+  await s.waitFor(`document.querySelector('.external-card .transcript-preview [role="alert"], .external-card .transcript-preview .preview-error')`);
+  const refused = JSON.parse(await s.evalJs(`JSON.stringify({ said: document.querySelector('.external-card .transcript-preview [role="alert"], .external-card .transcript-preview .preview-error')?.textContent ?? '', focus: document.activeElement?.getAttribute('data-key') })`));
+  console.log('  two separate programs on one transcript, its bachelor’s not dated:', JSON.stringify({ ...opened, refused }));
+  if (opened.choose !== 13 || opened.graduate.length + opened.undergraduate !== 0 || opened.marked !== 0) throw new Error('every course waits for the award’s semester, none marked as the student’s mistake: ' + JSON.stringify(opened));
+  if (!opened.note.includes('Every row left until you enter the semester your bachelor’s degree was awarded.') || !opened.add.includes('need the semester your bachelor’s degree was awarded')) throw new Error('the page must say what the courses wait for: ' + JSON.stringify(opened));
+  if (!refused.said.includes('Enter the semester your bachelor’s degree was awarded') || refused.focus !== 'ext.preview.bachelors.year') throw new Error('Add must ask for that semester and take the student to its box: ' + JSON.stringify(refused));
+  await s.evalJs(`(() => { const y = document.querySelector('[data-key="ext.preview.bachelors.year"]'); y.value = '2023'; y.dispatchEvent(new Event('change')); })()`);
+  await s.waitFor(`document.querySelector('[data-key="ext.preview.bachelors.year"]')?.value === '2023'`);
+  await s.settle();
+  const entered = await read();
+  await s.shotElement('separate-programs-entered', '.external-card .transcript-preview');
+  console.log('  …and once the student entered Spring 2023:', JSON.stringify(entered));
+  if (JSON.stringify([entered.graduate, entered.undergraduate, entered.choose]) !== JSON.stringify([['CS 6200', 'CS 5300', 'CS 6400', 'CS 4500'], 9, 0]) || !entered.note.includes('Every row by the bachelor’s award term you set (Spring 2023)')) throw new Error('the courses after the award are the master’s, whatever their numbers: ' + JSON.stringify(entered));
+  await s.evalJs(`document.querySelector('[data-key="ext.preview.add.top"]').click()`);
+  await s.waitFor(`!document.querySelector('.external-card .transcript-preview')`);
+  const saved = JSON.parse(await s.evalJs(`JSON.stringify((() => { const r = JSON.parse(localStorage.getItem('cse-degree-audit/v1/student')); return { masters: r.courses.filter((c) => c.degreeLevel === 'masters').map((c) => c.courseId), awarded: r.bachelorsAwarded }; })())`));
+  if (JSON.stringify(saved) !== JSON.stringify({ masters: entered.graduate, awarded: { season: 'spring', year: 2023 } })) throw new Error('added as the master’s courses, with the award’s semester: ' + JSON.stringify(saved));
+}
+
 // The earlier-degrees answers decide which rows show (DGS 2026-12-08: "ask
 // questions about these, and depending on the results, hide/show import
 // functions and buttons so that only relevant ones are shown" — the "one
@@ -2478,33 +2518,42 @@ async function checkQuestionsDecideRows(s) {
     await s.waitFor(`!document.querySelector('dialog.background-dialog')`);
   };
   const asked = (name) => s.evalJs(`(() => { const i = document.querySelector('dialog.background-dialog [data-key="background.${name}.yes"], dialog.background-dialog [data-key="background.${name}.masters"]'); return !!i && !i.closest('fieldset').hidden; })()`);
-  // A 4+1 or 5+1 at the bachelor's university: one transcript or two is asked.
-  await change(['background.bachelors.elsewhere', 'background.graduate.elsewhere', 'background.sameplace.yes']);
-  if (!(await asked('onetranscript')) || (await asked('elsewheredegree'))) throw new Error('“same university? Yes” asks one transcript or two, not a master’s or a Ph.D.');
+  const labelAndNote = async () => JSON.parse(await s.evalJs(`JSON.stringify({ label: [...document.querySelectorAll('.external-slot .slot-label')].map((e) => e.textContent).find((t) => t.startsWith('Previous')) ?? '', note: document.querySelector('[data-key="ext.combined.masters"]')?.textContent ?? '', line: document.querySelector('[data-key="transcripts.background"]')?.textContent ?? '' })`));
+  // “Which degree was it?” (DGS 2026-12-27) tells a 4+1 or 5+1 from two separate programs at one university;
+  // either way one transcript or two is asked, and Save waits for it.
+  await change(['background.bachelors.elsewhere', 'background.graduate.elsewhere']);
+  const offered = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('dialog.background-dialog [data-key^="background.elsewheredegree."]')].filter((i) => i.closest('label').offsetParent !== null).map((i) => i.dataset.key.split('.').pop()))`));
+  if (JSON.stringify(offered) !== JSON.stringify(['masters', 'combined', 'same', 'phd', 'both'])) throw new Error('“Which degree was it?”, its answers in order: ' + JSON.stringify(offered));
+  await s.evalJs(`document.querySelector('[data-key="background.elsewheredegree.combined"]').click()`);
+  if (!(await asked('onetranscript')) || !(await s.evalJs(`document.querySelector('[data-key="background.save"]').disabled`))) throw new Error('a combined program asks one transcript or two, and Save waits for it');
   await s.evalJs(`(() => { for (const k of ['background.onetranscript.yes', 'background.finished.yes']) document.querySelector('[data-key="' + k + '"]').click(); })()`);
   await save();
   // One transcript: the Master's row alone, named for it (DGS 2026-12-08: "Rename the row").
   if ((await rows()) !== 'Bachelor’s') throw new Error('one transcript for both degrees: the one combined row — ' + (await rows()));
-  const label = await s.evalJs(`[...document.querySelectorAll('.external-slot .slot-label')].map((e) => e.textContent).find((t) => t.startsWith('Previous')) ?? ''`);
-  const note = await s.evalJs(`document.querySelector('[data-key="ext.combined.masters"]')?.textContent ?? ''`);
+  const { label, note } = await labelAndNote();
   if (label !== 'Previous Bachelor’s and Master’s Transcript (4+1 or 5+1)' || !note.startsWith('Import the one transcript that covers both degrees.')) throw new Error('the combined row’s name and note: ' + JSON.stringify({ label, note }));
   await s.evalJs(`(() => { const c = [...document.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent.includes('Transcripts')); if (c) c.id = 'shot-transcripts'; })()`);
   await s.shotElement('earlier-degrees-one-transcript', '#shot-transcripts');
+  // Two separate programs on one transcript: the same row, which does not call them a 4+1. One transcript or
+  // two is the same question, so its answer stays.
+  await change(['background.elsewheredegree.same']);
+  await s.shot('earlier-degrees-separate');
+  await save();
+  const separate = await labelAndNote();
+  if (separate.label !== 'Previous Bachelor’s and Master’s Transcript' || !separate.note.startsWith('Import the one transcript that covers both degrees.') || !separate.line.includes('a master’s, finished, at the same university as the bachelor’s (a separate program), one transcript for both')) throw new Error('two separate programs on one transcript, the row and the line: ' + JSON.stringify(separate));
   // A transcript for each degree: the Undergraduate and Master's rows.
   await change(['background.onetranscript.no']);
   await save();
   if ((await rows()) !== 'Undergraduate Master’s') throw new Error('a transcript for each degree: the Undergraduate and Master’s rows — ' + (await rows()));
-  // Another university's degree: a master's or a Ph.D. is asked, and Save waits for it.
-  await change(['background.sameplace.no']);
-  if (!(await asked('elsewheredegree')) || (await asked('onetranscript'))) throw new Error('“same university? No” asks a master’s or a Ph.D., not one transcript or two');
-  if (!(await s.evalJs(`document.querySelector('[data-key="background.save"]').disabled`))) throw new Error('with a master’s or a Ph.D. unanswered, Save must wait');
-  await s.evalJs(`document.querySelector('[data-key="background.elsewheredegree.phd"]').click()`);
+  // A Ph.D. instead: no question about the bachelor's transcript.
+  await change(['background.elsewheredegree.phd']);
+  if (await asked('onetranscript')) throw new Error('a Ph.D. shares no transcript with the bachelor’s: one or two is not asked');
   await save();
   const line = await s.evalJs(`document.querySelector('[data-key="transcripts.background"]')?.textContent ?? ''`);
   if (!/Graduate degree before this program: a Ph\.D\., finished, at another university/.test(line) || (await rows()) !== 'Undergraduate Ph.D.') throw new Error('a Ph.D. elsewhere: the answer line and its rows — ' + JSON.stringify({ line, rows: await rows() }));
   await s.evalJs(`(() => { const c = [...document.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent.includes('Transcripts')); if (c) c.id = 'shot-transcripts'; })()`);
   await s.shotElement('earlier-degrees-rows', '#shot-transcripts');
-  console.log('  the answers decide the rows: “same university” → one transcript (the combined row alone, named for it) or two; another university → a master’s or a Ph.D. (a Ph.D.: that row alone); Save waits for each question');
+  console.log('  the answers decide the rows: a 4+1, or two separate programs at one university → one transcript (the one row, named for it) or two; a Ph.D. → that row alone; Save waits for each question');
 }
 
 // The Master's-slot preview of a text-layer transcript at a given window width

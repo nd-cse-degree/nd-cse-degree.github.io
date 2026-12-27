@@ -12,7 +12,7 @@
 // question no transcript can answer (the Notre Dame MSCSE beside a master's
 // elsewhere) is always seen (review of Option 1, 2026-10-08).
 import type { Program, Student } from '../engine/types.ts';
-import { applyBackground, completeBackground, notreDameBachelors, samePlaceOf, type Background } from './background.ts';
+import { applyBackground, completeBackground, samePlaceOf, type Background } from './background.ts';
 import { asksAlsoElsewhere, deriveNdMasters, derivePriorMs } from './prior-nd.ts';
 
 type Key = keyof Background;
@@ -29,8 +29,8 @@ export interface BackgroundReading {
 
 /** The follow-ups that belong to the graduate answer, and to the bachelor's:
  * a part read for one answer goes when that answer changes. */
-const GRADUATE_FOLLOW_UPS: Key[] = ['finished', 'samePlace', 'alsoElsewhere', 'transferredTerm', 'oneTranscript', 'elsewhereDegree'];
-const BACHELORS_FOLLOW_UPS: Key[] = ['samePlace', 'ndIntegrated', 'oneTranscript'];
+const GRADUATE_FOLLOW_UPS: Key[] = ['finished', 'samePlace', 'combinedProgram', 'alsoElsewhere', 'transferredTerm', 'oneTranscript', 'elsewhereDegree'];
+const BACHELORS_FOLLOW_UPS: Key[] = ['samePlace', 'combinedProgram', 'ndIntegrated', 'oneTranscript'];
 
 /** Fold a transcript reading into the record (Option 1). Nothing changes once
  * the student has a complete answer — "imports no longer infer these once an
@@ -88,13 +88,14 @@ export function mergeReading(s: Student, reading: BackgroundReading): ReadingRes
   for (const [k, v] of Object.entries(rest) as [Key, unknown][]) {
     if (k === 'bachelors') continue;
     if (k === 'finished' && (graduate === undefined || !aboutElsewhere)) continue;
-    // Not beside a Notre Dame bachelor's either (red-team RT-125): the
-    // question is not asked there, and the answer is No.
-    if (k === 'samePlace' && (draft.graduate !== 'elsewhere' || notreDameBachelors(draft))) continue;
+    // Not beside a Notre Dame bachelor's either (red-team RT-125), nor beside
+    // a Ph.D.: it cannot be a master's at the bachelor's university.
+    const elsewhereDegree = draft.elsewhereDegree ?? rest.elsewhereDegree;
+    if (k === 'samePlace' && (draft.graduate !== 'elsewhere' || samePlaceOf({ bachelors: draft.bachelors, elsewhereDegree, samePlace: true }) !== true)) continue;
     // The rows' two answers (DGS 2026-12-08) describe the degree elsewhere
     // too: one transcript or two only beside a degree at the bachelor's
     // university, the degree's kind only where it is asked.
-    const samePlace = samePlaceOf({ bachelors: draft.bachelors, samePlace: draft.samePlace ?? rest.samePlace });
+    const samePlace = samePlaceOf({ bachelors: draft.bachelors, elsewhereDegree, samePlace: draft.samePlace ?? rest.samePlace });
     if (k === 'oneTranscript' && (draft.graduate !== 'elsewhere' || samePlace !== true)) continue;
     if (k === 'elsewhereDegree' && (!aboutElsewhere || (draft.graduate === 'elsewhere' && samePlace === true))) continue;
     fill(k, v, reading.how[k]);
@@ -220,7 +221,7 @@ export function confirmDraft(s: Student): boolean {
  * and the question is asked again. */
 export function draftForProgram(d: Partial<Background>, program: Program): Partial<Background> {
   if (program !== 'mscse' || !asksAlsoElsewhere(d.graduate)) return { ...d };
-  const { graduate: _g, alsoElsewhere: _a, finished: _f, samePlace: _s, transferredTerm: _t, oneTranscript: _o, elsewhereDegree: _e, ...rest } = d;
+  const { graduate: _g, alsoElsewhere: _a, finished: _f, samePlace: _s, combinedProgram: _c, transferredTerm: _t, oneTranscript: _o, elsewhereDegree: _e, ...rest } = d;
   return rest;
 }
 

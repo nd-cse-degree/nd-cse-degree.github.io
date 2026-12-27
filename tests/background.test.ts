@@ -1,7 +1,7 @@
 // The earlier-degrees questions (DGS 2026-09-22): which transcript rows each answer needs.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { applyBackground, completeBackground, describeBackground, finishQuestion, graduateOptions, graduateOptionsFor, priorSlotsFor, priorSlotsForDraft, transferClocksClause, type Background } from '../src/ui/background.ts';
+import { applyBackground, completeBackground, describeBackground, finishHint, finishQuestion, graduateOptions, graduateOptionsFor, priorSlotsFor, priorSlotsForDraft, transferClocksClause, type Background } from '../src/ui/background.ts';
 import { audit } from '../src/engine/audit.ts';
 import type { Student } from '../src/engine/types.ts';
 import { nextSteps } from '../src/ui/next-steps.ts';
@@ -75,10 +75,12 @@ describe('earlier degrees → previous-transcript rows (DGS 2026-09-22)', () => 
 
   it('an answer is complete only when every question that applies is answered', () => {
     assert.equal(completeBackground({ bachelors: 'elsewhere' }, 'phd'), undefined);
-    assert.equal(completeBackground({ bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true }, 'phd'), undefined, 'finished? still open');
-    assert.equal(completeBackground({ bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, finished: false }, 'phd'), undefined, 'one transcript or two? still open (DGS 2026-12-08)');
-    assert.deepEqual(completeBackground({ bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, finished: false, oneTranscript: true }, 'phd'), { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, finished: false, oneTranscript: true });
-    assert.deepEqual(completeBackground({ bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, finished: false }, 'mscse'), { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, finished: false }, 'not asked on the MSCSE');
+    const combined = { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, combinedProgram: true } as const;
+    assert.equal(completeBackground({ ...combined, oneTranscript: true }, 'phd'), undefined, 'finished? still open');
+    assert.equal(completeBackground({ ...combined, finished: false }, 'phd'), undefined, 'one transcript or two? still open (DGS 2026-12-08)');
+    assert.equal(completeBackground({ ...combined, combinedProgram: undefined, finished: false, oneTranscript: true }, 'phd'), undefined, 'a 4+1 or a separate program? still open (DGS 2026-12-27)');
+    assert.deepEqual(completeBackground({ ...combined, finished: false, oneTranscript: true }, 'phd'), { ...combined, finished: false, oneTranscript: true });
+    assert.deepEqual(completeBackground({ ...combined, finished: false }, 'mscse'), { ...combined, finished: false }, 'one or two is not asked on the MSCSE');
     assert.equal(completeBackground({ bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: false, finished: true }, 'phd'), undefined, 'a master’s or a Ph.D.? still open (DGS 2026-12-08)');
     assert.deepEqual(completeBackground({ bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: false, finished: true, elsewhereDegree: 'phd', oneTranscript: true }, 'phd'), { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: false, finished: true, elsewhereDegree: 'phd' }, 'an answer that is not asked is dropped');
     // A Notre Dame CSE bachelor's is asked about the 4+1 on BOTH tabs since 2026-10-03 (a Ph.D. student's undergraduate 60000-level courses count only through it).
@@ -257,14 +259,17 @@ describe('a transfer from the MSCSE with its semester not entered', () => {
 // Red-team RT-061 (DGS 2026-12-11, question 7, answer (a)): after “One of
 // each — a master’s and a Ph.D.” one “Did you finish that degree?” could not
 // be answered truthfully by a student who finished one and left the other.
+// One short question since 2026-12-27 (DGS: simpler), which names the degree.
 describe('a master’s and a Ph.D.: the finish question and the summary (RT-061)', () => {
   const both = (finished: boolean): Background => ({ bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: false, finished, elsewhereDegree: 'both' });
   it('asks whether both were finished, No meaning at least one was left', () => {
-    for (const program of ['phd', 'mscse'] as const) {
-      assert.match(finishQuestion(both(false), program), /^Did you finish both\? \(Answer No if you left either one\./);
-      assert.match(finishQuestion({ ...both(false), elsewhereDegree: 'phd' }, program), /^Did you finish that degree\?/);
-    }
-    assert.match(finishQuestion({ bachelors: 'nd-cse', graduate: 'nd-mscse', alsoElsewhere: true, elsewhereDegree: 'both' }, 'phd'), /^Did you finish both\?/);
+    const asked = (b: Partial<Background>) => [finishQuestion(b), finishHint(b)];
+    const NO_MEANS = 'Answer No if you left either one.';
+    assert.deepEqual(asked(both(false)), ['Did you finish both?', NO_MEANS]);
+    assert.deepEqual(asked({ bachelors: 'nd-cse', graduate: 'nd-mscse', alsoElsewhere: true, elsewhereDegree: 'both' }), ['Did you finish both?', NO_MEANS]);
+    assert.deepEqual(asked({ ...both(false), elsewhereDegree: 'phd' }), ['Did you finish the Ph.D.?', undefined]);
+    for (const combinedProgram of [true, false]) assert.deepEqual(asked({ bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, combinedProgram }), ['Did you finish the master’s?', undefined]);
+    assert.deepEqual(asked({ bachelors: 'elsewhere', graduate: 'nd-other' }), ['Did you finish it?', undefined]);
   });
   it('the summary never calls both finished when one was left', () => {
     assert.match(describeBackground(both(false)), /Graduate degree before this program: a master’s and a Ph\.D\. \(not both finished\), at another university$/);

@@ -42,7 +42,7 @@ import type { CourseEntry, Grade, ImportedField, Program, Season, Student, Term 
 import type { ExternalCourseCandidate, ExternalParseResult } from '../transcript/external.ts';
 import type { LevelSource } from '../transcript/level-prefill.ts';
 import { fillByYears } from './four-plus-one.ts';
-import { fillTakenAs, type TakenAs } from './taken-as.ts';
+import { fillByAward, fillTakenAs, type TakenAs } from './taken-as.ts';
 import { absorbBlockRow, blockRowBack, blockRowFor, pairBlockRows } from './nd-posted.ts';
 import { isOcrDownloadError, ocrDownloadError } from '../transcript/ocr-start.ts';
 import { DEGREE_SLOTS, bachelorsEstimate, clearSlotError, type DegreeLevel, type ExternalCardArgs, failSlot, inSlot, ndRowLabel, slotLabelFor, transcriptsInSlot } from './external-rows.ts';
@@ -332,8 +332,11 @@ interface ExternalPreview {
   takenAsByAnswer?: Pick<TakenAs, 'byAnswer' | 'byAnswerBecause'>;
   maybeUndergraduate?: true;
   /** One transcript for both degrees of a 4+1 (DGS 2026-12-27): "Taken as"
-   * goes by its years and the university's course numbers (`refillByYears`). */
+   * goes by its years and the university's course numbers (`refillTakenAs`). */
   byYears?: true;
+  /** …for two separate programs at one university (DGS, the same day): it goes
+   * by the semester of the bachelor's award, and waits for it. */
+  byAward?: true;
   /** The bachelor's award term shown in the preview (DGS 2026-09-06 evening):
    * pre-filled from the conferral date, editable, REQUIRED for a combined
    * bachelor's + master's record in the Master's row (`bachelorsRequired`).
@@ -417,7 +420,7 @@ function handSetBachelors(student: Student): Term | undefined {
  * and its tick is decided again. A row whose "Taken as" the student chose
  * after the award keeps it. */
 export function relevelByAward(p: ExternalPreview, rules: Rules, program: Program): void {
-  if (refillByYears(p, rules, program)) return; // a 4+1's: the award only ends the undergraduate years
+  if (refillTakenAs(p, rules, program)) return; // one transcript for two degrees has its own rule
   const award = p.bachelorsAwarded;
   for (const r of p.rows) {
     if (award === undefined) {
@@ -437,14 +440,18 @@ export function relevelByAward(p: ExternalPreview, rules: Rules, program: Progra
   applyGradeScale(p.rows, gradeScalesFor(rules, p.university));
 }
 
-/** A 4+1's "Taken as" filled in again (DGS 2026-12-27, four-plus-one.ts), since
- * something it goes by has changed: the university's name, a row's course id or
- * semester, the award term set by hand. Rows the student has set keep theirs.
- * A row's tick changes only when it stops or starts being one that can matter.
- * False for every other transcript, which nothing here touches. */
-export function refillByYears(p: ExternalPreview, rules: Rules, program: Program): boolean {
-  if (p.byYears !== true) return false;
-  fillByYears(p.rows, universityCourseNumbers(rules.universities, p.university), p.bachelorsSource === 'student' ? p.bachelorsAwarded : undefined);
+/** "Taken as" filled in again on one transcript for a bachelor's and a
+ * master's (DGS 2026-12-27), since something it goes by has changed. A 4+1's
+ * (four-plus-one.ts) goes by the university's name, a row's course id or
+ * semester, and the award term set by hand; two separate programs'
+ * (taken-as.ts `fillByAward`) by a row's semester and the award term, set by
+ * hand or read. Rows the student has set keep theirs. A row's tick changes only
+ * when it stops or starts being one that can matter. False for every other
+ * transcript, which nothing here touches. */
+export function refillTakenAs(p: ExternalPreview, rules: Rules, program: Program): boolean {
+  if (p.byAward === true) fillByAward(p.rows, p.bachelorsAwarded, p.bachelorsSource === 'transcript' ? 'transcript' : 'award');
+  else if (p.byYears === true) fillByYears(p.rows, universityCourseNumbers(rules.universities, p.university), p.bachelorsSource === 'student' ? p.bachelorsAwarded : undefined);
+  else return false;
   for (const r of p.rows) {
     const blocked = isBlockedRow(p, rules, r, program);
     if (blocked === (r.irrelevant === true)) continue;
@@ -986,6 +993,7 @@ function previewFromParsed(
     ...(takenAs.awardNotUsed ? { awardNotUsed: takenAs.awardNotUsed } : {}),
     ...(takenAs.byAnswer ? { takenAsByAnswer: takenAs } : {}),
     ...(takenAs.byYears ? { byYears: true as const } : {}),
+    ...(takenAs.byAward ? { byAward: true as const } : {}),
     // (Not once the undergraduate transcript is on file: this is another one.)
     ...(takenAs.maybeUndergraduate && transcriptsInSlot(args.student, 'bachelors').length === 0 ? { maybeUndergraduate: true as const } : {}),
     ...bachelors,
@@ -1073,7 +1081,7 @@ function readNameFromLogo(data: ArrayBuffer, p: ExternalPreview, args: ExternalC
     p.university = name;
     p.universityFromLogo = true;
     applyGradeScale(p.rows, gradeScalesFor(args.rules, name));
-    refillByYears(p, args.rules, args.student.program); // …and its course numbers
+    refillTakenAs(p, args.rules, args.student.program); // …and its course numbers
     // A row the DGS ruled on for this university is relevant now (the
     // import's relevance filter ran without a name).
     let offered = false;
@@ -1327,7 +1335,7 @@ function ocrProgressBlock(): HTMLElement {
  * check). Three sources, most specific first: the transcript's own markers,
  * the two-year rule (which runs only when the transcript states no level at
  * all — DGS 2026-09-06 evening), the slot. */
-export function levelNote(p: Pick<ExternalPreview, 'rows' | 'slot' | 'termPrefill' | 'bachelorsAwarded' | 'byYears'>, numbers?: CourseNumbers): string {
+export function levelNote(p: Pick<ExternalPreview, 'rows' | 'slot' | 'termPrefill' | 'bachelorsAwarded' | 'byYears' | 'byAward'>, numbers?: CourseNumbers): string {
   const byYear = p.rows.filter((r) => r.levelSource === 'years').length;
   const byNumber = p.rows.filter((r) => r.levelSource === 'number').length;
   const open = p.rows.filter((r) => r.levelOpen).length;
@@ -1367,8 +1375,11 @@ export function levelNote(p: Pick<ExternalPreview, 'rows' | 'slot' | 'termPrefil
     parts.push(`${bySlot === p.rows.length ? 'every row' : `${bySlot} row${bySlot === 1 ? '' : 's'}`} as “${p.slot === 'bachelors' ? 'UG student' : 'Grad student'}” because this is the ${DEGREE_SLOTS.find((sl) => sl.level === p.slot)!.label} row`);
   }
   if (open > 0) {
+    const rows = open === p.rows.length ? 'every row' : `${open} row${open === 1 ? '' : 's'}`;
     parts.push(
-      `${open === p.rows.length ? 'every row' : `${open} row${open === 1 ? '' : 's'}`} left for you to choose, because ${numbers ? 'neither the transcript nor the course number says' : 'the transcript does not say and the course rules do not have this university’s course numbers yet'}`,
+      p.byAward // two separate programs on one transcript (DGS 2026-12-27; W-CL1190)
+        ? `${rows} left until you enter ${p.bachelorsAwarded === undefined ? 'the semester your bachelor’s degree was awarded' : open === 1 ? 'its semester' : 'their semesters'}`
+        : `${rows} left for you to choose, because ${numbers ? 'neither the transcript nor the course number says' : 'the transcript does not say and the course rules do not have this university’s course numbers yet'}`,
     );
   }
   // No row to describe: no sentence (it was a bare "." — red-team RT-107).
@@ -1388,7 +1399,9 @@ export function takenAsByAnswerNote(settled: Pick<TakenAs, 'byAnswer' | 'byAnswe
       ? 'you answered that each degree has its own transcript'
       : settled.byAnswerBecause === 'first-years' // (W-CL1174)
         ? 'they are all from your first four years at this university'
-        : 'you answered that you did no graduate study at this university';
+        : settled.byAnswerBecause === 'this-row'
+          ? 'you are importing it as your undergraduate transcript'
+          : 'you answered that you did no graduate study at this university';
   const filledIn = `Every course is filled in as “UG student”, because ${because}. Change a row if that is wrong.`;
   return settled.byAnswer === 'all' ? `${filledIn} If this is your graduate transcript, press Cancel and import it in its own row.` : filledIn;
 }
@@ -1487,7 +1500,7 @@ function previewRow(
   // A 4+1's "Taken as" goes by the row's course number and semester too. The
   // preview is drawn again once the Tab that left the box has moved on.
   const refill = (): void => {
-    if (refillByYears(p, rules, student.program)) window.setTimeout(render, 0);
+    if (refillTakenAs(p, rules, student.program)) window.setTimeout(render, 0);
   };
   // Course number and title as the transcript printed them (DGS request
   // 2026-09-06): fixed for a text-layer import; editable for OCR rows (the
@@ -1529,7 +1542,7 @@ function previewRow(
             title: `The scan may have printed a letter for a digit in “${r.courseId}” — check it against the paper`,
             onclick: () => {
               r.courseId = r.codeSuggestion!;
-              refillByYears(p, rules, student.program);
+              refillTakenAs(p, rules, student.program);
               render();
               // The button is gone after the render: focus the box it filled.
               document.querySelector<HTMLInputElement>(`[data-key="ext.row.${i}.id"]`)?.focus();
@@ -1648,7 +1661,7 @@ function previewRow(
       if (value === '') return;
       r.season = value as Season;
       delete r.seasonUnread;
-      refillByYears(p, rules, student.program);
+      refillTakenAs(p, rules, student.program);
       render();
     });
     // The same floor as every other term year, and no ceiling (DGS
@@ -1683,7 +1696,8 @@ function previewRow(
     'aria-label': `Taken as (level) for ${who()}`,
     title: `Taken as — your status when you took the course, not the course’s level: a graduate-level course taken before your bachelor’s degree was awarded counts as undergraduate coursework${student.program === 'phd' ? ' (§4.4.1 core knowledge only, no transfer credit — §5.2)' : ' (no transfer credit — §5.2)'}`,
     'data-key': `ext.row.${i}.level`,
-    ...(r.levelOpen ? { 'aria-invalid': 'true' } : {}),
+    // (Not marked while the bachelor's semester above is what every row waits for.)
+    ...(r.levelOpen && !waitsForAward(p) ? { 'aria-invalid': 'true' } : {}),
   });
   // "UG student" / "Grad student" (DGS 2026-09-06 late evening, shortened
   // 2026-09-07): a bare "Undergraduate" next to a 500-level course read as
@@ -1754,7 +1768,9 @@ function addLabelOf(p: ExternalPreview): string {
   const ready = p.rows.filter(readyToAdd).length;
   const waiting = p.rows.filter((r) => r.include && !readyToAdd(r));
   const incomplete = waiting.length;
-  const what = waiting.every(onlyTakenAsMissing) ? TAKEN_AS_CHOICE : `a grade, credits, a semester${waiting.some(onlyTakenAsMissing) ? `, a year or ${TAKEN_AS_CHOICE}` : ' or a year'}`;
+  // (Two separate programs' rows wait for one thing, entered once above them.)
+  const choice = waitsForAward(p) ? 'the semester your bachelor’s degree was awarded' : TAKEN_AS_CHOICE;
+  const what = waiting.every(onlyTakenAsMissing) ? choice : `a grade, credits, a semester${waiting.some(onlyTakenAsMissing) ? `, a year or ${choice}` : ' or a year'}`;
   // 'selected' — the word Select all / Select none and the ND preview use (trim review 2026-09-18, P-58).
   return `Add ${ready} selected course${ready === 1 ? '' : 's'}${incomplete > 0 ? ` — ${incomplete} ticked row${incomplete === 1 ? '' : 's'} still need${incomplete === 1 ? 's' : ''} ${what}` : ''}`;
 }
@@ -1778,7 +1794,7 @@ export function missingOf(r: Pick<PreviewRow, 'courseId' | 'credits' | 'grade' |
     ...(r.seasonUnread === true ? ['a semester'] : []),
     ...(r.year === undefined ? ['a year'] : []),
   ];
-  // (Not while the semester is missing: that may settle it, refillByYears.)
+  // (Not while the semester is missing: that may settle it, refillTakenAs.)
   if (r.levelOpen === true && r.seasonUnread !== true && r.year !== undefined) missing.push(TAKEN_AS_CHOICE);
   return missing;
 }
@@ -1786,6 +1802,11 @@ export function missingOf(r: Pick<PreviewRow, 'courseId' | 'credits' | 'grade' |
 const TAKEN_AS_CHOICE = 'a choice under “Taken as”';
 function onlyTakenAsMissing(r: PreviewRow): boolean {
   return r.levelOpen === true && missingOf(r).length === 1;
+}
+/** One transcript for two separate programs (DGS 2026-12-27): the semester of the bachelor's award,
+ * which fills in every row's "Taken as", is still to be entered. */
+function waitsForAward(p: ExternalPreview): boolean {
+  return p.byAward === true && p.bachelorsAwarded === undefined;
 }
 
 function previewBlock(args: ExternalCardArgs): HTMLElement {
@@ -1818,7 +1839,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
       p.university = v;
       const converts = conversions(v).some((c, i) => c !== before[i]);
       if (converts) applyGradeScale(p.rows, gradeScalesFor(rules, v));
-      if (converts) refillByYears(p, rules, student.program);
+      if (converts) refillTakenAs(p, rules, student.program);
       if (converts || replaceNoteText(student, p.slot, v) !== replacedBefore) render();
     });
     uniInput.addEventListener('input', () => {
@@ -2009,7 +2030,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
         p.campus = chosen?.name;
         p.university = chosen ? chosen.full : system.system;
         p.campusFromTranscript = false;
-        refillByYears(p, rules, student.program); // the course numbers are the campus's
+        refillTakenAs(p, rules, student.program); // the course numbers are the campus's
         if (previewError) previewError = undefined;
         render();
       });
@@ -2435,7 +2456,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
       'data-key': 'ext.preview.addRow',
       onclick: () => {
         p.rows.push({ include: true, courseId: '', title: '', credits: 3, grade: '', season: 'fall', year: undefined, level: slotDefaultLevel(p.slot), levelSource: 'slot', manual: true });
-        refillByYears(p, rules, student.program); // its semester decides, once typed
+        refillTakenAs(p, rules, student.program); // its semester decides, once typed
         render();
         document.querySelector<HTMLElement>(`[data-key="ext.row.${p.rows.length - 1}.id"]`)?.focus();
       },

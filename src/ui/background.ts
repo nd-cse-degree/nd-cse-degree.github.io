@@ -33,22 +33,29 @@ export interface Background {
    * beyond the six shared credits wait for it. */
   integratedAdmittedTerm?: Term;
   graduate: GraduateBefore;
-  /** A graduate degree elsewhere: at the same university as the bachelor's
-   * (a 4+1 or 5+1), which usually means ONE transcript covering both. */
+  /** A graduate degree elsewhere: a master's at the same university as the
+   * bachelor's — in one program with it, or in one of its own. */
   samePlace?: boolean;
+  /** …and which of the two (DGS 2026-12-27: some students did the bachelor's
+   * and the master's separately): one integrated program for both degrees, a
+   * 4+1 or 5+1 (true), or a program begun after the bachelor's (false). The
+   * question before that day named only the 4+1, so a "Yes" from then does not
+   * say, and the student is asked. */
+  combinedProgram?: boolean;
   /** A graduate degree elsewhere: finished (the §5.2 cap is 24 credits) or
    * not (6). */
   finished?: boolean;
-  /** The Ph.D.'s degree elsewhere at the same university as the bachelor's
+  /** The Ph.D.'s master's at the same university as the bachelor's
    * (DGS 2026-12-08: "ask questions about these, and depending on the
    * results, hide/show import functions"): that university's ONE transcript
    * covers both degrees (true) — imported once, in the Master's row, with no
-   * Undergraduate row — or each degree has its own (false). */
+   * Undergraduate row — or each degree has its own (false). Two separate
+   * programs can be on one transcript too (DGS 2026-12-27). */
   oneTranscript?: boolean;
-  /** A graduate degree at another university that is not a 4+1 or 5+1 at
-   * the bachelor's university (or beside the Notre Dame MSCSE): a master's, a
+  /** A graduate degree at another university that is not a master's at the
+   * bachelor's university (or one beside the Notre Dame MSCSE): a master's, a
    * Ph.D., or one of each (DGS 2026-12-08: "Yes, ask it") — only that row is
-   * shown. A 4+1 or 5+1 is a master's: the question is not asked there. */
+   * shown. */
   elsewhereDegree?: ElsewhereDegree;
   /** `nd-mscse-transfer` only (DGS 2026-09-28): when the student moved into
    * the Ph.D. — named on the copied emails beside the MSCSE entry term. */
@@ -64,47 +71,104 @@ export interface Background {
 }
 export type PriorSlot = 'bachelors' | 'masters' | 'phd';
 export type ElsewhereDegree = 'masters' | 'phd' | 'both';
-/** The answers to "Was it a master's or a Ph.D.?", with the row each shows. */
-export const ELSEWHERE_DEGREE_OPTIONS: [ElsewhereDegree, string][] = [
-  ['masters', 'A master’s'],
-  ['phd', 'A Ph.D.'],
-  ['both', 'One of each — a master’s and a Ph.D.'],
-];
-/** A 4+1 or 5+1: a master's at the same university as a bachelor's from another university. */
-export function isFourPlusOne(b: Partial<Background>): boolean {
+
+/** "Which degree was it?", of a graduate degree at another university. One
+ * question since 2026-12-27 (DGS: a bachelor's and a master's at one university
+ * need not be a 4+1; make the choices and the wording clear, and simpler if
+ * possible). Two asked it before, and the first, "Was it at the same university
+ * as your bachelor's (a 4+1 or 5+1 program)?", had no right answer for two
+ * separate programs at one university. `same` and `combined` are a master's at
+ * the bachelor's university, and only a bachelor's from another university has
+ * them. */
+export type DegreeChoice = ElsewhereDegree | 'same' | 'combined';
+/** An answer as its row shows it: a bold line, and a lighter one under it where it needs one. */
+export interface Choice<V extends string = string> {
+  value: V;
+  head: string;
+  sub?: string;
+}
+/** The answers, with a line under the one that needs it. The most probable stands first (DGS
+ * 2026-10-08); the combined program stands before the separate one, because a 4+1 student could stop at
+ * "a master's at the same university", which is true of them too. */
+export function degreeOptions(b: Partial<Background>): Choice<DegreeChoice>[] {
+  return [
+    ...(asksWhichUniversity(b)
+      ? ([
+          { value: 'masters', head: 'A master’s, at a different university from my bachelor’s' },
+          { value: 'combined', head: 'A combined bachelor’s and master’s program, such as a 4+1 or 5+1' },
+          { value: 'same', head: 'A separate master’s, at the same university as my bachelor’s', sub: 'you finished the bachelor’s, then started the master’s' },
+        ] as const)
+      : ([{ value: 'masters', head: 'A master’s' }] as const)),
+    { value: 'phd', head: 'A Ph.D.' },
+    { value: 'both', head: 'Both a master’s and a Ph.D.' },
+  ];
+}
+/** Whether the answer also says how a master's went with the bachelor's: not
+ * beside a Notre Dame bachelor's, where a degree "at another university" cannot
+ * be at the bachelor's (red-team RT-125), nor beside the Notre Dame MSCSE. */
+function asksWhichUniversity(b: Partial<Background>): boolean {
+  return b.graduate === 'elsewhere' && !notreDameBachelors(b);
+}
+/** The answer the record holds; undefined while it does not say. */
+export function degreeChoiceOf(b: Partial<Background>): DegreeChoice | undefined {
+  if (!asksWhichUniversity(b) || samePlaceOf(b) === false) return b.elsewhereDegree;
+  if (samePlaceOf(b) === undefined || b.combinedProgram === undefined) return undefined;
+  return b.combinedProgram ? 'combined' : 'same';
+}
+/** …and the answer put on it. */
+export function chooseDegree(b: Partial<Background>, v: DegreeChoice): void {
+  const atBachelors = v === 'same' || v === 'combined';
+  b.samePlace = asksWhichUniversity(b) ? atBachelors : undefined;
+  b.combinedProgram = atBachelors ? v === 'combined' : undefined;
+  b.elsewhereDegree = atBachelors ? undefined : v;
+  if (!atBachelors) b.oneTranscript = undefined; // another degree is on no transcript the bachelor's shares
+}
+/** Whether there is such a degree to ask about: the graduate degree itself, or
+ * one beside the Notre Dame MSCSE. */
+export function asksDegree(b: Partial<Background>): boolean {
+  return b.graduate === 'elsewhere' || (asksAlsoElsewhere(b.graduate) && b.alsoElsewhere === true);
+}
+/** A master's at the same university as a bachelor's from another university. */
+export function mastersAtBachelors(b: Partial<Background>): boolean {
   return b.graduate === 'elsewhere' && samePlaceOf(b) === true;
 }
-/** The Ph.D.'s "one transcript or two?" (DGS 2026-12-08): asked of a degree
- * elsewhere at the same university as a bachelor's from another university
- * — a 4+1 or 5+1. The MSCSE has no Undergraduate row, so its answer would
- * show nothing different there; it is not asked. */
-export function asksOneTranscript(b: Partial<Background>, program: Program): boolean {
-  return program === 'phd' && isFourPlusOne(b);
+/** …through one program for both degrees, a 4+1 or 5+1. A record from before
+ * 2026-12-27 is taken for one until the student has said: its question named
+ * no other. */
+export function isFourPlusOne(b: Partial<Background>): boolean {
+  return mastersAtBachelors(b) && b.combinedProgram !== false;
 }
-/** "Was it at the same university as your bachelor's?" (red-team RT-125,
- * 2026-12-10): beside a Notre Dame bachelor's a degree "at another
- * university" cannot be at the bachelor's university, so the question is not
- * asked and its answer is No — whatever a draft or a saved file holds. A "Yes"
- * there used to hide "Was it a master's or a Ph.D.?" and describe the degree
- * as a 4+1 or 5+1. */
+/** The Ph.D.'s "one transcript or two?" (DGS 2026-12-08): asked of a master's
+ * at the same university as a bachelor's from another university — a 4+1 or
+ * 5+1 or, since 2026-12-27 (DGS), two separate programs. The MSCSE has no
+ * Undergraduate row, so its answer would show nothing different there; it is
+ * not asked. */
+export function asksOneTranscript(b: Partial<Background>, program: Program): boolean {
+  return program === 'phd' && mastersAtBachelors(b);
+}
+/** Whether the degree elsewhere is a master's at the bachelor's university
+ * (red-team RT-125, 2026-12-10): beside a Notre Dame bachelor's a degree "at
+ * another university" cannot be, whatever a draft or a saved file holds. A
+ * Ph.D., or one of each, is its own answer. */
 export function samePlaceOf(b: Partial<Background>): boolean | undefined {
-  return notreDameBachelors(b) ? false : b.samePlace;
+  return notreDameBachelors(b) || b.elsewhereDegree === 'phd' || b.elsewhereDegree === 'both' ? false : b.samePlace;
 }
 export function notreDameBachelors(b: Partial<Background>): boolean {
   return b.bachelors === 'nd-cse' || b.bachelors === 'nd-other';
 }
-/** "Was it a master's or a Ph.D.?" (DGS 2026-12-08): a degree at another
- * university that is not at the bachelor's university, or one held beside
- * the Notre Dame MSCSE. */
+/** Whether the record names the degree, a master's or a Ph.D. (DGS 2026-12-08):
+ * one at another university that is not a master's at the bachelor's
+ * university, or one held beside the Notre Dame MSCSE. */
 export function asksElsewhereDegree(b: Partial<Background>): boolean {
   // The engine's test, which also decides whether an unfinished earlier
   // program was a Ph.D. (red-team RT-060).
-  return asksElsewhereDegreeOf(b);
+  return asksElsewhereDegreeOf({ ...b, samePlace: samePlaceOf(b) });
 }
-/** The graduate rows a degree elsewhere needs: a 4+1 or 5+1 is a master's;
- * otherwise the degree the answer names, and both rows while it names none. */
+/** The graduate rows a degree elsewhere needs: the Master's for a master's at
+ * the bachelor's university; otherwise the degree the answer names, and both
+ * rows while it names none. */
 function graduateSlotsFor(b: Partial<Background>): PriorSlot[] {
-  if (isFourPlusOne(b)) return ['masters'];
+  if (mastersAtBachelors(b)) return ['masters'];
   if (asksElsewhereDegree(b) && b.elsewhereDegree !== undefined) return b.elsewhereDegree === 'both' ? ['masters', 'phd'] : [b.elsewhereDegree];
   return ['masters', 'phd'];
 }
@@ -120,26 +184,24 @@ export const BACHELORS_OPTIONS: [BachelorsFrom, string][] = [
   ['nd-other', 'Notre Dame — another department'],
 ];
 /** The graduate-degree answers a program can give: an MSCSE student cannot
- * already hold the MSCSE. Each label is the option's HEAD line; the detail
- * that used to follow it in the same sentence is in GRADUATE_NOTES (DGS
- * 2026-09-29: the dialog read as a wall of long radio labels). */
-// Each option says whether it means a FINISHED degree (DGS 2026-10-08: a
-// student who moved from the MSCSE into the Ph.D. "did start the MSCSE at
-// Notre Dame" and could pick the finished-MSCSE option). The two Notre Dame
-// MSCSE options are the finished degree; the transfer option is the unfinished
-// one; the two whose follow-up asks say "finished or not".
+ * already hold the MSCSE. The Ph.D.'s four at Notre Dame are asked in two steps
+ * since 2026-12-27 (DGS: simpler, if possible): "Yes, at Notre Dame", then
+ * "Which one?" — five long choices with a grey note under each stood in one
+ * list. Each still says whether it means a FINISHED degree (DGS 2026-10-08: a
+ * student who moved from the MSCSE into the Ph.D. "did start the MSCSE at Notre
+ * Dame" and could pick the finished one); the others ask it next. */
 export function graduateOptions(program: Program): [GraduateBefore, string][] {
   return [
     ['none', 'No'],
-    ['elsewhere', 'Yes, at another university — finished or not'],
+    ['elsewhere', 'Yes, at another university'],
     ...(program === 'phd'
       ? ([
-          ['nd-mscse', 'Yes — I finished the MSCSE at Notre Dame'],
-          ['nd-4plus1', 'Yes — I finished the MSCSE at Notre Dame through the Integrated 4+1'],
-          ['nd-mscse-transfer', 'I started the MSCSE at Notre Dame but did not finish it — I transferred into the Ph.D.'],
+          ['nd-mscse', 'The MSCSE, finished'],
+          ['nd-4plus1', 'The MSCSE through the Integrated 4+1, finished'],
+          ['nd-mscse-transfer', 'The MSCSE, not finished: I transferred into the Ph.D.'],
+          ['nd-other', 'A degree in another department'],
         ] as [GraduateBefore, string][])
-      : []),
-    ['nd-other', 'Yes, at Notre Dame in another department — finished or not'],
+      : ([['nd-other', 'Yes, at Notre Dame in another department']] as [GraduateBefore, string][])),
   ];
 }
 /** Whether a graduate-degree answer is still possible beside the bachelor's
@@ -202,16 +264,22 @@ export function graduateOptionsFor(b: Partial<Background>, program: Program): [G
   const all = [...order, ...[...labels.keys()].filter((v) => !order.includes(v))];
   return all.filter((v) => labels.has(v) && graduatePossible(v, b, program)).map((v) => [v, labels.get(v)!]);
 }
-/** The lighter second line under a graduate-degree option. */
-export const GRADUATE_NOTES: Partial<Record<GraduateBefore, string>> = {
-  none: 'this is your first graduate program',
-  elsewhere: 'a master’s or Ph.D.; which one, and whether you finished it, is asked next',
-  'nd-mscse': 'the degree was conferred, as a regular master’s student, before you entered the Ph.D.',
-  'nd-4plus1': 'the degree was conferred through the Integrated B.S. + M.S. program, before you entered the Ph.D.',
-  'nd-mscse-transfer': 'you moved into the Ph.D. before the MSCSE was conferred; a degree from another university is asked next',
-  'nd-other': 'a master’s or Ph.D. in another Notre Dame department; whether you finished it is asked next',
-};
-
+/** The first step of the graduate question: the answers still possible, the
+ * Ph.D.'s four at Notre Dame as the one "Yes, at Notre Dame", which stands where
+ * the most probable of them does. */
+export type GraduateStep = GraduateBefore | 'nd';
+export function graduateSteps(b: Partial<Background>, program: Program): Choice<GraduateStep>[] {
+  const steps = new Map<GraduateStep, string>();
+  for (const [value, head] of graduateOptionsFor(b, program)) {
+    if (inNotreDameList(value, program)) steps.set('nd', 'Yes, at Notre Dame');
+    else steps.set(value, head);
+  }
+  return [...steps].map(([value, head]) => ({ value, head }));
+}
+/** Whether a graduate answer is one of the second step's, "Which one?". */
+function inNotreDameList(v: GraduateBefore | undefined, program: Program): boolean {
+  return program === 'phd' && v !== undefined && v !== 'none' && v !== 'elsewhere';
+}
 /** One selectable option row (DGS 2026-09-29: the opening dialog's radios
  * were long sentences beside bare buttons). The whole row is the label — a
  * bold head, a lighter note under it — and CSS paints the chosen one. The
@@ -242,11 +310,19 @@ function asksIntegratedFor(b: Partial<Background>, _program: Program): boolean {
  * graduate program"). */
 function asksFinishedFor(b: Partial<Background>): boolean {
   // …and an outside degree beside the Notre Dame MSCSE (P3-prior-programs-1/-2).
-  return b.graduate === 'elsewhere' || b.graduate === 'nd-other' || (asksAlsoElsewhere(b.graduate) && b.alsoElsewhere === true);
+  return b.graduate === 'nd-other' || asksDegree(b);
+}
+/** An MSCSE student in Notre Dame's 4+1 has only one answer to the graduate
+ * question, "No" (`graduatePossible`), so it is not asked (2026-12-27; the
+ * student had to click the one choice shown). */
+function graduateImplied(b: Partial<Background>, program: Program): boolean {
+  return program === 'mscse' && wasInFourPlusOne(b);
 }
 
-export function completeBackground(b: Partial<Background> | undefined, program: Program): Background | undefined {
-  if (!b || b.bachelors === undefined || b.graduate === undefined) return undefined;
+export function completeBackground(given: Partial<Background> | undefined, program: Program): Background | undefined {
+  if (!given || given.bachelors === undefined) return undefined;
+  const b: Partial<Background> = given.graduate === undefined && graduateImplied(given, program) ? { ...given, graduate: 'none' } : given;
+  if (b.bachelors === undefined || b.graduate === undefined) return undefined;
   if (program === 'mscse' && (b.graduate === 'nd-mscse' || b.graduate === 'nd-4plus1' || b.graduate === 'nd-mscse-transfer')) return undefined;
   // A graduate answer the other answers rule out (2026-10-08) — a record
   // saved before the rule, or a draft a later answer contradicts — is open
@@ -257,11 +333,10 @@ export function completeBackground(b: Partial<Background> | undefined, program: 
   // 2026-10-08 holds that answer without the follow-up's).
   const integrated = b.ndIntegrated ?? (b.graduate === 'nd-4plus1' ? true : undefined);
   if (asksIntegrated && integrated === undefined) return undefined;
-  if (b.graduate === 'elsewhere' && (samePlaceOf(b) === undefined || b.finished === undefined)) return undefined;
+  if (asksAlsoElsewhere(b.graduate) && b.alsoElsewhere === undefined) return undefined;
+  if (asksDegree(b) && degreeChoiceOf(b) === undefined) return undefined;
   if (asksOneTranscript(b, program) && b.oneTranscript === undefined) return undefined;
-  if (asksElsewhereDegree(b) && b.elsewhereDegree === undefined) return undefined;
-  if (b.graduate === 'nd-other' && b.finished === undefined) return undefined;
-  if (asksAlsoElsewhere(b.graduate) && (b.alsoElsewhere === undefined || (b.alsoElsewhere && b.finished === undefined))) return undefined;
+  if (asksFinishedFor(b) && b.finished === undefined) return undefined;
   return {
     bachelors: b.bachelors,
     ...(asksIntegrated ? { ndIntegrated: integrated === true } : {}),
@@ -275,6 +350,7 @@ export function completeBackground(b: Partial<Background> | undefined, program: 
     ...(b.graduate === 'nd-mscse-transfer' && b.transferredTerm ? { transferredTerm: b.transferredTerm } : {}),
     ...(asksAlsoElsewhere(b.graduate) ? { alsoElsewhere: b.alsoElsewhere === true, ...(b.alsoElsewhere ? { finished: b.finished === true } : {}) } : {}),
     ...(asksOneTranscript(b, program) ? { oneTranscript: b.oneTranscript === true } : {}),
+    ...(mastersAtBachelors(b) ? { combinedProgram: b.combinedProgram === true } : {}),
     ...(asksElsewhereDegree(b) ? { elsewhereDegree: b.elsewhereDegree } : {}),
   };
 }
@@ -288,8 +364,8 @@ export function priorSlotsFor(b: Background | undefined, program: Program): Prio
   const bachelors = program === 'phd';
   if (!b) return bachelors ? ['bachelors', 'masters', 'phd'] : ['masters', 'phd'];
   const slots: PriorSlot[] = [];
-  // A 4+1 or 5+1 elsewhere keeps the Undergraduate row when that university
-  // issued a transcript per degree, and drops it when one covers both (DGS
+  // A master's at the bachelor's university keeps the Undergraduate row when that
+  // university issued a transcript per degree, and drops it when one covers both (DGS
   // 2026-12-08: the questions decide, where a note used to say which row
   // takes which shape).
   if (bachelors && b.bachelors === 'elsewhere' && !oneTranscriptForBoth(b, program)) slots.push('bachelors');
@@ -311,22 +387,23 @@ export function priorSlotsForDraft(b: Partial<Background> | undefined, program: 
   return slots;
 }
 
-/** The "Did you finish …?" question, as its legend reads. */
-export function finishQuestion(b: Partial<Background>, program: Program): string {
-  // Another Notre Dame department, unfinished (policy review round 3,
-  // P3-dh-3.14-3.20-1; DGS 2026-10-06: "Apply the handling"): a move into
-  // CSE from it is a program transfer (DGS Handbook §3.15), not §5.2's six.
-  if (b.graduate === 'nd-other')
-    return `Did you finish that degree? (After a finished one, §5.2 allows ${program === 'mscse' ? '9' : '24'} transfer credits; moving into CSE from an unfinished one is a program transfer — its courses count as yours from your first admission, DGS Handbook §3.15)`;
-  // After "One of each — a master's and a Ph.D." (red-team RT-061; DGS
-  // 2026-12-11, question 7: answer (a)): one "Did you finish that degree?"
-  // could not be answered truthfully by a student who finished one and left
-  // the other. No means at least one was left; with courses from both, every
-  // one waits for the DGS (allocate.ts earlierTransferPrograms).
-  if (asksElsewhereDegree(b) && b.elsewhereDegree === 'both')
-    return 'Did you finish both? (Answer No if you left either one. §5.2 states a transfer allowance after a finished program and one after an unfinished one, but not how two programs’ allowances combine, so the DGS decides.)';
-  // No figure for an unfinished Ph.D. (P4-transfer-4; DGS 2026-10-12).
-  return `Did you finish that degree? (§5.2 allows ${program === 'mscse' ? '9' : '24'} transfer credits after a finished master’s or Ph.D., 6 after an unfinished master’s; no figure is stated for an unfinished Ph.D.)`;
+/** The "Did you finish …?" question, as its legend reads. It names the degree and
+ * nothing else since 2026-12-27 (DGS: simpler): how many credits a finished or an
+ * unfinished one may bring (§5.2), and what moving into CSE from an unfinished
+ * one at Notre Dame is (DGS Handbook §3.15), is said beside the answer on the
+ * page (app.ts `backgroundConsequence`), with no figure for an unfinished Ph.D.
+ * there either (P4-transfer-4; DGS 2026-10-12). */
+export function finishQuestion(b: Partial<Background>): string {
+  const degree = asksDegree(b) ? degreeChoiceOf(b) : undefined;
+  if (degree === undefined) return 'Did you finish it?';
+  return degree === 'both' ? 'Did you finish both?' : `Did you finish the ${degree === 'phd' ? 'Ph.D.' : 'master’s'}?`;
+}
+/** After one of each (red-team RT-061; DGS 2026-12-11, question 7: answer (a)): a
+ * student who finished one and left the other had no true answer to one "Did
+ * you finish that degree?". No means at least one was left; with courses from
+ * both, every one waits for the DGS (allocate.ts earlierTransferPrograms). */
+export function finishHint(b: Partial<Background>): string | undefined {
+  return asksDegree(b) && degreeChoiceOf(b) === 'both' ? 'Answer No if you left either one.' : undefined;
 }
 
 /** One line for the cards: "Bachelor’s: another university · Graduate degree before this program: none". */
@@ -355,7 +432,7 @@ export function describeBackground(b: Background): string {
           : b.graduate === 'nd-other'
             ? `Notre Dame, another department (${b.finished ? 'finished' : 'not finished'})`
             : samePlaceOf(b)
-              ? `a master’s, ${b.finished ? 'finished' : 'not finished'}, at the same university as the bachelor’s (a 4+1 or 5+1)${b.oneTranscript === true ? ', one transcript for both' : b.oneTranscript === false ? ', a transcript for each' : ''}`
+              ? `a master’s, ${b.finished ? 'finished' : 'not finished'}, at the same university as the bachelor’s (${isFourPlusOne(b) ? 'a 4+1 or 5+1' : 'a separate program'})${b.oneTranscript === true ? ', one transcript for both' : b.oneTranscript === false ? ', a transcript for each' : ''}`
               : both
                 ? `${kind} (${done}), at another university`
                 : `${b.elsewhereDegree !== undefined ? `${kind}, ` : ''}${done}, at another university`;
@@ -414,13 +491,14 @@ export function backgroundQuestions(
    * Option 1): each such question says so, for the student to check. */
   read: Partial<Record<keyof Background, string>> = {},
 ): HTMLElement {
-  /** "Read from your transcript: … — change it if it is wrong." under a question. */
-  const readNote = (k: keyof Background): HTMLElement[] =>
-    read[k] ? [el('p', { class: 'hint read-from', id: `${prefix}-read-${k}`, 'data-key': `${prefix}.read.${k}` }, `Read from your transcripts: ${read[k]} — change it if it is wrong.`)] : [];
+  /** "Read from your transcripts: … — change it if it is wrong." under a
+   * question; `open`: what was read leaves the answer to the student. */
+  const readNote = (k: keyof Background, how: string | undefined = read[k], open = false): HTMLElement[] =>
+    how ? [el('p', { class: 'hint read-from', id: `${prefix}-read-${k}`, 'data-key': `${prefix}.read.${k}` }, open ? `From your transcripts: ${how}. Choose the answer that fits.` : `Read from your transcripts: ${how} — change it if it is wrong.`)] : [];
   /** Each choice of a question with a read note is described by it, so a
    * screen reader says it with the choice (review of Option 1, 2026-10-08). */
-  const describedByRead = (box: HTMLElement, k: keyof Background): HTMLElement => {
-    if (read[k]) for (const i of box.querySelectorAll('input')) i.setAttribute('aria-describedby', `${prefix}-read-${k}`);
+  const describedByRead = (box: HTMLElement, k: keyof Background, how: string | undefined = read[k]): HTMLElement => {
+    if (how) for (const i of box.querySelectorAll('input')) i.setAttribute('aria-describedby', `${prefix}-read-${k}`);
     return box;
   };
   const state: Partial<Background> = { ...(current ?? {}) };
@@ -483,52 +561,64 @@ export function backgroundQuestions(
     return el('div', { class: 'term-pick-box' }, el('div', { class: 'term-pick' }, season, ' ', year), error);
   };
   // Option rows (choiceRow), one per answer; a yes/no pair sits side by side.
-  const radios = (name: string, options: [string, string][], chosen: string | undefined, pick: (v: string) => void, notes: Partial<Record<string, string>> = {}, inline = false): HTMLElement => {
-    const box = el('div', { class: inline ? 'choices inline' : 'choices' });
-    for (const [value, label] of options) {
-      box.append(choiceRow({ name: `${prefix}-${name}`, value, head: label, sub: notes[value], dataKey: `${prefix}.${name}.${value}`, checked: chosen === value, onChange: () => pick(value) }));
+  // `group`: a radio group of its own, for the list that shares another's keys.
+  const radios = (key: string, options: Choice[], chosen: string | undefined, pick: (v: string) => void, o: { inline?: boolean; group?: string } = {}): HTMLElement => {
+    const box = el('div', { class: o.inline ? 'choices inline' : 'choices' });
+    for (const { value, head, sub } of options) {
+      box.append(choiceRow({ name: `${prefix}-${o.group ?? key}`, value, head, sub, dataKey: `${prefix}.${key}.${value}`, checked: chosen === value, onChange: () => pick(value) }));
     }
     return box;
   };
-  const yesNo = (name: string, chosen: boolean | undefined, pick: (v: boolean) => void): HTMLElement =>
-    radios(name, [['yes', 'Yes'], ['no', 'No']], chosen === undefined ? undefined : chosen ? 'yes' : 'no', (v) => pick(v === 'yes'), {}, true);
-  // The follow-ups nest under their step (a left rule, no number of their own).
-  const integratedBox = el('fieldset', { class: 'field group background-followup' });
-  const elsewhereBox = el('fieldset', { class: 'field group background-followup' });
-  const finishedBox = el('fieldset', { class: 'field group background-followup' });
-  const transferBox = el('fieldset', { class: 'field group background-followup' });
-  // A degree elsewhere beside the transfer (P3-prior-programs-2).
-  const alsoElsewhereBox = el('fieldset', { class: 'field group background-followup' });
-  // A 4+1 or 5+1 at the bachelor's university: one transcript or two; any
-  // other degree elsewhere: a master's, a Ph.D. or one of each (DGS
-  // 2026-12-08) — the answers that decide which rows show.
-  const transcriptsBox = el('fieldset', { class: 'field group background-followup' });
-  const degreeBox = el('fieldset', { class: 'field group background-followup' });
-  // The transfer term (DGS 2026-09-28) and the 4+1 admission term
-  // (2026-10-04, P2-fourplusone-1): optional; the entry term is not touched.
-  const termControls = (): HTMLElement =>
-    yearTermControls('transferred', 'Semester of the transfer', 'Year of the transfer', () => state.transferredTerm, (t) => void (state.transferredTerm = t));
-  const admittedControls = (): HTMLElement =>
-    yearTermControls('admitted', 'Semester you were admitted to the Integrated program', 'Year you were admitted to the Integrated program', () => state.integratedAdmittedTerm, (t) => void (state.integratedAdmittedTerm = t));
+  const yesNo = (key: string, chosen: boolean | undefined, pick: (v: boolean) => void, no = 'No'): HTMLElement =>
+    radios(key, [{ value: 'yes', head: 'Yes' }, { value: 'no', head: no }], chosen === undefined ? undefined : chosen ? 'yes' : 'no', (v) => pick(v === 'yes'), { inline: true });
+  // The follow-ups nest under the answer that asks them (a left rule, no number of their own).
+  const followUp = (): HTMLElement => el('fieldset', { class: 'field group background-followup' });
+  /** The question of a follow-up, with a line under it where it needs one,
+   * which a screen reader says with the question. */
+  const ask = (box: HTMLElement, id: string, question: string, hint: string | undefined, ...rest: HTMLElement[]): void => {
+    if (hint === undefined) box.removeAttribute('aria-describedby');
+    else box.setAttribute('aria-describedby', `${prefix}-${id}-hint`);
+    box.replaceChildren(el('legend', { class: 'followup-title' }, question), ...(hint === undefined ? [] : [el('p', { class: 'hint', id: `${prefix}-${id}-hint` }, hint)]), ...rest);
+  };
+  const integratedBox = followUp();
+  /** The Ph.D.'s second step: which graduate degree at Notre Dame. */
+  const notreDameBox = followUp();
+  // A degree elsewhere beside the Notre Dame MSCSE (P3-prior-programs-2).
+  const alsoElsewhereBox = followUp();
+  // Which degree it was, and, for a master's at the bachelor's university, one
+  // transcript or two (DGS 2026-12-08, 2026-12-27): the answers that decide
+  // which rows show.
+  const degreeBox = followUp();
+  const transcriptsBox = followUp();
+  const finishedBox = followUp();
+  const transferBox = followUp();
   const renderFollowUps = (): void => {
     // The boxes are rebuilt here, before the page's own render can remember
-    // focus: a follow-up answer (the 4+1, "same university?", "also
-    // elsewhere?") would drop focus to the top of the page (UI review,
-    // 2026-10-08). The focused choice is found again by its data-key.
+    // focus: a follow-up answer (the 4+1, "Which degree was it?") would drop
+    // focus to the top of the page (UI review, 2026-10-08). The focused choice
+    // is found again by its data-key.
     const focusedKey = (document.activeElement as HTMLElement | null)?.dataset?.['key'];
     renderFollowUpBoxes();
     if (focusedKey?.startsWith(`${prefix}.`)) questions?.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusedKey)}"]`)?.focus({ preventScroll: true });
   };
+  /** After an answer: what it asks next, and the record. */
+  const answered = (): void => {
+    renderFollowUps();
+    changed(state);
+  };
   const renderFollowUpBoxes = (): void => {
     syncGraduateRows();
-    integratedBox.replaceChildren(
-      el('legend', { class: 'followup-title' }, program === 'mscse' ? 'Are you in Notre Dame’s Integrated B.S. + M.S. (4+1) program? (§3.5)' : 'Were you in Notre Dame’s Integrated B.S. + M.S. (4+1) program as an undergraduate? (§3.5)'),
+    // Asked of every student with a Notre Dame CSE bachelor's (2026-10-03);
+    // for the Ph.D. it sits under the graduate-degree question, which may
+    // already have answered it (the MSCSE through the 4+1).
+    integratedBox.hidden = !asksIntegratedFor(state, program);
+    ask(
+      integratedBox,
+      'integrated',
+      `${program === 'mscse' ? 'Are' : 'Were'} you in Notre Dame’s Integrated B.S. + M.S. (4+1) program? (§3.5)`,
       // The timing, so a student admitted to the MSCSE after the bachelor's
       // does not answer yes (Graduate School 4+1 guidance; 2026-10-04).
-      // Both Graduate School routes and CSE's timing (policy review round 3,
-      // P3-fourplusone-4 (a)); "before the bachelor's" still screens out a
-      // student admitted after it.
-      ...(program === 'mscse' ? [el('p', { class: 'hint' }, 'Students are admitted while still undergraduates, before the bachelor’s degree: they apply in the junior year or, at the latest, the first semester of the senior year (Graduate School 4+1 guidance); CSE’s deadline is typically the end of the senior fall (§3.5).')] : []),
+      program === 'mscse' ? 'Students are admitted to it before finishing the bachelor’s degree.' : undefined,
       // Read from the transcript's graduate-level senior courses (UI review,
       // 2026-10-08), said like every other reading.
       ...readNote('ndIntegrated'),
@@ -536,8 +626,7 @@ export function backgroundQuestions(
         yesNo('ndintegrated', state.ndIntegrated, (v) => {
           state.ndIntegrated = v;
           if (!v) state.integratedAdmittedTerm = undefined;
-          renderFollowUps();
-          changed(state);
+          answered();
         }),
         'ndIntegrated',
       ),
@@ -546,46 +635,90 @@ export function backgroundQuestions(
             el(
               'div',
               { class: 'followup-sub' },
-              // Since 2026-10-07 (DGS, P3-fourplusone-1) the term no longer
-              // decides which courses count — only an admission after the
-              // bachelor's does, so the label says just that.
-              el('p', { class: 'label' }, 'When were you admitted (matriculated) into the Integrated program? Your admission letter says. Beyond the six credits shared with your bachelor’s degree, the Graduate School counts graduate courses taken as an undergraduate only for a student admitted before the bachelor’s degree.'),
-              admittedControls(),
+              // Only an admission after the bachelor's changes which courses
+              // count (DGS 2026-10-07, P3-fourplusone-1); the courses it
+              // leaves out say so (allocate.ts).
+              el('p', { class: 'label' }, 'When were you admitted to it? Your admission letter says.'),
+              // The 4+1 admission term (2026-10-04, P2-fourplusone-1): optional; the entry term is not touched.
+              yearTermControls('admitted', 'Semester you were admitted to the Integrated program', 'Year you were admitted to the Integrated program', () => state.integratedAdmittedTerm, (t) => void (state.integratedAdmittedTerm = t)),
             ),
           ]
         : []),
     );
-    // Asked of every student with a Notre Dame CSE bachelor's (2026-10-03);
-    // for the Ph.D. it sits under the graduate-degree question, which may
-    // already have answered it (the MSCSE through the 4+1).
-    integratedBox.hidden = !asksIntegratedFor(state, program);
-    elsewhereBox.replaceChildren(
-      el('legend', { class: 'followup-title' }, 'Was it at the same university as your bachelor’s (a 4+1 or 5+1 program)?'),
-      ...readNote('samePlace'),
+    // A student with the Notre Dame MSCSE — held, or left for the Ph.D. — may
+    // also hold, or have started, a master's elsewhere (policy review round 3,
+    // P3-prior-programs-2 and -1; DGS 2026-10-07: option (a)) — §5.2's 24 or 6
+    // then apply to it, and the questions about it follow a yes.
+    alsoElsewhereBox.hidden = !asksAlsoElsewhere(state.graduate);
+    ask(
+      alsoElsewhereBox,
+      'alsoelsewhere',
+      'Did you also start a graduate degree at another university, finished or not?',
+      undefined,
+      ...readNote('alsoElsewhere'),
       describedByRead(
-        yesNo('sameplace', state.samePlace, (v) => {
-          state.samePlace = v;
-          // A 4+1 or 5+1 is a master's; another degree elsewhere is no
-          // transcript the bachelor's shares.
-          if (v) state.elsewhereDegree = undefined;
-          else state.oneTranscript = undefined;
-          // Re-decide what shows: in the opening dialog "Did you finish it?"
-          // waits for this answer, and until 2026-09-29 nothing re-rendered
-          // here, so it never appeared — the button stayed grey for every
-          // student with a degree from another university. (The drivers had
-          // clicked the hidden input and never noticed.)
-          renderFollowUps();
-          changed(state);
+        yesNo('alsoelsewhere', state.alsoElsewhere, (v) => {
+          state.alsoElsewhere = v;
+          if (!v) {
+            state.finished = undefined;
+            state.elsewhereDegree = undefined;
+          }
+          answered();
         }),
-        'samePlace',
+        'alsoElsewhere',
       ),
     );
-    finishedBox.replaceChildren(
-      el(
-        'legend',
-        { class: 'followup-title' },
-        finishQuestion(state, program),
+    // One question for the degree and where it was taken (DGS 2026-12-27;
+    // `degreeOptions`). A transcript can say part of it: the same university,
+    // but not whether the two programs were one.
+    const degree = degreeChoiceOf(state);
+    const degreeRead = [read.elsewhereDegree, read.samePlace].filter((how) => how !== undefined).join('; ') || undefined;
+    degreeBox.hidden = !asksDegree(state);
+    ask(
+      degreeBox,
+      'degree',
+      'Which degree was it?',
+      undefined,
+      ...readNote('elsewhereDegree', degreeRead, degree === undefined),
+      describedByRead(
+        radios('elsewheredegree', degreeOptions(state), degree, (v) => {
+          chooseDegree(state, v as DegreeChoice);
+          answered();
+        }),
+        'elsewhereDegree',
+        degreeRead,
       ),
+    );
+    transcriptsBox.hidden = !asksOneTranscript(state, program);
+    ask(
+      transcriptsBox,
+      'transcripts',
+      'Are both degrees on one transcript (one PDF)?',
+      undefined,
+      ...readNote('oneTranscript'),
+      describedByRead(
+        yesNo(
+          'onetranscript',
+          state.oneTranscript,
+          (v) => {
+            state.oneTranscript = v;
+            answered();
+          },
+          'No, one for each',
+        ),
+        'oneTranscript',
+      ),
+    );
+    // Asked for a degree elsewhere and for one at Notre Dame in another
+    // department alike (2026-10-03: the other department is "another graduate
+    // program at Notre Dame", with the Code's 9 / 24 after a finished degree).
+    // The opening dialog asks it last, once it can name the degree.
+    finishedBox.hidden = !asksFinishedFor(state) || (sequential && asksDegree(state) && (degree === undefined || (asksOneTranscript(state, program) && state.oneTranscript === undefined)));
+    ask(
+      finishedBox,
+      'finished',
+      finishQuestion(state),
+      finishHint(state),
       ...readNote('finished'),
       describedByRead(
         yesNo('finished', state.finished, (v) => {
@@ -595,111 +728,50 @@ export function backgroundQuestions(
         'finished',
       ),
     );
-    // Not asked beside a Notre Dame bachelor's (red-team RT-125): the answer
-    // is No (samePlaceOf), and "Was it a master's or a Ph.D.?" follows.
-    elsewhereBox.hidden = state.graduate !== 'elsewhere' || notreDameBachelors(state);
-    transcriptsBox.replaceChildren(
-      el('legend', { class: 'followup-title' }, 'Did that university give you one transcript covering both degrees, or one for each?'),
-      ...readNote('oneTranscript'),
-      describedByRead(
-        radios(
-          'onetranscript',
-          [
-            ['yes', 'One transcript, covering both degrees'],
-            ['no', 'A transcript for each degree'],
-          ],
-          state.oneTranscript === undefined ? undefined : state.oneTranscript ? 'yes' : 'no',
-          (v) => {
-            state.oneTranscript = v === 'yes';
-            renderFollowUps();
-            changed(state);
-          },
-          {
-            yes: 'it goes in one row, the Previous Bachelor’s and Master’s Transcript: whether you took each course as an undergraduate or a graduate student is read from it, for you to check',
-            no: 'the bachelor’s goes in the Previous Undergraduate row, the master’s in the Previous Master’s row',
-          },
-        ),
-        'oneTranscript',
-      ),
-    );
-    transcriptsBox.hidden = !asksOneTranscript(state, program);
-    degreeBox.replaceChildren(
-      el('legend', { class: 'followup-title' }, 'Was it a master’s or a Ph.D.?'),
-      ...readNote('elsewhereDegree'),
-      describedByRead(
-        radios('elsewheredegree', ELSEWHERE_DEGREE_OPTIONS, state.elsewhereDegree, (v) => {
-          state.elsewhereDegree = v as ElsewhereDegree;
-          renderFollowUps();
-          changed(state);
-        }),
-        'elsewhereDegree',
-      ),
-    );
-    degreeBox.hidden = !asksElsewhereDegree(state);
-    // Asked for a degree elsewhere and for one at Notre Dame in another
-    // department alike (2026-10-03: the other department is "another graduate
-    // program at Notre Dame", with the Code's 9 / 24 after a finished degree).
-    finishedBox.hidden = !asksFinishedFor(state) || (sequential && state.graduate === 'elsewhere' && samePlaceOf(state) === undefined);
-    transferBox.replaceChildren(
-      el('legend', { class: 'followup-title' }, 'When did you transfer into the Ph.D.? (Your entry term stays the MSCSE’s — the §4.3 time limit and the semester deadlines for the OCE (§4.5) and for admission to candidacy count from it; the §4.4 qualifier clocks and the first-year seminars count from this transfer term.)'),
-      termControls(),
-    );
     transferBox.hidden = state.graduate !== 'nd-mscse-transfer';
-    // A student with the Notre Dame MSCSE — held, or left for the Ph.D. — may
-    // also hold, or have started, a master's elsewhere (policy review round 3,
-    // P3-prior-programs-2 and -1; DGS 2026-10-07: option (a)) — §5.2's 24 or 6
-    // then apply to it, and "Did you finish that degree?" follows a yes.
-    alsoElsewhereBox.replaceChildren(
-      el('legend', { class: 'followup-title' }, 'Did you also hold, or start, a graduate degree at another university?'),
-      ...readNote('alsoElsewhere'),
-      describedByRead(
-        yesNo('alsoelsewhere', state.alsoElsewhere, (v) => {
-          state.alsoElsewhere = v;
-          if (!v) {
-            state.finished = undefined;
-            state.elsewhereDegree = undefined;
-          }
-          renderFollowUps();
-          changed(state);
-        }),
-        'alsoElsewhere',
-      ),
+    ask(
+      transferBox,
+      'transfer',
+      'When did you transfer into the Ph.D.?',
+      'Your entry term stays the MSCSE’s. The qualifier (§4.4) and the first-year seminars count from the transfer, the other deadlines from the entry term.',
+      // The transfer term (DGS 2026-09-28): optional; the entry term is not touched.
+      yearTermControls('transferred', 'Semester of the transfer', 'Year of the transfer', () => state.transferredTerm, (t) => void (state.transferredTerm = t)),
     );
-    alsoElsewhereBox.hidden = !asksAlsoElsewhere(state.graduate);
     // The graduate-degree family waits for the bachelor's answer (and, for
     // the MSCSE, the 4+1 follow-up); for the Ph.D. the 4+1 follow-up comes
-    // after the graduate question, since that question may answer it.
-    graduateBox.hidden = sequential && (state.bachelors === undefined || (program === 'mscse' && state.bachelors === 'nd-cse' && state.ndIntegrated === undefined));
+    // after the graduate question, since that question may answer it. An MSCSE
+    // student in the 4+1 is not asked: only "No" was left to answer.
+    graduateBox.hidden = graduateImplied(state, program) || (sequential && (state.bachelors === undefined || (program === 'mscse' && state.bachelors === 'nd-cse' && state.ndIntegrated === undefined)));
     // These questions live in dialogs outside the page root, which the
     // after-render citation pass never reaches: label them here ("CSE §5.2",
     // DGS 2026-10-03, citations.ts).
-    for (const box of [integratedBox, elsewhereBox, transcriptsBox, degreeBox, finishedBox, transferBox, alsoElsewhereBox]) labelCitationsIn(box);
+    for (const box of [integratedBox, degreeBox, transcriptsBox, finishedBox, transferBox, alsoElsewhereBox]) labelCitationsIn(box);
     placeFollowUps();
   };
   // Each follow-up sits just below the answer that asked it (DGS 2026-10-07:
   // "Move these to where these selectors were triggered, just below them, so
-  // that it's more intuitive") — the 4+1 question under "Notre Dame —
-  // Computer Science and Engineering", "Was it at the same university…" and
-  // "Did you finish…" under "Yes, at another university", and so on. They used
-  // to follow the last numbered question, the Ph.D.'s 4+1 question after the
-  // graduate-degree one. A box with nothing asking it stays hidden where it is.
+  // that it's more intuitive"): the 4+1 question under "Notre Dame — Computer
+  // Science and Engineering", "Which degree was it?" under "Yes, at another
+  // university", and so on. A box with nothing asking it stays hidden where it
+  // is.
   const placeFollowUps = (): void => {
-    const rowOf = (list: HTMLElement, name: string, value: string | undefined): Element | null =>
-      value === undefined ? null : (list.querySelector(`[data-key="${prefix}.${name}.${value}"]`)?.closest('label') ?? null);
-    const underRow = (row: Element | null, boxes: HTMLElement[]): void => {
-      let at = row;
-      if (at === null) return;
+    const under = (list: HTMLElement, value: string | undefined, boxes: HTMLElement[]): void => {
+      let at: Element | undefined = value === undefined ? undefined : choiceRows(list).get(value);
+      if (at === undefined) return;
       for (const box of boxes) {
         at.after(box);
         at = box;
       }
     };
-    underRow(rowOf(bachelorsChoices, 'bachelors', state.bachelors), [integratedBox]);
+    under(bachelorsChoices, state.bachelors, [integratedBox]);
+    notreDameBox.hidden = !atNotreDame;
+    if (atNotreDame) under(graduateChoices, 'nd', [notreDameBox]);
     const g = state.graduate;
-    underRow(
-      rowOf(graduateChoices, 'graduate', g),
+    under(
+      inNotreDameList(g, program) ? notreDameChoices : graduateChoices,
+      g,
       g === 'elsewhere'
-        ? [elsewhereBox, transcriptsBox, degreeBox, finishedBox]
+        ? [degreeBox, transcriptsBox, finishedBox]
         : g === 'nd-other'
           ? [finishedBox]
           : g === 'nd-mscse-transfer'
@@ -714,12 +786,19 @@ export function backgroundQuestions(
     state.graduate = v;
     if (v !== 'elsewhere') {
       state.samePlace = undefined;
+      state.combinedProgram = undefined;
       state.oneTranscript = undefined;
     }
     if (v !== 'elsewhere' && (v === undefined || !asksAlsoElsewhere(v))) state.elsewhereDegree = undefined;
     if (v !== 'elsewhere' && v !== 'nd-other') state.finished = undefined;
     if (v !== 'nd-mscse-transfer') state.transferredTerm = undefined;
     if (v === undefined || !asksAlsoElsewhere(v)) state.alsoElsewhere = undefined;
+  };
+  /** A list's own rows by their value, in the order they stand (not those of a list nested in it). */
+  const choiceRows = (list: HTMLElement): Map<string, HTMLElement> => {
+    const rows = new Map<string, HTMLElement>();
+    for (const row of list.children) if (row instanceof HTMLElement && row.matches('label.choice')) rows.set(row.querySelector('input')!.value, row);
+    return rows;
   };
   // Only the graduate answers the bachelor's answer and the 4+1 follow-up
   // leave possible are shown, most probable first (DGS 2026-10-08); an answer
@@ -728,41 +807,57 @@ export function backgroundQuestions(
   // data-keys stay; the rows are moved into order, not rebuilt.
   const syncGraduateRows = (): void => {
     if (state.graduate !== undefined && !graduatePossible(state.graduate, state, program)) setGraduate(undefined);
-    const rowOf = (value: string): HTMLElement | null => graduateChoices.querySelector<HTMLInputElement>(`[data-key="${prefix}.graduate.${value}"]`)?.closest<HTMLElement>('label') ?? null;
-    for (const [value] of graduateOptions(program)) {
-      const row = rowOf(value);
-      const input = row?.querySelector('input');
-      if (!row || !input) continue;
-      row.hidden = !graduatePossible(value, state, program);
-      input.checked = state.graduate === value;
-    }
-    const wanted = graduateOptionsFor(state, program).map(([v]) => rowOf(v)).filter((r): r is HTMLElement => r !== null);
-    const shown = [...graduateChoices.children].filter((n): n is HTMLElement => n instanceof HTMLElement && n.matches('label.choice') && !n.hidden);
-    if (shown.length !== wanted.length || shown.some((r, i) => r !== wanted[i])) for (const row of wanted) graduateChoices.append(row);
+    const show = (list: HTMLElement, wanted: string[], chosen: string | undefined): void => {
+      const rows = choiceRows(list);
+      for (const [value, row] of rows) {
+        row.hidden = !wanted.includes(value);
+        row.querySelector('input')!.checked = value === chosen;
+      }
+      const inPlace = [...rows].filter(([, row]) => !row.hidden).every(([value], i) => value === wanted[i]);
+      if (!inPlace) list.append(...wanted.map((value) => rows.get(value)!));
+    };
+    show(graduateChoices, graduateSteps(state, program).map((c) => c.value), atNotreDame ? 'nd' : state.graduate);
+    show(notreDameChoices, graduateOptionsFor(state, program).map(([v]) => v).filter((v) => inNotreDameList(v, program)), state.graduate);
   };
-  // A numbered step (CSS counts the visible ones): the question is the heading.
+  /** The Ph.D.'s "Yes, at Notre Dame": the first step of an answer the second
+   * one completes, so it is not on the record by itself. */
+  let atNotreDame = inNotreDameList(state.graduate, program);
+  const pickGraduate = (v: string): void => {
+    atNotreDame = v === 'nd' || inNotreDameList(v as GraduateBefore, program);
+    if (v !== 'nd') setGraduate(v as GraduateBefore);
+    else if (!inNotreDameList(state.graduate, program)) setGraduate(undefined);
+    // The MSCSE through the 4+1 answers the Ph.D.'s 4+1 follow-up: "Yes"
+    // (2026-10-08; it used to clear the follow-up, which reordered and
+    // re-showed the options for a 4+1 still open).
+    if (program === 'phd' && v === 'nd-4plus1') state.ndIntegrated = true;
+    answered();
+  };
+  const graduateRows: Choice[] = graduateOptions(program).map(([value, head]) => ({ value, head }));
+  const inSecondStep = (c: Choice): boolean => inNotreDameList(c.value as GraduateBefore, program);
   const graduateChoices = radios(
-      'graduate',
-      graduateOptions(program),
-      state.graduate,
-      (v) => {
-        setGraduate(v as GraduateBefore);
-        // The MSCSE through the 4+1 answers the Ph.D.'s 4+1 follow-up: "Yes"
-        // (2026-10-08; it used to clear the follow-up, which reordered and
-        // re-showed the options for a 4+1 still open).
-        if (program === 'phd' && v === 'nd-4plus1') state.ndIntegrated = true;
-        renderFollowUps();
-        changed(state);
-      },
-      GRADUATE_NOTES,
-    );
-  const graduateBox = el('fieldset', { class: 'field group step' }, el('legend', { class: 'step-title' }, 'Did you hold, or start, a graduate degree before this program?'), ...readNote('graduate'), describedByRead(graduateChoices, 'graduate'));
-  const bachelorsChoices = radios('bachelors', BACHELORS_OPTIONS, state.bachelors, (v) => {
+    'graduate',
+    [...graduateRows.filter((c) => !inSecondStep(c)), ...(graduateRows.some(inSecondStep) ? graduateSteps({}, program).filter((c) => c.value === 'nd') : [])],
+    state.graduate,
+    pickGraduate,
+  );
+  const notreDameChoices = radios('graduate', graduateRows.filter(inSecondStep), state.graduate, pickGraduate, { group: 'graduate-nd' });
+  ask(notreDameBox, 'nd', 'Which one?', undefined, describedByRead(notreDameChoices, 'graduate'));
+  // A numbered step (CSS counts the visible ones): the question is the heading.
+  const graduateBox = el(
+    'fieldset',
+    { class: 'field group step' },
+    el('legend', { class: 'step-title' }, 'Did you start a graduate degree before this program, finished or not?'),
+    ...readNote('graduate'),
+    describedByRead(graduateChoices, 'graduate'),
+  );
+  const bachelorsChoices = radios('bachelors', BACHELORS_OPTIONS.map(([value, head]) => ({ value, head })), state.bachelors, (v) => {
     state.bachelors = v as BachelorsFrom;
     if (v !== 'nd-cse') state.ndIntegrated = undefined;
-    if (v !== 'elsewhere') state.oneTranscript = undefined;
-    renderFollowUps();
-    changed(state);
+    // What was said of a master's and the bachelor's together was of the old answer.
+    state.samePlace = undefined;
+    state.combinedProgram = undefined;
+    state.oneTranscript = undefined;
+    answered();
   });
   // The follow-ups start parked at the end, hidden; placeFollowUps moves each
   // one under the answer that asks it.
@@ -772,9 +867,9 @@ export function backgroundQuestions(
     el('fieldset', { class: 'field group step' }, el('legend', { class: 'step-title' }, 'Where is your bachelor’s degree from?'), ...readNote('bachelors'), describedByRead(bachelorsChoices, 'bachelors')),
     graduateBox,
     integratedBox,
-    elsewhereBox,
-    transcriptsBox,
+    notreDameBox,
     degreeBox,
+    transcriptsBox,
     transferBox,
     alsoElsewhereBox,
     finishedBox,
@@ -803,7 +898,7 @@ export function openBackgroundDialog(student: Student, update: (fn: (s: Student)
       'div',
       { class: 'consent-box' },
       el('h2', { id: 'background-title' }, 'Your earlier degrees'),
-      el('p', { class: 'hint' }, 'These answers decide which transcript rows you see and how §5.2 applies. A Notre Dame degree is on the same insideND transcript as your current program, so it needs no row of its own. To change the degree you are working toward, use Reset.'),
+      el('p', { class: 'hint' }, 'Your answers decide which transcripts to import. To change the degree you are working toward, use Reset.'),
       backgroundQuestions(
         answer,
         'background',

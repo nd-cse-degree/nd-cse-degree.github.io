@@ -332,20 +332,28 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   degrees — not answered yet … Answer", `earlier.answer`), starting from its draft. On the page there
   are no questions any more (since 2026-12-08): the card's `#earlier-degrees` line is the answer with
   "Change", the rows below it are the ones the answer needs and active at once; a record with no
-  answer shows its rows inactive with EARLIER_DEGREES_FIRST_NOTE. The “one university” fold that used
-  to say which row a 4+1 or 5+1's transcripts go in became questions (DGS 2026-12-08): under “Yes, at
-  another university”, “same university as the bachelor’s?” Yes asks (Ph.D. only) one transcript or
-  two (`oneTranscript`; one: no Undergraduate row, the Master's row renamed “Previous Bachelor’s and
-  Master’s Transcript (4+1 or 5+1)” — `slotLabelFor` — with `combinedTranscriptNote`, also the MSCSE's
-  line for any master's from the bachelor's university), No asks a master's, a Ph.D. or one of each
-  (`elsewhereDegree`, also asked beside the Notre Dame MSCSE's “also elsewhere”); a 4+1 or 5+1 is a
-  master's. Row rules: `priorSlotsFor(background, program)` for an answer, `priorSlotsForDraft` while
+  answer shows its rows inactive with EARLIER_DEGREES_FIRST_NOTE. Since 2026-12-27 (DGS: a bachelor's and a
+  master's at one university need not be a 4+1; simpler) “Yes, at another university” asks ONE
+  question, “Which degree was it?” (`degreeOptions`; `degreeChoiceOf` reads the answer from the record
+  and `chooseDegree` puts it there, over the three stored facts `samePlace`, `combinedProgram` and
+  `elsewhereDegree`). `combined` (a 4+1 or 5+1, `isFourPlusOne`) and `same` (a separate master's at the
+  bachelor's university) are both `mastersAtBachelors`: they ask (Ph.D. only) one transcript or two
+  (`oneTranscript`; one: no Undergraduate row, the Master's row renamed “Previous Bachelor’s and
+  Master’s Transcript”, with “(4+1 or 5+1)” for those alone — `slotLabelFor` — and
+  `combinedTranscriptNote`, also the MSCSE's line for any master's from the bachelor's university).
+  Beside a Notre Dame bachelor's or MSCSE the question offers the degree alone. A record saved before
+  has `samePlace: true` and no `combinedProgram`: `completeBackground` leaves it open, so the opening
+  dialog asks once, and everything else takes it for a 4+1 until then. No reading of a transcript fills
+  `combinedProgram`: it cannot tell. The Ph.D.'s four answers at Notre Dame are a second step, “Which
+  one?”, under “Yes, at Notre Dame” (`graduateSteps`; the first step alone is not on the record and
+  Save waits); an MSCSE student in the 4+1 is not asked the graduate question (`graduateImplied`).
+  Row rules: `priorSlotsFor(background, program)` for an answer, `priorSlotsForDraft` while
   unanswered (both graduate rows until the kind is known); the MSCSE never has the Undergraduate row
   (DGS 2026-10-27); a row holding courses stays (the Ph.D.'s Undergraduate row too since 2026-12-08).
   The Notre Dame row's Skip (DGS 2026-12-08, nd-upload.ts, `skippedSteps` `import.nd`): `nextOrder`
   makes the earlier transcripts' rows the next step after it. The e2e consent helper
-  (session-common.mjs) answers the questions in the notice — “elsewhere / elsewhere / not the same
-  place / one of each / finished” — so every previous row exists for the transcript driver (on the
+  (session-common.mjs) answers the questions in the notice — “elsewhere / elsewhere / both a
+  master’s and a Ph.D. / finished” — so every previous row exists for the transcript driver (on the
   Ph.D. tab; its MSCSE block checks the Undergraduate row is absent); drive-a11y.mjs checks the
   dialog's questions (one family at a time, focus kept, numbered from 1) and the Skip;
   drive-transcript.mjs's `checkQuestionsDecideRows` changes the answer from the card and checks the
@@ -1264,7 +1272,7 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
     line or a numbered level), then by `levelByNumber` of the Universities tab's `course_numbers`
     (src/data/course-numbers.ts); with neither, the row is `levelOpen`: the menu reads “choose…”, `level`
     only holds its place, and `readyToAdd` and `missingOf` wait for it.
-    - `ExternalPreview.byYears` marks such a preview. `refillByYears` (external-upload.ts) fills it in again
+    - `ExternalPreview.byYears` marks such a preview. `refillTakenAs` (external-upload.ts) fills it in again
       when something it goes by changes: the university's name, a row's id or semester, the award box. Add
       a new input of that kind there. Rows the student set (`levelSource: 'student'`) are never touched.
     - An award term set by hand ends the undergraduate years early, for a bachelor's finished in three. A
@@ -1275,6 +1283,20 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
       counts for no credit though its rows say “Grad student”. Asked of the DGS 2026-12-27.
     - Tests: four-plus-one.test.ts, course-numbers.test.ts; `checkFourPlusOne` in drive-transcript.mjs, which
       serves a Universities tab of its own.
+  - **Taken as on one transcript for two separate programs (DGS 2026-12-27).** A master's begun after the
+    bachelor's was finished has no course before the award, so the award's semester parts them:
+    `fillByAward` (src/ui/taken-as.ts), called by `fillTakenAs` for the Master's row when the answers say
+    `combinedProgram: false` and the transcript covers both degrees (`coversBothDegrees`). The award is the
+    one the student set by hand, else the transcript's date if it can be one (`endsFirstProgram`: courses
+    follow it, none of them printed as undergraduate, and four study years lead up to it or every later
+    course is printed as graduate). With no award, a course goes by its own printed UG/GR and otherwise
+    waits (`levelOpen`).
+    - `ExternalPreview.byAward` marks such a preview; `refillTakenAs` fills it in again as the 4+1's.
+      `waitsForAward` makes the Add button and the note ask for the award's semester instead of a choice in
+      every row, and leaves the rows unmarked: the box above them is what is missing.
+    - With a transcript for each degree, or in the Undergraduate row, `noCombinedRecord` and the row itself
+      decide, as for two universities.
+    - Tests: separate-programs.test.ts; `checkSeparatePrograms` in drive-transcript.mjs.
   - `src/engine/allocate.ts`: `CourseMark = 'counts' | 'pending' | 'excluded'` on
     `CourseAllocation` and `CourseLine` (types.ts, audit.ts). `buildExplanation` returns
     `{ explanation, mark }`: lead by tier — "pending DGS review — would count …once approved" /
@@ -2566,8 +2588,8 @@ changed, so nobody undoes it by accident:
 - **P3-cse-5-6-3 + the DGS’s five-year caveat (2026-10-06):** allocate.ts `mscseSeparation(student)` (Ph.D., `ndMasters` set; last MSCSE term = the award term when set, else the latest `isOwnMscseCoursework` course — since 2026-10-31 (question 7) a Notre Dame course dated after the award is not `isOwnMscseCoursework`, and `classifyTransfer` holds it as `ndBeforeAdmission` + `afterNdMastersAward` (its line, its review ask) before the own-MSCSE path; five years by `ACADEMIC_CODE_FORFEIT_YEARS`, measured like `forfeitureBoundary`). The classify overlay `withInterruption` sets `interrupted` + `mscseSeparated` + provisional on each own-MSCSE course (a readmission gap wins if both apply), so every `interrupted` reader (core rows’ forfeit path, categories’ `fromBeforeGap`, transfer held reasons, review.ts) handles it; `mscseSeparated` only changes the words (review.ts asks, the course line drops “counts in full”). audit.ts adds the warning and a review flag. app.ts: `ownMscseSentence()` on the standing card and above a prior-ND group when `holdsOwnMscse()`.
 - **RT-271 (DGS 2026-12-11, Q10 (c)):** allocate.ts `mscseInterruption(student)` finds five years or more between two consecutive terms of the own MSCSE’s coursework, both read from the Notre Dame transcript (`fromNdTranscript`); a hand-entered row between them breaks it and a hand-entered record infers nothing. Nothing is held: audit.ts adds a warning and a review flag unless `mscseSeparation` applies or a `forfeitureBoundary` after it already holds those courses, and reports `mscseInterruption` so the Approvals card offers the `mscseBeforeInterruptionStand` tick (page-decisions.ts `mscseInterruptionTickOffered`), which ends the review flag.
 - **RT-116 (DGS 2026-12-11, picks):** in classify’s retake rule a Notre Dame number whose rows ALL carry a title, one term holding two different ones, is a topics number (`topicNumbers`): `byId` keys it by number and normalised title and `retakeKeyOf` finds a row’s key, so two topics in one term both count and a later row of one title is that topic’s retake. One untitled row keeps the number one course.
-- **RT-060 (DGS 2026-12-11, Q6 (a)):** whether an unfinished earlier program was a Ph.D. is ONE engine test, allocate.ts `unfinishedPhdEarlier` — the earlier-degrees answer where the page asks it (`asksElsewhereDegree`, now the engine's; background.ts delegates), else a transfer row filed at the Ph.D. level (unanswered, or “One of each”). It feeds classifyPosted's `noStatedLimit` (posted credit in full), the transfer card's `unfinishedPhd` and program-history.ts `unfinishedPhdElsewhere` (the standing card, the emails). The engine reads `elsewhereDegree` for this and nothing else.
-- **RT-061 (DGS 2026-12-11, Q7 (a)):** `earlierTransferPrograms` keeps the levels it sees per university; one whose §5.2 courses are filed at both `masters` and `phd` is two programs (“a master’s at X”, “a Ph.D. at X”), so the twoPrograms hold applies; a row with no level makes no third, and Notre Dame stays one. background.ts `finishQuestion` asks “Did you finish both?” after “One of each”; `describeBackground` prints “(not both finished)” / “(both finished)”.
+- **RT-060 (DGS 2026-12-11, Q6 (a)):** whether an unfinished earlier program was a Ph.D. is ONE engine test, allocate.ts `unfinishedPhdEarlier` — the earlier-degrees answer where the page asks it (`asksElsewhereDegree`, now the engine's; background.ts delegates), else a transfer row filed at the Ph.D. level (unanswered, or “Both a master’s and a Ph.D.”). It feeds classifyPosted's `noStatedLimit` (posted credit in full), the transfer card's `unfinishedPhd` and program-history.ts `unfinishedPhdElsewhere` (the standing card, the emails). The engine reads `elsewhereDegree` for this and nothing else.
+- **RT-061 (DGS 2026-12-11, Q7 (a)):** `earlierTransferPrograms` keeps the levels it sees per university; one whose §5.2 courses are filed at both `masters` and `phd` is two programs (“a master’s at X”, “a Ph.D. at X”), so the twoPrograms hold applies; a row with no level makes no third, and Notre Dame stays one. background.ts `finishQuestion` asks “Did you finish both?” (`finishHint`: No if either one was left) after “Both a master’s and a Ph.D.” (“One of each” until 2026-12-27); `describeBackground` prints “(not both finished)” / “(both finished)”.
 - **RT-030 (DGS 2026-12-11, Q5 option 1):** status.ts `COMBINE_ORDER` is unmet, cannot evaluate, in progress, waiting for the DGS, met — in progress outranks waiting wherever parts combine (the qualifier card), as thresholdStatus does for credit rows (RT-059), report.ts `behindRank` for the core card and phd.ts's core-line `RANK` (not yet, in progress, waiting).
 - **RT-043 (DGS 2026-12-11, Q13 (c)):** shared.ts `nonTttCoAdvisor` (both advisors on record, one Yes and the other No/Not sure, either way round, where `advisorTttAsked`) adds a note to the Met advisor row and audit.ts pushes `coAdvisorReviewFlag` (“Co-advisor’s approval: …”) — deliberately not matching next-steps.ts `ADVISOR_FLAG`.
 - **RT-183 (DGS 2026-12-11, Q9 option 2):** app.ts's save card says the browser may clear the record (W-CL946); drive-app.mjs's privacy check fails on “never expires” or a missing “your browser clears its saved data”.

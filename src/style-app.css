@@ -114,6 +114,11 @@ legend.step-title::before { content: counter(step) '. '; }
 fieldset.field.group.background-followup { margin: 10px 0 0 12px; padding: 2px 0 2px 12px; border-left: 3px solid var(--line); }
 /* Under the answer that asked it (DGS 2026-10-07), inside the option list. */
 .choices > fieldset.field.group.background-followup { margin: 2px 0 6px 14px; }
+/* On a phone a question can hang two levels deep ("Yes, at Notre Dame", then "Which one?"): each
+   level takes less of the width. */
+@media (max-width: 600px) {
+  .choices > fieldset.field.group.background-followup { margin-left: 4px; padding-left: 9px; }
+}
 legend.followup-title { font-size: 14px; font-weight: 600; color: var(--ink); margin: 0 0 6px; padding: 0; }
 .consent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 18px; }
 .consent-hint { font-size: 14px; color: var(--muted); }

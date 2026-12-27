@@ -123,6 +123,9 @@ function validBackground(v: unknown): Student['background'] {
     // The rows' two answers (DGS 2026-12-08): a file from before then has
     // none, and the page asks them again.
     ...(graduate === 'elsewhere' && typeof o['oneTranscript'] === 'boolean' ? { oneTranscript: o['oneTranscript'] as boolean } : {}),
+    // A 4+1 or 5+1, or a separate program there (DGS 2026-12-27): a file from
+    // before then does not say, and the page asks.
+    ...(graduate === 'elsewhere' && bachelors === 'elsewhere' && o['samePlace'] === true && typeof o['combinedProgram'] === 'boolean' ? { combinedProgram: o['combinedProgram'] as boolean } : {}),
     ...((graduate === 'elsewhere' || (asksAlsoElsewhere(graduate) && o['alsoElsewhere'] === true)) && isElsewhereDegree(o['elsewhereDegree']) ? { elsewhereDegree: o['elsewhereDegree'] } : {}),
     // A degree at Notre Dame in another department asks "finished?" since
     // 2026-10-03; a file from before then has no answer, and the dialog asks.
@@ -148,7 +151,7 @@ function validBackgroundDraft(v: unknown): Student['backgroundDraft'] {
   const out: NonNullable<Student['backgroundDraft']> = {};
   if (o['bachelors'] === 'nd-cse' || o['bachelors'] === 'nd-other' || o['bachelors'] === 'elsewhere') out.bachelors = o['bachelors'];
   if (['none', 'nd-mscse', 'nd-4plus1', 'nd-mscse-transfer', 'nd-other', 'elsewhere'].includes(o['graduate'] as string)) out.graduate = o['graduate'] as NonNullable<Student['backgroundDraft']>['graduate'];
-  for (const k of ['ndIntegrated', 'samePlace', 'finished', 'alsoElsewhere', 'oneTranscript'] as const) if (typeof o[k] === 'boolean') out[k] = o[k] as boolean;
+  for (const k of ['ndIntegrated', 'samePlace', 'combinedProgram', 'finished', 'alsoElsewhere', 'oneTranscript'] as const) if (typeof o[k] === 'boolean') out[k] = o[k] as boolean;
   if (isElsewhereDegree(o['elsewhereDegree'])) out.elsewhereDegree = o['elsewhereDegree'];
   for (const k of ['integratedAdmittedTerm', 'transferredTerm'] as const) if (validTerm(o[k])) out[k] = { season: (o[k] as Term).season, year: (o[k] as Term).year };
   return Object.keys(out).length > 0 ? out : undefined;

@@ -425,6 +425,12 @@ export interface Student {
     ndIntegrated?: boolean;
     graduate: 'none' | 'elsewhere' | 'nd-mscse' | 'nd-4plus1' | 'nd-mscse-transfer' | 'nd-other';
     samePlace?: boolean;
+    /** The master's at the bachelor's university (`samePlace`): one integrated
+     * program for both degrees, a 4+1 or 5+1 (true), or a separate program
+     * begun after the bachelor's (false). Asked since 2026-12-27 (DGS); the
+     * question before it named only the 4+1, so a record from then does not say,
+     * and the student is asked. UI only. */
+    combinedProgram?: boolean;
     finished?: boolean;
     /** `nd-mscse-transfer` only (DGS 2026-09-28): the term the student moved
      * into the Ph.D. Named on the copied emails; the qualifier, research-
@@ -438,12 +444,13 @@ export interface Student {
      * graduate degree at another university — `finished` then says whether
      * they finished it, and `priorMs` follows (24 / 6 transfer credits). */
     alsoElsewhere?: boolean;
-    /** A 4+1 or 5+1 at the bachelor's university, on the Ph.D. (DGS
-     * 2026-12-08): one transcript covers both degrees (true) or each has its
-     * own (false) — which transcript rows show. UI only. */
+    /** A master's at the bachelor's university, on the Ph.D. (DGS 2026-12-08;
+     * of separate programs too since 2026-12-27): one transcript covers both
+     * degrees (true) or each has its own (false) — which transcript rows show.
+     * UI only. */
     oneTranscript?: boolean;
-    /** A degree elsewhere that is not such a 4+1: a master's, a Ph.D., or
-     * one of each (DGS 2026-12-08) — which graduate rows show, and whether an
+    /** A degree elsewhere that is not a master's at the bachelor's university: a
+     * master's, a Ph.D., or one of each (DGS 2026-12-08) — which graduate rows show, and whether an
      * earlier program that was not finished was a Ph.D. (allocate.ts
      * unfinishedPhdEarlier; red-team RT-060, DGS 2026-12-11). */
     elsewhereDegree?: 'masters' | 'phd' | 'both';
