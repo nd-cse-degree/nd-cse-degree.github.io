@@ -124,6 +124,10 @@
   --navy-tint: #eef2f8;
   --ok-tint: #eef7f1;
   --ok-bg: #e4f2ea;
+  /* The "already copied" box behind a copy button (DGS 2026-12-27): white on
+     green, the same by night. */
+  --copied-bg: #10693f;
+  --copied-ink: #ffffff;
   --warn-tint: #fbf3e6;
   --warn-bg: #fbeedd;
   --warn-line: #e5c391;

@@ -123,3 +123,11 @@ it('the copy window draws the message only where the browser refused the clipboa
   assert.match(dialog, /const byHand = copied \? null : /);
   assert.doesNotMatch(dialog, /drawMessage|check it before you send|Read it through|'As plain text'/);
 });
+
+// DGS 2026-12-27: "State clearly that it has been copied already, and the
+// students don't need to do anything other than opening the email app to paste it."
+it('the copy window says the message is copied already, and to paste it only where the link does not carry it', () => {
+  const dialog = readFileSync(new URL('../src/ui/copy-dialog.ts', import.meta.url), 'utf8');
+  assert.match(dialog, /'✓ The message has already been copied to your clipboard\.'/);
+  assert.match(dialog, /bodyIncluded \? null : el\('p', \{\}, 'You don’t need to copy anything yourself\. Just open your email and paste it: ', how\)/);
+});

@@ -2,9 +2,11 @@
 // review request for the DGS, the summary for the advisor, the three requests
 // for the Grad Admin (one per button since 2026-12-19). A toast vanished in
 // four seconds; this stays until OK, showing WHO the message is for (name and
-// address from the contact card), its subject, and what to do now. An
-// emphasised lead line says that the message is on the clipboard (DGS request
-// 2026-09-06, late evening) — or that the clipboard was blocked.
+// address from the contact card), its subject, and what to do now. A lead
+// line says that the message is on the clipboard (DGS request 2026-09-06, late
+// evening) — or that the clipboard was blocked. Since 2026-12-27 it is the
+// largest thing in the window, a filled box that also names the keys to paste
+// with (DGS: "highlight … even bigger").
 // The message itself is NOT shown (DGS 2026-12-27: "don't show the HTML text
 // either. Don't let students check. Just let them open the mail app or go to
 // their email (e.g., on a browser) to paste the message"); until then the
@@ -274,10 +276,22 @@ function showCopyDialog(opts: CopyDialogOptions, copied: boolean, closed: () => 
   const subject = el('p', { class: 'copy-subject' }, el('strong', {}, 'Subject: '), opts.subject);
   // The lead line (DGS request 2026-09-06, late evening): say plainly that the
   // message was copied — or was not. It asked to read the message through until
-  // 2026-12-27, when the DGS took the message out of the window.
+  // 2026-12-27, when the DGS took the message out of the window and then asked
+  // for this: "highlight … even bigger. State clearly that it has been copied
+  // already, and the students don't need to do anything other than opening the
+  // email app to paste it (Ctrl + V in Windows or Command + V in Mac)." A phone
+  // or a tablet has no such keys, so it is told how to paste by touch. A link
+  // that carries the message itself leaves nothing to paste.
+  const touch = typeof window.matchMedia === 'function' && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const how = touch ? 'touch and hold in the new email, then tap “Paste”.' : el('span', { class: 'paste-keys' }, el('kbd', {}, 'Ctrl + V'), ' on Windows, ', el('kbd', {}, 'Command + V'), ' on a Mac.');
   const lead = copied
-    ? el('p', { class: 'copy-lead copied' }, el('strong', {}, '✓ The message has been copied to your clipboard.'))
-    : el('p', { class: 'copy-lead blocked' }, el('strong', {}, 'The following message was NOT copied — your browser blocked the clipboard.'), ' Select it and copy it yourself: on a phone, touch and hold the message, then Select All and Copy.');
+    ? el(
+        'div',
+        { class: 'copy-lead copied', id: 'copy-check-lead' },
+        el('strong', {}, '✓ The message has already been copied to your clipboard.'),
+        bodyIncluded ? null : el('p', {}, 'You don’t need to copy anything yourself. Just open your email and paste it: ', how),
+      )
+    : el('p', { class: 'copy-lead blocked', id: 'copy-check-lead' }, el('strong', {}, 'The following message was NOT copied — your browser blocked the clipboard.'), ' Select it and copy it yourself: on a phone, touch and hold the message, then Select All and Copy.');
   // Numbered steps (DGS request 2026-09-06 evening): what to do now, in order.
   // The email app first, then the browser (DGS 2026-12-27); by hand when the
   // clipboard was blocked.
@@ -298,7 +312,7 @@ function showCopyDialog(opts: CopyDialogOptions, copied: boolean, closed: () => 
   );
   const dialog = el(
     'dialog',
-    { class: 'consent copy-check', 'aria-labelledby': 'copy-check-title' },
+    { class: 'consent copy-check', 'aria-labelledby': 'copy-check-title', 'aria-describedby': 'copy-check-lead' }, // the focus starts on the button, past the lead
     el('div', { class: 'consent-box copy-box' }, el('h2', { id: 'copy-check-title' }, title), to, cc, subject, lead, byHand, steps, el('div', { class: 'save-buttons' }, openMail, ok)),
   );
   const close = (): void => {
@@ -313,7 +327,14 @@ function showCopyDialog(opts: CopyDialogOptions, copied: boolean, closed: () => 
   placeInFrame(dialog, document.querySelector(`[data-key="${CSS.escape(opts.returnFocusKey)}"]`)); // embed mode: beside the button (2026-09-16)
   openModal(dialog);
   if (byHand === null) {
-    openMail.focus({ preventScroll: true }); // the window stays at its title: the button is at its end
+    // The focus is on the button at the window's end, the window at its title.
+    // On a small phone showModal's own focus scrolls it to that button, past
+    // the lead: Chrome at once, Safari by a timer of its own.
+    const toTop = (): void => void (dialog.scrollTop = 0);
+    openMail.focus({ preventScroll: true });
+    toTop();
+    requestAnimationFrame(toTop);
+    setTimeout(toTop, 0);
     return;
   }
   byHand.focus();

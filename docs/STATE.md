@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-27
 
+2026-12-27, afternoon (DGS: “Here, highlight "✓ The message has been copied to your clipboard." even bigger. State clearly that it has been copied already, and the students don't need to do anything other than opening the email app to paste it (Ctrl + V in Windows or Command + V in Mac).”) — **“already copied” is now the largest thing in the window behind a copy button:** a filled green box, 28 px on a computer and 24 px on a phone, in all five windows, with the keys to paste with; on a touch screen, how to paste without them.
+- **Fixed on the way:** on a small phone the advisor summary's window opened at its last button; every window opens at its top.
+- **Not tried** on a real phone.
+
 2026-12-27, afternoon (DGS, in Korean: make “Was it at the same university as your bachelor’s (a 4+1 or 5+1 program)?” clear, because a bachelor's and a master's at one university may be two separate programs; rework the buttons and the wording, simpler if possible; two separate programs may also be on one PDF) — **the earlier-degree questions ask “Which degree was it?” once**, in place of “same university?” and “a master’s or a Ph.D.?”. A combined program (a 4+1 or 5+1) and a separate master's at the bachelor's university are two answers; both ask whether one PDF holds both degrees. DECISIONS 2026-12-27 (which earlier degree); W-CL1184–W-CL1197; docs/CLAUDE-HANDOFF.md, “The earlier-degrees questions” and “Taken as on one transcript for two separate programs”.
 - **Two separate programs on one PDF:** “Taken as” goes by the semester the bachelor's degree was awarded, whatever the course numbers. Where the transcript gives no date that can be the award, every course waits until the student enters the semester. A 4+1's transcript is read as before (four years, then UG/GR, then the course numbers).
 - **Simpler:** the Ph.D.'s four answers at Notre Dame are one, then “Which one?”; an MSCSE student in Notre Dame's 4+1 is not asked about an earlier graduate degree; the credit figures and deadlines left the questions, since the page says them beside the answer.

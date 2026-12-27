@@ -725,6 +725,27 @@ async function checkSummaryNamesReviewCourses(s, baseUrl) {
   await s.open(baseUrl);
 }
 
+/** Whether the page takes the device for one with a touch screen and no mouse. */
+const touchScreen = (s, on) => s.evalJs(`(() => { const real = (window.__matchMedia ??= window.matchMedia.bind(window)); window.matchMedia = (q) => (q === '(hover: none) and (pointer: coarse)' ? { matches: ${on}, media: q } : real(q)); })()`);
+
+/** The box "already copied" of the copy window that stands open: the largest text there, in
+ * sight as the window opens, with the keys to paste with — or, on a touch screen, how to paste
+ * without keys (DGS 2026-12-27: "highlight … even bigger", "Ctrl + V in Windows or Command + V
+ * in Mac"; then, in Korean: the same for the Grad Admin's windows). Throws where it is not. */
+async function checkCopiedBox(s, touch, where) {
+  const LEAD = '✓ The message has already been copied to your clipboard.You don’t need to copy anything yourself. Just open your email and paste it: ';
+  const want = LEAD + (touch ? 'touch and hold in the new email, then tap “Paste”.' : 'Ctrl + V on Windows, Command + V on a Mac.');
+  const box = JSON.parse(await s.evalJs(`JSON.stringify((() => {
+    const d = document.querySelector('dialog.copy-check');
+    const lead = d.querySelector('.copy-lead');
+    const r = lead.getBoundingClientRect();
+    const size = (q) => parseFloat(getComputedStyle(d.querySelector(q)).fontSize);
+    return { text: lead.textContent, size: size('.copy-lead strong'), title: size('h2'), step: size('ol.copy-steps li'), seen: d.scrollTop === 0 && r.top >= 0 && r.bottom <= window.innerHeight };
+  })())`));
+  if (box.text !== want || box.size <= box.title || box.size < 1.4 * box.step || !box.seen) throw new Error(`${where}: “already copied” is the largest text of the window, in sight as it opens: ` + JSON.stringify(box));
+  return box;
+}
+
 /** The window behind a copy button: who the message is for, its subject and what
  * to do next, never the message itself (DGS 2026-12-27: "don't show the HTML text
  * either. Don't let students check. Just let them open the mail app or go to their
@@ -732,7 +753,7 @@ async function checkSummaryNamesReviewCourses(s, baseUrl) {
  * width, by day and by night. Both flavours are on the clipboard all the same.
  * Only where the browser refuses the clipboard does the message's plain text
  * stand there, selected: the student would have nothing to paste. The clipboard
- * is a stand-in, so every engine answers alike. */
+ * and the kind of pointer are stand-ins, so every engine answers alike. */
 async function checkCopyWindow(s, baseUrl) {
   const open = async () => {
     await s.evalJs(`document.querySelector('[data-key="save.copy"]').click()`);
@@ -752,28 +773,37 @@ async function checkCopyWindow(s, baseUrl) {
       };
     })())`));
   };
-  const close = () => s.evalJs(`document.querySelector('dialog.copy-check').close()`);
+  const close = async () => {
+    await s.evalJs(`document.querySelector('dialog.copy-check').close()`);
+    await s.waitFor(`!document.querySelector('dialog.copy-check')`); // a click before it is gone is ignored (RT-154)
+  };
   const STEP = 'Click “Open in my email app” and type your advisor’s email address in the To field, then paste the message there. Or open your email in a browser, paste the message into a new email, then add the subject above and your advisor’s email address.';
-  const good = (d) => d.title === 'Summary for your advisor copied' && d.lead === '✓ The message has been copied to your clipboard.' && d.step1 === STEP && !d.shown && d.box === null && d.focus === 'copy.email' && d.copied.text.startsWith('Subject: Degree self-check') && d.copied.tables > 5 && d.within && d.left >= 0 && d.right >= 0 && d.whole;
+  const good = (d) => d.title === 'Summary for your advisor copied' && d.step1 === STEP && !d.shown && d.box === null && d.focus === 'copy.email' && d.copied.text.startsWith('Subject: Degree self-check') && d.copied.tables > 5 && d.within && d.left >= 0 && d.right >= 0;
   await s.setViewport({ width: 1200, height: 900 });
   await s.open(baseUrl);
   await loadExampleRecord(s, 'phd');
   await s.evalJs(clipboard(true));
+  await touchScreen(s, false);
   const wide = await open();
-  if (!good(wide)) throw new Error('the copy window says what to do next and does not show the message: ' + JSON.stringify(wide));
+  if (!good(wide) || !wide.whole) throw new Error('the copy window says what to do next and does not show the message: ' + JSON.stringify(wide));
+  const box = await checkCopiedBox(s, false, 'the advisor’s window');
   await s.shot('copy-window');
   await close();
-  for (const width of [390, 360, 320]) {
-    await s.setViewport({ width, height: 844, mobile: true });
+  await touchScreen(s, true);
+  for (const [width, height] of [[390, 844], [360, 640], [320, 568]]) {
+    await s.setViewport({ width, height, mobile: true });
     const phone = await open();
-    if (!good(phone)) throw new Error(`on a phone of ${width} px too, whole on one screen: ` + JSON.stringify(phone));
+    if (!good(phone) || (width === 390 && !phone.whole)) throw new Error(`on a phone of ${width} px too: ` + JSON.stringify(phone));
+    await checkCopiedBox(s, true, `the advisor’s window on a phone of ${width} px`);
     if (width === 390) await s.shot('copy-window-phone');
     await close();
   }
+  await touchScreen(s, false);
   await s.setViewport({ width: 1200, height: 900 });
   await s.evalJs(`document.documentElement.dataset.theme = 'dark'`);
   const night = await open();
-  if (!good(night)) throw new Error('at night too: ' + JSON.stringify(night));
+  if (!good(night) || !night.whole) throw new Error('at night too: ' + JSON.stringify(night));
+  await checkCopiedBox(s, false, 'the advisor’s window at night');
   await s.shot('copy-window-dark');
   await close();
   await s.evalJs(`document.documentElement.dataset.theme = 'light'`);
@@ -782,7 +812,7 @@ async function checkCopyWindow(s, baseUrl) {
   if (!refused.box?.shown || !refused.box.selected || !refused.box.text.startsWith('Subject: Degree self-check') || !/ — copy it yourself \(the clipboard was blocked\)$/.test(refused.title) || !/^The following message was NOT copied/.test(refused.lead)) throw new Error('with the clipboard refused the plain text stands there, selected: ' + JSON.stringify(refused));
   await s.shot('copy-window-refused');
   await close();
-  console.log(`  the copy window says what to do next and does not show the message (day, night and phone; ${wide.copied.tables} tables on the clipboard); refused, the plain text, selected`);
+  console.log(`  the copy window says what to do next and does not show the message (day, night and phone; ${wide.copied.tables} tables on the clipboard), “already copied” at ${box.size} px over steps of ${box.step}; refused, the plain text, selected`);
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);
 }
@@ -1101,6 +1131,23 @@ async function checkThreeGradAdminRequests(s, baseUrl) {
       if ((await s.evalJs(`document.activeElement?.dataset?.key ?? ''`)) !== `gradadmin.${kind}`) throw new Error(`focus must return to the ${kind} request’s own button after OK`);
     }
     console.log('  each of the three buttons opens its own dialog and email: one marked transcripts step in each, the official-transcript step in the credit transfer’s only, nothing of another errand');
+    // The same box in each (DGS 2026-12-27), on a computer and on a phone.
+    await s.evalJs(clipboard(true));
+    for (const [width, height, touch] of [[1200, 900, false], [390, 844, true]]) {
+      await s.setViewport({ width, height, mobile: touch });
+      await touchScreen(s, touch);
+      for (const kind of Object.keys(DIALOGS)) {
+        await s.evalJs(`document.querySelector('[data-key="gradadmin.${kind}"]').click()`);
+        await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
+        await checkCopiedBox(s, touch, `the ${kind} request’s window at ${width} px`);
+        await s.shot(`grad-admin-window-${kind}${touch ? '-phone' : ''}`);
+        await s.evalJs(`document.querySelector('[data-key="copy.ok"]').click()`);
+        await s.waitFor(`!document.querySelector('dialog.copy-check')`);
+      }
+    }
+    await touchScreen(s, false);
+    await s.setViewport({ width: 1400, height: 1900 });
+    console.log('  “already copied” is the largest text of the credit transfer’s, the qualifier’s and the MSCSE’s windows, on a computer and on a phone');
   } finally {
     off();
     await s.send('Fetch.disable');

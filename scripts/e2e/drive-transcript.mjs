@@ -343,7 +343,7 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   // The message itself reminds the student to attach every transcript (DGS 2026-12-27): its first line, marked, in the part they may edit.
   if (!sent.refused && !/^(?:<div[^>]*>)?<p><strong style="background:#ffe3c9;color:#8a3a00">\[BEFORE YOU SEND: attach ALL your transcripts as PDFs [^<]+\]<\/strong><\/p>/.test(sent.html)) throw new Error('the message opens with the marked reminder to attach every transcript: ' + sent.html.slice(0, 300));
   // The lead line says the message is on the clipboard (DGS request 2026-09-06, late evening), and step 1 both ways to paste it (DGS 2026-12-27).
-  if (dlg.lead !== (sent.refused ? 'The following message was NOT copied — your browser blocked the clipboard.' : '✓ The message has been copied to your clipboard.')) throw new Error('copy dialog lead line: ' + JSON.stringify(dlg.lead));
+  if (dlg.lead !== (sent.refused ? 'The following message was NOT copied — your browser blocked the clipboard.' : '✓ The message has already been copied to your clipboard.')) throw new Error('copy dialog lead line: ' + JSON.stringify(dlg.lead));
   if (!sent.refused && dlg.step1 !== 'Click “Open in my email app”, then paste the message there. Or open your email in a browser, paste the message into a new email, then add the To and subject above.') throw new Error('step 1 names both ways to paste the message: ' + dlg.step1);
   // Numbered steps (2026-09-06 evening): paste, fill in the Student line,
   // attach ALL the transcripts — the one marked step (DGS 2026-12-19: "In all

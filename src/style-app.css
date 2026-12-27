@@ -152,6 +152,15 @@ html:not(.embed):not(.opening-dialog):has(> body > dialog.consent[open]) { scrol
 .copy-check .copy-to, .copy-check .copy-subject { margin: 4px 0; }
 .copy-check .copy-lead { margin: 12px 0 0; padding: 8px 12px; border-left: 4px solid var(--ok); border-radius: 6px; background: var(--ok-tint); }
 .copy-check .copy-lead.blocked { border-left-color: var(--warn); background: var(--warn-tint); }
+/* The message is on the clipboard already: the first thing to see in the window
+   (DGS 2026-12-27: "highlight … even bigger"). White on green by day and by
+   night; the clear border is what forced colours draw. */
+.copy-check .copy-lead.copied { margin: 14px 0 16px; padding: 14px 18px 16px; border: 2px solid transparent; border-radius: 8px; background: var(--copied-bg); color: var(--copied-ink); }
+.copy-check .copy-lead.copied strong { display: block; font-size: clamp(24px, 3.4vw, 28px); line-height: 1.22; text-wrap: balance; }
+.copy-check .copy-lead.copied p { margin: 8px 0 0; font-size: 17px; line-height: 1.5; }
+.copy-check .copy-lead.copied .paste-keys { display: block; margin-top: 6px; line-height: 2; }
+.copy-check .copy-lead.copied kbd { padding: 3px 9px; border: 1px solid var(--copied-ink); border-radius: 5px; background: var(--copied-ink); color: var(--copied-bg); font: inherit; font-weight: 700; white-space: nowrap; }
+.copy-check .copy-lead.copied kbd + kbd { margin-left: 4px; }
 .copy-check .copy-preview { display: block; width: 100%; box-sizing: border-box; height: min(40vh, calc(100vh - 500px)); min-height: 160px; margin: 6px 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: var(--surface-soft); white-space: pre-wrap; resize: vertical; }
 .copy-check .copy-steps { margin: 8px 0 4px; padding-left: 22px; }
 .copy-check .copy-steps li { margin: 4px 0; }
