@@ -2830,7 +2830,8 @@ note in this file still describes it. DECISIONS 2026-12-19 has the six rows.
   `.masters?`): a record with no errand has no Grad Admin email. Tests use
   `tests/helpers/grad-admin.ts` — `gradAdminAll` (the ready requests joined, in button order),
   `editablePart`, and `allTables` for a requirement's table when no request would print it.
-- **One skeleton** (`assemble`): Subject, greeting, the Student line, what is asked — one sentence
+- **One skeleton** (`assemble`): the reminder to the student (below), Subject, greeting, the Student
+  line, what is asked — one sentence
   (`GradAdminOpening`) since DGS 2026-12-26 (“Grad Admin knows what they need to do and the
   process”); the “Why I am writing to you:” and “What happens next:” paragraphs of 2026-12-19 are
   gone, and the DGS review request dropped its own the same day (`RequestOpening` removed; its
@@ -2848,6 +2849,11 @@ note in this file still describes it. DECISIONS 2026-12-19 has the six rows.
   `{ text: attachAllTranscriptsStep(...), highlight: true }` — the one marked step (`li.copy-must`)
   — and `attachTranscripts: true`, so the email-app placeholder ends with `ATTACH_ALL_THEN`. The
   advisor summary's dialog passes neither (W-CL878). A new request's dialog must pass both.
+- **…and in the message itself** (DGS 2026-12-27: students forget). Every message to the DGS, the
+  ADGS or the Grad Admin starts with `ATTACH_REMINDER` (`attachReminderHtml()` in the HTML flavour,
+  marked on the words, so the mark goes when they delete the line). It is the one line that speaks
+  to the student; `ALL_TRANSCRIPTS_ATTACHED` is the one to the reader. A new request prints both;
+  the advisor summary neither. tests/grad-admin-split.test.ts holds the place and the words.
 - **Strings outside the render root** (tooltips, toasts, the dialog) name the decider through
   `deciderTitle(student.program)` — the MSCSE tab's DGS→ADGS rewrite does not reach them (RT-144).
 - **§4.4's “appropriate form”** is asked for as “ask the Grad Admin to record …”

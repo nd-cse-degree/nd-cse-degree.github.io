@@ -16,7 +16,7 @@ import type { CourseEntry, Grade, Student } from '../src/engine/types.ts';
 import { OCE_FULL } from '../src/ui/first-mention.ts';
 import { processingItems, requirementTables, selfCheckFileName } from '../src/ui/grad-admin-request.ts';
 import { allTables, editablePart, gradAdminAll } from './helpers/grad-admin.ts';
-import { htmlRequirementBlock } from '../src/ui/email-html.ts';
+import { ATTACH_REMINDER, htmlRequirementBlock } from '../src/ui/email-html.ts';
 import { whyFor } from '../src/ui/email-why.ts';
 import { bareHtml } from './helpers/bare-html.ts';
 import { buildRules, loadScenario } from './helpers.ts';
@@ -230,6 +230,8 @@ describe('gradAdminRequests', () => {
     assert.equal(
       editablePart(transfer.text),
       [
+        ATTACH_REMINDER,
+        '',
         'Subject: Credit transfer request (degree self-check) — Ph.D., entered Fall 2026',
         '',
         'Dear Grad Admin,',
@@ -238,7 +240,7 @@ describe('gradAdminRequests', () => {
         '',
         'I am asking you to start the transfer of the course listed below to my Notre Dame record, so that it counts toward my Ph.D.',
         '',
-        'Attached: all my transcripts (PDF) — my current Notre Dame transcript and every earlier one, undergraduate and graduate; the official transcripts go directly from each university’s registrar to the Graduate School.',
+        'Attached: all my transcripts (PDF); the official transcripts go directly from each university’s registrar to the Graduate School.',
         '',
         'ACTION REQUESTED',
         '1. Submit the Transfer of Credits request to the Graduate School for CS 50300 Operating Systems (Purdue University, Fall 2024) — transfer 3 credits; recommended by the DGS in the course rules.',
@@ -283,6 +285,8 @@ describe('gradAdminRequests', () => {
     assert.equal(
       editablePart(qualifier.text),
       [
+        ATTACH_REMINDER,
+        '',
         'Subject: Qualifier completion to record (degree self-check) — Ph.D., entered Fall 2026',
         '',
         'Dear Grad Admin,',
@@ -291,7 +295,7 @@ describe('gradAdminRequests', () => {
         '',
         'I am asking you to record that I have completed the course components of the Ph.D. qualifying examination.',
         '',
-        'Attached: all my transcripts (PDF) — my current Notre Dame transcript and every earlier one, undergraduate and graduate.',
+        'Attached: all my transcripts (PDF).',
         '',
         'ACTION REQUESTED',
         '1. Record the completion of my qualifier’s course components — the courses are listed below.',
@@ -353,10 +357,10 @@ describe('gradAdminRequests', () => {
 
     // ---- What holds of every request.
     for (const r of built.list) {
-      assert.match(r.text, new RegExp(`^Subject: ${r.subject.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n\\nDear Grad Admin,\\n\\nStudent: \\[your name, netID and NDID\\]\\n\\nI am asking you to `), r.kind);
+      assert.match(r.text, new RegExp(`^\\[BEFORE YOU SEND: [^\\n]+\\]\\n\\nSubject: ${r.subject.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n\\nDear Grad Admin,\\n\\nStudent: \\[your name, netID and NDID\\]\\n\\nI am asking you to `), r.kind);
       // The same skeleton as the other emails (DGS 2026-09-28): the numbered actions above the sign-off, then the markers.
       assert.match(r.text, /\n\nACTION REQUESTED\n1\. [^\n]+\n\nThank you!\n\n\(You may edit anything above this line\)\n-{10,}\n\(DO NOT MODIFY ANYTHING BELOW THIS LINE\)\n\n/, r.kind);
-      assert.match(r.text, /\n\nI (?:am asking you to|would like to) [^\n]+\.\n\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate[.;]/, r.kind);
+      assert.match(r.text, /\n\nI (?:am asking you to|would like to) [^\n]+\.\n\nAttached: all my transcripts \(PDF\)[.;]/, r.kind);
       // No handbook section anywhere in a request (DGS 2026-10-28), in either flavour.
       assert.doesNotMatch(r.text, /§/, r.kind);
       assert.doesNotMatch(r.html, /§/, r.kind);
@@ -365,7 +369,7 @@ describe('gradAdminRequests', () => {
       // No doctoral candidacy application, defense or dissertation in a request (DGS 2026-12-19).
       assert.doesNotMatch(r.text, /Doctoral Candidacy|defense|dissertation/i, r.kind);
       const html = bareHtml(r.html);
-      assert.match(html, /^<div><p>Subject: [^<]+<\/p><p>Dear Grad Admin,<\/p><p>Student: <strong>\[your name, netID and NDID\]<\/strong><\/p><p>I am asking you to /, r.kind);
+      assert.match(html, /^<div><p><strong>\[BEFORE YOU SEND: [^<]+\]<\/strong><\/p><p>Subject: [^<]+<\/p><p>Dear Grad Admin,<\/p><p>Student: <strong>\[your name, netID and NDID\]<\/strong><\/p><p>I am asking you to /, r.kind);
       assert.match(html, /<p><strong>\(You may edit anything above this line\)<\/strong><\/p><hr><p><strong>\(DO NOT MODIFY ANYTHING BELOW THIS LINE\)<\/strong><\/p>/, r.kind);
       assert.match(html, /<p>About this record<\/p><ul><li>Program: Ph\.D\., entered Fall 2026<\/li><li>Prior study: completed prior M\.S\. or Ph\.D\.<\/li><li>GPA: 3\.50<\/li><li>Courses: 11 with no recorded source \(entered before October 11, 2026\)<\/li><li>Milestone dates and ticked approvals: my own entries<\/li><li>Checked with the CSE Graduate Degree Simulation tool on May 1, 2029<\/li><\/ul>/, r.kind);
     }
@@ -373,7 +377,7 @@ describe('gradAdminRequests', () => {
     // transcripts line in bold (DGS 2026-10-28; "all my transcripts" since 2026-12-19), the actions a numbered list.
     has(
       bareHtml(transfer.html),
-      '<p>I am asking you to start the transfer of the course listed below to my Notre Dame record, so that it counts toward my Ph.D.</p><p><strong>Attached: all my transcripts (PDF) — my current Notre Dame transcript and every earlier one, undergraduate and graduate; the official transcripts go directly from each university’s registrar to the Graduate School.</strong></p><table><tr><td><strong>Action requested</strong><ol><li>Submit the Transfer of Credits request to the Graduate School for CS 50300 Operating Systems (Purdue University, Fall 2024) — transfer 3 credits; recommended by the DGS in the course rules.</li></ol></td></tr></table><p>Thank you!</p>',
+      '<p>I am asking you to start the transfer of the course listed below to my Notre Dame record, so that it counts toward my Ph.D.</p><p><strong>Attached: all my transcripts (PDF); the official transcripts go directly from each university’s registrar to the Graduate School.</strong></p><table><tr><td><strong>Action requested</strong><ol><li>Submit the Transfer of Credits request to the Graduate School for CS 50300 Operating Systems (Purdue University, Fall 2024) — transfer 3 credits; recommended by the DGS in the course rules.</li></ol></td></tr></table><p>Thank you!</p>',
     );
     has(bareHtml(transfer.html), '<p>Transfer credit to submit to the Graduate School — recommended by the DGS in the course rules</p><table><tr><th>University</th><th>Course</th><th>Title</th><th>Credits</th><th>ND credits</th><th>Grade</th><th>Term</th><th>Source</th></tr><tr><td>Purdue University</td><td>CS 50300</td><td>Operating Systems</td><td>3</td><td>3</td><td>A</td><td>Fall 2024</td>');
     has(bareHtml(qualifier.html), '<p>Courses that complete the qualifier’s course components</p><table><tr><th>Course</th><th>Title</th><th>Credits</th><th>Grade</th><th>Term</th><th>Where</th><th>Counts toward</th><th>Source</th></tr>');

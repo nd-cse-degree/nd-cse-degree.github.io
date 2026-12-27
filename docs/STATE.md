@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-27
 
+2026-12-27, morning (DGS, in Korean: the emails to the DGS and the Grad Admin should remind the student to attach every transcript, in the part they may edit) — **every request email opens with a reminder to the student to attach all their transcripts**: previous undergraduate, previous graduate and current Notre Dame. It is the first line, marked, and says to delete it; the line to the reader is shorter for it (“Attached: all my transcripts (PDF)”). DECISIONS 2026-12-27 (the email reminds the student to attach the transcripts); W-CL1170–W-CL1171; `ATTACH_REMINDER` in src/ui/email-html.ts.
+- **Asked at the same time, waiting for the DGS's choice:** students import only their Notre Dame transcript and do not know that the others are needed. Proposed: where the results stand, a list of the transcripts not added yet, with a way to go on without them for now, the mark that something is missing staying; or no results at all until every transcript is in.
+- **Checked:** `npx tsc --noEmit`; `npm test`; `npm run build`; `npm run e2e` in Chrome, Safari's engine and Firefox.
+
 2026-12-27, after midnight (DGS, in Korean: an undergraduate transcript came in with its later courses as “Grad student”, though the answers rule out a 4+1 — why? Then: fix it) — **“Taken as” follows the student's answers before the transcript's dates and words.** The answers had only decided which transcript rows show. DECISIONS 2026-12-27; W-CL1165–W-CL1169; src/ui/taken-as.ts; docs/CLAUDE-HANDOFF.md, “Taken as and the answers”.
 - **What it had done to a record:** the later years were saved as graduate coursework, so they waited for the DGS as transfer credit, and one the DGS had already approved for transfer added its credits at once. When a wrong date was the cause, it was saved as the bachelor's award too, and removing the transcript left it there.
 - **A record saved before this keeps it** until the transcript is imported again: that replaces the courses and takes the wrong date out.

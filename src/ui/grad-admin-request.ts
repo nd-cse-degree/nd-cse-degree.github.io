@@ -49,7 +49,7 @@ import type { AuditReport, CourseEntry, Milestones, RequirementResult, Student }
 import { shortenAfterFirst } from './first-mention.ts';
 import { decisionWording } from '../engine/decider.ts';
 import { gpaText } from '../engine/requirements/shared.ts';
-import { ACTION_HEADING, ALL_TRANSCRIPTS_ATTACHED, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, esc, fullerTitle, htmlCallout, htmlDataTable, htmlHeading, htmlMessage, htmlRequirementBlock, htmlSmallPrint, programShort, studentLineHtml, textRequirementBlock, unofficialTranscriptNote, type StandingColor, upperHeading } from './email-html.ts';
+import { ACTION_HEADING, ALL_TRANSCRIPTS_ATTACHED, ATTACH_REMINDER, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, attachReminderHtml, esc, fullerTitle, htmlCallout, htmlDataTable, htmlHeading, htmlMessage, htmlRequirementBlock, htmlSmallPrint, programShort, studentLineHtml, textRequirementBlock, unofficialTranscriptNote, type StandingColor, upperHeading } from './email-html.ts';
 import type { ProgramHistory } from './program-history.ts';
 import { SOFTWARE_NAME } from './brand.ts';
 import { formatYmdLong } from './handbook.ts';
@@ -502,7 +502,8 @@ export function gradAdminRequests(
   // One skeleton for the three (DGS 2026-09-28: the same in every email): the
   // student line, what is asked (DGS 2026-12-26: one sentence; the Grad Admin
   // knows the process) — what is attached, the numbered actions,
-  // the sign-off; the evidence and the record's facts below the line.
+  // the sign-off; the evidence and the record's facts below the line. The
+  // reminder to the student comes before all of it (DGS 2026-12-27).
   // "Oral Candidacy Exam (OCE)" once per flavour, then "OCE" (2026-09-06 evening).
   const assemble = (kind: GradAdminRequestKind, subject: string, opening: GradAdminOpening, notes: readonly string[], sections: Section[]): BuiltGradAdminRequest => {
     const actions = items.actions[kind];
@@ -510,13 +511,13 @@ export function gradAdminRequests(
     const said = notes.map(bare);
     const all: Section[] = [...sections, { heading: 'About this record', lines: about }];
     const text =
-      `Subject: ${subject}\n\nDear Grad Admin,\n\n${STUDENT_LINE}\n\n${ask}\n\n${said.map((n) => `${n}\n`).join('')}\n` +
+      `${ATTACH_REMINDER}\n\nSubject: ${subject}\n\nDear Grad Admin,\n\n${STUDENT_LINE}\n\n${ask}\n\n${said.map((n) => `${n}\n`).join('')}\n` +
       `${ACTION_HEADING.toUpperCase()}\n${actions.map((a, i) => `${i + 1}. ${bare(a)}`).join('\n')}\n\nThank you!\n\n` +
       `${EDITABLE_MARKER}\n${MARKER_DIVIDER}\n${DO_NOT_MODIFY_MARKER}\n\n` +
       all.map(textSection).join('') +
       `${closing}\n${opts.stamp ? `${opts.stamp}\n` : ''}`;
     const html = htmlMessage(
-      `<p>Subject: ${esc(subject)}</p><p>Dear Grad Admin,</p>${studentLineHtml()}<p>${esc(ask)}</p>${said.map((n) => `<p><strong>${esc(n)}</strong></p>`).join('')}` +
+      `${attachReminderHtml()}<p>Subject: ${esc(subject)}</p><p>Dear Grad Admin,</p>${studentLineHtml()}<p>${esc(ask)}</p>${said.map((n) => `<p><strong>${esc(n)}</strong></p>`).join('')}` +
         htmlCallout(ACTION_HEADING, htmlList('ol', actions)) +
         `<p>Thank you!</p><p><strong>${esc(EDITABLE_MARKER)}</strong></p><hr><p><strong>${esc(DO_NOT_MODIFY_MARKER)}</strong></p>` +
         all.map(htmlSection).join('') +

@@ -20,7 +20,7 @@ import { coursesNeedingDgsReview } from '../src/engine/review.ts';
 import { termLabel } from '../src/engine/term.ts';
 import { actionItems } from '../src/ui/advisor-summary.ts';
 import { ATTACH_ALL_THEN } from '../src/ui/copy-dialog.ts';
-import { ALL_TRANSCRIPTS_ATTACHED, OFFICIAL_TRANSCRIPT_STEP, STUDENT_LINE, attachAllTranscriptsStep } from '../src/ui/email-html.ts';
+import { ALL_TRANSCRIPTS_ATTACHED, ATTACH_REMINDER, OFFICIAL_TRANSCRIPT_STEP, STUDENT_LINE, attachAllTranscriptsStep } from '../src/ui/email-html.ts';
 import { GRAD_ADMIN_REQUEST_KINDS, type GradAdminRequestKind } from '../src/ui/request-items.ts';
 import { nextSteps } from '../src/ui/next-steps.ts';
 import { priorStudyLabel, programHistory } from '../src/ui/program-history.ts';
@@ -64,11 +64,12 @@ describe('one request per errand, over every scenario (DGS 2026-12-19)', () => {
         seen[r.kind] += 1;
         assert.match(r.subject, SUBJECT[r.kind], r.kind);
         const top = editablePart(r.text);
-        // The skeleton: the student line, what is asked — one sentence, no why
-        // or what happens next (DGS 2026-12-26) — what is attached, the
-        // numbered actions, the sign-off.
-        assert.ok(top.startsWith(`Subject: ${r.subject}\n\nDear Grad Admin,\n\n${STUDENT_LINE}\n\nI `), `${r.kind}: ${top.slice(0, 300)}`);
-        const paragraphs = top.split('\n\n');
+        // The skeleton: the reminder to the student (DGS 2026-12-27), the
+        // student line, what is asked — one sentence, no why or what happens
+        // next (DGS 2026-12-26) — what is attached, the numbered actions, the
+        // sign-off.
+        assert.ok(top.startsWith(`${ATTACH_REMINDER}\n\nSubject: ${r.subject}\n\nDear Grad Admin,\n\n${STUDENT_LINE}\n\nI `), `${r.kind}: ${top.slice(0, 500)}`);
+        const paragraphs = top.split('\n\n').slice(1);
         assert.match(paragraphs[3] ?? '', /^I (?:am asking you to|would like to) [^\n]+\.$/, r.kind);
         assert.doesNotMatch(top, /Why I am writing to you|What happens next/, r.kind);
         // Every transcript with every request, the current Notre Dame one included.
@@ -150,7 +151,8 @@ describe('the review request opens with the ask alone, over every scenario (DGS 
       const prior = priorStudyLabel(sc.student);
       const r = buildCombinedReviewRequest({ priorStudy: prior, nd, external, history: programHistory(sc.student), decider });
       const top = editablePart(r.text);
-      const paragraphs = top.split('\n\n');
+      assert.ok(top.startsWith(`${ATTACH_REMINDER}\n\nSubject: ${r.subject}\n\n`), top.slice(0, 400));
+      const paragraphs = top.split('\n\n').slice(1);
       assert.equal(paragraphs[1], `Dear ${decider},`);
       assert.equal(paragraphs[2], STUDENT_LINE);
       assert.match(paragraphs[3] ?? '', new RegExp(`^I am asking you to decide whether the courses? listed below can count toward my ${decider === 'ADGS' ? 'MSCSE' : 'Ph\\.D'}\\.$`));
@@ -166,6 +168,31 @@ describe('the review request opens with the ask alone, over every scenario (DGS 
     });
   }
   it('…and many scenarios have one', () => assert.ok(withCourses > 20, String(withCourses)));
+});
+
+describe('every message to the DGS or the Grad Admin opens with a reminder to the student (DGS 2026-12-27)', () => {
+  const sc = loadScenario('phd-along-the-way-noncse-transfers');
+  const pending = coursesNeedingDgsReview(sc.student, buildRules(sc.rules.patch), sc.today);
+  const { nd, external } = reviewRequestCourses(pending, () => 'Master’s');
+  const review = { kind: 'review', ...buildCombinedReviewRequest({ priorStudy: priorStudyLabel(sc.student), nd, external, history: programHistory(sc.student), decider: 'DGS' }) };
+  const noteOnly = { kind: 'review of a note', ...buildCombinedReviewRequest({ priorStudy: priorStudyLabel(sc.student), nd: [], external: [], notes: ['an invented note'], decider: 'ADGS' }) };
+
+  it('the reminder, word for word: all three kinds of transcript, even if sent before, and to delete the line', () => {
+    assert.equal(ATTACH_REMINDER, '[BEFORE YOU SEND: attach ALL your transcripts as PDFs — previous undergraduate, previous graduate, and current Notre Dame — even if you have sent them before. Then delete this line.]');
+  });
+  it('is the first line of the review request and of each Grad Admin request, in the part the student may edit, once', () => {
+    const messages = [review, noteOnly, ...built(sc).all.list];
+    assert.deepEqual(messages.map((m) => m.kind), ['review', 'review of a note', 'transfer', 'qualifier', 'masters']);
+    for (const m of messages) {
+      assert.ok(m.text.startsWith(`${ATTACH_REMINDER}\n\nSubject: ${m.subject}\n\nDear `), `${m.kind}: ${m.text.slice(0, 300)}`);
+      assert.ok(editablePart(m.text).includes(ATTACH_REMINDER), m.kind);
+      for (const flavour of [m.text, m.html]) assert.equal(flavour.split('BEFORE YOU SEND').length, 2, m.kind);
+      // Marked on the words themselves, so the mark goes with them when the student deletes the line.
+      assert.match(m.html, /^(?:<div[^>]*>)?<p><strong style="background:#ffe3c9;color:#8a3a00">\[BEFORE YOU SEND: [^<]+\]<\/strong><\/p><p>Subject: /, m.kind);
+      // The line to the reader says what is attached, and leaves the list of them to the reminder.
+      assert.match(m.text, /\n\nAttached: all my transcripts \(PDF\)(?:\.|; the official transcripts go directly from each university’s registrar to the Graduate School\.)\n/, m.kind);
+    }
+  });
 });
 
 describe('every request’s popup marks the transcripts step (DGS 2026-12-19)', () => {

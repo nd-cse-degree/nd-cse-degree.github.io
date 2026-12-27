@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
+import { ATTACH_REMINDER } from '../src/ui/email-html.ts';
 import { actionItems, advisorSummary, whyFor } from '../src/ui/advisor-summary.ts';
 import { allScenarios, buildRules } from './helpers.ts';
 
@@ -133,8 +134,10 @@ describe('the advisor email names no card of the page (RT-315)', () => {
 // had the page's "your" in a deadline label and a credits cell. The emails
 // are in the student's voice (round 5 item 27, DGS 2026-10-14).
 describe('the student’s emails never say “your” of the student (RT-316)', () => {
+  // The two placeholders speak TO the student: the line to fill in, and the reminder to delete (DGS 2026-12-27).
   const yours = (text: string): string[] =>
     text
+      .replaceAll(ATTACH_REMINDER, '')
       .replace(/\[your name, netID and NDID\]/g, '')
       .replace(/“[^”]*”/g, '“…”')
       .split('\n')

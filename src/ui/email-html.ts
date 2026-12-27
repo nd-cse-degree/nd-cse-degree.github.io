@@ -63,14 +63,32 @@ export const FILL_IN_STEP = 'Fill in your name, netID and NDID on the "Student:"
  * skeleton in all three emails (DGS 2026-09-28). */
 export const ACTION_HEADING = 'Action requested';
 
+/** The first line of every message to the DGS or the Grad Admin, and the one
+ * line of it that speaks to the STUDENT (DGS 2026-12-27, in Korean: remind them,
+ * in the part they may edit, that every transcript must be attached, because
+ * they forget). The copy dialog's step and the email app's placeholder ask for
+ * the transcripts too, but the dialog is closed and the placeholder pasted over
+ * by the time the message is sent. In brackets, as the "Student:" line's
+ * placeholder is: what stands in them is the student's to deal with. The
+ * advisor summary has none (W-CL878). */
+export const ATTACH_REMINDER =
+  '[BEFORE YOU SEND: attach ALL your transcripts as PDFs — previous undergraduate, previous graduate, and current Notre Dame — even if you have sent them before. Then delete this line.]';
+/** The same line in the HTML flavour, marked as with a highlighter. The colour
+ * is on the words, not on their paragraph: it goes with them when they are deleted. */
+export function attachReminderHtml(): string {
+  return `<p><strong style="background:${LOOK.dueBg};color:${LOOK.dueInk}">${esc(ATTACH_REMINDER)}</strong></p>`;
+}
+
 /** Every request goes with ALL the student's transcripts (DGS 2026-12-19: "the
  * students must submit all transcripts (prior undergrad and/or grad
  * transcripts as well as the current ND transcript) for DGS/Grad Admin review
  * whether or not they have submitted these transcripts before") — superseding
  * the trim review's P-45 (2026-09-18), which asked the Grad Admin's reader for
- * them only while transfer credit was in the request. The email's own line;
- * the copy dialog's highlighted step is `attachAllTranscriptsStep`. */
-export const ALL_TRANSCRIPTS_ATTACHED = 'Attached: all my transcripts (PDF) — my current Notre Dame transcript and every earlier one, undergraduate and graduate';
+ * them only while transfer credit was in the request. The email's own line,
+ * to its reader; which transcripts those are is said to the student, in
+ * `ATTACH_REMINDER` above it (this line named them until 2026-12-27). The copy
+ * dialog's highlighted step is `attachAllTranscriptsStep`. */
+export const ALL_TRANSCRIPTS_ATTACHED = 'Attached: all my transcripts (PDF)';
 /** The dialog's highlighted step, in every request popup. `readers` names who
  * reads them with its verb — "the DGS reviews", "the Grad Admin and the DGS
  * review": the dialog sits outside the part of the page the MSCSE tab rewrites

@@ -102,7 +102,7 @@ describe('the Application for Admission to Master’s Degree Candidacy (Academic
     assert.equal(step.href, '#grad-admin');
     // The email: what is asked, why of the Grad Admin, what happens next (DGS 2026-12-19).
     const { text } = gradAdminAll(report, s, rules, { todayIso: '2027-03-01', entryTerm: 'Fall 2025', priorStudy: 'None' }).requests.masters!;
-    assert.match(text, /^Subject: Master’s candidacy application \(degree self-check\) — /);
+    assert.match(text, /^\[BEFORE YOU SEND: [^\n]+\]\n\nSubject: Master’s candidacy application \(degree self-check\) — /);
     assert.match(text, /\nI am asking you to start my Application for Admission to Master’s Degree Candidacy\.\n\nAttached: /);
     assert.doesNotMatch(text, /Why I am writing to you|What happens next/);
   });

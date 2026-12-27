@@ -390,7 +390,7 @@ describe('a review request with no course (RT-186)', () => {
   });
   it('keeps the transcripts line, and prints no course-details heading', () => {
     // Every transcript, each time (DGS 2026-12-19) — "My transcripts are attached." until then.
-    assert.match(built.text, /\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\.\n/);
+    assert.match(built.text, /\nAttached: all my transcripts \(PDF\)\.\n/);
     assert.doesNotMatch(built.text, /Course details/);
     assert.doesNotMatch(built.html, /Course details/);
   });

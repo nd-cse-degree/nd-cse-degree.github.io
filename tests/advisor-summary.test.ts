@@ -49,6 +49,8 @@ describe('advisor summary: sections in handbook order, rows coloured by status',
 
   it('subject line and standing paragraph carry the headline facts', () => {
     assert.match(text, /^Subject: Degree self-check — Ph\.D\., entered Fall 2026 — 2 requirements in progress\n/);
+    // No reminder to attach the transcripts: that is for the DGS's and the Grad Admin's messages (W-CL878; DGS 2026-12-27).
+    assert.doesNotMatch(`${text}\n${html}`, /BEFORE YOU SEND|attach ALL/i);
     assert.match(text, /\nHere is my current standing from the CSE Graduate Degree Simulation tool, as of September 4, 2026 \(current semester: Fall 2026\)\.\n/);
     assert.match(text, /\nPh\.D\. \(Handbook §4\); entered Fall 2026; no prior graduate degree; cumulative GPA 3\.50\.\n/);
     assert.match(text, /\n1 of 4 requirements met · 1 conditionally met · 2 in progress\.\n/, 'the app’s headline, count for count (2026-12-23)');

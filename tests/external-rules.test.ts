@@ -164,12 +164,12 @@ describe('the combined review request (one email for everything, 2026-09-03)', (
   });
 
   it('is one email to the DGS (2026-09-06: not the Grad Admin), says self-check (not audit), and carries prior graduate study', () => {
-    assert.match(built.text, /^Subject: Course review request/);
+    assert.match(built.text, /^\[BEFORE YOU SEND: [^\n]+\]\n\nSubject: Course review request/);
     assert.match(built.text, /Dear DGS,\n/);
     assert.doesNotMatch(built.text, /Grad Admin/);
     assert.match(built.text, /\(DO NOT MODIFY ANYTHING BELOW THIS LINE\)\n\nPrior graduate study: Completed prior M\.S\. or Ph\.D\.\n/);
     // Every transcript, each time (DGS 2026-12-19) — "My transcripts are attached." until then.
-    assert.match(built.text, /\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\.\n/);
+    assert.match(built.text, /\nAttached: all my transcripts \(PDF\)\.\n/);
     // The opening in a new student's words (DGS 2026-12-19): what is asked, why, what happens next.
     assert.match(built.text, /\n\nI am asking you to decide whether the courses listed below can count toward my Ph\.D\.\n\nAttached: /);
     assert.ok(!built.text.includes('audit'), 'the request says self-check, never audit');
@@ -234,7 +234,7 @@ describe('the combined review request (one email for everything, 2026-09-03)', (
     // The opening names each list only because this request has both (DGS 2026-12-19).
     assert.match(
       r.text,
-      /^Subject: [^\n]+\n\nDear DGS,\n\nStudent: \[your name, netID and NDID\]\n\nI am asking you to decide whether the courses listed below can count toward my Ph\.D\.\n\nAttached: /,
+      /^\[BEFORE YOU SEND: [^\n]+\]\n\nSubject: [^\n]+\n\nDear DGS,\n\nStudent: \[your name, netID and NDID\]\n\nI am asking you to decide whether the courses listed below can count toward my Ph\.D\.\n\nAttached: /,
     );
     assert.match(
       r.text,

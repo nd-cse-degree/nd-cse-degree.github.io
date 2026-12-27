@@ -15,7 +15,7 @@ import { courseIdKey, courseNameWithTitle, hasNoCourseId, isNotreDameInstitution
 import { formatCredits } from '../engine/credits.ts';
 import type { PendingDgsReview } from '../engine/review.ts';
 import { termLabel } from '../engine/term.ts';
-import { ACTION_HEADING, ALL_TRANSCRIPTS_ATTACHED, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, esc, fullerTitle, studentLineHtml } from './email-html.ts';
+import { ACTION_HEADING, ALL_TRANSCRIPTS_ATTACHED, ATTACH_REMINDER, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, attachReminderHtml, esc, fullerTitle, studentLineHtml } from './email-html.ts';
 import { firstPerson, withoutPageForm } from './email-why.ts';
 import { shortenAfterFirst, withVerbatim } from './first-mention.ts';
 import { changedGrade, requestGradeCell } from './transfer-grade.ts';
@@ -131,7 +131,8 @@ function buildReviewRequest(opts: {
   const divider = MARKER_DIVIDER;
   // The same skeleton as the other two emails (DGS 2026-09-28): the student
   // line, the intro and standing, then the numbered actions — the reader's
-  // own — above the sign-off; the sheet rows and details below the line.
+  // own — above the sign-off; the sheet rows and details below the line. The
+  // reminder to the student comes before all of it (DGS 2026-12-27).
   const actionGroups = opts.actions.filter((g) => g.items.length > 0);
   let n = 0;
   const actionsText = actionGroups.length === 0 ? '' : `${ACTION_HEADING.toUpperCase()}\n` + actionGroups.map((g) => `${g.heading}\n${g.items.map((i) => `${++n}. ${i}`).join('\n')}\n`).join('') + '\n';
@@ -142,7 +143,7 @@ function buildReviewRequest(opts: {
       : `<p><strong>${esc(ACTION_HEADING)}</strong></p>` +
         actionGroups.map((g) => `<p>${esc(g.heading)}</p><ol start="${n + 1}">${g.items.map((i) => (++n, `<li>${esc(i)}</li>`)).join('')}</ol>`).join('');
   const text =
-    `Subject: ${opts.subject}\n\n${greeting}\n\n${STUDENT_LINE}\n\n${opts.ask}\n\n` +
+    `${ATTACH_REMINDER}\n\nSubject: ${opts.subject}\n\n${greeting}\n\n${STUDENT_LINE}\n\n${opts.ask}\n\n` +
     opts.context.map((c) => `${c}\n`).join('') +
     `\n${actionsText}Thank you!\n\n${editable}\n${divider}\n${marker}\n\n` +
     (opts.record.length > 0 ? `${opts.record.join('\n')}\n\n` : '') +
@@ -160,7 +161,7 @@ function buildReviewRequest(opts: {
     groups.map((g) => `${g.heading}\n${g.rows.map(textBlock).join('\n')}`).join('\n\n') +
     `\n${opts.stamp ? `\n${opts.stamp}\n` : ''}`;
   const html =
-    `<p>${esc(`Subject: ${opts.subject}`)}</p><p>${esc(greeting)}</p>${studentLineHtml()}<p>${esc(opts.ask)}</p>` +
+    `${attachReminderHtml()}<p>${esc(`Subject: ${opts.subject}`)}</p><p>${esc(greeting)}</p>${studentLineHtml()}<p>${esc(opts.ask)}</p>` +
     (opts.context.length > 0 ? `<p>${opts.context.map((c) => esc(c)).join('<br>')}</p>` : '') +
     `${actionsHtml}<p>Thank you!</p><p><strong>${esc(editable)}</strong></p><hr><p><strong>${esc(marker)}</strong></p>` +
     (opts.record.length > 0 ? `<p>${opts.record.map((r) => esc(r)).join('<br>')}</p>` : '') +

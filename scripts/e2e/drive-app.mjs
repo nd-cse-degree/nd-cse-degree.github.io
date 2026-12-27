@@ -622,7 +622,7 @@ async function checkNoteOnlyReviewRequest(s, baseUrl) {
   // Every transcript with every request, the marked step (DGS 2026-12-19) —
   // "Attach copies of your transcripts …" and "My transcripts are attached." until then.
   const attach = dlg.steps.find((t) => t.startsWith('Attach ALL your transcripts as PDFs')) ?? '';
-  const ATTACHED = /Attached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\./;
+  const ATTACHED = /Attached: all my transcripts \(PDF\)\./;
   // Without tables, the message itself fills the draft while it fits the
   // link (contacts.ts MAILTO_BODY_LIMIT); a longer one — the opening says
   // why and what happens next since 2026-12-19 — is pasted, and the
@@ -1080,7 +1080,9 @@ async function checkThreeGradAdminRequests(s, baseUrl) {
       const other = want.not.exec(dlg.text);
       if (other) problems.push('another errand in it: ' + other[0]);
       if (/§/.test(dlg.text) || /\baudit/i.test(dlg.text) || /Doctoral Candidacy/.test(dlg.text)) problems.push('a section sign, the word audit or the doctoral candidacy application');
-      if (!/\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate[.;]/.test(dlg.text)) problems.push('the transcripts line of the email');
+      if (!/\nAttached: all my transcripts \(PDF\)[.;]/.test(dlg.text)) problems.push('the transcripts line of the email');
+      // The reminder to the student, first (DGS 2026-12-27).
+      if (!dlg.text.startsWith('[BEFORE YOU SEND: attach ALL your transcripts as PDFs — previous undergraduate, previous graduate, and current Notre Dame — even if you have sent them before. Then delete this line.]\n\nSubject: ' + want.subject + '\n')) problems.push('the reminder to attach every transcript opens the message: ' + JSON.stringify(dlg.text.slice(0, 120)));
       if (problems.length) throw new Error(`the ${kind} request’s own dialog and email: ` + problems.join('; '));
       if (kind !== 'qualifier') await s.shot(`grad-admin-dialog-${kind}`);
       await s.evalJs(`document.querySelector('[data-key="copy.ok"]').click()`);
@@ -2940,7 +2942,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   if (/§/.test(gaText)) throw new Error('the Grad Admin text must cite no section: ' + gaText.slice(Math.max(0, gaText.indexOf('§') - 80), gaText.indexOf('§') + 40));
   // What is asked, alone (DGS 2026-12-26: the Grad Admin knows the process),
   // what is attached — then the one action.
-  if (!/\n\nI am asking you to record that I have completed the course components of the Ph\.D\. qualifying examination\.\n\nAttached: all my transcripts \(PDF\) — my current Notre Dame transcript and every earlier one, undergraduate and graduate\.\n\nACTION REQUESTED\n1\. Record the completion of my qualifier’s course components — the courses are listed below\.\n\nThank you!\n\n\(You may edit anything above this line\)\n/.test(gaText)) throw new Error('the qualifier request opens with what is asked, why and what happens next, then its one action: ' + gaText.slice(0, 1500));
+  if (!/\n\nI am asking you to record that I have completed the course components of the Ph\.D\. qualifying examination\.\n\nAttached: all my transcripts \(PDF\)\.\n\nACTION REQUESTED\n1\. Record the completion of my qualifier’s course components — the courses are listed below\.\n\nThank you!\n\n\(You may edit anything above this line\)\n/.test(gaText)) throw new Error('the qualifier request opens with what is asked, why and what happens next, then its one action: ' + gaText.slice(0, 1500));
   // Below the line, its own evidence only (DGS 2026-12-19; the whole
   // standing and the milestone dates went along until then): the courses
   // that complete the components, the qualifier's rows with their tags, and

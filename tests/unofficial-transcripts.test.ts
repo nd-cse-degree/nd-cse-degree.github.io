@@ -108,7 +108,7 @@ describe('the three emails carry the warning', () => {
     // paragraphs since 2026-12-19; a bullet from 2026-10-28 until then), its
     // "(§5.2)" dropped with every handbook section. Every transcript is
     // attached, the current Notre Dame one included (DGS 2026-12-19).
-    const attached = 'Attached: all my transcripts (PDF) — my current Notre Dame transcript and every earlier one, undergraduate and graduate; the official transcripts go directly from each university’s registrar to the Graduate School.';
+    const attached = 'Attached: all my transcripts (PDF); the official transcripts go directly from each university’s registrar to the Graduate School.';
     const line = note.replace(/ \(§5\.2\)\.$/, '.');
     assert.notEqual(line, note, 'the note ends with its section');
     assert.ok(built.text.includes(`\n${attached}\n${line}\n\nACTION REQUESTED\n`), built.text.slice(0, 1600));
@@ -129,7 +129,7 @@ describe('the three emails carry the warning', () => {
     const reviewNote = unofficialTranscriptNote(student.courses, 'review');
     const built = buildCombinedReviewRequest({ priorStudy: opts.priorStudy, nd: [], external: [], unofficial: reviewNote });
     // "My transcripts are attached." until 2026-12-19.
-    const attached = 'Attached: all my transcripts (PDF) — my current Notre Dame transcript and every earlier one, undergraduate and graduate.';
+    const attached = 'Attached: all my transcripts (PDF).';
     assert.ok(built.text.includes(`\n${attached}\n${reviewNote}\n`), built.text.slice(0, 900));
     assert.ok(built.html.includes(reviewNote.replace(/&/g, '&amp;')));
     assert.match(reviewNote, /for your informal review/);
