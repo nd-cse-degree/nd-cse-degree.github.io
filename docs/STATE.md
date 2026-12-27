@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-27
 
+2026-12-27, afternoon (DGS: the step “The official transcript is separate …” must say that the registrar has to send it for the Graduate School to approve anything) — reworded in the review request's and the credit transfer request's windows (W-CL1200).
+
 2026-12-27, afternoon (DGS: “Here, highlight "✓ The message has been copied to your clipboard." even bigger. State clearly that it has been copied already, and the students don't need to do anything other than opening the email app to paste it (Ctrl + V in Windows or Command + V in Mac).”) — **“already copied” is now the largest thing in the window behind a copy button:** a filled green box, 28 px on a computer and 24 px on a phone, in all five windows, with the keys to paste with; on a touch screen, how to paste without them.
 - **Fixed on the way:** on a small phone the advisor summary's window opened at its last button; every window opens at its top.
 - **Not tried** on a real phone.

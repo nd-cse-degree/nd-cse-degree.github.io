@@ -202,7 +202,7 @@ describe('every request’s popup marks the transcripts step (DGS 2026-12-19)', 
       'Attach ALL your transcripts as PDFs — your current Notre Dame transcript and every earlier one, undergraduate and graduate — even if you have sent them before: the DGS reviews this request against them.',
     );
     assert.equal(attachAllTranscriptsStep('the Grad Admin and the ADGS review'), 'Attach ALL your transcripts as PDFs — your current Notre Dame transcript and every earlier one, undergraduate and graduate — even if you have sent them before: the Grad Admin and the ADGS review this request against them.');
-    assert.equal(OFFICIAL_TRANSCRIPT_STEP, 'The official transcript is separate: each university’s registrar sends it directly to the Graduate School.');
+    assert.equal(OFFICIAL_TRANSCRIPT_STEP, 'The official transcript is separate: each university’s registrar must send it directly to the Graduate School, which cannot officially approve anything without it.');
     assert.equal(ATTACH_ALL_THEN, 'Then attach ALL your transcript PDFs — your current Notre Dame transcript and every earlier one — and send.');
   });
   // The page has no node-side DOM: read from the source, as simulation.test.ts does. The browser drivers check the dialog itself.

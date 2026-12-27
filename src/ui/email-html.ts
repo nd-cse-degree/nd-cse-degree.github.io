@@ -99,7 +99,7 @@ export function attachAllTranscriptsStep(readers: string): string {
 /** The official transcript is a separate errand (DGS 2026-10-04,
  * P1-page-text-ui-5): said after the attach step wherever a course from
  * another university is in the request. */
-export const OFFICIAL_TRANSCRIPT_STEP = 'The official transcript is separate: each university’s registrar sends it directly to the Graduate School.';
+export const OFFICIAL_TRANSCRIPT_STEP = 'The official transcript is separate: each university’s registrar must send it directly to the Graduate School, which cannot officially approve anything without it.';
 
 /** The markers every copied request carries (DGS wording 2026-09-03 / 2026-09-06):
  * students reword only their own half; the tables below stay machine-readable.
