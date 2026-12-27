@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { QUARTER_CREDIT_FACTOR, TRIMESTER_CREDIT_FACTOR, findExternalRule, normalizeCourseId, normalizeUniversity, universityCreditSystem, universityRowFor } from '../src/data/external.ts';
 import { knownUniversities } from '../src/ui/university-name.ts';
+import { asksCourseNumbers } from '../src/ui/request-emails.ts';
 import { buildCombinedReviewRequest } from '../src/ui/review-request.ts';
 import { parseExternalTab, parseUniversitiesTab } from '../src/data/parse.ts';
 import type { SheetIssue } from '../src/data/types.ts';
@@ -642,6 +643,7 @@ describe('credit_system: quarter hours become Notre Dame hours', () => {
     assert.equal(rows[2]?.creditFactor, 6, 'the sample’s credit_factor (DGS 2026-12-05)');
     assert.equal(rows[2]?.gradeScale?.length, 5, 'the sample’s grade_scale (DGS 2026-12-05)');
     assert.equal(rows[2]?.graduateGradeScale?.length, 4, 'the sample’s graduate_grade_scale (DGS 2026-12-07)');
+    assert.equal(rows[2]?.courseNumbers?.length, 3, 'the sample’s course_numbers (DGS 2026-12-27)');
     assert.deepEqual(noted, []);
     assert.equal(parseUniversitiesTab('university,credit_system\nSt. John’s University,\n', [])[0]?.university, 'St. John’s University', 'a listed university with no system yet is kept');
   });
@@ -791,6 +793,28 @@ describe('review request: a Universities-tab row for a university the sheet does
 
   it('an older caller without the check gets no Universities rows', () => {
     assert.doesNotMatch(build(false).text, /Universities tab/);
+  });
+
+  // DGS 2026-12-27: a new university's course numbers are asked for as its credit system is.
+  it('a 4+1 student’s university is asked for its course numbers too, in the same item', () => {
+    const ask = 'which of its course numbers are undergraduate, shared and graduate \\(course_numbers\\), because my bachelor’s and master’s are both from there\n';
+    const text = (state: 'set' | 'blank' | 'absent') => buildCombinedReviewRequest({ priorStudy: 'Master’s elsewhere', nd: [], external: [course('Rice University', 'COMP 540', 'quarter')], universityRow: () => state, asksCourseNumbers: () => true }).text;
+    assert.match(text('absent'), new RegExp(`Rice University — new row in the Universities tab: its credit system \\(quarter, trimester or semester\\); my transcript reads as quarter hours; and ${ask}`));
+    assert.match(text('blank'), new RegExp(`Rice University — complete its row in the Universities tab: credit_system \\(quarter, trimester or semester\\); my transcript reads as quarter hours; and ${ask}`));
+    assert.match(text('set'), new RegExp(`Rice University — complete its row in the Universities tab: ${ask}`));
+    assert.doesNotMatch(text('set'), /Rows for the rules sheet — Universities tab/, 'nothing to paste for a row that is there');
+  });
+
+  it('…only where one transcript covers both degrees and the sheet does not have them', () => {
+    const at = (institution: string, degreeLevel: 'bachelors' | 'masters') => ({ courseId: 'COMP 540', credits: 3, term: { season: 'fall' as const, year: 2024 }, grade: 'A' as const, origin: 'transfer' as const, institution, degreeLevel });
+    const background = { bachelors: 'elsewhere' as const, graduate: 'elsewhere' as const, samePlace: true, oneTranscript: true, finished: true };
+    const student = { background, courses: [at('Rice University', 'masters'), at('Example College', 'bachelors')] };
+    const none = { universities: [] };
+    const listed = { universities: parseUniversitiesTab('university,credit_system,course_numbers\nRICE UNIVERSITY,semester,undergraduate 100-499; graduate 500-999\n', []) };
+    assert.deepEqual([asksCourseNumbers(student, none, 'Rice University'), asksCourseNumbers(student, listed, 'Rice University'), asksCourseNumbers(student, none, 'Example College')], [true, false, false]);
+    assert.equal(asksCourseNumbers({ ...student, background: { ...background, oneTranscript: false } }, none, 'Rice University'), false);
+    assert.equal(asksCourseNumbers({ ...student, background: { ...background, samePlace: false } }, none, 'Rice University'), false);
+    assert.equal(asksCourseNumbers({ courses: student.courses }, none, 'Rice University'), false);
   });
 });
 

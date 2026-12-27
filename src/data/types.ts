@@ -1,6 +1,7 @@
 // Rules-side data model: what the DGS's Google Sheet becomes after parsing.
 // Schema of record: the live sheet "CSE-Degree-Checking-Rules" (see data/README.md).
 import type { Term } from '../engine/types.ts';
+import type { CourseNumbers } from './course-numbers.ts';
 import type { GradeScale } from './grade-scale.ts';
 
 /** `adgs_approval` beside `dgs_approval` (DGS 2026-09-12): the cell names WHO
@@ -173,6 +174,11 @@ export interface UniversityRow {
    * is then the undergraduate table. Undefined when blank or rejected: a
    * graduate course then reads by `gradeScale`, as every course did before. */
   graduateGradeScale?: GradeScale;
+  /** `course_numbers` (DGS 2026-12-27): which of its course numbers are
+   * undergraduate, shared and graduate (src/data/course-numbers.ts), for the
+   * courses a 4+1 student took after the fourth year. Undefined when blank or
+   * rejected: the student then chooses. */
+  courseNumbers?: CourseNumbers;
   notes?: string;
   sheetRow: number;
 }

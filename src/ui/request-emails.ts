@@ -10,13 +10,14 @@
 // 2026-12-24: "make the app and the course site more lightweight"). What the
 // cards show of a request at every render is in request-items.ts. Keep it that
 // way: nothing the page loads at start may import this file.
-import { normalizeUniversity, universityCreditFactor, universityCreditSystem } from '../data/external.ts';
+import { normalizeUniversity, universityCourseNumbers, universityCreditFactor, universityCreditSystem } from '../data/external.ts';
 import type { Rules } from '../data/types.ts';
 import type { ClassifiedCourse } from '../engine/allocate.ts';
 import { deciderTitle } from '../engine/decider.ts';
 import type { PendingDgsReview } from '../engine/review.ts';
 import { termLabel } from '../engine/term.ts';
 import type { AuditReport, Student } from '../engine/types.ts';
+import { isFourPlusOne } from './background.ts';
 import { GRAD_ADMIN, deciderContact } from './contacts.ts';
 import type { CopyDialogOptions } from './copy-dialog.ts';
 import { FILL_IN_STEP, OFFICIAL_TRANSCRIPT_STEP, attachAllTranscriptsStep, unofficialTranscriptNote } from './email-html.ts';
@@ -58,7 +59,7 @@ function reviewMessage(button: RequestButton, { student, rules, report, pending,
   const slotOf = (p: PendingDgsReview): string | undefined =>
     p.course.entry.degreeLevel ? (DEGREE_SLOTS.find((sl) => sl.level === p.course.entry.degreeLevel)?.label ?? p.course.entry.degreeLevel) : undefined;
   const { nd: ndReq, external: extReq } = reviewRequestCourses(pending, slotOf);
-  const built = buildCombinedReviewRequest({ priorStudy: priorStudyLabel(student), nd: ndReq, external: extReq, notes, history: programHistory(student), unofficial: unofficialTranscriptNote(student.courses, 'review'), decider: deciderTitle(student.program), stamp: checkedWithLine(stamp), universityRow: (u) => (universityCreditSystem(rules.universityCreditSystems, u) !== undefined || universityCreditFactor(rules.universities, u) !== undefined ? 'set' : rules.universities.some((r) => r.universityKey === normalizeUniversity(u)) ? 'blank' : 'absent') });
+  const built = buildCombinedReviewRequest({ priorStudy: priorStudyLabel(student), nd: ndReq, external: extReq, notes, history: programHistory(student), unofficial: unofficialTranscriptNote(student.courses, 'review'), decider: deciderTitle(student.program), stamp: checkedWithLine(stamp), universityRow: (u) => (universityCreditSystem(rules.universityCreditSystems, u) !== undefined || universityCreditFactor(rules.universities, u) !== undefined ? 'set' : rules.universities.some((r) => r.universityKey === normalizeUniversity(u)) ? 'blank' : 'absent'), asksCourseNumbers: (u) => asksCourseNumbers(student, rules, u) });
   return {
     what: button.what,
     // Step 1's short name for an unusable address (red-team RT-193).
@@ -78,6 +79,16 @@ function reviewMessage(button: RequestButton, { student, rules, report, pending,
     verbatim: built.verbatim, // the sheet rows stay as they are (RT-194)
     returnFocusKey: button.key,
   };
+}
+
+/** Whether the DGS is asked for a university's `course_numbers` (DGS 2026-12-27): the sheet does not have
+ * them, and one transcript from there covers the student's bachelor's and master's, so its later courses
+ * were filled in without them (four-plus-one.ts). */
+export function asksCourseNumbers(student: Pick<Student, 'background' | 'backgroundDraft' | 'courses'>, rules: Pick<Rules, 'universities'>, university: string): boolean {
+  const answers = student.background ?? student.backgroundDraft;
+  if (answers === undefined || !isFourPlusOne(answers) || answers.oneTranscript === false || universityCourseNumbers(rules.universities, university) !== undefined) return false;
+  const key = normalizeUniversity(university);
+  return student.courses.some((c) => c.origin === 'transfer' && c.degreeLevel === 'masters' && normalizeUniversity(c.institution ?? '') === key);
 }
 
 function gradAdminMessage(kind: GradAdminRequestKind, button: RequestButton, { student, rules, report, classified, todayIso, printedIso, stamp }: ShownRecord): CopyDialogOptions | undefined {

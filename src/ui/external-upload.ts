@@ -24,7 +24,8 @@ import { readerProblemLink } from './reader-problem.ts';
 import { APP_BUILD } from './build-info.ts';
 import { bachelorsPrefill, ocrReducedPagesNote, ocrTurnedNote, rowIsCompact, type OcrReducedPage } from '../transcript/preview-layout.ts';
 import { canonicalCourseId, resolveRuleRow } from '../data/assemble.ts';
-import { courseName, creditSystemFactor, findExternalRule, isNotreDameInstitution, normalizeUniversity, universityCreditFactor, universityGradeScale, universityGradeScaleByLevel } from '../data/external.ts';
+import { courseNumbersText, type CourseNumbers } from '../data/course-numbers.ts';
+import { courseName, creditSystemFactor, findExternalRule, isNotreDameInstitution, normalizeUniversity, universityCourseNumbers, universityCreditFactor, universityGradeScale, universityGradeScaleByLevel } from '../data/external.ts';
 import { gradeFromScale, gradeScaleText, type GradeScale } from '../data/grade-scale.ts';
 import { exactCredits, formatCredits } from '../engine/credits.ts';
 import { readBackgroundFromPriorBachelors, readBackgroundFromPriorGraduate } from './background-from-transcript.ts';
@@ -39,7 +40,9 @@ import { SEASONS } from './state.ts';
 import { FIELD_WORD } from './provenance.ts'; // the one field-word map (W9)
 import type { CourseEntry, Grade, ImportedField, Program, Season, Student, Term } from '../engine/types.ts';
 import type { ExternalCourseCandidate, ExternalParseResult } from '../transcript/external.ts';
-import { fillTakenAs } from './taken-as.ts';
+import type { LevelSource } from '../transcript/level-prefill.ts';
+import { fillByYears } from './four-plus-one.ts';
+import { fillTakenAs, type TakenAs } from './taken-as.ts';
 import { absorbBlockRow, blockRowBack, blockRowFor, pairBlockRows } from './nd-posted.ts';
 import { isOcrDownloadError, ocrDownloadError } from '../transcript/ocr-start.ts';
 import { DEGREE_SLOTS, bachelorsEstimate, clearSlotError, type DegreeLevel, type ExternalCardArgs, failSlot, inSlot, ndRowLabel, slotLabelFor, transcriptsInSlot } from './external-rows.ts';
@@ -99,14 +102,8 @@ interface PreviewRow {
    * else the slot's level. Undergraduate rows can only satisfy §4.4.1 core
    * knowledge; graduate rows are §5.2 transfer candidates. */
   level: 'undergraduate' | 'graduate';
-  /** Where the level came from (2026-09-06, so the preview can say):
-   * `transcript` — a UG/GR cell, a level block or the bachelor's conferral
-   * date on the transcript; `term` — the two-year rule below (a combined
-   * transcript without markers); `slot` — nothing said, the row's level is
-   * the slot's; `award` — re-filled by the bachelor's award term set in the
-   * preview; `student` — chosen by hand in the row's "Taken as" (red-team
-   * RT-126: it was counted as the slot's, and the note said so). */
-  levelSource: 'transcript' | 'term' | 'slot' | 'award' | 'student';
+  /** Where the level came from (2026-09-06, so the preview can say). */
+  levelSource: LevelSource;
   /** The level the TRANSCRIPT registers the row at, when it says — kept
    * apart from `level`, which the bachelor's award date may re-set (the
    * student's status at the time): a registrar's printed totals follow its
@@ -114,6 +111,11 @@ interface PreviewRow {
    * record prints each level's totals, and its graduate courses taken before
    * the award re-set to "UG student" made the graduate total fail). */
   registeredLevel?: 'undergraduate' | 'graduate';
+  /** …in the transcript's own words for the row or its block (TakenAsRow). */
+  levelPrinted?: true;
+  /** The student has to say which it was (DGS 2026-12-27, four-plus-one.ts):
+   * the menu asks, and the row is not added until it is chosen. */
+  levelOpen?: true;
   /** Left out by the relevance filter (an undergraduate row that cannot
    * matter) but kept visible, unticked, on a MIXED-level transcript so the
    * student can still tick it or change its level (2026-09-05). */
@@ -187,6 +189,7 @@ interface ImportReading {
   /** Where that level came from — what an emptied award box goes back to
    * (red-team RT-107). Not compared on Add. */
   levelSource?: PreviewRow['levelSource'];
+  levelOpen?: true;
   /** The season was not read, and the letter came from the DGS's table — so
    * a text-layer row locks only what the transcript printed (red-team
    * RT-282). Not compared on Add. */
@@ -233,13 +236,14 @@ function readingOf(r: PreviewRow): ImportReading {
     grade: r.grade,
     level: r.level,
     levelSource: r.levelSource,
+    ...(r.levelOpen ? { levelOpen: true as const } : {}),
     ...(r.seasonUnread ? { seasonUnread: true as const } : {}),
     ...(r.gradeFromScale ? { gradeFromScale: true as const } : {}),
   };
 }
 
 /** The fields of a row the student changed from the reader's reading. */
-export function changedFields(r: Pick<PreviewRow, 'courseId' | 'title' | 'credits' | 'season' | 'year' | 'grade' | 'level' | 'read' | 'gradeFromScale'>): ImportedField[] {
+export function changedFields(r: Pick<PreviewRow, 'courseId' | 'title' | 'credits' | 'season' | 'year' | 'grade' | 'level' | 'read' | 'gradeFromScale'> & { levelSource?: LevelSource }): ImportedField[] {
   const was = r.read;
   if (was === undefined) return [];
   const out: ImportedField[] = [];
@@ -253,7 +257,11 @@ export function changedFields(r: Pick<PreviewRow, 'courseId' | 'title' | 'credit
   // RT-108: it was saved as "then changed by me (grade)"). A letter the
   // student picks clears the mark, so theirs is still reported.
   if (r.grade !== was.grade && r.gradeFromScale !== true) out.push('grade');
-  if (r.level !== was.level) out.push('level');
+  // Likewise "Taken as" filled in again on a 4+1's transcript, except in its
+  // first four years, which only the student's own award semester ends. A level
+  // nothing gave, which the student chose, is theirs whichever they chose.
+  const filledIn = was.levelSource !== 'years' && (r.levelSource === 'years' || r.levelSource === 'number' || r.levelSource === 'transcript');
+  if (was.levelOpen ? r.levelSource === 'student' : r.level !== was.level && !filledIn) out.push('level');
   return out;
 }
 
@@ -321,8 +329,11 @@ interface ExternalPreview {
    * follow, levels read otherwise in the Undergraduate row, and a transcript
    * that may be in the wrong row. */
   awardNotUsed?: string;
-  takenAsByAnswer?: 'some' | 'all';
+  takenAsByAnswer?: Pick<TakenAs, 'byAnswer' | 'byAnswerBecause'>;
   maybeUndergraduate?: true;
+  /** One transcript for both degrees of a 4+1 (DGS 2026-12-27): "Taken as"
+   * goes by its years and the university's course numbers (`refillByYears`). */
+  byYears?: true;
   /** The bachelor's award term shown in the preview (DGS 2026-09-06 evening):
    * pre-filled from the conferral date, editable, REQUIRED for a combined
    * bachelor's + master's record in the Master's row (`bachelorsRequired`).
@@ -406,6 +417,7 @@ function handSetBachelors(student: Student): Term | undefined {
  * and its tick is decided again. A row whose "Taken as" the student chose
  * after the award keeps it. */
 export function relevelByAward(p: ExternalPreview, rules: Rules, program: Program): void {
+  if (refillByYears(p, rules, program)) return; // a 4+1's: the award only ends the undergraduate years
   const award = p.bachelorsAwarded;
   for (const r of p.rows) {
     if (award === undefined) {
@@ -423,6 +435,24 @@ export function relevelByAward(p: ExternalPreview, rules: Rules, program: Progra
   p.mixedLevels = new Set(p.rows.map((r) => r.level)).size > 1 || undefined;
   // A letter from a level's table follows the row's new level (DGS 2026-12-07).
   applyGradeScale(p.rows, gradeScalesFor(rules, p.university));
+}
+
+/** A 4+1's "Taken as" filled in again (DGS 2026-12-27, four-plus-one.ts), since
+ * something it goes by has changed: the university's name, a row's course id or
+ * semester, the award term set by hand. Rows the student has set keep theirs.
+ * A row's tick changes only when it stops or starts being one that can matter.
+ * False for every other transcript, which nothing here touches. */
+export function refillByYears(p: ExternalPreview, rules: Rules, program: Program): boolean {
+  if (p.byYears !== true) return false;
+  fillByYears(p.rows, universityCourseNumbers(rules.universities, p.university), p.bachelorsSource === 'student' ? p.bachelorsAwarded : undefined);
+  for (const r of p.rows) {
+    const blocked = isBlockedRow(p, rules, r, program);
+    if (blocked === (r.irrelevant === true)) continue;
+    r.include = !blocked;
+    r.irrelevant = blocked ? true : undefined;
+  }
+  applyGradeScale(p.rows, gradeScalesFor(rules, p.university));
+  return true;
 }
 
 /** A combined record that does not label its rows, imported after the student
@@ -590,8 +620,8 @@ export function needsCourseId(r: Pick<PreviewRow, 'courseId'> & { codeMissing?: 
 /** The rows "Add N selected" adds: ticked, with a course id (or none printed
  * on the transcript), credits, a grade, a semester and a year — a row missing
  * any of them is skipped, as it always was. */
-export function readyToAdd(r: Pick<PreviewRow, 'include' | 'courseId' | 'grade' | 'credits' | 'year'> & { codeMissing?: true; seasonUnread?: true }): boolean {
-  return r.include && !needsCourseId(r) && r.grade !== '' && r.credits !== undefined && r.year !== undefined && r.seasonUnread !== true;
+export function readyToAdd(r: Pick<PreviewRow, 'include' | 'courseId' | 'grade' | 'credits' | 'year'> & { codeMissing?: true; seasonUnread?: true; levelOpen?: true }): boolean {
+  return r.include && !needsCourseId(r) && r.grade !== '' && r.credits !== undefined && r.year !== undefined && r.seasonUnread !== true && r.levelOpen !== true;
 }
 /** The id a code-less row is saved under when its box is left empty (DGS
  * 2026-12-05): "N/A", which the matching, the review request and the
@@ -904,6 +934,7 @@ export function previewRowOf(c: ExternalCourseCandidate, slot: DegreeLevel): Pre
     level: c.level ?? slotDefaultLevel(slot),
     levelSource: (c.level ? 'transcript' : 'slot') as PreviewRow['levelSource'],
     ...(c.level ? { registeredLevel: c.level } : {}),
+    ...(c.levelPrinted ? { levelPrinted: true as const } : {}),
     ...(c.codeMissing ? { codeMissing: true as const } : {}),
   };
 }
@@ -921,7 +952,7 @@ function previewFromParsed(
 ): { mapped: PreviewRow[]; kept: { rows: PreviewRow[]; omitted: number } } {
   const mapped: PreviewRow[] = parsed.courses.map((c) => previewRowOf(c, slot));
   // The student's answers before the transcript's dates and words (DGS 2026-12-27).
-  const takenAs = fillTakenAs(mapped, slot, parsed, args.student.background ?? args.student.backgroundDraft, handSetBachelors(args.student));
+  const takenAs = fillTakenAs(mapped, slot, parsed, args.student.background ?? args.student.backgroundDraft, handSetBachelors(args.student), universityCourseNumbers(args.rules.universities, parsed.university));
   const { mixed, termPrefill } = takenAs;
   // The DGS's mark-to-letter table for the university (DGS 2026-12-05) — the
   // table of each row's level (DGS 2026-12-07), so after the levels are set —
@@ -953,7 +984,8 @@ function previewFromParsed(
     creditSystemRead: parsed.quarterSystem ? 'quarter' : parsed.trimesterSystem ? 'trimester' : undefined,
     bachelorsConferredOn: takenAs.bachelorsConferredOn,
     ...(takenAs.awardNotUsed ? { awardNotUsed: takenAs.awardNotUsed } : {}),
-    ...(takenAs.byAnswer ? { takenAsByAnswer: takenAs.byAnswer } : {}),
+    ...(takenAs.byAnswer ? { takenAsByAnswer: takenAs } : {}),
+    ...(takenAs.byYears ? { byYears: true as const } : {}),
     // (Not once the undergraduate transcript is on file: this is another one.)
     ...(takenAs.maybeUndergraduate && transcriptsInSlot(args.student, 'bachelors').length === 0 ? { maybeUndergraduate: true as const } : {}),
     ...bachelors,
@@ -1041,6 +1073,7 @@ function readNameFromLogo(data: ArrayBuffer, p: ExternalPreview, args: ExternalC
     p.university = name;
     p.universityFromLogo = true;
     applyGradeScale(p.rows, gradeScalesFor(args.rules, name));
+    refillByYears(p, args.rules, args.student.program); // …and its course numbers
     // A row the DGS ruled on for this university is relevant now (the
     // import's relevance filter ran without a name).
     let offered = false;
@@ -1294,16 +1327,26 @@ function ocrProgressBlock(): HTMLElement {
  * check). Three sources, most specific first: the transcript's own markers,
  * the two-year rule (which runs only when the transcript states no level at
  * all — DGS 2026-09-06 evening), the slot. */
-export function levelNote(p: Pick<ExternalPreview, 'rows' | 'slot' | 'termPrefill' | 'bachelorsAwarded'>): string {
+export function levelNote(p: Pick<ExternalPreview, 'rows' | 'slot' | 'termPrefill' | 'bachelorsAwarded' | 'byYears'>, numbers?: CourseNumbers): string {
+  const byYear = p.rows.filter((r) => r.levelSource === 'years').length;
+  const byNumber = p.rows.filter((r) => r.levelSource === 'number').length;
+  const open = p.rows.filter((r) => r.levelOpen).length;
   const fromTranscript = p.rows.filter((r) => r.levelSource === 'transcript').length;
   const byTerm = p.rows.filter((r) => r.levelSource === 'term').length;
   const byAward = p.rows.filter((r) => r.levelSource === 'award').length;
   const byStudent = p.rows.filter((r) => r.levelSource === 'student').length;
   const parts: string[] = [];
+  // The one transcript of a 4+1 (DGS 2026-12-27; W-CL1172).
+  if (byYear > 0) {
+    parts.push(`${byYear === p.rows.length ? 'every row' : `${byYear} row${byYear === 1 ? '' : 's'}`} as “UG student”, because ${byYear === 1 ? 'it is' : 'they are'} from your first four years at this university`);
+  }
   if (fromTranscript > 0) {
     parts.push(
-      `${fromTranscript === p.rows.length ? 'every row' : `${fromTranscript} row${fromTranscript === 1 ? '' : 's'}`} from the level the transcript itself states (a UG/GR column, a “Level” block, or the date your bachelor’s degree was awarded)`,
+      `${fromTranscript === p.rows.length ? 'every row' : `${fromTranscript} row${fromTranscript === 1 ? '' : 's'}`} from the level the transcript itself states (a UG/GR column${p.byYears ? ' or a “Level” block' : ', a “Level” block, or the date your bachelor’s degree was awarded'})`,
     );
+  }
+  if (byNumber > 0 && numbers) {
+    parts.push(`${byNumber === p.rows.length ? 'every row' : `${byNumber} row${byNumber === 1 ? '' : 's'}`} by the university’s course numbers (${courseNumbersText(numbers)})`);
   }
   if (byTerm > 0 && p.termPrefill) {
     parts.push(
@@ -1319,9 +1362,14 @@ export function levelNote(p: Pick<ExternalPreview, 'rows' | 'slot' | 'termPrefil
   if (byStudent > 0) {
     parts.push(`${byStudent === p.rows.length ? 'every row' : `${byStudent} row${byStudent === 1 ? '' : 's'}`} set by you`);
   }
-  const bySlot = p.rows.length - fromTranscript - byTerm - byAward - byStudent;
+  const bySlot = p.rows.length - byYear - fromTranscript - byNumber - byTerm - byAward - byStudent - open;
   if (bySlot > 0) {
     parts.push(`${bySlot === p.rows.length ? 'every row' : `${bySlot} row${bySlot === 1 ? '' : 's'}`} as “${p.slot === 'bachelors' ? 'UG student' : 'Grad student'}” because this is the ${DEGREE_SLOTS.find((sl) => sl.level === p.slot)!.label} row`);
+  }
+  if (open > 0) {
+    parts.push(
+      `${open === p.rows.length ? 'every row' : `${open} row${open === 1 ? '' : 's'}`} left for you to choose, because ${numbers ? 'neither the transcript nor the course number says' : 'the transcript does not say and the course rules do not have this university’s course numbers yet'}`,
+    );
   }
   // No row to describe: no sentence (it was a bare "." — red-team RT-107).
   if (parts.length === 0) return '';
@@ -1333,10 +1381,16 @@ export function levelNote(p: Pick<ExternalPreview, 'rows' | 'slot' | 'termPrefil
  * for graduate work and the student's answers decided otherwise (DGS
  * 2026-12-27; W-CL1165) — with, when it took every one, what to do if the
  * transcript is in the wrong row (W-CL1166). Undefined otherwise. */
-export function takenAsByAnswerNote(byAnswer: ExternalPreview['takenAsByAnswer']): string | undefined {
-  if (byAnswer === undefined) return undefined;
-  const filledIn = 'Every course is filled in as “UG student”, because you answered that you did no graduate study at this university. Change a row if that is wrong.';
-  return byAnswer === 'all' ? `${filledIn} If this is your graduate transcript, press Cancel and import it in its own row.` : filledIn;
+export function takenAsByAnswerNote(settled: Pick<TakenAs, 'byAnswer' | 'byAnswerBecause'> | undefined): string | undefined {
+  if (settled?.byAnswer === undefined) return undefined;
+  const because =
+    settled.byAnswerBecause === 'own-transcript' // a 4+1's (W-CL1173)
+      ? 'you answered that each degree has its own transcript'
+      : settled.byAnswerBecause === 'first-years' // (W-CL1174)
+        ? 'they are all from your first four years at this university'
+        : 'you answered that you did no graduate study at this university';
+  const filledIn = `Every course is filled in as “UG student”, because ${because}. Change a row if that is wrong.`;
+  return settled.byAnswer === 'all' ? `${filledIn} If this is your graduate transcript, press Cancel and import it in its own row.` : filledIn;
 }
 
 /** The Master's and Ph.D. rows' word on a transcript that may be the
@@ -1348,10 +1402,16 @@ export function maybeUndergraduateNote(program: Program): string {
     : 'If this is your undergraduate transcript, press Cancel: it counts toward nothing in the MSCSE (§5.2).';
 }
 
+/** What only the student can tell of a 4+1's first four years (DGS
+ * 2026-12-27; W-CL1175): a bachelor's finished sooner, or begun elsewhere, has
+ * graduate courses among them. */
+export const FIRST_YEARS_NOTE =
+  '“Taken as” is your status when you took the course, not the course’s level. If you finished your bachelor’s in less than four years, or started it at another university, change the courses you took as a graduate student to “Grad student”. ';
+
 /** "How “Taken as” was filled in: …" and a space before the note's next
  * sentence — nothing when there is no row to describe (red-team RT-107). */
-function howFilledIn(p: ExternalPreview): (HTMLElement | string)[] {
-  const note = levelNote(p);
+function howFilledIn(p: ExternalPreview, rules: Rules): (HTMLElement | string)[] {
+  const note = levelNote(p, universityCourseNumbers(rules.universities, p.university));
   return note === '' ? [] : [el('strong', {}, 'How “Taken as” was filled in: '), note, ' '];
 }
 
@@ -1424,6 +1484,11 @@ function previewRow(
     }
     refreshAddLabels(p);
   };
+  // A 4+1's "Taken as" goes by the row's course number and semester too. The
+  // preview is drawn again once the Tab that left the box has moved on.
+  const refill = (): void => {
+    if (refillByYears(p, rules, student.program)) window.setTimeout(render, 0);
+  };
   // Course number and title as the transcript printed them (DGS request
   // 2026-09-06): fixed for a text-layer import; editable for OCR rows (the
   // reader misreads) and rows typed by hand.
@@ -1447,6 +1512,7 @@ function previewRow(
       r.courseId = (idIn as HTMLInputElement).value;
       if (r.courseId.trim() !== '') idIn.removeAttribute('aria-invalid');
       rejudge(); // the DGS may have ruled on the number (and the Add labels follow)
+      refill();
     });
   }
   // The scan may have printed a letter for a digit in the course number
@@ -1463,6 +1529,7 @@ function previewRow(
             title: `The scan may have printed a letter for a digit in “${r.courseId}” — check it against the paper`,
             onclick: () => {
               r.courseId = r.codeSuggestion!;
+              refillByYears(p, rules, student.program);
               render();
               // The button is gone after the render: focus the box it filled.
               document.querySelector<HTMLInputElement>(`[data-key="ext.row.${i}.id"]`)?.focus();
@@ -1581,6 +1648,7 @@ function previewRow(
       if (value === '') return;
       r.season = value as Season;
       delete r.seasonUnread;
+      refillByYears(p, rules, student.program);
       render();
     });
     // The same floor as every other term year, and no ceiling (DGS
@@ -1604,6 +1672,7 @@ function previewRow(
         toast(inputRefusal(text, TERM_YEAR_RANGE, 'added'));
       } else {
         yearIn!.removeAttribute('aria-invalid');
+        refill();
       }
       refreshAddLabels(p);
     });
@@ -1614,15 +1683,20 @@ function previewRow(
     'aria-label': `Taken as (level) for ${who()}`,
     title: `Taken as — your status when you took the course, not the course’s level: a graduate-level course taken before your bachelor’s degree was awarded counts as undergraduate coursework${student.program === 'phd' ? ' (§4.4.1 core knowledge only, no transfer credit — §5.2)' : ' (no transfer credit — §5.2)'}`,
     'data-key': `ext.row.${i}.level`,
+    ...(r.levelOpen ? { 'aria-invalid': 'true' } : {}),
   });
   // "UG student" / "Grad student" (DGS 2026-09-06 late evening, shortened
   // 2026-09-07): a bare "Undergraduate" next to a 500-level course read as
   // the course's level and confused students; the word "student" says whose
   // status it is.
-  levelSel.append(option('undergraduate', 'UG student', r.level === 'undergraduate'), option('graduate', 'Grad student', r.level === 'graduate'));
+  if (r.levelOpen) levelSel.append(option('', 'choose…', true));
+  levelSel.append(option('undergraduate', 'UG student', !r.levelOpen && r.level === 'undergraduate'), option('graduate', 'Grad student', !r.levelOpen && r.level === 'graduate'));
   levelSel.addEventListener('change', () => {
-    r.level = (levelSel as HTMLSelectElement).value as PreviewRow['level'];
+    const value = (levelSel as HTMLSelectElement).value;
+    if (value === '') return;
+    r.level = value as PreviewRow['level'];
     r.levelSource = 'student'; // the student decided — no longer "by the rule"
+    delete r.levelOpen;
     // A letter from the DGS's table follows the level's table (DGS 2026-12-07:
     // a university's graduate and undergraduate keys may differ).
     applyGradeScale([r], gradeScalesFor(rules, p.university));
@@ -1678,9 +1752,11 @@ function previewRow(
  * number the reader missed left the row out of the record unseen. */
 function addLabelOf(p: ExternalPreview): string {
   const ready = p.rows.filter(readyToAdd).length;
-  const incomplete = p.rows.filter((r) => r.include && !readyToAdd(r)).length;
+  const waiting = p.rows.filter((r) => r.include && !readyToAdd(r));
+  const incomplete = waiting.length;
+  const what = waiting.every(onlyTakenAsMissing) ? TAKEN_AS_CHOICE : `a grade, credits, a semester${waiting.some(onlyTakenAsMissing) ? `, a year or ${TAKEN_AS_CHOICE}` : ' or a year'}`;
   // 'selected' — the word Select all / Select none and the ND preview use (trim review 2026-09-18, P-58).
-  return `Add ${ready} selected course${ready === 1 ? '' : 's'}${incomplete > 0 ? ` — ${incomplete} ticked row${incomplete === 1 ? '' : 's'} still need${incomplete === 1 ? 's' : ''} a grade, credits, a semester or a year` : ''}`;
+  return `Add ${ready} selected course${ready === 1 ? '' : 's'}${incomplete > 0 ? ` — ${incomplete} ticked row${incomplete === 1 ? '' : 's'} still need${incomplete === 1 ? 's' : ''} ${what}` : ''}`;
 }
 /** A field change does not re-render the preview, so the two Add buttons'
  * label is refreshed by hand. */
@@ -1694,14 +1770,22 @@ function refreshAddLabels(p: ExternalPreview): void {
 /** What a ticked row still lacks, for the message that refuses Add (U1) —
  * the semester too, when the reader could not read its season (2026-12-09;
  * red-team RT-106: the message named nothing for such a row). */
-export function missingOf(r: Pick<PreviewRow, 'courseId' | 'credits' | 'grade' | 'year'> & { codeMissing?: true; seasonUnread?: true }): string[] {
-  return [
+export function missingOf(r: Pick<PreviewRow, 'courseId' | 'credits' | 'grade' | 'year'> & { codeMissing?: true; seasonUnread?: true; levelOpen?: true }): string[] {
+  const missing = [
     ...(needsCourseId(r) ? ['a course id'] : []),
     ...(r.credits === undefined ? ['credits'] : []),
     ...(r.grade === '' ? ['a grade'] : []),
     ...(r.seasonUnread === true ? ['a semester'] : []),
     ...(r.year === undefined ? ['a year'] : []),
   ];
+  // (Not while the semester is missing: that may settle it, refillByYears.)
+  if (r.levelOpen === true && r.seasonUnread !== true && r.year !== undefined) missing.push(TAKEN_AS_CHOICE);
+  return missing;
+}
+/** What a 4+1's row that nothing decides still needs (DGS 2026-12-27; W-CL1176). */
+const TAKEN_AS_CHOICE = 'a choice under “Taken as”';
+function onlyTakenAsMissing(r: PreviewRow): boolean {
+  return r.levelOpen === true && missingOf(r).length === 1;
 }
 
 function previewBlock(args: ExternalCardArgs): HTMLElement {
@@ -1727,13 +1811,14 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
       (uniInput as HTMLInputElement).value = v;
       // The DGS's table and credit factor follow the name (DGS 2026-12-05): a
       // name typed or corrected here may be one the Universities tab lists.
-      const conversions = (name: string) => [universityGradeScale(rules.universities, name, 'undergraduate'), universityGradeScale(rules.universities, name, 'graduate'), universityCreditFactor(rules.universities, name)];
+      const conversions = (name: string) => [universityGradeScale(rules.universities, name, 'undergraduate'), universityGradeScale(rules.universities, name, 'graduate'), universityCreditFactor(rules.universities, name), universityCourseNumbers(rules.universities, name)];
       const before = conversions(p.university);
       // …and so does what Add would replace (DGS 2026-12-08).
       const replacedBefore = replaceNoteText(student, p.slot, p.university);
       p.university = v;
       const converts = conversions(v).some((c, i) => c !== before[i]);
       if (converts) applyGradeScale(p.rows, gradeScalesFor(rules, v));
+      if (converts) refillByYears(p, rules, student.program);
       if (converts || replaceNoteText(student, p.slot, v) !== replacedBefore) render();
     });
     uniInput.addEventListener('input', () => {
@@ -1821,8 +1906,10 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
           el(
             'p',
             { class: 'hint warn mixed-note' },
-            ...howFilledIn(p),
-            '“Taken as” is your status when you took the course, not the course’s level: a graduate-level course (a 500- or 600-level one, say) taken before your bachelor’s degree was awarded still counts as undergraduate coursework. Check every row before adding. ',
+            ...howFilledIn(p, rules),
+            p.byYears
+              ? FIRST_YEARS_NOTE
+              : '“Taken as” is your status when you took the course, not the course’s level: a graduate-level course (a 500- or 600-level one, say) taken before your bachelor’s degree was awarded still counts as undergraduate coursework. Check every row before adding. ',
             student.program === 'phd'
                 ? 'Undergraduate rows: no transfer credit (§5.2); they can only satisfy a core-knowledge area (§4.4.1), and the ones that cannot start unticked. Graduate rows: transfer candidates (§5.2).'
                 : 'Undergraduate rows: no transfer credit (§5.2) and nothing else in the MSCSE, so they are not offered. Graduate rows: transfer candidates (§5.2).',
@@ -1842,7 +1929,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
             ...(p.takenAsByAnswer ? [el('p', { class: 'hint warn', 'data-key': 'ext.preview.byAnswer' }, takenAsByAnswerNote(p.takenAsByAnswer)!)] : []),
           ]
         : // The preview's own heading already says "check every line" (trim review 2026-09-18, P-93).
-          [el('p', { class: 'hint level-note' }, ...howFilledIn(p), '“Taken as” is your status at the time, not the course’s level.')]),
+          [el('p', { class: 'hint level-note' }, ...howFilledIn(p, rules), '“Taken as” is your status at the time, not the course’s level.')]),
     // Cyrillic course codes are out of scope (DGS 2026-10-12): the reader may
     // miss those rows, and the student adds them by hand.
     ...(p.nonLatinScript ? [el('p', { class: 'hint warn', 'data-key': 'ext.nonlatin' }, NON_LATIN_NOTE)] : []),
@@ -1922,6 +2009,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
         p.campus = chosen?.name;
         p.university = chosen ? chosen.full : system.system;
         p.campusFromTranscript = false;
+        refillByYears(p, rules, student.program); // the course numbers are the campus's
         if (previewError) previewError = undefined;
         render();
       });
@@ -2034,9 +2122,14 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
       p.markIncomplete = true;
       const name = ({ r, i }: { r: PreviewRow; i: number }) => r.courseId.trim() || (r.title.trim() ? `“${r.title.trim()}”` : `row ${i + 1}`);
       const list = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
-      const details = incomplete.map((x) => `${name(x)} needs ${list(missingOf(x.r))}`).join('; ');
+      // (Rows that lack only "Taken as" are named together: a university without course numbers may leave a whole year of them.)
+      const undecided = incomplete.filter(({ r }) => onlyTakenAsMissing(r));
+      const details = [
+        ...incomplete.filter((x) => !undecided.includes(x)).map((x) => `${name(x)} needs ${list(missingOf(x.r))}`),
+        ...(undecided.length > 0 ? [`${list(undecided.map(name))} need${undecided.length === 1 ? 's' : ''} ${TAKEN_AS_CHOICE}`] : []),
+      ].join('; ');
       const first = incomplete[0]!;
-      const firstBox = needsCourseId(first.r) ? 'id' : first.r.credits === undefined ? 'credits' : first.r.grade === '' ? 'grade' : first.r.seasonUnread === true ? 'season' : 'year';
+      const firstBox = needsCourseId(first.r) ? 'id' : first.r.credits === undefined ? 'credits' : first.r.grade === '' ? 'grade' : first.r.seasonUnread === true ? 'season' : first.r.year === undefined ? 'year' : 'level';
       problem(`Fill in what is missing before adding — ${details} — or untick ${incomplete.length === 1 ? 'the row' : 'those rows'}.`, `ext.row.${first.i}.${firstBox}`);
       return;
     }
@@ -2342,6 +2435,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
       'data-key': 'ext.preview.addRow',
       onclick: () => {
         p.rows.push({ include: true, courseId: '', title: '', credits: 3, grade: '', season: 'fall', year: undefined, level: slotDefaultLevel(p.slot), levelSource: 'slot', manual: true });
+        refillByYears(p, rules, student.program); // its semester decides, once typed
         render();
         document.querySelector<HTMLElement>(`[data-key="ext.row.${p.rows.length - 1}.id"]`)?.focus();
       },
@@ -2378,7 +2472,7 @@ function previewTotalsCheck(p: ExternalPreview): TotalsMismatch[] {
   if (!p.printedTotals) return [];
   // The level the transcript registers the row at (registeredLevel), as the
   // registrar's totals count it; else the row's own.
-  const toRow = (r: PreviewRow): CheckedRow | undefined => (r.year !== undefined && r.credits !== undefined ? { term: { season: r.season, year: r.year }, credits: r.credits, grade: r.grade, level: r.registeredLevel ?? r.level } : undefined);
+  const toRow = (r: PreviewRow): CheckedRow | undefined => (r.year !== undefined && r.credits !== undefined ? { term: { season: r.season, year: r.year }, credits: r.credits, grade: r.grade, level: r.registeredLevel ?? (r.levelOpen ? undefined : r.level) } : undefined);
   const typed = p.rows.filter((r) => r.manual).map((r) => {
     const c = toRow(r);
     return c ? { ...c, typed: true } : undefined;
@@ -2452,7 +2546,7 @@ function bachelorsField(p: ExternalPreview, rules: Rules, render: () => void, pr
       : p.bachelorsAwarded && p.bachelorsSource === 'transcript'
       ? `Read from your transcript (bachelor’s degree conferred ${p.bachelorsConferredOn}) — check it. Courses dated in or before this term count as undergraduate coursework${ugTail}`
       : p.bachelorsRequired
-        ? `Required for a combined bachelor’s + master’s record: enter the semester your bachelor’s degree was awarded. Courses dated in or before it count as undergraduate coursework${ugTail.replace(/\.$/, '')}; changing it re-fills “Taken as” for every row.`
+        ? `Required for a combined bachelor’s + master’s record: enter the semester your bachelor’s degree was awarded. Courses dated in or before it count as undergraduate coursework${ugTail.replace(/\.$/, '')}; ${p.byYears ? 'if that was before the end of your fourth year, “Taken as” is filled in again for the courses after it' : 'changing it re-fills “Taken as” for every row'}.`
         : p.slot === 'masters'
           // A standalone master's transcript (DGS 2026-09-20): not required —
           // left blank, the award reads "Before <first semester on it>".

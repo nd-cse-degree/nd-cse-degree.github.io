@@ -7,6 +7,7 @@ import type { Term } from '../engine/types.ts';
 import { looksNonRegularTitle, looksUndergraduateNumber } from './course-checks.ts';
 import { parseCsv } from './csv.ts';
 import { courseIdKey, courseName, hasNoCourseId, normalizeCourseTitle, normalizeUniversity } from './external.ts';
+import { parseCourseNumbers } from './course-numbers.ts';
 import { parseGradeScale } from './grade-scale.ts';
 import type { CourseType, CoursesTab, Counts, ExternalRule, RuleCourse, SheetIssue, Transferable, UniversityRow } from './types.ts';
 import { RESERVED_GROUP_CODES } from './types.ts';
@@ -785,8 +786,10 @@ export const CREDIT_FACTOR_MAX = 12;
  * `credit_factor` and `grade_scale` (both optional, DGS 2026-12-05: a number
  * every printed credit is multiplied by, and a mark-to-letter table),
  * `graduate_grade_scale` (optional, DGS 2026-12-07: the table for courses
- * taken as a graduate student, when it differs from the undergraduate one) and
- * `notes` (the DGS's own; not shown). It replaces the per-course
+ * taken as a graduate student, when it differs from the undergraduate one),
+ * `course_numbers` (optional, DGS 2026-12-27: which of its course numbers are
+ * undergraduate, shared and graduate, for the transcript of a 4+1) and `notes`
+ * (the DGS's own; not shown). It replaces the per-course
  * `credit_system` cell of ExternalCourses, so a university's system is entered
  * once and also covers its courses the DGS has not ruled on yet.
  *
@@ -795,7 +798,7 @@ export const CREDIT_FACTOR_MAX = 12;
  * "pro-rata"). Two rows for one university: the LAST wins, with a warning —
  * the ExternalCourses tab's rule (DGS 2026-09-06). */
 /** Every Universities column the parser reads. */
-const UNIVERSITIES_COLUMNS_READ = ['university', 'credit_system', 'credit_factor', 'grade_scale', 'graduate_grade_scale', 'notes'] as const;
+const UNIVERSITIES_COLUMNS_READ = ['university', 'credit_system', 'credit_factor', 'grade_scale', 'graduate_grade_scale', 'course_numbers', 'notes'] as const;
 
 export function parseUniversitiesTab(text: string, issues: SheetIssue[]): UniversityRow[] {
   const tab = readTab(text, 'Universities', issues);
@@ -811,7 +814,7 @@ export function parseUniversitiesTab(text: string, issues: SheetIssue[]): Univer
       `The Universities tab has no '${name}' column (the header row names: ${tab.header.filter((h) => h).join(', ') || 'nothing'}). ` +
         `No university's credit system can be read — every other university's credits count as printed — unless a course's own transcript reading, or the student's choice at import, says quarter or trimester — until the column is named '${name}' again.`);
   }
-  // credit_factor and the two grade scales stay optional (DGS 2026-12-05: a
+  // credit_factor, the two grade scales and course_numbers stay optional (DGS 2026-12-05: a
   // sheet without them reads as before), so a deleted one says nothing — but
   // a renamed one ('credit factor') is a column no one reads, named (RT-075).
   reportUnreadColumns('Universities', tab, UNIVERSITIES_COLUMNS_READ, UNIVERSITIES_COLUMNS_READ.join(', '), issues);
@@ -873,6 +876,16 @@ export function parseUniversitiesTab(text: string, issues: SheetIssue[]): Univer
         const ignored = column === 'grade_scale' ? `each mark from ${university} is left for the student to read as a letter, as before` : `a mark from ${university} on a course taken as a graduate student is read by its grade_scale, as before`;
         err(rowNum, column,
           `Universities row ${rowNum} (${university}): ${column} cannot be read — ${read.problem}. Write one range per letter, separated by semicolons: “A 93-100; B 85-92; C 77-84; D 70-76; F below 70”. That cell is ignored (${ignored}).`);
+      }
+    }
+    // course_numbers (DGS 2026-12-27): src/data/course-numbers.ts.
+    const numbersText = (cells['course_numbers'] ?? '').trim();
+    if (numbersText !== '') {
+      const read = parseCourseNumbers(numbersText);
+      if ('numbers' in read) row.courseNumbers = read.numbers;
+      else {
+        err(rowNum, 'course_numbers',
+          `Universities row ${rowNum} (${university}): course_numbers cannot be read — ${read.problem}. Write the numbers of each level, separated by semicolons: “undergraduate 1-499; shared 500-699; graduate 700-999”. That cell is ignored (a 4+1 student from ${university} chooses “Taken as” for each course after the fourth year).`);
       }
     }
     if (cells['notes']) row.notes = cells['notes'];

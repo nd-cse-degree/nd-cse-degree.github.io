@@ -75,6 +75,11 @@ export interface ExternalCourseCandidate {
    * up to that date are undergraduate, later ones graduate). Undefined when
    * nothing says — the slot's level then applies. */
   level?: 'undergraduate' | 'graduate';
+  /** `level` is in the transcript's own words for this row or its block, not
+   * worked out from a numbered "Level 7", the bachelor's date or a closing
+   * totals line (DGS 2026-12-27: from the fifth year of a 4+1 on, what the
+   * transcript prints for a course decides — src/ui/four-plus-one.ts). */
+  levelPrinted?: true;
 }
 
 export interface ExternalParseResult {
@@ -4055,6 +4060,8 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
   // Illinois record, DGS 2026-12-05).
   const levelWord = (w: string): Level => (/^undergrad(?:uate)?$/i.test(w) ? 'undergraduate' : 'graduate');
   let blockLevel: Level | undefined;
+  /** `blockLevel` came from a numbered level ("Level 7"), which is as often a year of study. */
+  let blockLevelNumbered = false;
   let retroLevel: Level | undefined;
   let bachelorsConferredOn: string | undefined;
   let bachelorsConferred: true | undefined;
@@ -4081,6 +4088,8 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
     return [filled(-1), filled(1)].some((l) => l !== undefined && (NOT_YET_RE.test(l) || NOT_AWARDED_RE.test(l) || NOT_CONFERRED_STATUS_RE.test(l) || NOT_COMPLETE_RE.test(l)));
   };
   const rowLevels: (Level | undefined)[] = [];
+  /** The courses whose level is their block's numbered one. */
+  const numberedLevel = new Set<ExternalCourseCandidate>();
   // Degrees (2026-09-05): a "Degrees Awarded" block makes the degree lines
   // under it conferred even without an award word on the line itself (USC,
   // Duke, Western); a "Degree and Date Conferred" table header does the same
@@ -4286,7 +4295,10 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
       // rows say their own term in the course number's suffix (below).
       fallWinterSession = /\bfall\s*\/\s*winter\b/i.test(line) ? term.year : undefined;
       const suffix = LEVEL_SUFFIX_RE.exec(line.trim());
-      if (suffix) blockLevel = levelWord(suffix[1]!);
+      if (suffix) {
+        blockLevel = levelWord(suffix[1]!);
+        blockLevelNumbered = false;
+      }
     }
   };
   /** A term header, read (2026-09-26) from the year(s) it prints and the
@@ -4592,6 +4604,7 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
         if (m) {
           const word = (m[1] ?? m[2] ?? m[3] ?? '').toLowerCase();
           blockLevel = /^(undergraduate|bachelor|graduação|grado|licenciatura|[456])$/.test(word) ? 'undergraduate' : 'graduate';
+          blockLevelNumbered = m[3] !== undefined;
           break;
         }
       }
@@ -4600,11 +4613,13 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
     if (levelBlock && !/\d{2,}/.test(flat.slice(0, 12))) {
       const word = levelBlock.slice(1).find((g) => g !== undefined) ?? '';
       blockLevel = levelWord(word);
+      blockLevelNumbered = false;
       return true;
     }
     const levelCell = flat.split(/\s{2,}/).find((c) => LEVEL_ALONE_RE.test(c.trim()));
     if (levelCell && !lead) {
       blockLevel = levelWord(levelCell.trim());
+      blockLevelNumbered = false;
       if (LEVEL_ALONE_RE.test(flat)) return true;
     }
     const totalsLevel = LEVEL_TOTALS_RE.exec(flat);
@@ -4757,6 +4772,7 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
     courses.push({ courseId: '', codeMissing: true, ...row });
     lineOf.set(courses[courses.length - 1]!, lineNow);
     rowLevels.push(level ?? blockLevel);
+    if (level === undefined && blockLevelNumbered) numberedLevel.add(courses[courses.length - 1]!);
     rowBlocks.push(termBlock);
   };
   /** A course-type column printed BEFORE a code-less table's title (DGS
@@ -6139,6 +6155,7 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
       }
     }
     rowLevels.push(rowLevel ?? blockLevel);
+    if (rowLevel === undefined && blockLevelNumbered) numberedLevel.add(courses[courses.length - 1]!);
     rowBlocks.push(termBlock);
     rowLineOf.set(courses[courses.length - 1]!, rowLine);
     lineOf.set(courses[courses.length - 1]!, rowLine);
@@ -6576,6 +6593,7 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
   const conferralTerm = bachelorsConferredOn ? termOfDate(bachelorsConferredOn) : undefined;
   courses.forEach((c, i) => {
     let level = rowLevels[i];
+    if (level !== undefined && !numberedLevel.has(c)) c.levelPrinted = true;
     if (level === undefined && conferralTerm && c.year !== undefined) {
       if (c.season !== undefined) level = termIndex({ season: c.season, year: c.year }) <= termIndex(conferralTerm) ? 'undergraduate' : 'graduate';
       else if (c.year !== conferralTerm.year) level = c.year < conferralTerm.year ? 'undergraduate' : 'graduate';

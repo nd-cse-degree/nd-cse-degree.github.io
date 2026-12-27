@@ -1966,6 +1966,7 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     await checkSeveralTranscripts(s, pdfs);
     await checkHandSetAwardLevels(s, baseUrl, pdfs);
     await checkAnswersDecideTakenAs(s, baseUrl, pdfs);
+    await checkFourPlusOne(s, baseUrl, pdfs);
     await checkReadInFlight(s, baseUrl, pdfs);
     await checkOcrStartHeld(s, baseUrl, pdfs);
     await checkZeroCreditRows(s, baseUrl, pdfs);
@@ -2287,15 +2288,10 @@ async function checkReadInFlight(s, baseUrl, pdfs) {
 // of a combined record that labels no row (red-team RT-289, 2026-12-11): the
 // two-year rule guesses only when no term is known. The rows read as typing
 // the same term into the preview's own box makes them, and the Add toast
-// names no two-year rule. Both for degrees from two universities, where the
-// rule guesses nothing (DGS 2026-12-27), and for a 4+1, where it does.
+// names no two-year rule. For degrees from two universities, where the rule
+// guesses nothing (DGS 2026-12-27); a 4+1 has a check of its own.
 async function checkHandSetAwardLevels(s, baseUrl, pdfs) {
-  for (const samePlace of [false, true]) await handSetAwardLevels(s, baseUrl, pdfs, samePlace);
-  console.log('  a term set by hand before the import decides an unlabelled combined record’s rows, as the preview’s own box does — a 4+1 and two universities alike');
-}
-
-async function handSetAwardLevels(s, baseUrl, pdfs, samePlace) {
-  const record = { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2025 }, priorMs: 'completed', background: { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace, ...(samePlace ? { oneTranscript: true } : { elsewhereDegree: 'masters' }), finished: true }, courses: [] };
+  const record = { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2025 }, priorMs: 'completed', background: { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: false, elsewhereDegree: 'masters', finished: true }, courses: [] };
   await s.evalJs(`localStorage.clear(); localStorage.setItem('cse-degree-audit/v1/student', ${JSON.stringify(JSON.stringify(record))})`);
   await s.open(baseUrl, '.transcript-upload');
   await s.evalJs(`(() => { const y = document.querySelector('[data-key="standing.bachelors.year"]'); y.value = '2021'; y.dispatchEvent(new Event('change')); })()`);
@@ -2306,7 +2302,7 @@ async function handSetAwardLevels(s, baseUrl, pdfs, samePlace) {
   const opened = await rows();
   const box = JSON.parse(await s.evalJs(`JSON.stringify({ year: document.querySelector('[data-key="ext.preview.bachelors.year"]')?.value, season: document.querySelector('[data-key="ext.preview.bachelors.season"]')?.value })`));
   const note = await s.evalJs(`document.querySelector('.external-card .transcript-preview')?.textContent ?? ''`);
-  console.log(`  a combined record with no level labels, after the award term was set by hand (${samePlace ? 'a 4+1' : 'two universities'}):`, JSON.stringify({ opened, box }));
+  console.log(`  a combined record with no level labels, after the award term was set by hand:`, JSON.stringify({ opened, box }));
   const expected = ['CS 30100:undergraduate:on', 'CS 30400:undergraduate:on', 'CS 61000:graduate:on', 'CS 61100:graduate:on', 'CS 62000:graduate:on', 'CS 63000:graduate:on', 'CS 64000:graduate:on', 'CS 65000:graduate:on', 'CS 66000:graduate:on'];
   if (box.year !== '2021' || box.season !== 'spring') throw new Error('the preview’s box must show the term set by hand: ' + JSON.stringify(box));
   if (JSON.stringify(opened) !== JSON.stringify(expected)) throw new Error('the term set by hand must decide the rows the two-year rule would guess: ' + JSON.stringify(opened));
@@ -2318,7 +2314,7 @@ async function handSetAwardLevels(s, baseUrl, pdfs, samePlace) {
   }
   const typed = await rows();
   if (JSON.stringify(typed) !== JSON.stringify(opened)) throw new Error('typing the same term into the box must give the same rows: ' + JSON.stringify(typed));
-  if (samePlace) await s.shotElement('combined-unlabelled-hand-set-award', '.external-card .transcript-preview');
+  await s.shotElement('combined-unlabelled-hand-set-award', '.external-card .transcript-preview');
   await s.evalJs(`document.querySelector('[data-key="ext.preview.add.top"]').click()`);
   await s.waitFor(`!document.querySelector('.external-card .transcript-preview')`);
   const toast = await s.evalJs(`[...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' | ')`);
@@ -2375,11 +2371,86 @@ async function checkAnswersDecideTakenAs(s, baseUrl, pdfs) {
   const masters = await importInto('masters', record({}));
   if (masters.wrongRow !== 'If this is your undergraduate transcript, press Cancel and import it in its own row.') throw new Error('the Master’s row must say what to do with an undergraduate transcript: ' + JSON.stringify(masters));
 
-  // A 4+1 is read from the transcript, as before.
-  const combined = await importInto('bachelors', record({ background: { ...answers, samePlace: true, oneTranscript: false } }));
-  if (combined.graduate !== 4 || !combined.mixed || combined.byAnswer !== null) throw new Error('a 4+1’s transcript must still be read by its own dates: ' + JSON.stringify(combined));
-  console.log('  the same transcript in the Master’s row, and for a 4+1:', JSON.stringify({ masters: masters.wrongRow, combined: combined.graduate }));
+  // The undergraduate transcript of a 4+1 that has one for each degree.
+  const own = await importInto('bachelors', record({ background: { ...answers, samePlace: true, oneTranscript: false } }));
+  const ownSaid = 'Every course is filled in as “UG student”, because you answered that each degree has its own transcript. Change a row if that is wrong.';
+  if (own.graduate !== 0 || own.mixed || own.byAnswer !== ownSaid) throw new Error('the undergraduate transcript of a 4+1 holds the bachelor’s courses alone: ' + JSON.stringify(own));
+  console.log('  the same transcript in the Master’s row, and as the undergraduate one of a 4+1:', JSON.stringify({ masters: masters.wrongRow, own: own.byAnswer }));
   await s.evalJs(`document.querySelector('[data-key="ext.preview.cancel.top"]').click()`);
+}
+
+// The one transcript of a 4+1 (DGS 2026-12-27): the first four years are “UG student”, a graduate course taken
+// as a senior included; the fifth goes by the university's course numbers in the rules sheet, and what they do
+// not settle waits for the student. The Universities tab is served by the check: no real one lists the invented
+// university. (Chrome only, as every check of this file.)
+async function checkFourPlusOne(s, baseUrl, pdfs) {
+  const record = { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2025 }, priorMs: 'completed', background: { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: true, oneTranscript: true, finished: true }, courses: [] };
+  const importIt = async () => {
+    await s.evalJs(`localStorage.clear(); localStorage.setItem('cse-degree-audit/v1/student', ${JSON.stringify(JSON.stringify(record))})`);
+    await s.open(baseUrl, '.transcript-upload');
+    await s.setFileInput('.external-file-masters', pdfs.fourPlusOne);
+    await s.waitFor(`document.querySelector('.external-card .transcript-preview [data-key="ext.preview.add.top"]')`);
+  };
+  const read = async () => JSON.parse(await s.evalJs(`JSON.stringify((() => {
+    const p = document.querySelector('.external-card .transcript-preview');
+    const rows = [...p.querySelectorAll('table tr')].filter((tr) => tr.querySelector('select.row-level'));
+    const of = (value) => rows.filter((tr) => tr.querySelector('select.row-level').value === value).map((tr) => tr.querySelector('.cell-course .course-id')?.textContent + (tr.querySelector('input[type=checkbox]').checked ? '' : ' (off)'));
+    return { graduate: of('graduate'), choose: of(''), undergraduate: of('undergraduate').length, note: p.querySelector('.mixed-note')?.textContent ?? '', add: p.querySelector('[data-key="ext.preview.add.top"]').textContent };
+  })())`));
+  const choose = async (id, value) => {
+    await s.evalJs(`(() => { const tr = [...document.querySelectorAll('.external-card .transcript-preview table tr')].find((r) => r.querySelector('.cell-course .course-id')?.textContent === '${id}'); const sel = tr.querySelector('select.row-level'); sel.value = '${value}'; sel.dispatchEvent(new Event('change')); })()`);
+    await s.settle();
+  };
+  const award = async (year) => {
+    await s.evalJs(`(() => { const y = document.querySelector('[data-key="ext.preview.bachelors.year"]'); y.value = '${year}'; y.dispatchEvent(new Event('change')); })()`);
+    await s.waitFor(`document.querySelector('[data-key="ext.preview.bachelors.year"]')?.value === '${year}'`);
+  };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  // Without the university's course numbers the whole fifth year waits, and Add says so.
+  await importIt();
+  await award('2023');
+  const unknown = await read();
+  await s.evalJs(`document.querySelector('[data-key="ext.preview.add.top"]').click()`);
+  await s.waitFor(`document.querySelector('.external-card .transcript-preview [role="alert"], .external-card .transcript-preview .preview-error')`);
+  const refused = JSON.parse(await s.evalJs(`JSON.stringify({ said: (document.querySelector('.external-card .transcript-preview [role="alert"], .external-card .transcript-preview .preview-error')?.textContent ?? ''), focus: document.activeElement?.getAttribute('data-key') })`));
+  console.log('  a 4+1’s transcript from a university without course numbers in the rules:', JSON.stringify({ ...unknown, refused }));
+  if (!same([unknown.graduate, unknown.choose, unknown.undergraduate], [[], ['CS 6200', 'CS 5300', 'CS 6400', 'CS 4500'], 9])) throw new Error('the first four years are undergraduate and the fifth is the student’s to choose: ' + JSON.stringify(unknown));
+  if (!unknown.add.endsWith('— 4 ticked rows still need a choice under “Taken as”') || !unknown.note.includes('4 rows left for you to choose, because the transcript does not say and the course rules do not have this university’s course numbers yet')) throw new Error('the page must say what the rows wait for: ' + JSON.stringify(unknown));
+  if (!refused.said.includes('CS 6200, CS 5300, CS 6400 and CS 4500 need a choice under “Taken as”') || !/^ext\.row\.\d+\.level$/.test(refused.focus ?? '')) throw new Error('Add must name the rows and take the student to the first: ' + JSON.stringify(refused));
+
+  const universities = 'university,credit_system,course_numbers\nSAMPLE LAKESIDE UNIVERSITY,semester,undergraduate 1000-4999; shared 5000-5999; graduate 6000-9999\n';
+  const release = await s.serveSheetTabs({ 714661529: universities });
+  try {
+    await importIt();
+    const known = await read();
+    console.log('  …and from one whose course numbers are there:', JSON.stringify(known));
+    if (!same([known.graduate, known.choose, known.undergraduate], [['CS 6200', 'CS 6400'], ['CS 5300'], 10])) throw new Error('graduate numbers are graduate work, the shared one waits: ' + JSON.stringify(known));
+    if (!known.note.includes('9 rows as “UG student”, because they are from your first four years at this university; 3 rows by the university’s course numbers (undergraduate 1000–4999, shared 5000–5999, graduate 6000–9999); 1 row left for you to choose, because neither the transcript nor the course number says.')) throw new Error('the note must give each reason: ' + known.note);
+    await s.shotElement('four-plus-one-preview', '.external-card .transcript-preview');
+    await s.setViewport({ width: 390, height: 1500, deviceScaleFactor: 2, mobile: true });
+    await s.settle();
+    const wide = await s.evalJs(`document.documentElement.scrollWidth > document.documentElement.clientWidth`);
+    await s.shotElement('four-plus-one-preview-phone', '.external-card .transcript-preview');
+    await s.setViewport({ width: 1500, height: 1900, deviceScaleFactor: 1, mobile: false });
+    if (wide) throw new Error('the preview must fit a phone');
+
+    // The award the student sets ends the undergraduate years; set to the fourth year's end, nothing moves.
+    await award('2022');
+    const early = await read();
+    if (!early.graduate.includes('CS 6100')) throw new Error('a bachelor’s finished in three years makes the fourth year’s graduate course one: ' + JSON.stringify(early));
+    await award('2023');
+    await choose('CS 5300', 'graduate');
+    const chosen = await read();
+    if (!same([chosen.graduate, chosen.choose], [['CS 6200', 'CS 5300', 'CS 6400'], []]) || chosen.add.includes('still need')) throw new Error('the choice must settle the row: ' + JSON.stringify(chosen));
+    await s.evalJs(`document.querySelector('[data-key="ext.preview.add.top"]').click()`);
+    await s.waitFor(`!document.querySelector('.external-card .transcript-preview')`);
+    const saved = JSON.parse(await s.evalJs(`JSON.stringify(JSON.parse(localStorage.getItem('cse-degree-audit/v1/student')).courses.map((c) => [c.courseId, c.degreeLevel, c.changedOnImport ?? null]))`));
+    console.log('  added:', JSON.stringify(saved));
+    if (!same(saved.filter(([, level]) => level === 'masters'), [['CS 6200', 'masters', null], ['CS 5300', 'masters', ['level']], ['CS 6400', 'masters', null]])) throw new Error('the fifth year’s graduate courses are the master’s, and only the chosen one is the student’s own word: ' + JSON.stringify(saved));
+  } finally {
+    await release();
+  }
 }
 
 // The earlier-degrees answers decide which rows show (DGS 2026-12-08: "ask

@@ -1,6 +1,7 @@
 // "Taken as" on an earlier transcript follows the student's own answers before the transcript's dates and
 // words (DGS 2026-12-27): an undergraduate transcript of a student with no graduate study there came in with
-// its later years as graduate courses. Invented transcripts only.
+// its later years as graduate courses. The transcript of a 4+1 is in tests/four-plus-one.test.ts. Invented
+// transcripts only.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseExternalTranscript } from '../src/transcript/external.ts';
@@ -93,8 +94,8 @@ describe('the Undergraduate row of a student with no graduate study at that univ
     assert.deepEqual([o.graduate, o.settled.byAnswer], [[], 'all']);
     // With no graduate degree there is no other row to send it to.
     assert.equal(opened(lines, 'bachelors', NO_GRADUATE).settled.byAnswer, 'some');
-    assert.match(takenAsByAnswerNote('all')!, /If this is your graduate transcript, press Cancel/);
-    assert.doesNotMatch(takenAsByAnswerNote('some')!, /Cancel/);
+    assert.match(takenAsByAnswerNote({ byAnswer: 'all' })!, /If this is your graduate transcript, press Cancel/);
+    assert.doesNotMatch(takenAsByAnswerNote({ byAnswer: 'some' })!, /Cancel/);
     assert.equal(takenAsByAnswerNote(undefined), undefined);
   });
 
@@ -112,17 +113,15 @@ describe('the Undergraduate row of a student with no graduate study at that univ
   });
 });
 
-describe('a 4+1, or questions not answered yet: the transcript is read as before', () => {
-  for (const [what, answers] of [['4+1 on two transcripts', FOUR_PLUS_ONE_TWO_TRANSCRIPTS], ['not answered', undefined]] as const) {
-    it(`${what}: the date decides, and is kept`, () => {
-      const o = opened(SCHOLARSHIP, 'bachelors', answers);
-      assert.deepEqual(o.graduate, ['fall 2031', 'spring 2032', 'fall 2032', 'spring 2033']);
-      assert.deepEqual(o.settled, { mixed: true, bachelorsConferredOn: '2031-05-15' });
-    });
-  }
+describe('questions not answered yet: the transcript is read as before', () => {
+  it('the date decides, and is kept', () => {
+    const o = opened(SCHOLARSHIP, 'bachelors', undefined);
+    assert.deepEqual(o.graduate, ['fall 2031', 'spring 2032', 'fall 2032', 'spring 2033']);
+    assert.deepEqual(o.settled, { mixed: true, bachelorsConferredOn: '2031-05-15' });
+  });
 
-  it('4+1 on one transcript: the two-year rule still splits it', () => {
-    const o = opened(transcript({ top: ['Program: Bachelor of Science and Master of Science in Computer Science'], terms: YEARS(2029, 5) }), 'masters', FOUR_PLUS_ONE);
+  it('the two-year rule still splits a transcript that names both degrees', () => {
+    const o = opened(transcript({ top: ['Program: Bachelor of Science and Master of Science in Computer Science'], terms: YEARS(2029, 5) }), 'masters', undefined);
     assert.deepEqual(o.graduate, ['fall 2032', 'spring 2033', 'fall 2033', 'spring 2034']);
     assert.ok(o.settled.termPrefill !== undefined && o.settled.mixed && o.settled.maybeUndergraduate === undefined);
   });
@@ -139,7 +138,7 @@ describe('the Master’s row of a student whose degrees are from two universitie
   const threeYears = transcript({ top: ['Program: Master of Science in Computer Science', 'Admitted with: Bachelor of Science in Computer Science'], terms: YEARS(2033, 3) });
 
   it('a three-year master’s that names the bachelor’s is not split by its years', () => {
-    assert.ok(opened(threeYears, 'masters', FOUR_PLUS_ONE).rows.some((r) => r.level === 'undergraduate'), 'the two-year rule must be what this is about');
+    assert.ok(opened(threeYears, 'masters', undefined).rows.some((r) => r.level === 'undergraduate'), 'the two-year rule must be what this is about');
     const o = opened(threeYears, 'masters', DIFFERENT);
     assert.ok(o.rows.every((r) => r.level === 'graduate'));
     assert.deepEqual([o.settled.mixed, o.settled.termPrefill], [false, undefined]);
@@ -165,9 +164,9 @@ describe('the Master’s row of a student whose degrees are from two universitie
     // Before the first course: a master's that took three years.
     const before = opened(threeYears, 'masters', DIFFERENT, { season: 'spring', year: 2033 });
     assert.deepEqual([before.graduate.length, before.settled], [6, { mixed: false }]);
-    // A 4+1 has the rule's guess, for the term to re-fill, as before.
-    const combined = opened(undergraduate, 'masters', FOUR_PLUS_ONE, { season: 'spring', year: 2031 });
-    assert.deepEqual([combined.settled.awardDecides, combined.settled.termPrefill !== undefined], [undefined, true]);
+    // A student who has not answered has the rule's guess, for the term to re-fill, as before.
+    const guessed = opened(undergraduate, 'masters', undefined, { season: 'spring', year: 2031 });
+    assert.deepEqual([guessed.settled.awardDecides, guessed.settled.termPrefill !== undefined], [undefined, true]);
     // The Undergraduate row holds undergraduate courses, whatever the term.
     assert.deepEqual(opened(undergraduate, 'bachelors', DIFFERENT, { season: 'spring', year: 2031 }).graduate, []);
   });

@@ -3,7 +3,15 @@
 import type { Season, Term } from '../engine/types.ts';
 
 export type Level = 'undergraduate' | 'graduate';
-export type LevelSource = 'transcript' | 'term' | 'slot' | 'award' | 'student'; // award: by the bachelor's award term the student set in the preview (2026-09-06 evening); student: chosen by hand in the row (red-team RT-126)
+/** Where a row's "Taken as" came from, so that the preview can say (2026-09-06):
+ * `transcript`, a UG/GR cell, a level block or the bachelor's conferral date on
+ * it; `term`, the two-year rule below; `slot`, nothing said, so the level is
+ * that of the row the transcript was imported in; `award`, the bachelor's award
+ * term set in the preview; `student`, chosen by hand (red-team RT-126: it was
+ * counted as the slot's). On the one transcript of a 4+1 (DGS 2026-12-27,
+ * src/ui/four-plus-one.ts), also `years`, its first four, and `number`, the
+ * course's number by the university's table. */
+export type LevelSource = 'transcript' | 'term' | 'slot' | 'award' | 'student' | 'years' | 'number';
 export type Slot = 'bachelors' | 'masters' | 'phd';
 
 const SEASON_RANK: Record<Season, number> = { spring: 0, summer: 1, fall: 2 };

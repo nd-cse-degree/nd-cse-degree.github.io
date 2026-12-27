@@ -294,6 +294,7 @@ try {
       combined: 'combined-transcript.pdf',
       combinedUnlabelled: 'combined-unlabelled-transcript.pdf',
       undergradScholarship: 'undergrad-scholarship-transcript.pdf',
+      fourPlusOne: 'four-plus-one-transcript.pdf',
       password: 'password-transcript.pdf',
       ndUg: 'nd-undergrad-transcript.pdf',
       uc: 'uc-system-transcript.pdf',

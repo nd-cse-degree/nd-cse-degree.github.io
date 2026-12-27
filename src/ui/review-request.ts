@@ -339,6 +339,10 @@ export function buildCombinedReviewRequest(opts: {
    * system is entered once, when the university first arrives. Omitted by
    * older callers: nothing is asked. */
   universityRow?: (university: string) => 'set' | 'blank' | 'absent';
+  /** Whether to ask the DGS as well which of the university's course numbers
+   * are undergraduate, shared and graduate (DGS 2026-12-27): the sheet does not
+   * say, and the student took both degrees there on one transcript, a 4+1. */
+  asksCourseNumbers?: (university: string) => boolean;
   /** "Checked with: …" (src/ui/stamp.ts; DGS 2026-10-11, item 8): the
    * request's last line. Optional for older callers. */
   stamp?: string;
@@ -421,7 +425,12 @@ export function buildCombinedReviewRequest(opts: {
       if (key === '' || seen.has(key) || isNotreDameInstitution(university)) continue;
       seen.add(key);
       const state = opts.universityRow(university);
-      if (state === 'set') continue;
+      const numbers = opts.asksCourseNumbers?.(university) ? 'which of its course numbers are undergraduate, shared and graduate (course_numbers), because my bachelor’s and master’s are both from there' : undefined; // W-CL1177
+      if (state === 'set') {
+        if (numbers) uniItems.push(`${university} — complete its row in the Universities tab: ${numbers}`);
+        continue;
+      }
+      const andNumbers = numbers ? `; and ${numbers}` : '';
       const carried = opts.external.find((x) => normalizeUniversity(x.institution ?? '') === key && x.creditSystem);
       const clause = carried?.creditSystem
         ? carried.creditSystemChosen
@@ -430,9 +439,9 @@ export function buildCombinedReviewRequest(opts: {
         : '';
       if (state === 'absent') {
         uniRows.push([university, carried?.creditSystem ?? '']);
-        uniItems.push(`${university} — new row in the Universities tab: its credit system (quarter, trimester or semester)${clause}`);
+        uniItems.push(`${university} — new row in the Universities tab: its credit system (quarter, trimester or semester)${clause}${andNumbers}`);
       } else {
-        uniItems.push(`${university} — complete its row in the Universities tab: credit_system (quarter, trimester or semester)${clause}`);
+        uniItems.push(`${university} — complete its row in the Universities tab: credit_system (quarter, trimester or semester)${clause}${andNumbers}`);
       }
     }
   }

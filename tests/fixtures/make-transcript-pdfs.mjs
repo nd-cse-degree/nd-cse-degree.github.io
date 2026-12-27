@@ -523,6 +523,53 @@ const UNDERGRAD_SCHOLARSHIP = [
   'End of Transcript',
 ];
 
+// The one transcript of a 4+1 (DGS 2026-12-27): five years, no level on any row,
+// a scholarship's date beside the degrees' names, a graduate course taken as a
+// senior, and a fifth year with graduate, shared and undergraduate numbers.
+const FOUR_PLUS_ONE = [
+  'Sample Lakeside University',
+  'Office of the Registrar',
+  'Official Transcript',
+  'Student: Alex R. Example',
+  'Program: Bachelor of Science and Master of Science in Computer Science',
+  'Merit Scholarship awarded 05/15/2021',
+  '',
+  'Fall 2019',
+  'CS 1010    Programming One                   3.0   A',
+  '',
+  'Spring 2020',
+  'CS 1020    Programming Two                   3.0   A-',
+  '',
+  'Fall 2020',
+  'CS 2010    Discrete Structures               3.0   B+',
+  '',
+  'Spring 2021',
+  'CS 2040    Design and Analysis of Algorithms 3.0   A',
+  '',
+  'Fall 2021',
+  'CS 3010    Operating Systems                 3.0   A',
+  '',
+  'Spring 2022',
+  'CS 3050    Computer Networks                 3.0   A-',
+  '',
+  'Fall 2022',
+  'CS 4010    Computer Architecture             3.0   A',
+  '',
+  'Spring 2023',
+  'CS 4100    Senior Project                    3.0   A',
+  'CS 6100    Advanced Algorithms               3.0   A-',
+  '',
+  'Fall 2023',
+  'CS 6200    Machine Learning                  3.0   A',
+  'CS 5300    Database Systems                  3.0   B+',
+  '',
+  'Spring 2024',
+  'CS 6400    Distributed Systems               3.0   A',
+  'CS 4500    Computer Graphics                 3.0   A-',
+  '',
+  'End of Transcript',
+];
+
 const COMBINED_UNLABELLED = [
   'Sample Harbor University',
   'Office of the Registrar',
@@ -614,6 +661,7 @@ writeFileSync(join(here, 'nd-undergrad-in-progress-transcript.pdf'), makePdf(ND_
 writeFileSync(join(here, 'combined-transcript.pdf'), makePdf(COMBINED));
 writeFileSync(join(here, 'combined-unlabelled-transcript.pdf'), makePdf(COMBINED_UNLABELLED));
 writeFileSync(join(here, 'undergrad-scholarship-transcript.pdf'), makePdf(UNDERGRAD_SCHOLARSHIP));
+writeFileSync(join(here, 'four-plus-one-transcript.pdf'), makePdf(FOUR_PLUS_ONE));
 // A transcript that needs a password to open (red-team RT-118): the invented
 // external transcript's lines, locked.
 writeFileSync(join(here, 'password-transcript.pdf'), makePasswordPdf(EXTERNAL));

@@ -70,12 +70,16 @@ export const ELSEWHERE_DEGREE_OPTIONS: [ElsewhereDegree, string][] = [
   ['phd', 'A Ph.D.'],
   ['both', 'One of each — a master’s and a Ph.D.'],
 ];
+/** A 4+1 or 5+1: a master's at the same university as a bachelor's from another university. */
+export function isFourPlusOne(b: Partial<Background>): boolean {
+  return b.graduate === 'elsewhere' && samePlaceOf(b) === true;
+}
 /** The Ph.D.'s "one transcript or two?" (DGS 2026-12-08): asked of a degree
  * elsewhere at the same university as a bachelor's from another university
  * — a 4+1 or 5+1. The MSCSE has no Undergraduate row, so its answer would
  * show nothing different there; it is not asked. */
 export function asksOneTranscript(b: Partial<Background>, program: Program): boolean {
-  return program === 'phd' && b.graduate === 'elsewhere' && samePlaceOf(b) === true;
+  return program === 'phd' && isFourPlusOne(b);
 }
 /** "Was it at the same university as your bachelor's?" (red-team RT-125,
  * 2026-12-10): beside a Notre Dame bachelor's a degree "at another
@@ -100,7 +104,7 @@ export function asksElsewhereDegree(b: Partial<Background>): boolean {
 /** The graduate rows a degree elsewhere needs: a 4+1 or 5+1 is a master's;
  * otherwise the degree the answer names, and both rows while it names none. */
 function graduateSlotsFor(b: Partial<Background>): PriorSlot[] {
-  if (b.graduate === 'elsewhere' && samePlaceOf(b) === true) return ['masters'];
+  if (isFourPlusOne(b)) return ['masters'];
   if (asksElsewhereDegree(b) && b.elsewhereDegree !== undefined) return b.elsewhereDegree === 'both' ? ['masters', 'phd'] : [b.elsewhereDegree];
   return ['masters', 'phd'];
 }

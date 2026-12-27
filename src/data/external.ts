@@ -11,6 +11,7 @@
 // How a university's name and a course's number and title are read and compared is in
 // names.ts (since 2026-12-24): the course rules' pages need that and none of the rest.
 import { exactCredits } from '../engine/credits.ts';
+import type { CourseNumbers } from './course-numbers.ts';
 import type { GradeScale } from './grade-scale.ts';
 import { courseIdKey, courseName, hasNoCourseId, isNotreDameInstitution, normalizeCourseTitle, normalizeUniversity, schoolKey, subjectCodes } from './names.ts';
 import type { ExternalRule, Transferable, UniversityRow } from './types.ts';
@@ -250,6 +251,14 @@ export function universityGradeScale(universities: readonly UniversityRow[], uni
 export function universityGradeScaleByLevel(universities: readonly UniversityRow[], university: string | undefined): boolean {
   if (isNotreDameInstitution(university)) return false;
   return universityRowFor(universities, university)?.graduateGradeScale !== undefined;
+}
+
+/** Which of a university's course numbers are undergraduate, shared and
+ * graduate (`course_numbers`, DGS 2026-12-27; src/data/course-numbers.ts).
+ * Never for Notre Dame, whose transcript states each course's level. */
+export function universityCourseNumbers(universities: readonly UniversityRow[], university: string | undefined): CourseNumbers | undefined {
+  if (isNotreDameInstitution(university)) return undefined;
+  return universityRowFor(universities, university)?.courseNumbers;
 }
 
 /** What one course counts for at Notre Dame: the DGS's fixed value for this

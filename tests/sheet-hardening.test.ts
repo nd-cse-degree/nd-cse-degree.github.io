@@ -129,12 +129,13 @@ describe('an ExternalCourses column renamed or deleted, and a column no one read
   it('Universities: a deleted optional column says nothing; a renamed one is named', () => {
     const quiet: SheetIssue[] = [];
     parseUniversitiesTab('university,credit_system,notes\nExample Tech,quarter,', quiet);
+    parseUniversitiesTab('university,credit_system,course_numbers\nExample Tech,quarter,undergraduate 1-199; graduate 200-299', quiet);
     assert.deepEqual(quiet, []);
     const issues: SheetIssue[] = [];
     parseUniversitiesTab('university,credit_system,credit factor,grade_scale,graduate_grade_scale,notes\nExample Tech,semester,6,,,', issues);
     assert.equal(issues.length, 1, JSON.stringify(issues));
     assert.equal(issues[0]!.severity, 'warning');
-    assert.match(issues[0]!.message, /^The Universities tab has a column the app does not read, 'credit factor' — it is ignored\. Fine if it is for people; if it was meant to be one the app reads, give it that column's name \(the app reads: university, credit_system, credit_factor, grade_scale, graduate_grade_scale, notes\)\.$/);
+    assert.match(issues[0]!.message, /^The Universities tab has a column the app does not read, 'credit factor' — it is ignored\. Fine if it is for people; if it was meant to be one the app reads, give it that column's name \(the app reads: university, credit_system, credit_factor, grade_scale, graduate_grade_scale, course_numbers, notes\)\.$/);
   });
 });
 
