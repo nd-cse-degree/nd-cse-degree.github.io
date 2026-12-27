@@ -44,7 +44,7 @@ line dumps used for regression checks in that session (session scratchpads only)
   (or `scripts/dev/ocr-lines.mjs` for an image-only PDF) — so the fixture is exactly what the
   browser would read.
 - A real transcript is opened only in a FERPA-approved tool (the DGS's own machine, and since
-  2026-12-04 his Notre Dame Claude account — CLAUDE.md) and never enters this folder or the repo.
+  2026-12-04 Claude on Notre Dame's enterprise plan — CLAUDE.md) and never enters this folder or the repo.
   To report how one reads to anything else, `scripts/diagnose-transcript.mjs` prints shapes only; to share a
   de-identified copy with the maintainer, the sanitizers in `MAINTENANCE.md` — but neither
   output belongs in this folder.

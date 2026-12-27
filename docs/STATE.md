@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-27
 
+2026-12-27, midday (DGS, in Korean: update the transcript-sweep skill, so that a transcript's university is looked up for how it numbers its courses and how its grades map to letters, with only what is certain entered on the sheet; the key a transcript prints comes first; compare the existing transcripts too) — **the transcript-sweep skill's step 6 now fills in every university's grade table, course numbers and credit system, where they are certain**, from the transcript's own key first, then the university's own documents, then, for grades only, a published table that another one agrees with. What is not certain stays blank for the DGS and is listed under “Universities looked up” below. DECISIONS 2026-12-27 (two rows).
+- **Which plan may open a transcript (DGS, the same day):** Notre Dame's enterprise plan only; the personal subscription and the team plan are on the same address and work from public data alone. CLAUDE.md, AGENTS.md and the skill's step 0 say so.
+- **Not run yet:** comparing the transcripts already in the DGS's folder with the sheet (step 6) opens real transcripts, so it waits for a session on the enterprise plan.
+
 2026-12-27, noon (DGS, in Korean: how will a 4+1 student's graduate courses be found, when the first four years are always undergraduate and every school numbers its courses differently? Then, shown the proposal: build it) — **“Taken as” on the one transcript of a 4+1 or 5+1 goes by the years, then by UG/GR, then by the university's course numbers.** The first four years are “UG student”; after them the transcript's own label or the number decides, and what neither says is left for the student to choose. DECISIONS 2026-12-27 (“Taken as” on a 4+1's transcript); W-CL1172–W-CL1179; src/ui/four-plus-one.ts, src/data/course-numbers.ts; docs/CLAUDE-HANDOFF.md, “Taken as on the one transcript of a 4+1 or 5+1”.
 - **The sheet:** the Universities tab has a new optional column, `course_numbers`, before `notes`; `data/README.md` says how a cell is written, the sheet's README tab says it in short, and its Changelog has the row. It is filled in for 21 of the 23 U.S. universities on the tab (22 rows: Georgia Tech has two), each from a page or document of the university's own, named in `notes`. A blank cell only means that the student chooses for the courses after the fourth year, and that a review request asks for the numbers.
 - **Left blank, because their own pages refuse automated reading:** University at Buffalo and Governors State University. A web search's summary says undergraduate 100–499 and graduate 500–999 for Buffalo (its registrar's “Understanding a Transcript”), and undergraduate 1000–4999, both levels 5000–5999, graduate from 6000 for Governors State (its catalog's “Course Information Description”). To be read on the page before either is entered.
@@ -1492,8 +1496,8 @@ committed `data/snapshot.json` lags the sheet by up to six hours; the deployed p
 
 ## Open work (optional)
 
-- Parser samples: any transcript layout that misreads in practice → the DGS gives this session the PDF
-  (FERPA-approved since 2026-12-04) or runs `npm run diagnose`, then pin it with an INVENTED fixture
+- Parser samples: any transcript layout that misreads in practice → the DGS gives a session on Notre
+  Dame's enterprise plan the PDF (FERPA-approved since 2026-12-04; no other plan is) or runs `npm run diagnose`, then pin it with an INVENTED fixture
   (never a real or sanitized file; neither enters the repo).
 - Hands-on full pass in real Safari and on a phone; email round-trips (review request and advisor
   summary pasted into Gmail — tables, red bold names/deadlines).
@@ -1507,6 +1511,16 @@ committed `data/snapshot.json` lags the sheet by up to six hours; the deployed p
 - Housekeeping: `.git/stale-locks/` and `.git/objects/*/tmp_obj_*` litter in the Mac clone came from the
   Cowork VM (it could not delete files) — safe to remove. (The starter kit — `START-HERE.md`,
   `KICKOFF-PROMPT.md`, `reference/`, the seed xlsx, `cse_courses.csv` — was removed 2026-09-14.)
+
+## Universities looked up
+
+What a session found online for the Universities tab of the rules sheet and did **not** enter, because it is not certain. The DGS enters these by hand; the transcript-sweep skill skips a cell listed here unless a transcript's own key settles it. Public findings only: what a transcript's key says is noted in the folder's log, never here.
+
+| University | Cell | Why it is blank |
+|---|---|---|
+| University at Buffalo | course_numbers | Its pages refuse automated reading. A web search's summary: undergraduate 100–499, graduate from 500 (its registrar's “Understanding a Transcript”, its Curriculum Policy). |
+| Governors State University | course_numbers | Its pages refuse automated reading. A web search's summary: undergraduate 1000–4999, both levels 5000–5999, graduate from 6000 (its catalog's “Course Information Description”). |
+| University of Wisconsin-Madison | grade_scale | Its AB and BC (3.5 and 2.5) lie between two of the letters used here, and nothing official says which one each becomes. The other letters are read as they are. |
 
 ## Working in Claude Code Desktop (the Code tab)
 
@@ -1530,9 +1544,10 @@ committed `data/snapshot.json` lags the sheet by up to six hours; the deployed p
 
 - A student record — a real transcript included — is opened and processed only inside FERPA-approved
   tools and never sent or transmitted outside them (DGS 2026-12-04; until then no real transcript was
-  read by Claude at all). The DGS's Notre Dame Claude account is approved: its sessions may read a
-  transcript he gives them, from a path outside the repo, with a working copy in the scratchpad only,
-  deleted after. Not approved unless he names them: git and GitHub (nothing read from a record — name,
+  read by Claude at all). Claude on Notre Dame's enterprise plan is approved: its sessions may read a
+  transcript the DGS gives them, from a path outside the repo, with a working copy in the scratchpad only,
+  deleted after. The DGS's personal subscription and team plan are on the same address and are **not**
+  approved (DGS 2026-12-27): public data only there. Not approved unless the DGS names them: git and GitHub (nothing read from a record — name,
   id, course list, grade, its file name — enters code, fixtures, docs or commit messages), other AI
   tools (Codex, Cowork in another account), artifacts, web searches, cloud sessions and the other
   connectors (Gmail, Drive, Sheets).

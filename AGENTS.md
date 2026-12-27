@@ -26,7 +26,8 @@ The non-negotiables, spelled out in `CLAUDE.md`:
   handbook; record each answer in `docs/DECISIONS.md` (date, question, decision, who).
 - Ask before changing the sheet schema (column names, allowed values, parameter keys).
 - FERPA (DGS 2026-12-04): a student record — a real transcript included — is opened only inside
-  FERPA-approved tools and never sent outside them. The DGS's Notre Dame Claude account is approved;
+  FERPA-approved tools and never sent outside them. Claude on Notre Dame's enterprise plan is approved
+  (the DGS's personal subscription and team plan, on the same address, are not: DGS 2026-12-27);
   no other agent is unless the DGS says so — never give Codex or another tool a real transcript
   (use `npm run diagnose`, which prints shapes only). Nothing read from a record enters the repo:
   on GitHub only synthetic records may appear, in code, tests, docs and commit messages alike —

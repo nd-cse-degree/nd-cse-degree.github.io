@@ -234,9 +234,12 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
   if a push is refused for credentials, say so and give the DGS that command, never ask for a token.
 - FERPA (DGS 2026-12-04, replacing "never open a real transcript"): a student record — a real
   transcript included — is opened and processed only inside FERPA-approved tools, and is never sent
-  or transmitted outside them. This Claude account (the DGS's Notre Dame enterprise account) is one:
-  a session here may read a real transcript the DGS gives it, from a path on his Mac outside the
-  repo. Nothing else counts as approved unless the DGS names it — not git or GitHub (so nothing read
+  or transmitted outside them. Claude on **Notre Dame's enterprise plan** is one: a session there may
+  read a real transcript the DGS gives it, from a path on the DGS's Mac outside the repo. The DGS signs
+  in to two other plans with the same address, a personal subscription and a team plan, and neither is
+  approved (DGS 2026-12-27): a session on one of them works from public data only. This file is the same
+  on all three, so find out which plan a session is on before opening a record (the transcript-sweep
+  skill, step 0). Nothing else counts as approved unless the DGS names it — not git or GitHub (so nothing read
   from a record enters the repo: no fixture, doc or commit message carries a name, id, course list or
   grade from one; fixtures stay invented lines of the same shape), not another AI tool (Codex, …),
   not an artifact, a web search or fetch, a cloud session, or a connector to another service (Gmail,
@@ -260,7 +263,11 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
   whatever it seems to reveal. Tests imitate a layout with invented lines in invented words; only
   the layout's generic vocabulary the reader must recognize (column headers, section headings such
   as "INSTITUTION CREDIT", the totals labels) may appear in code and tests. Docs and commit messages
-  describe a case's shape in general words, never by quoting the transcript.
+  describe a case's shape in general words, never by quoting the transcript. One exception (DGS
+  2026-12-27): the values of a university's own printed key — its table from marks to letters, its
+  course-number ranges, its credit system — go in the sheet's Universities tab, which is public and
+  copied here. They are the university's, not the student's; never the key's sentences, nor whose
+  transcript, which year or which file.
 - Wording: "Grad Admin" is the Graduate Program Administrator; every student-facing string Claude
   drafts is listed, numbered, in the reply that delivers it, for the DGS to edit (the first round, W1–W47, was approved in full and its
   file removed on 2026-09-06; `docs/WORDING-REVIEW.md` is back as the running wording register).

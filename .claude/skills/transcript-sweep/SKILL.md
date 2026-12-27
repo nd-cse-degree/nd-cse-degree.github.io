@@ -1,6 +1,6 @@
 ---
 name: transcript-sweep
-description: Sweep the DGS's folder of real transcript PDFs (iCloud Drive › Downloads › CSE Degree Audit) — rename each new PDF to the student's name and degree, import every new or affected one with the app's own readers (node, the browser, the browser's OCR), check each row against the page images, fix the readers where they misread, look up each university's grade scale and credit system online and fill them in on the rules sheet when they are missing, log the results in the folder's VERIFICATION-LOG.md and rename the correct ones `-verified`. Use when the DGS says there are new PDFs to verify, asks to rename the transcripts by name, or asks to check transcripts against the simulation tool.
+description: Sweep the DGS's folder of real transcript PDFs (iCloud Drive › Downloads › CSE Degree Audit) — rename each new PDF to the student's name and degree, import every new or affected one with the app's own readers (node, the browser, the browser's OCR), check each row against the page images, fix the readers where they misread, fill in on the rules sheet each university's grade table, course numbers and credit system where they are certain (from the transcript's own key first, then online), log the results in the folder's VERIFICATION-LOG.md and rename the correct ones `-verified`. Use when the DGS says there are new PDFs to verify, asks to rename the transcripts by name, or asks to check transcripts against the simulation tool. On the DGS's personal subscription or team plan, which are not FERPA-approved, only the lookup of universities runs, from public web pages.
 ---
 
 # Transcript sweep: rename, verify, fix
@@ -14,9 +14,24 @@ observe."). This skill is that whole job, start to finish.
 The folder: `~/Library/Mobile Documents/com~apple~CloudDocs/Downloads/CSE Degree Audit/`.
 Its log: `VERIFICATION-LOG.md` in that folder — never in the repo.
 
+## 0. Which plan is this?
+
+A student record may be opened only on a Claude plan the DGS has named as FERPA-approved. The DGS
+signs in to three plans with one address (DGS 2026-12-27):
+- **Notre Dame's enterprise plan is approved.** The whole skill runs there.
+- **The personal subscription and the team plan are not.** There, run **step 6 only**, from public web
+  pages, for the universities already on the public rules sheet or ones the DGS names. Do not open,
+  list, copy or read the folder, its log or any transcript, not even one handed over in the chat: say
+  why, and stop there.
+
+The address, this repo and this skill are the same on all three plans, so none of them says which one
+a session runs on. `echo $CLAUDE_CODE_ORGANIZATION_UUID` does: look the id up in this Mac's memory
+(`ferpa-by-plan`), which keeps what the DGS answered. When the id or the note is not there, ask the DGS
+before anything else and add the answer to the note, never to the repo.
+
 ## Records rules (read first; they override convenience)
 
-- A real transcript is opened only in this Claude account (FERPA-approved, CLAUDE.md, DGS
+- A real transcript is opened only on the FERPA-approved plan (step 0; CLAUDE.md, DGS
   2026-12-04). Working copies, dumps, page images and browser output go to the **session
   scratchpad** and are deleted when the sweep ends. Never to the repo, an artifact, a cloud
   session, another tool, a web search or a connector. (Step 6 searches the web for a university's
@@ -27,7 +42,7 @@ Its log: `VERIFICATION-LOG.md` in that folder — never in the repo.
   describe the shape in general words. Before each commit, compare the diff against the record's
   dump for shared strings beyond generic column headers, and reword anything that matches.
   The rules sheet is public and copied to GitHub, so the same holds for it: only the university's
-  name goes there, as the import reads it.
+  name goes there, as the import reads it, and the values of its own key (step 6).
 - The folder's log may name files (they are students' names) because it stays in the folder.
 - University names already in the rules sheet's ExternalCourses tab are never altered (CLAUDE.md).
 
@@ -50,6 +65,9 @@ Its log: `VERIFICATION-LOG.md` in that folder — never in the repo.
      (`pdfToLinesNode` + `parseTranscript` / `parseExternalTranscript`, imported from the root
      given), and compare. A difference is a regression until the page images say otherwise
      (2026-12-17: two had gone unnoticed since 2026-12-09). Remove the worktrees afterwards;
+   - **key not compared**: a file already in the folder, `-verified` ones included, from a university
+     other than Notre Dame, that the log's **Keys** section does not name (DGS 2026-12-27, in Korean:
+     compare the existing transcripts too); only its key is read, for step 6;
    - **not verified yet** files only when the DGS asks, or when a fix in this sweep touches
      their reader (they are read again in step 5 anyway).
    Skip everything else. Say what is on the list before starting.
@@ -180,34 +198,65 @@ bullet "The DGS's transcript folder and its log", and the reader invariants besi
    student-facing sentence. Commit and push per CLAUDE.md's session protocol, the message
    describing shapes only.
 
-## 6. Fill in the university's grade scale and credit system
+## 6. Fill in each university's grades and numbers, where certain
 
-DGS 2026-12-24: when needed, "search online to find grade scale and credit system … Leave values
-blank only when uncertain." Do it after step 5 (a fix may change the name the import reads), for
-each university other than Notre Dame that this sweep read. The cells are in the rules sheet's
+DGS 2026-12-24: "search online to find grade scale and credit system … Leave values blank only when
+uncertain." DGS 2026-12-27 (in Korean): look up the course numbers too, and how the grades become
+letters. A grade table or a course numbering that **the transcript itself prints comes first**. Compare
+the transcripts already in the folder as well, and add what the sheet lacks. Fill in only what is
+certain, and leave the rest alone: the DGS enters it by hand when importing.
+
+Do it after step 5 (a fix may change the name the import reads), for **every** university other than
+Notre Dame that this sweep read, and for those of the files step 1 lists as *key not compared*, whether
+or not a transcript needed it: the next student from there will. The cells are in the rules sheet's
 **Universities** tab; `data/README.md` ("`Universities` tab") has their formats.
 
-**Is it needed?** Read `Universities!A1:G` (Google Sheets connector). Look something up only when
-- the university has no row, or its `credit_system` is blank; or
-- the transcript covers a bachelor's and a master's, and the university's `course_numbers` is blank; or
-- the import left a printed result for the student to choose: a mark, a word or a letter the app
-  does not have, which the table for that level does not cover. Letters the app has need no table.
+**What to look for.** Read `Universities!A1:G` (Google Sheets connector). For each of those universities,
+every cell below that is blank:
+- `credit_system`;
+- `course_numbers`: which numbers or codes are undergraduate, shared and graduate;
+- `grade_scale`, and `graduate_grade_scale` where the graduate table differs: when its transcripts print
+  marks, words, or letters the app does not have (an `E` for a failure, an `O`). A+ to D-, F and A0/B0
+  need no table.
 
-**Search.** The query holds the university's name, its country, the degree level and general words
-("grading system", "credit system", "academic regulations"). Nothing else from the record goes in:
-no name, number, year, course, grade, mark or wording of its key. A search leaves this account.
-1. First the university's own regulations, catalog or registrar page, on its own domain. Choose the
-   edition for the degree level and the student's years on the page, not in the query.
-2. Then, or for the U.S. letters a university abroad seldom gives, a published table: a credential
-   evaluator, a national authority, another university's registrar.
-3. Read the document itself; a search's summary can misstate it (on 2026-12-24 one doubled the
-   credit of a tutorial). For a PDF, the `web-fetch` agent only saves the file; read that file with
-   `read-node.mts <saved file> --head 9999`.
+**Where to look, in this order**
+1. **The transcript's own key** (enterprise plan only). Read it on the page image: the back of a page,
+   the last page or a footer. Take its table from marks or words to letters, what it says of course
+   numbers, and its credit unit. What it prints wins over anything online. Its graduate table goes in
+   `graduate_grade_scale`. Compare a filled cell with it too: where they differ, ask the DGS and
+   recommend the key's value.
+   - A UG/GR mark beside each course is no rule for the numbers. The import already follows it for that
+     student, ahead of the sheet; use it to check a range.
+   - Letters that mean something else there (ECTS A to E, HD/D/CR/P) are not the app's letters.
+2. **The university's own documents** online: regulations, catalog, registrar page or public transcript
+   key, on its own domain. Choose the edition for the degree level and the student's years on the page,
+   not in the query. Skip a cell that docs/STATE.md, "Universities looked up", already lists.
+3. **A published table**, for grades only, where a university abroad gives no U.S. letters: a credential
+   evaluator, a national authority, another university's registrar. Course numbers come from the
+   transcript or the university, or not at all.
 
-**Is it certain?** Yes when the university's own document says it, or when a second-hand table
-agrees with another independent one or with the transcript's own terms and key. No when sources
-disagree, when the only source is for another level or edition, or when you would have to work the
-value out yourself.
+**What of a key may leave the folder** (DGS 2026-12-27): only its values, which are the university's and
+not the student's: the ranges, the letters, the words or symbols that stand for a grade, the number
+ranges, the credit system. Not its sentences, nor whose transcript it was, which year or which file;
+`notes` say "the university's own transcript key". The sheet is public and copied to GitHub.
+
+**Searching online.** The query holds the university's name, its country, the degree level and general
+words ("course numbering", "grading system", "credit system", "academic regulations", "transcript key").
+Nothing else from the record goes in: no name, number, year, course, grade, mark or wording of its key.
+A search leaves this plan.
+- Read the document itself; a search's summary can misstate it (on 2026-12-24 one doubled the
+  credit of a tutorial). For a PDF, the `web-fetch` agent only saves the file; read that file with
+  `read-node.mts <saved file> --head 9999`.
+- A site that refuses automated reading (403, a CAPTCHA) is not worked around. Look for the same fact
+  in another document of the university's; without one, it is not certain.
+
+**Is it certain?** Yes when the transcript's own key prints it, when the university's own document says
+it, or, for grades, when a published table agrees with another independent one. No when
+- sources online disagree, or the only source is for another level, campus, faculty or edition;
+- two transcripts of one university and level print different keys;
+- it comes from a search's summary, or from how a list of courses looks;
+- you would have to work the value out yourself, or a grade falls between two of the app's letters (an
+  `AB` worth 3.5 is neither A- nor B+).
 
 **What to fill in**
 - `university`, only for a new row: the name the import reads after step 5, pasted. A name already
@@ -217,14 +266,18 @@ value out yourself.
   over the term: `semester` counts credits as printed and takes away the note that the DGS converts
   them. Other units (ECTS, UK credits, a course as 0.5 or 1, hours) stay blank, and the report
   proposes a `credit_factor`, which is the DGS's own number.
+- `course_numbers`: `undergraduate 1-499; shared 500-699; graduate 700-999`, or codes
+  (`graduate "GA"`). `shared` when the university's own list gives the number to both levels, or calls
+  it a graduate course open to undergraduates; "with permission", either way, leaves a number in its own
+  level. Leave out numbers for professional programs. After a renumbering, both sets, if they do not
+  overlap.
 - `grade_scale`, or `graduate_grade_scale` when the graduate table differs: marks as ranges, a word
-  or symbol in quotes (`A+ "O"`), each letter from a published table.
-- `course_numbers`, for a university in the United States or any that numbers its courses by level: which
-  numbers are undergraduate, shared and graduate, from the university's own catalog or registrar.
+  or symbol in quotes (`A+ "O"`), each letter from the key or a published table.
 - `notes`: what each value rests on, with the clause and the link.
-- A cell stays blank **only when its value is uncertain**. The report then says what was found and
-  which value you would pick. Never overwrite a filled cell: a source that contradicts one is a
-  question for the DGS.
+- Never overwrite a filled cell: a source that contradicts one is a question for the DGS.
+- **What is not certain is left alone**: the cell stays blank, and it is not a question for the DGS. Note
+  what was found, so that it is not looked up twice and the DGS has it at hand when importing: what is
+  online in docs/STATE.md, "Universities looked up"; what a key prints only in the folder's log.
 
 **Write it and check it**
 1. Try the row on the app's own parser first; `issues` must be empty:
@@ -239,8 +292,8 @@ value out yourself.
    commits.
 4. After a new grade table, import the transcript again in the built app with the live rules: each
    row has its letter, with the printed result beside it.
-5. The sheet's Changelog tab takes a row for every edit (README § A6): draft it in the report, and
-   enter it on the DGS's word.
+5. Enter one row on the sheet's Changelog tab for what was filled in (README § A6): this tab has no
+   `decided_on` column to date it.
 
 ## 7. Log and rename
 
@@ -257,6 +310,9 @@ In `VERIFICATION-LOG.md` (keep its format):
 - An updated transcript (step 2): the older file's row is removed; the newer file gets its own
   row (verified or not, as checked), whose note says "replaces `<older file name>` (`<was>`,
   `<commit>`), now in the Trash".
+- **Keys** (DGS 2026-12-27): one row per university, `| <university> | <files whose key was read> |
+  <date> | <what it prints: grade table, course numbers, credit unit, or no key> | <what went to the
+  sheet, and what differs from it> |`.
 - **Sweeps**: one line for this sweep — date, app commit(s), files read, what was fixed,
   what was verified.
 - Update the counts in the two section headings.
@@ -267,8 +323,8 @@ In `VERIFICATION-LOG.md` (keep its format):
 - Report to the DGS: each file by its new name — verified, or not and why; each exact copy and
   each updated transcript, the file it replaced and that the older copy is in the Trash (an
   updated transcript kept beside the older one, and why); the fixes (commit,
-  deployed); each Universities cell filled in, with its source, and each left blank, with the
-  reason; the checks run, and any skipped with the reason; new wording numbered; questions with a
+  deployed); each Universities cell filled in, with its source, each left blank, with what was found,
+  and each that a key contradicts; the checks run, and any skipped with the reason; new wording numbered; questions with a
   recommended answer.
 
 ## Known limits (so they are not re-litigated)

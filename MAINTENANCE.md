@@ -584,10 +584,10 @@ last edit (see "Sync" below).
 
 Students (or you) may hit a PDF the parser reads badly — too few courses, none, or a
 false "this looks like a Notre Dame transcript". A real transcript may be opened only in a
-FERPA-approved tool and never sent outside one (DGS 2026-12-04). The DGS's Notre Dame Claude
-account is approved, so a Claude Code session there can be given the PDF itself, from a folder
-outside the repo — never commit it or anything read from it. With any other tool (Codex, a
-personal Claude account, …) the PDF cannot be sent, but you can share its SHAPE. With the repo
+FERPA-approved tool and never sent outside one (DGS 2026-12-04). Claude on Notre Dame's enterprise
+plan is approved, so a Claude Code session signed in to it can be given the PDF itself, from a folder
+outside the repo — never commit it or anything read from it. With any other tool (Codex, Claude on a
+personal or team plan, …) the PDF cannot be sent, but you can share its SHAPE. With the repo
 checked out and `npm install` done:
 
     npm run diagnose -- /path/to/transcript.pdf
