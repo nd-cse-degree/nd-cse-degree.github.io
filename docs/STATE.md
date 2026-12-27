@@ -1,6 +1,12 @@
 # Where things stand (kept current by every session — read after CLAUDE.md and docs/CLAUDE-HANDOFF.md)
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
+
+2026-12-27, after midnight (DGS, in Korean: an undergraduate transcript came in with its later courses as “Grad student”, though the answers rule out a 4+1 — why? Then: fix it) — **“Taken as” follows the student's answers before the transcript's dates and words.** The answers had only decided which transcript rows show. DECISIONS 2026-12-27; W-CL1165–W-CL1169; src/ui/taken-as.ts; docs/CLAUDE-HANDOFF.md, “Taken as and the answers”.
+- **What it had done to a record:** the later years were saved as graduate coursework, so they waited for the DGS as transfer credit, and one the DGS had already approved for transfer added its credits at once. When a wrong date was the cause, it was saved as the bachelor's award too, and removing the transcript left it there.
+- **A record saved before this keeps it** until the transcript is imported again: that replaces the courses and takes the wrong date out.
+- **Still open, for whoever works on the reader (src/transcript/external.ts):** for a 4+1, and before the questions are answered, three readings still make undergraduate courses graduate ones — another award's date (a scholarship, an associate degree) near the bachelor's name; semesters numbered “Level 1” to “Level 8”, of which 7 and 8 are taken for graduate levels; and the word “Graduate” alone on a line. tests/taken-as-answers.test.ts has an invented transcript of each.
+- **Checked:** `npx tsc --noEmit`; `npm test`; `npm run build`; `npm run e2e` in Chrome, Safari's engine and Firefox (the transcript driver has a check of its own, with an invented transcript). Not tried on the DGS's transcript.
 
 2026-12-26, late night (DGS: “I added "org" as a value in Column D in case Organization becomes one of the core knowledge areas. No need to change any logic/engine/rule. I'm labeling them in the spreadsheets only”; asked how the app should take it until then: “Read as none”) — **the label `org` in ExternalCourses reads as `none`** until the Categories tab lists it. The app had reported it as a mistake in the sheet: every visitor saw “Rules-sheet diagnostics (4 errors, 6 warnings) — for the DGS”, the next sheet sync would have failed its tests, and two decided courses were asked for again. No rule changed. DECISIONS 2026-12-26 (the label `org`); `data/README.md`, `satisfies_core_area`.
 - **Do not list `org` on the Categories tab before the requirement is in force:** every Ph.D. student owes each area of that tab from the moment it stands there. The labeled rows then count for it by themselves.

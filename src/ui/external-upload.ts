@@ -39,10 +39,10 @@ import { SEASONS } from './state.ts';
 import { FIELD_WORD } from './provenance.ts'; // the one field-word map (W9)
 import type { CourseEntry, Grade, ImportedField, Program, Season, Student, Term } from '../engine/types.ts';
 import type { ExternalCourseCandidate, ExternalParseResult } from '../transcript/external.ts';
-import { prefillLevelsByTerm } from '../transcript/level-prefill.ts';
+import { fillTakenAs } from './taken-as.ts';
 import { absorbBlockRow, blockRowBack, blockRowFor, pairBlockRows } from './nd-posted.ts';
 import { isOcrDownloadError, ocrDownloadError } from '../transcript/ocr-start.ts';
-import { DEGREE_SLOTS, clearSlotError, type DegreeLevel, type ExternalCardArgs, failSlot, inSlot, ndRowLabel, slotLabelFor, transcriptsInSlot } from './external-rows.ts';
+import { DEGREE_SLOTS, bachelorsEstimate, clearSlotError, type DegreeLevel, type ExternalCardArgs, failSlot, inSlot, ndRowLabel, slotLabelFor, transcriptsInSlot } from './external-rows.ts';
 import { previewStyles } from './preview-styles.ts';
 import { APP_UPDATED_MESSAGE, appWasReplaced } from './app-updated.ts';
 import { reclassifyNotreDameCourses } from './prior-nd.ts';
@@ -316,6 +316,13 @@ interface ExternalPreview {
   /** A dated bachelor's conferral on the transcript (2026-09-06): pre-fills
    * the preview's "Bachelor's degree awarded" control. */
   bachelorsConferredOn?: string;
+  /** What the student's own answers settled of "Taken as" (taken-as.ts, DGS
+   * 2026-12-27), each said or acted on: a date read as the award that courses
+   * follow, levels read otherwise in the Undergraduate row, and a transcript
+   * that may be in the wrong row. */
+  awardNotUsed?: string;
+  takenAsByAnswer?: 'some' | 'all';
+  maybeUndergraduate?: true;
   /** The bachelor's award term shown in the preview (DGS 2026-09-06 evening):
    * pre-filled from the conferral date, editable, REQUIRED for a combined
    * bachelor's + master's record in the Master's row (`bachelorsRequired`).
@@ -378,6 +385,10 @@ function bachelorsForPreview(
     ...(combined ? { bachelorsRequired: true } : {}),
   };
 }
+
+/** How the record says where a graduation semester read from a transcript came
+ * from. */
+const conferredHow = (date: string, university: string): string => `the bachelor’s degree conferred ${date} on your transcript from ${university}`;
 
 /** The bachelor's term the student set themselves, if any — undefined when it
  * is unset or was only inferred from a transcript. */
@@ -909,16 +920,17 @@ function previewFromParsed(
   flags: { unofficial: boolean; fromOcr: boolean; scannerLayer?: boolean; ocrReducedPages?: OcrReducedPage[]; ocrTurned?: 0 | 90 | 180 | 270 },
 ): { mapped: PreviewRow[]; kept: { rows: PreviewRow[]; omitted: number } } {
   const mapped: PreviewRow[] = parsed.courses.map((c) => previewRowOf(c, slot));
-  const termPrefill = prefillLevelsByTerm(mapped, slot, parsed.bachelorsNamed === true);
+  // The student's answers before the transcript's dates and words (DGS 2026-12-27).
+  const takenAs = fillTakenAs(mapped, slot, parsed, args.student.background ?? args.student.backgroundDraft, handSetBachelors(args.student));
+  const { mixed, termPrefill } = takenAs;
   // The DGS's mark-to-letter table for the university (DGS 2026-12-05) — the
   // table of each row's level (DGS 2026-12-07), so after the levels are set —
   // before the reading is taken, so a letter it gives is the import's, not a change.
   applyGradeScale(mapped, gradeScalesFor(args.rules, parsed.university));
-  const mixed = parsed.mixedLevels === true || new Set(mapped.map((r) => r.level)).size > 1;
   const kept = keepRelevantRows(parsed.university ?? '', args.rules, mapped, mixed, args.student.program);
   // What the reader read, as the preview first shows it (item 6, 2026-10-11).
   for (const r of [...mapped, ...kept.rows]) r.read ??= readingOf(r);
-  const bachelors = bachelorsForPreview(slot, mixed, parsed.bachelorsConferredOn, termPrefill !== undefined, handSetBachelors(args.student));
+  const bachelors = bachelorsForPreview(slot, mixed, takenAs.bachelorsConferredOn, termPrefill !== undefined, handSetBachelors(args.student));
   releaseScanStrips(); // an earlier preview's scanned lines go with it (Batch C answer (5))
   preview = {
     ...(flags.unofficial ? { unofficial: true } : {}),
@@ -939,7 +951,11 @@ function previewFromParsed(
     conferred: parsed.degreeConferred,
     creditSystem: parsed.quarterSystem ? 'quarter' : parsed.trimesterSystem ? 'trimester' : undefined,
     creditSystemRead: parsed.quarterSystem ? 'quarter' : parsed.trimesterSystem ? 'trimester' : undefined,
-    bachelorsConferredOn: parsed.bachelorsConferredOn,
+    bachelorsConferredOn: takenAs.bachelorsConferredOn,
+    ...(takenAs.awardNotUsed ? { awardNotUsed: takenAs.awardNotUsed } : {}),
+    ...(takenAs.byAnswer ? { takenAsByAnswer: takenAs.byAnswer } : {}),
+    // (Not once the undergraduate transcript is on file: this is another one.)
+    ...(takenAs.maybeUndergraduate && transcriptsInSlot(args.student, 'bachelors').length === 0 ? { maybeUndergraduate: true as const } : {}),
     ...bachelors,
     rows: kept.rows,
     // A single-level transcript's locked rows go behind the toggle (U3).
@@ -951,8 +967,10 @@ function previewFromParsed(
     termPrefill,
     ...(parsed.printedTotals ? { printedTotals: parsed.printedTotals, allRows: mapped } : {}),
   };
-  // The student's own award term re-fills the rows the two-year rule guessed (red-team RT-289).
-  relevelGuessedByAward(preview, args.rules, args.student.program);
+  // The student's own award term re-fills the rows the two-year rule guessed (red-team RT-289), or
+  // would have, had the student's answers not ruled its guess out (DGS 2026-12-27).
+  if (takenAs.awardDecides) relevelByAward(preview, args.rules, args.student.program);
+  else relevelGuessedByAward(preview, args.rules, args.student.program);
   return { mapped, kept };
 }
 
@@ -1309,6 +1327,25 @@ export function levelNote(p: Pick<ExternalPreview, 'rows' | 'slot' | 'termPrefil
   if (parts.length === 0) return '';
   const text = parts.join('; ');
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+}
+
+/** The Undergraduate row's word when the reader had taken some of its courses
+ * for graduate work and the student's answers decided otherwise (DGS
+ * 2026-12-27; W-CL1165) — with, when it took every one, what to do if the
+ * transcript is in the wrong row (W-CL1166). Undefined otherwise. */
+export function takenAsByAnswerNote(byAnswer: ExternalPreview['takenAsByAnswer']): string | undefined {
+  if (byAnswer === undefined) return undefined;
+  const filledIn = 'Every course is filled in as “UG student”, because you answered that you did no graduate study at this university. Change a row if that is wrong.';
+  return byAnswer === 'all' ? `${filledIn} If this is your graduate transcript, press Cancel and import it in its own row.` : filledIn;
+}
+
+/** The Master's and Ph.D. rows' word on a transcript that may be the
+ * undergraduate one (DGS 2026-12-27; W-CL1167, W-CL1168): the MSCSE has no
+ * Undergraduate row to send it to. */
+export function maybeUndergraduateNote(program: Program): string {
+  return program === 'phd'
+    ? 'If this is your undergraduate transcript, press Cancel and import it in its own row.'
+    : 'If this is your undergraduate transcript, press Cancel: it counts toward nothing in the MSCSE (§5.2).';
 }
 
 /** "How “Taken as” was filled in: …" and a space before the note's next
@@ -1723,6 +1760,8 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
           ),
         ]
       : []),
+    // Perhaps the wrong row: said first, since nothing below matters then.
+    ...(p.maybeUndergraduate ? [el('p', { class: 'hint warn', 'data-key': 'ext.preview.maybeUndergraduate' }, maybeUndergraduateNote(student.program))] : []),
     // An updated copy of a transcript already in this row replaces it (DGS
     // 2026-12-08): said before Add, with the count, as the row shows it.
     ...replaceNoteFor(student, p),
@@ -1800,6 +1839,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
                   : 'only Notre Dame coursework that can still count toward the MSCSE is shown and added'
               }${leftOut ? ` (${leftOut} other course${leftOut === 1 ? ' was' : 's were'} read and left out)` : ''}.`,
             ),
+            ...(p.takenAsByAnswer ? [el('p', { class: 'hint warn', 'data-key': 'ext.preview.byAnswer' }, takenAsByAnswerNote(p.takenAsByAnswer)!)] : []),
           ]
         : // The preview's own heading already says "check every line" (trim review 2026-09-18, P-93).
           [el('p', { class: 'hint level-note' }, ...howFilledIn(p), '“Taken as” is your status at the time, not the course’s level.')]),
@@ -2042,6 +2082,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
     let graduateRows = 0;
     let bachelorsSet: Term | undefined;
     let bachelorsFromTranscript = false;
+    let bachelorsRuledOut = false;
     let bachelorsBefore: Term | undefined;
     let earlierRead = false as ReadingResult;
     // An updated copy of a transcript already in this row replaces it (DGS
@@ -2139,11 +2180,21 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
         s.bachelorsAwarded = { ...p.bachelorsAwarded };
         // "…on your transcript from <university>" (DGS 2026-12-05): a name that
         // begins "The" read "on your The University of … transcript".
-        s.bachelorsAwardedInferred = p.bachelorsSource === 'student' ? undefined : { how: `the bachelor’s degree conferred ${p.bachelorsConferredOn} on your transcript from ${university}` };
+        s.bachelorsAwardedInferred = p.bachelorsSource === 'student' ? undefined : { how: conferredHow(p.bachelorsConferredOn!, university) };
         if (changed) {
           bachelorsSet = s.bachelorsAwarded;
           bachelorsFromTranscript = p.bachelorsSource === 'transcript';
         }
+      }
+      // A date an earlier import of this transcript saved as the award, and
+      // that this one ruled out: courses follow it (DGS 2026-12-27). Removing
+      // a transcript leaves such a date, so it goes here, for the estimate
+      // from the graduate transcripts on file, if any.
+      if (p.awardNotUsed !== undefined && s.bachelorsAwardedInferred?.how === conferredHow(p.awardNotUsed, university)) {
+        const estimate = bachelorsEstimate(s);
+        s.bachelorsAwarded = estimate.awarded;
+        s.bachelorsAwardedInferred = estimate.inferred;
+        bachelorsRuledOut = true;
       }
       // A standalone master's transcript says nothing about the
       // bachelor's degree, and the student is not asked (DGS
@@ -2212,7 +2263,9 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
           ? ` “Bachelor’s degree awarded” was set to ${termLabel(bachelorsSet)}${bachelorsFromTranscript ? ' from the conferral date on your transcript' : ''} — check it under Your standing.`
           : bachelorsBefore
             ? ` “Bachelor’s degree awarded” reads “Before ${termLabel(bachelorsBefore)}”, the first semester on this transcript — set the exact semester under Your standing if you know it.`
-            : '') +
+            : bachelorsRuledOut
+              ? ' “Bachelor’s degree awarded” no longer uses the date read from this transcript, which is earlier than its last course — check it under Your standing.'
+              : '') +
         // Option 1 (DGS 2026-10-08): the earlier-degrees answers it filled in.
         (earlierRead === 'disagree' ? ' Your transcripts disagree about your earlier degrees — answer those questions in the Transcripts card.' : earlierRead ? ' Your earlier degrees were partly filled in from it — check them in the Transcripts card.' : '');
     if (replacedCount > 0 && recordBefore !== undefined && args.toastWithAction) {

@@ -293,8 +293,17 @@ export function transcriptsInSlot(student: Pick<Student, 'courses'>, level: Degr
  * conferral date, or set by hand — and Remove leaves it alone (2026-09-06).
  * Only an import files a row in those rows: the Add form's graduate rows carry
  * no level, so a typed row never becomes "your master's transcript". */
-export function bachelorsEstimateAfterRemove(student: Student): { awarded: Term | undefined; inferred: Student['bachelorsAwardedInferred'] } | undefined {
-  if (student.bachelorsAwardedInferred?.before === undefined) return undefined;
+export function bachelorsEstimateAfterRemove(student: Student): BachelorsEstimate | undefined {
+  return student.bachelorsAwardedInferred?.before === undefined ? undefined : bachelorsEstimate(student);
+}
+
+interface BachelorsEstimate {
+  awarded: Term | undefined;
+  inferred: Student['bachelorsAwardedInferred'];
+}
+
+/** The estimate itself, from the master's and Ph.D. transcripts on the record. */
+export function bachelorsEstimate(student: Pick<Student, 'courses'>): BachelorsEstimate {
   const first = student.courses.filter((c) => inSlot(c, 'masters') || inSlot(c, 'phd')).sort((a, b) => compareTerm(a.term, b.term))[0];
   if (first === undefined) return { awarded: undefined, inferred: undefined };
   return {

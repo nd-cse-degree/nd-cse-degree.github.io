@@ -485,6 +485,44 @@ const COMBINED = [
 // degree (red-team RT-289, 2026-12-11): in the Master's row the two-year rule
 // guesses its levels — unless the student has set the bachelor's award term
 // by hand, which then decides them. Invented content.
+// An undergraduate transcript that dates a scholarship beside the degree's name, two years before its last
+// course (DGS 2026-12-27): the reader takes the date for the award, so by the reading alone the later years
+// are graduate courses.
+const UNDERGRAD_SCHOLARSHIP = [
+  'Sample Lakeside University',
+  'Office of the Registrar',
+  'Official Transcript',
+  'Student: Alex R. Example',
+  'Program: Bachelor of Science in Computer Science',
+  'Merit Scholarship awarded 05/15/2021',
+  '',
+  'Fall 2019',
+  'CS 1010    Programming One                   3.0   A',
+  '',
+  'Spring 2020',
+  'CS 1020    Programming Two                   3.0   A-',
+  '',
+  'Fall 2020',
+  'CS 2010    Discrete Structures               3.0   B+',
+  '',
+  'Spring 2021',
+  'CS 2040    Design and Analysis of Algorithms 3.0   A',
+  '',
+  'Fall 2021',
+  'CS 3010    Operating Systems                 3.0   A',
+  '',
+  'Spring 2022',
+  'CS 3050    Computer Networks                 3.0   A-',
+  '',
+  'Fall 2022',
+  'CS 4010    Computer Architecture             3.0   A',
+  '',
+  'Spring 2023',
+  'CS 4100    Senior Project                    3.0   A',
+  '',
+  'End of Transcript',
+];
+
 const COMBINED_UNLABELLED = [
   'Sample Harbor University',
   'Office of the Registrar',
@@ -575,6 +613,7 @@ writeFileSync(join(here, 'nd-undergrad-transcript.pdf'), makePdf(ND_UNDERGRAD));
 writeFileSync(join(here, 'nd-undergrad-in-progress-transcript.pdf'), makePdf(ND_UNDERGRAD_IN_PROGRESS));
 writeFileSync(join(here, 'combined-transcript.pdf'), makePdf(COMBINED));
 writeFileSync(join(here, 'combined-unlabelled-transcript.pdf'), makePdf(COMBINED_UNLABELLED));
+writeFileSync(join(here, 'undergrad-scholarship-transcript.pdf'), makePdf(UNDERGRAD_SCHOLARSHIP));
 // A transcript that needs a password to open (red-team RT-118): the invented
 // external transcript's lines, locked.
 writeFileSync(join(here, 'password-transcript.pdf'), makePasswordPdf(EXTERNAL));

@@ -1230,6 +1230,28 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
     `term` rows by a bachelor's award term the student set by hand under Your standing
     (`bachelorsSource === 'student'`), as the preview's own box does — the rule guesses only when
     no term is known; the Add toast names it only for an added row still at `levelSource: 'term'`.
+  - **Taken as and the answers (DGS 2026-12-27).** `previewFromParsed` calls `fillTakenAs(rows, slot,
+    parsed, answers, awardSetByHand)` (src/ui/taken-as.ts, DOM-free), which uses the two-year rule only
+    when the answers leave a combined record possible. `noCombinedRecord(background ?? backgroundDraft)`
+    is true when the two degrees are at different universities or no graduate degree is at another
+    university; false for a 4+1 (one transcript or two), for an MSCSE student with a degree elsewhere at a
+    university not asked about, and until the answers say. Notre Dame's own transcript is never touched.
+    - True, in the Undergraduate row: every row undergraduate, `levelSource: 'slot'`, `registeredLevel`
+      dropped (the check against the printed totals reads it), never `mixedLevels`; `takenAsByAnswer`
+      when the reading was otherwise; `awardNotUsed` instead of `bachelorsConferredOn` when a course is
+      dated after it.
+    - True, in the Master's and Ph.D. rows: the transcript's own levels stay. `maybeUndergraduate` when it
+      names a bachelor's over more than two years or holds undergraduate rows, with no graduate degree
+      conferred on it and no undergraduate transcript on file. `awardDecides` when the student set the
+      award term by hand and courses are dated up to it: `relevelByAward` then fills the rows, so emptying
+      the box goes back to the row's own level and never to the rule's guess (RT-289 is the same for a
+      combined record, where the guess stands).
+    - On Add, an award the record holds from the very date now ruled out gives way to
+      `bachelorsEstimate` (external-rows.ts).
+    - A new answer that says where a degree was taken belongs in `noCombinedRecord`. Tests:
+      taken-as-answers.test.ts; `checkAnswersDecideTakenAs` in drive-transcript.mjs. The drivers' shared
+      session answers a fresh record's questions with two universities (session-common.mjs), so a check
+      about a 4+1 must seed its own answers.
   - `src/engine/allocate.ts`: `CourseMark = 'counts' | 'pending' | 'excluded'` on
     `CourseAllocation` and `CourseLine` (types.ts, audit.ts). `buildExplanation` returns
     `{ explanation, mark }`: lead by tier — "pending DGS review — would count …once approved" /

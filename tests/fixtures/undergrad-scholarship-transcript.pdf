@@ -1,0 +1,65 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 1010 >>
+stream
+BT /F1 9 Tf 40 760 Td 12 TL
+(Sample Lakeside University) Tj T*
+(Office of the Registrar) Tj T*
+(Official Transcript) Tj T*
+(Student: Alex R. Example) Tj T*
+(Program: Bachelor of Science in Computer Science) Tj T*
+(Merit Scholarship awarded 05/15/2021) Tj T*
+() Tj T*
+(Fall 2019) Tj T*
+(CS 1010    Programming One                   3.0   A) Tj T*
+() Tj T*
+(Spring 2020) Tj T*
+(CS 1020    Programming Two                   3.0   A-) Tj T*
+() Tj T*
+(Fall 2020) Tj T*
+(CS 2010    Discrete Structures               3.0   B+) Tj T*
+() Tj T*
+(Spring 2021) Tj T*
+(CS 2040    Design and Analysis of Algorithms 3.0   A) Tj T*
+() Tj T*
+(Fall 2021) Tj T*
+(CS 3010    Operating Systems                 3.0   A) Tj T*
+() Tj T*
+(Spring 2022) Tj T*
+(CS 3050    Computer Networks                 3.0   A-) Tj T*
+() Tj T*
+(Fall 2022) Tj T*
+(CS 4010    Computer Architecture             3.0   A) Tj T*
+() Tj T*
+(Spring 2023) Tj T*
+(CS 4100    Senior Project                    3.0   A) Tj T*
+() Tj T*
+(End of Transcript) Tj T*
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000311 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1373
+%%EOF
