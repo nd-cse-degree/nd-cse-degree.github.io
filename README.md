@@ -334,7 +334,9 @@ the name exactly as in ExternalCourses, `credit_system` = `quarter`,
 student's transcript prints. When the request includes a university the sheet
 gives no system for, list A asks for it: a paste-ready Universities row
 (prefilled when the student's record carries quarter or trimester hours), or,
-if the university is listed with a blank system, completing that row. The student's page
+if the university is listed with a blank system, completing that row. When the
+student's bachelor's and master's are both from there, on one transcript, it also
+asks which of its course numbers are graduate ones (`course_numbers`). The student's page
 updates within minutes; anything without a row honestly shows "not yet reviewed
 by the DGS". Bachelor's-level courses can satisfy core knowledge (§4.4.1) but
 never transfer credit (§5.2). Schema and one-time setup: `data/README.md`.

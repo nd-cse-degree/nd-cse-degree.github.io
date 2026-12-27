@@ -1231,11 +1231,12 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
     (`bachelorsSource === 'student'`), as the preview's own box does — the rule guesses only when
     no term is known; the Add toast names it only for an added row still at `levelSource: 'term'`.
   - **Taken as and the answers (DGS 2026-12-27).** `previewFromParsed` calls `fillTakenAs(rows, slot,
-    parsed, answers, awardSetByHand)` (src/ui/taken-as.ts, DOM-free), which uses the two-year rule only
-    when the answers leave a combined record possible. `noCombinedRecord(background ?? backgroundDraft)`
-    is true when the two degrees are at different universities or no graduate degree is at another
-    university; false for a 4+1 (one transcript or two), for an MSCSE student with a degree elsewhere at a
-    university not asked about, and until the answers say. Notre Dame's own transcript is never touched.
+    parsed, answers, awardSetByHand, numbers)` (src/ui/taken-as.ts, DOM-free), which uses the two-year rule
+    only until the answers say whether one university gave both degrees. `noCombinedRecord(background ??
+    backgroundDraft)` is true when the two degrees are at different universities or no graduate degree is
+    at another university; false for a 4+1 (`isFourPlusOne`, background.ts; the next item), for an MSCSE
+    student with a degree elsewhere at a university not asked about, and until the answers say. Notre Dame's
+    own transcript is never touched.
     - True, in the Undergraduate row: every row undergraduate, `levelSource: 'slot'`, `registeredLevel`
       dropped (the check against the printed totals reads it), never `mixedLevels`; `takenAsByAnswer`
       when the reading was otherwise; `awardNotUsed` instead of `bachelorsConferredOn` when a course is
@@ -1252,6 +1253,28 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
       taken-as-answers.test.ts; `checkAnswersDecideTakenAs` in drive-transcript.mjs. The drivers' shared
       session answers a fresh record's questions with two universities (session-common.mjs), so a check
       about a 4+1 must seed its own answers.
+  - **Taken as on the one transcript of a 4+1 or 5+1 (DGS 2026-12-27).** src/ui/four-plus-one.ts, DOM-free,
+    called by `fillTakenAs` when the student answered that one university gave both degrees and the
+    transcript covers both (`coversBothDegrees`; the MSCSE page does not ask, so there the years, both
+    degrees named or both levels printed say so). `studyYears` numbers the academic years with a course in
+    them: a leave is not counted, a summer before the first semester belongs to year 1, and studies begun
+    in a spring go by the calendar. `fillByYears`: years 1 to 4 are undergraduate (`levelSource: 'years'`),
+    also where the transcript registers the course as a graduate one; later ones go by the row's own UG/GR
+    (`levelPrinted`, which the reader sets for a cell, a block or a term's suffix, not for a date, a totals
+    line or a numbered level), then by `levelByNumber` of the Universities tab's `course_numbers`
+    (src/data/course-numbers.ts); with neither, the row is `levelOpen`: the menu reads “choose…”, `level`
+    only holds its place, and `readyToAdd` and `missingOf` wait for it.
+    - `ExternalPreview.byYears` marks such a preview. `refillByYears` (external-upload.ts) fills it in again
+      when something it goes by changes: the university's name, a row's id or semester, the award box. Add
+      a new input of that kind there. Rows the student set (`levelSource: 'student'`) are never touched.
+    - An award term set by hand ends the undergraduate years early, for a bachelor's finished in three. A
+      date read from the transcript never does; inside the first four years it is not used at all
+      (`awardNotUsed`).
+    - The engine is not part of this. It still refuses transfer credit for a course dated in or before the
+      bachelor's award (2026-09-06, “absolute”), so where both degrees were awarded together the fifth year
+      counts for no credit though its rows say “Grad student”. Asked of the DGS 2026-12-27.
+    - Tests: four-plus-one.test.ts, course-numbers.test.ts; `checkFourPlusOne` in drive-transcript.mjs, which
+      serves a Universities tab of its own.
   - `src/engine/allocate.ts`: `CourseMark = 'counts' | 'pending' | 'excluded'` on
     `CourseAllocation` and `CourseLine` (types.ts, audit.ts). `buildExplanation` returns
     `{ explanation, mark }`: lead by tier — "pending DGS review — would count …once approved" /
@@ -3536,7 +3559,7 @@ click asks for says so when it cannot load.
   reader before and after it on tables whose every value is known, with a sign put after each figure in turn: a row that
   read right may never read differently. tests/raised-signs.test.ts keeps the cases, and tries every pinned layout.
 - **Checking the letter in an import (2026-12-20).** Compare the rendered preview with the original page, including omitted rows. A correct raw mark can still leave the grade selector blank. Check the university and degree level against the published Universities tab, then check the selected letter and the retained mark. A single raised resit sign after a number stays in the record and is ignored only during grade lookup. Never infer a letter from a transfer status alone.
-- **A university’s own credit factor and grade table (DGS 2026-12-05).** The Universities tab’s optional `credit_factor` and `grade_scale` (`UniversityRow.creditFactor` / `.gradeScale`, read through `universityCreditFactor` / `universityGradeScale` in data/external.ts — never for a Notre Dame row). The factor is an AUDIT-time conversion beside the quarter/trimester ones (`classifyTransfer`: `dgsFactor ?? creditSystemFactor(…)`, `convertedFrom: 'factor'`, `creditFactor` on every row from the university so the review request can show an undergraduate row converted); the parser refuses it beside quarter/trimester. The table is an IMPORT-time conversion: `applyGradeScale` (external-upload.ts) fills each preview row’s letter before the reading is taken (so it is not a student change), `gradeFromScale` (src/data/grade-scale.ts) does the lookup, and the engine only DESCRIBES (`scaleGrade` on the classified course: a stored letter equal to the table’s reads “reads as A by the DGS’s table”, another one is “your own reading … the DGS’s table … reads it as B”). Do not make the engine overwrite stored letters: every other view (course table, emails, processing request) reads the record. A new line naming a grade or mark needs its rule in results-page.ts `GRADE_RULES` (the printed file names none). Since 2026-12-07 a second table, `graduate_grade_scale` (`UniversityRow.graduateGradeScale`, DGS: "Treat XJTU's BS and MS differently"): `universityGradeScale(universities, name, level)` takes the course's level — a graduate course reads by it when the row has one, everything else by `grade_scale`; `applyGradeScale(rows, scales)` takes a per-level picker (`gradeScalesFor`) and runs AFTER `prefillLevelsByTerm`, again on a "Taken as" change and in `relevelByAward`; allocate.ts picks by `degreeLevel === 'bachelors'`. The preview's note (`gradeScaleNoteFor`) names the level only for a university that has both. Since the same day an entry may give a printed WORD its letter, the word in quotes (`B "Good"`; `GradeBand.word`, its `low`/`high` NaN — skip word bands in any range arithmetic); `gradeFromScale` looks a word up only when the result is no mark, case and spacing aside. The coursework table's Cr column prints `CourseLine.ndCredits` beside the printed figure ("0.5 (3 ND)", DGS 2026-12-05) — from `effectiveCredits ?? ndEquivalent`, the latter worked out for EVERY row from another university (undergraduate ones too) and never counted.
+- **A university’s own credit factor and grade table (DGS 2026-12-05).** The Universities tab’s optional `credit_factor` and `grade_scale` (`UniversityRow.creditFactor` / `.gradeScale`, read through `universityCreditFactor` / `universityGradeScale` in data/external.ts — never for a Notre Dame row). The factor is an AUDIT-time conversion beside the quarter/trimester ones (`classifyTransfer`: `dgsFactor ?? creditSystemFactor(…)`, `convertedFrom: 'factor'`, `creditFactor` on every row from the university so the review request can show an undergraduate row converted); the parser refuses it beside quarter/trimester. The table is an IMPORT-time conversion: `applyGradeScale` (external-upload.ts) fills each preview row’s letter before the reading is taken (so it is not a student change), `gradeFromScale` (src/data/grade-scale.ts) does the lookup, and the engine only DESCRIBES (`scaleGrade` on the classified course: a stored letter equal to the table’s reads “reads as A by the DGS’s table”, another one is “your own reading … the DGS’s table … reads it as B”). Do not make the engine overwrite stored letters: every other view (course table, emails, processing request) reads the record. A new line naming a grade or mark needs its rule in results-page.ts `GRADE_RULES` (the printed file names none). Since 2026-12-07 a second table, `graduate_grade_scale` (`UniversityRow.graduateGradeScale`, DGS: "Treat XJTU's BS and MS differently"): `universityGradeScale(universities, name, level)` takes the course's level — a graduate course reads by it when the row has one, everything else by `grade_scale`; `applyGradeScale(rows, scales)` takes a per-level picker (`gradeScalesFor`) and runs AFTER `prefillLevelsByTerm`, again on a "Taken as" change and in `relevelByAward`; allocate.ts picks by `degreeLevel === 'bachelors'`. The preview's note (`gradeScaleNoteFor`) names the level only for a university that has both. Since the same day an entry may give a printed WORD its letter, the word in quotes (`B "Good"`; `GradeBand.word`, its `low`/`high` NaN — skip word bands in any range arithmetic); `gradeFromScale` looks a word up only when the result is no mark, case and spacing aside. The coursework table's Cr column prints `CourseLine.ndCredits` beside the printed figure ("0.5 (3 ND)", DGS 2026-12-05) — from `effectiveCredits ?? ndEquivalent`, the latter worked out for EVERY row from another university (undergraduate ones too) and never counted. The tab's fourth optional column, `course_numbers` (DGS 2026-12-27, `UniversityRow.courseNumbers`, read through `universityCourseNumbers`), is for the preview of a 4+1's transcript alone; the engine does not read it.
 - **"Grandfather a parameter change"**: Parameters have no rules_effective_term — that's a real code
   change (mirror the Courses-row versioning); warn the DGS it's nontrivial.
 - **"Embed the course list in a WordPress page"**: it already works — point the DGS at README

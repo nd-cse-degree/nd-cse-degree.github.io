@@ -187,8 +187,9 @@ blank only when uncertain." Do it after step 5 (a fix may change the name the im
 each university other than Notre Dame that this sweep read. The cells are in the rules sheet's
 **Universities** tab; `data/README.md` ("`Universities` tab") has their formats.
 
-**Is it needed?** Read `Universities!A1:F` (Google Sheets connector). Look something up only when
+**Is it needed?** Read `Universities!A1:G` (Google Sheets connector). Look something up only when
 - the university has no row, or its `credit_system` is blank; or
+- the transcript covers a bachelor's and a master's, and the university's `course_numbers` is blank; or
 - the import left a printed result for the student to choose: a mark, a word or a letter the app
   does not have, which the table for that level does not cover. Letters the app has need no table.
 
@@ -218,6 +219,8 @@ value out yourself.
   proposes a `credit_factor`, which is the DGS's own number.
 - `grade_scale`, or `graduate_grade_scale` when the graduate table differs: marks as ranges, a word
   or symbol in quotes (`A+ "O"`), each letter from a published table.
+- `course_numbers`, for a university in the United States or any that numbers its courses by level: which
+  numbers are undergraduate, shared and graduate, from the university's own catalog or registrar.
 - `notes`: what each value rests on, with the clause and the link.
 - A cell stays blank **only when its value is uncertain**. The report then says what was found and
   which value you would pick. Never overwrite a filled cell: a source that contradicts one is a
@@ -226,8 +229,8 @@ value out yourself.
 **Write it and check it**
 1. Try the row on the app's own parser first; `issues` must be empty:
    ```bash
-   node --experimental-strip-types -e 'import("./src/data/parse.ts").then(({ parseUniversitiesTab }) => { const issues = []; const rows = parseUniversitiesTab(`university,credit_system,credit_factor,grade_scale,graduate_grade_scale,notes
-   EXAMPLE UNIVERSITY,semester,,"A+ ""O""; B 60-69.9",,`, issues); console.log(JSON.stringify({ rows, issues }, null, 1)); })'
+   node --experimental-strip-types -e 'import("./src/data/parse.ts").then(({ parseUniversitiesTab }) => { const issues = []; const rows = parseUniversitiesTab(`university,credit_system,credit_factor,grade_scale,graduate_grade_scale,course_numbers,notes
+   EXAMPLE UNIVERSITY,semester,,"A+ ""O""; B 60-69.9",,undergraduate 1-499; graduate 500-999,`, issues); console.log(JSON.stringify({ rows, issues }, null, 1)); })'
    ```
 2. Read the row again right before writing, write only the cells you fill in, and read them back.
    A new row goes under the last one, with that row's format.

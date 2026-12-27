@@ -252,6 +252,14 @@ to the next one (an invented "B 76-87.9") reads a mark with a decimal by the ran
 leave such a mark for the student. Since the same day an entry may also give the letter of a word the
 transcript prints as a result, the word in quotes (`B "Good"`); a result that is neither a mark nor one of
 the words is still left for the student.
+A fourth optional column since 2026-12-27, `course_numbers` (DGS: every school numbers its courses
+differently): which numbers are undergraduate, shared and graduate ("undergraduate 1-499; shared 500-699;
+graduate 700-999"; the other ways to write it are in `data/README.md`; `src/data/course-numbers.ts`). It is
+read only when the one transcript of a 4+1 or 5+1 is imported, for the courses after the first four years
+that the transcript does not mark UG or GR; a shared number, or a blank cell, leaves the choice to the
+student. Take the ranges from the university's own catalog or registrar and put the page in `notes`. A
+student's review request asks for them when they are missing. Changing a cell changes nothing already
+imported.
 
 Since 2026-09-06 the ExternalCourses tab's `satisfies_core_area` also accepts `none` ("decided: no core
 area" — it stops a core-sounding title from staying in the review request); blank still means not
