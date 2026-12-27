@@ -695,8 +695,9 @@ function mapGrade(token: string, legend: LegendHints = {}, inGradePosition = tru
     return t as Grade;
   }
   // Korean-style "A0 / B0" (the plain grade, beside A+ and B+): the zero is
-  // the absence of a plus (public keys, 2026-09-26).
-  if (/^[A-D]0$/.test(t)) return t[0] as Grade;
+  // the absence of a plus (public keys, 2026-09-26). Some write a raised circle
+  // for it, "A° / B°" (DGIST's Academic Regulations, art. 46; 2026-12-27).
+  if (/^[A-D][0°º]$/.test(t)) return t[0] as Grade;
   // The transcript's legend decides what E, N and S mean (never a guess).
   if (t === 'E' && legend.eFails) return 'F';
   if (t === 'N' && legend.nUnsatisfactory) return 'U';

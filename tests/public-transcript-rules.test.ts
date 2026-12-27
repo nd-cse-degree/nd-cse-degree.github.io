@@ -610,6 +610,10 @@ describe('transcript accuracy program, Batch B — F6 header words (2026-10-09)'
     assert.deepEqual(cells(r, 'CS 502'), ['Research in Computer Science', 1, 'S']);
     assert.deepEqual(cells(r, 'CS 503'), ['Advanced Algorithms', 3, 'B+']);
   });
+  it('DGIST: a plain letter written with a raised circle ("A°", between A+ and A-) is that letter', () => {
+    const r = doc('DAEGU GYEONGBUK INSTITUTE OF SCIENCE AND TECHNOLOGY', '1st Semester, 2022', 'Course No.   Course Title   Credits   Grade', 'CS 501   Invented Topic One   3   A°', 'CS 502   Invented Topic Two   3   B°', 'CS 503   Invented Topic Three   3   A+', 'CS 504   Invented Topic Four   3   C-');
+    assert.deepEqual(['CS 501', 'CS 502', 'CS 503', 'CS 504'].map((id) => cells(r, id)[2]), ['A', 'B', 'A', 'C-']);
+  });
   it('Ladok: "Scope" is the credits with its "hp" unit, "Date" an ISO date that places the row, and a one-letter last title word stays in the title', () => {
     const r = doc('LUND UNIVERSITY   Official transcript of records', 'Completed courses', 'Code   Name   Scope   Grade   Date   Note', 'EDAG01   Efficient C   7.5 hp   3   2025-01-14', 'EDAN20   Language Technology   7.5 hp   4   2023-10-27', 'EDAN95   Applied Machine Learning   7.5 hp   G   2024-01-12');
     assert.deepEqual(cells(r, 'EDAG 01'), ['Efficient C', 7.5, '3']);

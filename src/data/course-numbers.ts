@@ -10,7 +10,9 @@
 // `shared` is for the numbers the university opens to both, which say nothing
 // about the student; the transcript import then lets the student choose. A
 // level may have several ranges ("graduate 500-999, 5000-9999") or end open
-// ("500 and up", "below 500"). Two other systems can be written too: where only
+// ("500 and up", "below 500"). A code that is all figures is written whole, as
+// "graduate 60000000-99999999" where the first of its eight says the level: a zero
+// at the front counts for nothing. Two other systems can be written too: where only
 // the end of the number says it ("undergraduate last two digits 1-79; graduate
 // last two digits 80-99"), and where letters do ('undergraduate "UA"; graduate
 // "GA"', for CSCI-UA 101 and CSCI-GA 2250).
@@ -52,15 +54,15 @@ function readItem(item: string): Omit<NumberBand, 'level'> | undefined {
   const digits = /^last two digits\s*:?\s+(.+)$/i.exec(item);
   const text = digits ? digits[1]! : item;
   const end = digits ? { lastTwoDigits: true as const } : {};
-  const range = /^(\d{1,6})(?:\s*(?:[-–—~～]|to)\s*(\d{1,6}))?$/i.exec(text);
+  const range = /^(\d{1,9})(?:\s*(?:[-–—~～]|to)\s*(\d{1,9}))?$/i.exec(text);
   if (range) {
     const first = Number(range[1]);
     const second = range[2] !== undefined ? Number(range[2]) : first;
     return { low: Math.min(first, second), high: Math.max(first, second), ...end };
   }
-  const up = /^(\d{1,6})\s*(?:\+|and (?:up|above|higher)|or (?:above|higher))$/i.exec(text);
+  const up = /^(\d{1,9})\s*(?:\+|and (?:up|above|higher)|or (?:above|higher))$/i.exec(text);
   if (up) return { low: Number(up[1]), high: Infinity, ...end };
-  const below = /^(?:below|under|<)\s*(\d{1,6})$/i.exec(text);
+  const below = /^(?:below|under|<)\s*(\d{1,9})$/i.exec(text);
   if (below) return { low: 0, high: Number(below[1]) - 1, ...end };
   return undefined;
 }

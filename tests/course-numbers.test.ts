@@ -56,6 +56,10 @@ describe('the course_numbers cell', () => {
     assert.equal(courseNumbersText(t), 'undergraduate 1–349 and 1000–3999, shared 350–499 and 4000–4999, graduate 5000 and up and 500–999');
     assert.deepEqual(['CS 7', 'CS 200'].map((id) => levelByNumber(table('undergraduate below 200; graduate 200+'), id)), ['undergraduate', 'graduate']);
   });
+  it('takes a code that is all figures, whose first digit says the level', () => {
+    const t = table('undergraduate 10000-49999999; graduate 60000000-99999999');
+    assert.deepEqual(['30240233', '00240074', '80240283', '50240011', 'CS 101'].map((id) => levelByNumber(t, id)), ['undergraduate', 'undergraduate', 'graduate', undefined, undefined]);
+  });
   it('takes the last two digits, where only they say it', () => {
     const t = table('undergraduate last two digits 1-79; graduate last two digits 80-99');
     assert.deepEqual(['CS 378', 'EE 360C', 'CS 380L', 'CS 395T', 'M 300'].map((id) => levelByNumber(t, id)), ['undergraduate', 'undergraduate', 'graduate', 'graduate', undefined]);
