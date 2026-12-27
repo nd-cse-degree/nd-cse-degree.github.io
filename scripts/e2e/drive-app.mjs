@@ -2906,12 +2906,12 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await s.shotElement('grad-admin-card', '.grad-admin-request');
   await s.evalJs(`document.querySelector('[data-key="gradadmin.qualifier"]').click()`);
   await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
-  const gaDlg = JSON.parse(await s.evalJs(`JSON.stringify((() => { const d = document.querySelector('dialog.copy-check'); return { title: d.querySelector('h2').textContent, to: [...d.querySelectorAll('.copy-to')].map(p => p.textContent), subject: d.querySelector('.copy-subject').textContent, text: d.querySelector('textarea').value.slice(0, 200), full: d.querySelector('textarea').value }; })())`));
+  const gaDlg = JSON.parse(await s.evalJs(`JSON.stringify((() => { const d = document.querySelector('dialog.copy-check'); return { title: d.querySelector('h2').textContent, to: [...d.querySelectorAll('.copy-to')].map(p => p.textContent), subject: d.querySelector('.copy-subject').textContent, text: d.querySelector('textarea').value.slice(0, 400), full: d.querySelector('textarea').value }; })())`));
   console.log('  Grad Admin dialog:', gaDlg.title, '|', JSON.stringify(gaDlg.to), '|', gaDlg.subject);
   // What the request was checked with (DGS 2026-10-11, item 8): its last line.
   if (!new RegExp(`\\nChecked with: ${STAMP_RE.source}\\.\\n?$`).test(gaDlg.full)) throw new Error('the qualifier request must end with its "Checked with" line: ' + JSON.stringify(gaDlg.full.slice(-260)));
   console.log('  qualifier request ends with:', gaDlg.full.trimEnd().split('\n').pop());
-  if (!gaDlg.title.startsWith('Qualifier completion request') || !gaDlg.to[0].startsWith('To: Graduate Program Administrator') || !(gaDlg.to[1] ?? '').startsWith('Cc: Director of Graduate Studies') || !/^Subject: Qualifier completion to record \(degree self-check\) — Ph\.D\., entered Fall \d{4}$/.test(gaDlg.subject) || !gaDlg.text.includes('Dear Grad Admin,')) throw new Error('Grad Admin dialog: ' + JSON.stringify(gaDlg));
+  if (!gaDlg.title.startsWith('Qualifier completion request') || !gaDlg.to[0].startsWith('To: Graduate Program Administrator') || !(gaDlg.to[1] ?? '').startsWith('Cc: Director of Graduate Studies') || !/^Subject: Qualifier completion to record \(degree self-check\) — Ph\.D\., entered Fall \d{4}$/.test(gaDlg.subject) || !/^\[BEFORE YOU SEND: attach ALL your transcripts as PDFs [^\n]+\]\n\nSubject: Qualifier completion to record [^\n]+\n\nDear Grad Admin,\n/.test(gaDlg.text)) throw new Error('Grad Admin dialog: ' + JSON.stringify(gaDlg));
   // The steps (DGS 2026-12-19: "In all the popup after clicking the button,
   // highlight that the students must submit all transcripts … whether or not
   // they have submitted these transcripts before"): open/paste, fill in the
