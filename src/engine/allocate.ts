@@ -312,6 +312,11 @@ export interface ClassifiedCourse {
    * not show when the MSCSE began (no MSCSE course on it) — a course outside
    * the Ph.D.'s window may be inside it, so the DGS decides. */
   windowStartUnknown?: true;
+  /** A graduate course of a combined bachelor's and master's program at another
+   * university that gave both degrees together, dated in or before the award of
+   * the bachelor's (DGS 2026-12-27; combinedDegreesTogether): whether the
+   * student took it "as a graduate student" (§5.2) is the DGS's to decide. */
+  degreesTogether?: true;
   /** One of the courses drawing on §5.2's allowance when they come from two
    * earlier graduate programs (policy review round 3, P3-prior-programs-3;
    * DGS 2026-10-07: option (3)): the documents do not say how two programs'
@@ -1044,6 +1049,40 @@ export function earlierTransferPrograms(classified: readonly ClassifiedCourse[],
 export function asksElsewhereDegree(b: { bachelors?: string; graduate?: string; samePlace?: boolean; alsoElsewhere?: boolean }): boolean {
   const ndBachelors = b.bachelors === 'nd-cse' || b.bachelors === 'nd-other';
   return (b.graduate === 'elsewhere' && (ndBachelors || b.samePlace === false)) || ((b.graduate === 'nd-mscse' || b.graduate === 'nd-4plus1' || b.graduate === 'nd-mscse-transfer') && b.alsoElsewhere === true);
+}
+
+/** A bachelor's and a master's in one combined program at another university,
+ * a 4+1 or 5+1. An answer from before 2026-12-27 does not say whether the two
+ * were one program, and counts as one until the student has said. The page goes
+ * by this same test (src/ui/background.ts isFourPlusOne). */
+export function combinedProgramElsewhere(b: { bachelors?: string; graduate?: string; samePlace?: boolean; combinedProgram?: boolean; elsewhereDegree?: string }): boolean {
+  const ndBachelors = b.bachelors === 'nd-cse' || b.bachelors === 'nd-other';
+  return b.graduate === 'elsewhere' && !ndBachelors && b.elsewhereDegree !== 'phd' && b.elsewhereDegree !== 'both' && b.samePlace === true && b.combinedProgram !== false;
+}
+
+/** Whether that program, at `institution`, gave the student both degrees
+ * together, as far as the record shows (DGS 2026-12-27): the master's is
+ * finished, and no graduate course from that university is dated after the
+ * bachelor's award. Where the master's came later, some are, and the award
+ * parts the courses as for everyone else. A course the Notre Dame record posts
+ * is dated by its posting, so it says nothing here. */
+export function combinedDegreesTogether(student: Student, institution: string | undefined): boolean {
+  const awarded = student.bachelorsAwarded;
+  if (awarded === undefined || student.bachelorsAwardedInferred?.before !== undefined) return false;
+  if (student.background?.finished !== true || !combinedProgramElsewhere(student.background) || isNotreDameInstitution(institution)) return false;
+  const earlier = student.courses.filter((c) => c.origin === 'transfer' && c.fromNdTranscript !== true);
+  const graduate = earlier.filter((c) => c.degreeLevel !== 'bachelors');
+  const here = graduate.filter((c) => oneSchool(c.institution, institution));
+  if (here.length === 0 || here.some((c) => compareTerm(c.term, awarded) > 0)) return false;
+  // A graduate course taken elsewhere is not the program's: where another
+  // university's courses show both levels, the program was there.
+  const undergraduateAt = (name: string | undefined): boolean => earlier.some((c) => c.degreeLevel === 'bachelors' && oneSchool(c.institution, name));
+  return undergraduateAt(institution) || !graduate.some((c) => undergraduateAt(c.institution));
+}
+
+/** Why such a course waits, on its line and on the transfer card. */
+export function degreesTogetherReason(awarded: Term): string {
+  return `taken in your combined program before your bachelor’s degree was awarded (${termLabel(awarded)}), so the DGS decides whether you took it as a graduate student (§5.2)`;
 }
 
 /** Whether the earlier program that was not finished was a Ph.D. — Academic
@@ -2688,7 +2727,15 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
   const awarded = student.bachelorsAwarded;
   const beforeBachelors = awarded !== undefined && compareTerm(c.term, awarded) <= 0;
   const whenTaken = awarded !== undefined && compareTerm(c.term, awarded) === 0 ? 'in the term' : 'before';
-  if (beforeBachelors) {
+  // …except where a combined program (a 4+1 or 5+1) gave both degrees together
+  // (DGS 2026-12-27, in Korean: the fifth year's graduate courses of a student
+  // who received the bachelor's and the master's together at its end become
+  // candidates for the DGS to review). All its graduate courses are dated in or
+  // before the award, so the date cannot tell which were taken "as a graduate
+  // student": each waits for the DGS, whatever its row says. The course was
+  // refused until then, with the student's whole master's.
+  const degreesTogether = beforeBachelors && combinedDegreesTogether(student, c.institution);
+  if (beforeBachelors && !degreesTogether) {
     return {
       ...extBase,
       ineligibleReason: `not counted — taken ${whenTaken} your bachelor’s degree was awarded (${termLabel(awarded!)}), so not as a graduate student (§5.2)${coreNote}`,
@@ -2877,6 +2924,8 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
   // open). An Incomplete still waits for its grade, and an is_cse question is
   // the sheet's.
   const ruled = attested || yesHoldRuled;
+  // The holds a `yes` row's own box releases (yesRowHeld).
+  const heldByFacts = passFail || noPriorProgram || afterAdmission || admissionSemester || windowStartUnknown || degreesTogether || timing === 'unknown';
   const heldForDgs: string[] = [
     ...(outsideIncomplete ? [`${outsideIncompleteNote(c)} — the DGS decides once the grade is final`] : []),
     ...(windowStartUnknown && !ruled
@@ -2889,6 +2938,7 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
             : 'taken outside any degree program — you have no earlier graduate program on your record, and the Academic Code states a transfer allowance only for an unfinished or a completed program (Academic Code §4.6), so the DGS decides whether, and how much, transfers',
         ]
       : []),
+    ...(degreesTogether && !ruled ? [degreesTogetherReason(awarded!)] : []),
     ...(passFail && !ruled ? [`graded S (pass/fail), which cannot show the ${transferFloor} that §5.2 requires — the DGS decides whether it transfers`] : []),
     ...(afterAdmission && !ruled
       ? [`taken ${termLabel(c.term)}, ${afterAdmissionWhere} — a course taken elsewhere after admission needs the department’s and the Graduate School’s approval in advance (§5.2; DGS Handbook §3.14)${outsideEveryWindow ? '; taken while you were enrolled in no Notre Dame program, without that approval it counts only by an exception the Graduate School approves in writing (Academic Code §1)' : ''}; the DGS confirms it was approved`]
@@ -2991,6 +3041,7 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
     ...(whileEnrolled ? { duringNdEnrollment: true as const } : {}),
     ...(noPriorProgram && !ruled ? { noPriorProgram: true as const } : {}),
     ...(windowStartUnknown && !ruled ? { windowStartUnknown: true as const } : {}),
+    ...(degreesTogether && !ruled ? { degreesTogether: true as const } : {}),
     ...(outsideIncomplete ? { outsideIncomplete: true as const } : {}),
     ...(cseUnknown ? { cseUnknown: true as const } : {}),
     ...(creditsAsPrinted ? { creditsAsPrinted: true as const } : {}),
@@ -2998,7 +3049,7 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
     ...(heldForDgs.length > 0 ? { transferHold: heldForDgs.join('; ') } : {}),
     ...(retakeHold !== undefined ? { retakeHold } : {}),
     ...(!settled && shapeApproval !== undefined && heldForDgs.length === 0 && (attested || approvedForAll) ? { coursesTabApproval: shapeApproval } : {}),
-    ...(approvedForAll && (passFail || noPriorProgram || afterAdmission || admissionSemester || windowStartUnknown || timing === 'unknown') ? { yesRowHeld: true as const } : {}),
+    ...(approvedForAll && heldByFacts ? { yesRowHeld: true as const } : {}),
     pool: transferPool,
     caps: ['transfer', ...(shape?.caps ?? []), ...nonCseCap],
     tier: tierFor(grade, !settled),
@@ -3007,7 +3058,7 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
     // review 2026-10-28, #19; the Grad Admin request leaves it out until then).
     ...(settled && approvedForAll && !attested
       ? {
-          approvedNote: yesHoldRuled && (passFail || noPriorProgram || afterAdmission || admissionSemester || windowStartUnknown || timing === 'unknown')
+          approvedNote: yesHoldRuled && heldByFacts
             ? `approved in the course rules, and the DGS ruled it transfers, as you ticked on the course (§5.2) — ${processWhen}${coreNote}${projectNote}`
             : `approved by the DGS in the course rules — ${processWhen}${coreNote}${projectNote}`,
         }

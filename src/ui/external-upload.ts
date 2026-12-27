@@ -42,6 +42,7 @@ import type { CourseEntry, Grade, ImportedField, Program, Season, Student, Term 
 import type { ExternalCourseCandidate, ExternalParseResult } from '../transcript/external.ts';
 import type { LevelSource } from '../transcript/level-prefill.ts';
 import { fillByYears } from './four-plus-one.ts';
+import { TOGETHER_EXCEPTION } from './background.ts';
 import { fillByAward, fillTakenAs, type TakenAs } from './taken-as.ts';
 import { absorbBlockRow, blockRowBack, blockRowFor, pairBlockRows } from './nd-posted.ts';
 import { isOcrDownloadError, ocrDownloadError } from '../transcript/ocr-start.ts';
@@ -1415,6 +1416,9 @@ export function maybeUndergraduateNote(program: Program): string {
     : 'If this is your undergraduate transcript, press Cancel: it counts toward nothing in the MSCSE (§5.2).';
 }
 
+/** Which graduate-level courses are undergraduate coursework, for "Taken as". */
+const undergraduateWhen = (p: Pick<ExternalPreview, 'byYears'>): string => (p.byYears ? 'from your first four years' : 'taken before your bachelor’s degree was awarded');
+
 /** What only the student can tell of a 4+1's first four years (DGS
  * 2026-12-27; W-CL1175): a bachelor's finished sooner, or begun elsewhere, has
  * graduate courses among them. */
@@ -1694,7 +1698,7 @@ function previewRow(
   const levelSel = el('select', {
     class: 'row-level',
     'aria-label': `Taken as (level) for ${who()}`,
-    title: `Taken as — your status when you took the course, not the course’s level: a graduate-level course taken before your bachelor’s degree was awarded counts as undergraduate coursework${student.program === 'phd' ? ' (§4.4.1 core knowledge only, no transfer credit — §5.2)' : ' (no transfer credit — §5.2)'}`,
+    title: `Taken as — your status when you took the course, not the course’s level: a graduate-level course ${undergraduateWhen(p)} counts as undergraduate coursework${student.program === 'phd' ? ' (§4.4.1 core knowledge only, no transfer credit — §5.2)' : ' (no transfer credit — §5.2)'}`,
     'data-key': `ext.row.${i}.level`,
     // (Not marked while the bachelor's semester above is what every row waits for.)
     ...(r.levelOpen && !waitsForAward(p) ? { 'aria-invalid': 'true' } : {}),
@@ -2080,7 +2084,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
       el('th', { scope: 'col' }, 'Term'),
       el('th', { scope: 'col' }, 'Year'),
       // .level-head: the one header the compact preview shows (DGS 2026-09-07).
-      el('th', { scope: 'col', class: 'level-head', title: `Your status when you took the course — not the course’s level. A graduate-level course taken before your bachelor’s degree was awarded still counts as undergraduate coursework${student.program === 'phd' ? ': §4.4.1 core knowledge only, no transfer credit (§5.2).' : ', which brings no transfer credit (§5.2).'}` }, 'Taken as'),
+      el('th', { scope: 'col', class: 'level-head', title: `Your status when you took the course — not the course’s level. A graduate-level course ${undergraduateWhen(p)} still counts as undergraduate coursework${student.program === 'phd' ? ': §4.4.1 core knowledge only, no transfer credit (§5.2).' : ', which brings no transfer credit (§5.2).'}` }, 'Taken as'),
       // The scanned lines' column (Batch C answer (5)) — OCR previews only.
       holdsScanStrips(p) ? el('th', { scope: 'col', class: 'scan-head' }, el('span', { class: 'visually-hidden' }, 'Scanned line')) : null,
     ),
@@ -2125,7 +2129,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
     }
     // A combined bachelor's + master's record needs the award term (DGS 2026-09-06 evening).
     if (p.bachelorsRequired && p.bachelorsAwarded === undefined) {
-      problem('Enter the semester your bachelor’s degree was awarded — required for a transcript that covers both degrees: courses dated in or before it count as undergraduate coursework (§5.2).', 'ext.preview.bachelors.year');
+      problem(`Enter the semester your bachelor’s degree was awarded — required for a transcript that covers both degrees: ${p.byYears ? 'it decides which graduate courses may transfer' : 'courses dated in or before it count as undergraduate coursework'} (§5.2).`, 'ext.preview.bachelors.year');
       return;
     }
     // A row that cannot matter is never added, however it came to be ticked
@@ -2561,13 +2565,17 @@ function bachelorsField(p: ExternalPreview, rules: Rules, render: () => void, pr
   // student §4.4.1 core knowledge; for an MSCSE student nothing at all,
   // because the qualifying examination is not theirs (DGS 2026-09-11).
   const ugTail = program === 'phd' ? ': no transfer credit, core knowledge only (§5.2, §4.4.1).' : ', which brings no transfer credit (§5.2).';
+  // On a 4+1's transcript "Taken as" goes by the years, and the award decides
+  // only what may transfer (DGS 2026-12-27; W-CL1204).
+  const inOrBefore = (term: string): string =>
+    p.byYears ? `A graduate course dated in or before ${term} cannot transfer (§5.2)${TOGETHER_EXCEPTION}.` : `Courses dated in or before ${term} count as undergraduate coursework${ugTail}`;
   const hint =
     p.bachelorsAwarded && p.bachelorsSource === 'student'
-      ? `The same value as “Bachelor’s degree awarded” under Your standing — changing it here changes it there.${p.bachelorsConferredOn ? ` This transcript says a bachelor’s degree was conferred ${p.bachelorsConferredOn}; correct it here only if that is the right term.` : ''} Courses dated in or before it count as undergraduate coursework${ugTail}`
+      ? `The same value as “Bachelor’s degree awarded” under Your standing — changing it here changes it there.${p.bachelorsConferredOn ? ` This transcript says a bachelor’s degree was conferred ${p.bachelorsConferredOn}; correct it here only if that is the right term.` : ''} ${inOrBefore('it')}`
       : p.bachelorsAwarded && p.bachelorsSource === 'transcript'
-      ? `Read from your transcript (bachelor’s degree conferred ${p.bachelorsConferredOn}) — check it. Courses dated in or before this term count as undergraduate coursework${ugTail}`
+      ? `Read from your transcript (bachelor’s degree conferred ${p.bachelorsConferredOn}) — check it. ${inOrBefore('this term')}`
       : p.bachelorsRequired
-        ? `Required for a transcript that covers both degrees: enter the semester your bachelor’s degree was awarded. Courses dated in or before it count as undergraduate coursework${ugTail.replace(/\.$/, '')}; ${p.byYears ? 'if that was before the end of your fourth year, “Taken as” is filled in again for the courses after it' : 'changing it re-fills “Taken as” for every row'}.`
+        ? `Required for a transcript that covers both degrees: enter the semester your bachelor’s degree was awarded. ${inOrBefore('it').replace(/\.$/, '')}${p.byYears ? '. If it was before the end of your fourth year, “Taken as” is filled in again for the courses after it' : '; changing it re-fills “Taken as” for every row'}.`
         : p.slot === 'masters'
           // A standalone master's transcript (DGS 2026-09-20): not required —
           // left blank, the award reads "Before <first semester on it>".

@@ -1,0 +1,191 @@
+{
+  "name": "phd-combined-degrees-together-wait-for-the-dgs",
+  "description": "DGS 2026-12-27: a combined program at another university (a 4+1) that gave the bachelor's and the master's together, Spring 2026, at the end of the fifth year. Every graduate course is dated in or before the award, so the date cannot tell which were taken with graduate student status (§5.2 criterion 2): each is a candidate the DGS decides, whatever its row says, where all of them used to earn nothing. The two the student ticked as decided by the DGS count. A senior's course filed as undergraduate stays refused.",
+  "today": "2026-12-27",
+  "rules": {
+    "base": "default",
+    "patch": {
+      "external": [
+        {
+          "university": "PURDUE UNIVERSITY",
+          "course_id": "CS 57100",
+          "course_title": "Distributed Systems",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes",
+          "credit_system": "semester"
+        },
+        {
+          "university": "PURDUE UNIVERSITY",
+          "course_id": "CS 57200",
+          "course_title": "Program Analysis",
+          "transferable_PhD": "dgs_approval",
+          "transferable_MSCSE": "adgs_approval",
+          "is_cse": "yes",
+          "credit_system": "semester"
+        },
+        {
+          "university": "PURDUE UNIVERSITY",
+          "course_id": "CS 57300",
+          "course_title": "Computer Vision",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes",
+          "credit_system": "semester"
+        },
+        {
+          "university": "PURDUE UNIVERSITY",
+          "course_id": "CS 57400",
+          "course_title": "Databases",
+          "transferable_PhD": "dgs_approval",
+          "transferable_MSCSE": "adgs_approval",
+          "is_cse": "yes",
+          "credit_system": "semester"
+        }
+      ]
+    }
+  },
+  "student": {
+    "schemaVersion": 1,
+    "program": "phd",
+    "entryTerm": {
+      "season": "fall",
+      "year": 2026
+    },
+    "priorMs": "completed",
+    "bachelorsAwarded": {
+      "season": "spring",
+      "year": 2026
+    },
+    "courses": [
+      {
+        "courseId": "CS 47100",
+        "title": "Networks",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2024
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Purdue University",
+        "degreeLevel": "bachelors"
+      },
+      {
+        "courseId": "CS 57100",
+        "title": "Distributed Systems",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Purdue University",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "CS 57200",
+        "title": "Program Analysis",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Purdue University",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "CS 57300",
+        "title": "Computer Vision",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2026
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Purdue University",
+        "degreeLevel": "masters",
+        "dgsHoldApproved": true
+      },
+      {
+        "courseId": "CS 57400",
+        "title": "Databases",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2026
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Purdue University",
+        "degreeLevel": "masters",
+        "dgsApproved": true
+      },
+      {
+        "courseId": "CS 57500",
+        "title": "Compiler Construction",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2026
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Purdue University",
+        "degreeLevel": "masters"
+      }
+    ],
+    "milestones": {},
+    "attestations": {},
+    "background": {
+      "bachelors": "elsewhere",
+      "graduate": "elsewhere",
+      "samePlace": true,
+      "combinedProgram": true,
+      "oneTranscript": true,
+      "finished": true
+    }
+  },
+  "expect": {
+    "phd.transfer": {
+      "status": "needs_dgs_review",
+      "detailIncludes": [
+        "Waiting for the DGS: CS 57100",
+        "Waiting for the DGS: CS 57200",
+        "Waiting for the DGS: CS 57500",
+        "6 of the 24 credits you may transfer are counted",
+        "9 more pending review",
+        "Taken in your combined program before your bachelor’s degree was awarded (Spring 2026), so the DGS decides whether you took it as a graduate student (§5.2)"
+      ],
+      "detailExcludes": [
+        "so not as a graduate student"
+      ]
+    }
+  },
+  "expectCourseLines": {
+    "CS 47100": [
+      "not counted — taken as an undergraduate (§5.2)"
+    ],
+    "CS 57100": [
+      "waiting for the DGS — would count toward regular courses (3 cr) once approved; taken in your combined program before your bachelor’s degree was awarded (Spring 2026), so the DGS decides whether you took it as a graduate student (§5.2)"
+    ],
+    "CS 57200": [
+      "waiting for the DGS — would count toward regular courses (3 cr) if approved (§5.2); taken in your combined program before your bachelor’s degree was awarded (Spring 2026), so the DGS decides whether you took it as a graduate student (§5.2)"
+    ],
+    "CS 57300": [
+      "counts toward regular courses (3 cr)",
+      "the DGS ruled it transfers, as you ticked on the course"
+    ],
+    "CS 57400": [
+      "counts toward regular courses (3 cr)",
+      "approved by the DGS for you, as you ticked on the course"
+    ],
+    "CS 57500": [
+      "waiting for the DGS — would count toward regular courses (3 cr) if approved (§5.2); taken in your combined program before your bachelor’s degree was awarded (Spring 2026), so the DGS decides whether you took it as a graduate student (§5.2)"
+    ]
+  }
+}

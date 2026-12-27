@@ -327,6 +327,10 @@ export function coursesNeedingDgsReviewFor(
       ...(c.twoPrograms ? ['decide how the transfer allowances of my earlier graduate programs combine — §5.2 states one after a finished program and one after an unfinished one, not for several (Academic Code §4.6)'] : []),
       // P3-prior-programs-4 (b): the window runs from the MSCSE admission, which the record does not date.
       ...(c.windowStartUnknown ? [`confirm this course falls within ${windowWord} years before my admission to the Notre Dame MSCSE (§5.2) — it is more than ${windowWord} years before my Ph.D. entry`] : []),
+      // Both degrees of a combined program together (DGS 2026-12-27).
+      ...(c.degreesTogether
+        ? [`decide whether I took this course as a graduate student (§5.2) — like every graduate course of my combined bachelor’s and master’s program, I took it before my bachelor’s degree was awarded (${termLabel(student.bachelorsAwarded!)})`]
+        : []),
       ...(c.cseUnknown ? [IS_CSE] : []),
       ...(c.incompleteLapsed ? ['confirm whether the Graduate School extended my Incomplete, or the grade was posted (Academic Code §4.4)'] : []),
       // Another university's Incomplete (P3-ac-4-1; DGS 2026-10-05: held for DGS review).

@@ -2,6 +2,11 @@
 
 Last updated: 2026-12-27
 
+2026-12-27, afternoon (DGS, in Korean: where a bachelor's and a master's were awarded together at the end of the fifth year, make that year's graduate courses candidates for transfer) — **the graduate courses of a combined program elsewhere that gave both degrees together wait for the DGS**, where all of them counted for nothing. Each waits, also on a `yes` row; the review request asks, and the tick on the course records the answer. DECISIONS 2026-12-27 (both degrees of a combined program together); W-CL1201–W-CL1207; the Changelog tab's row of 2026-12-27.
+- **Unchanged:** a course dated by the award in any other record is refused as before. No verdict of an existing scenario moved; two scenarios and `tests/combined-degrees-together.test.ts` are new.
+- **A master's finished later than the bachelor's** (graduate courses on both sides of the award) keeps the award as the line, so graduate courses of a fifth year that ends with the bachelor's alone still count for nothing.
+- **Not tried** on a real 4+1 transcript.
+
 2026-12-27, afternoon (DGS: the step “The official transcript is separate …” must say that the registrar has to send it for the Graduate School to approve anything) — reworded in the review request's and the credit transfer request's windows (W-CL1200).
 
 2026-12-27, afternoon (DGS: “Here, highlight "✓ The message has been copied to your clipboard." even bigger. State clearly that it has been copied already, and the students don't need to do anything other than opening the email app to paste it (Ctrl + V in Windows or Command + V in Mac).”) — **“already copied” is now the largest thing in the window behind a copy button:** a filled green box, 28 px on a computer and 24 px on a phone, in all five windows, with the keys to paste with; on a touch screen, how to paste without them.
@@ -29,7 +34,7 @@ Last updated: 2026-12-27
 - **The sheet:** the Universities tab has a new optional column, `course_numbers`, before `notes`; `data/README.md` says how a cell is written, the sheet's README tab says it in short, and its Changelog has the row. It is filled in for 21 of the 23 U.S. universities on the tab (22 rows: Georgia Tech has two), each from a page or document of the university's own, named in `notes`. A blank cell only means that the student chooses for the courses after the fourth year, and that a review request asks for the numbers.
 - **Left blank, because their own pages refuse automated reading:** University at Buffalo and Governors State University. A web search's summary says undergraduate 100–499 and graduate 500–999 for Buffalo (its registrar's “Understanding a Transcript”), and undergraduate 1000–4999, both levels 5000–5999, graduate from 6000 for Governors State (its catalog's “Course Information Description”). To be read on the page before either is entered.
 - **Rensselaer's cell stops short:** its department handbook, the document that could be read, says nothing of 3000- and 5000-level courses, so those are left to the student.
-- **Waiting for the DGS:** where a bachelor's and a master's were awarded together at the end of the fifth year, the engine counts no transfer credit for that year's graduate courses, because they are dated in or before the bachelor's award (DECISIONS 2026-09-06). Should they be candidates?
+- **Both degrees awarded together at the end of the fifth year:** the DGS answered the same day that the graduate courses are candidates (the entry above).
 - **A record saved before this keeps its levels** until the transcript is imported again.
 - **Checked:** `npx tsc --noEmit`; `npm test`; `npm run build`; `npm run e2e` in Chrome, Safari's engine and Firefox (`checkFourPlusOne`, an invented transcript of five years, in Chrome). On the live site with the sheet filled in, an invented five-year transcript under a listed university's name: its graduate numbers of the fifth year came out “Grad student”, the undergraduate one “UG student”, and the shared one waited for the student. Not tried on a real 4+1 transcript.
 

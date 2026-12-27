@@ -5,7 +5,7 @@
 // MSCSE already held, the Integrated 4+1), which used to be controls of
 // their own. A Notre Dame degree of either kind is on the same insideND
 // transcript as the current program, so it never needs a row of its own.
-import { asksElsewhereDegree as asksElsewhereDegreeOf } from '../engine/allocate.ts';
+import { asksElsewhereDegree as asksElsewhereDegreeOf, combinedProgramElsewhere } from '../engine/allocate.ts';
 import { LAST_YEAR, TERM_YEAR_RANGE, inRange, inputRefusal } from '../engine/ranges.ts';
 import { seasonName, termLabel } from '../engine/term.ts';
 import type { Program, Season, Student, Term } from '../engine/types.ts';
@@ -134,10 +134,13 @@ export function mastersAtBachelors(b: Partial<Background>): boolean {
 }
 /** …through one program for both degrees, a 4+1 or 5+1. A record from before
  * 2026-12-27 is taken for one until the student has said: its question named
- * no other. */
+ * no other. The engine's test, since it decides a transfer by the same answer. */
 export function isFourPlusOne(b: Partial<Background>): boolean {
-  return mastersAtBachelors(b) && b.combinedProgram !== false;
+  return combinedProgramElsewhere(b);
 }
+/** What the bachelor's award does not decide of such a program (DGS
+ * 2026-12-27), said beside the box that asks for its semester. */
+export const TOGETHER_EXCEPTION = ', unless both degrees were awarded together: then the DGS decides';
 /** The Ph.D.'s "one transcript or two?" (DGS 2026-12-08): asked of a master's
  * at the same university as a bachelor's from another university — a 4+1 or
  * 5+1 or, since 2026-12-27 (DGS), two separate programs. The MSCSE has no

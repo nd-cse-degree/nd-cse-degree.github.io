@@ -5,7 +5,7 @@ import { dayHasChanged, type NotreDameNow } from '../data/clock.ts';
 import { canonicalCourseId, resolveRuleRow } from '../data/assemble.ts';
 import { courseName, findExternalRule, hasNoCourseId, isNotreDameInstitution } from '../data/external.ts';
 import { CORE_TITLE_RE } from '../engine/core-title.ts';
-import { asksWhichDegrees, BS_SHARED_CREDITS_MAX, type ClassifiedCourse, classify, conferralWindow, firstSemesterComplete, mscseSeparation, ndUndergraduateCounting, NON_DEGREE_CREDITS_MAX, overMaxTerms, priorNdUndergraduateCanCount, staleInProgressTerms } from '../engine/allocate.ts';
+import { asksWhichDegrees, BS_SHARED_CREDITS_MAX, type ClassifiedCourse, classify, combinedDegreesTogether, conferralWindow, firstSemesterComplete, mscseSeparation, ndUndergraduateCounting, NON_DEGREE_CREDITS_MAX, overMaxTerms, priorNdUndergraduateCanCount, staleInProgressTerms } from '../engine/allocate.ts';
 import { ndPostingOf } from '../engine/nd-posting.ts';
 import { lumpCoverOf } from '../engine/nd-lump.ts';
 import { fullTimeRecordsFrom, residencyToday, summerFullTimeFloor } from '../engine/requirements/residency.ts';
@@ -68,7 +68,7 @@ import {
 import { inferMsOption } from '../engine/requirements/mscse.ts';
 import { qualifierClockStart, qualifierPriorRulesEligible } from '../engine/requirements/phd.ts';
 import { candidacySemesters, candidacySemestersPhrase, candidacyShiftClause, nonCseWord, timeLimitYearsWord, transferWindowWord } from './sheet-numbers.ts';
-import { applyBackground, backgroundQuestions, choiceRow, completeBackground, describeBackground, openBackgroundDialog, transferClocksClause, type Background } from './background.ts';
+import { applyBackground, backgroundQuestions, choiceRow, completeBackground, describeBackground, isFourPlusOne, openBackgroundDialog, TOGETHER_EXCEPTION, transferClocksClause, type Background } from './background.ts';
 import { draftForProgram, mergeReading } from './background-read.ts';
 import { DEGREE_SLOTS, importsBusy, ndTranscriptSkippable, priorTranscriptSection, resetPriorImports } from './external-rows.ts';
 import { statusMark } from './marks.ts';
@@ -1882,6 +1882,13 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       toast(refused ? refused.message : inputRefusal(text, BACHELORS_YEAR_RANGE));
     });
     const hasGraduateTransfers = student.courses.some((c) => c.origin === 'transfer' && c.degreeLevel !== 'bachelors');
+    // A combined program that gave both degrees together (DGS 2026-12-27): all
+    // its graduate courses are dated by then, and the DGS decides them (W-CL1201).
+    const togetherException = student.background !== undefined && isFourPlusOne(student.background) ? TOGETHER_EXCEPTION : '';
+    const degreesTogether = student.courses.some((c) => c.origin === 'transfer' && c.degreeLevel !== 'bachelors' && combinedDegreesTogether(student, c.institution));
+    const awardRule = degreesTogether
+      ? 'Every graduate course of your combined program was taken by then, so the DGS decides which of them you took as a graduate student (§5.2).'
+      : 'Courses taken in or before this term, even graduate-level ones, are not counted as transfer credit (§5.2: graduate student status).';
     const bsInferred = student.bachelorsAwardedInferred;
     // A standalone master's transcript (DGS 2026-09-20): the award is only
     // known to be BEFORE the master's first semester, and that is what the
@@ -1928,11 +1935,11 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
           // sentence split at "Check it".
           `${termLabel(awarded)} was read from your transcript (${bsInferred.how}). Check it. `
         : awarded
-          ? 'Courses taken in or before this term, even graduate-level ones, are not counted as transfer credit (§5.2: graduate student status).'
+          ? awardRule
           : hasGraduateTransfers
-            ? 'Required, and you already have coursework from before Notre Dame: enter the semester your bachelor’s degree was awarded. Courses taken in or before it, even graduate-level ones, cannot transfer (§5.2); until it is set, every graduate-level course from before Notre Dame is taken as graduate coursework.'
+            ? `Required, and you already have coursework from before Notre Dame: enter the semester your bachelor’s degree was awarded. Courses taken in or before it, even graduate-level ones, cannot transfer (§5.2)${togetherException === '' ? '; until' : `${togetherException}. Until`} it is set, every graduate-level course from before Notre Dame is taken as graduate coursework.`
             // The legend above already names the field (trim review 2026-09-18, P-23).
-            : '§5.2 counts a course as transfer credit only if it was taken after the bachelor’s degree.',
+            : `§5.2 counts a course as transfer credit only if it was taken after the bachelor’s degree${togetherException}.`,
       // Confirming the reading as it is (UI review, 2026-10-08), as touching
       // the field does.
       ...(awarded && bsInferred && !bsBefore
@@ -1951,7 +1958,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
               'Looks right',
             ),
             el('br'),
-            'Courses taken in or before this term, even graduate-level ones, are not counted as transfer credit (§5.2: graduate student status).',
+            awardRule,
           ]
         : []),
     );
@@ -2961,16 +2968,13 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     const levelSel = el('select', { 'data-key': 'course.new.level' });
     // "… student" (DGS 2026-09-06, late evening): the choice is the student's
     // status at the time, never the course's level.
-    levelSel.append(option('', 'Grad student — after your bachelor’s degree was awarded (can transfer, §5.2)', lastEntry?.degreeLevel !== 'bachelors'));
-    levelSel.append(
-      option(
-        'bachelors',
-        student.program === 'phd'
-          ? 'UG student — before your bachelor’s degree was awarded (core knowledge only, no transfer credit)'
-          : 'UG student — before your bachelor’s degree was awarded (no transfer credit)',
-        lastEntry?.degreeLevel === 'bachelors',
-      ),
-    );
+    // A combined program's years part the two, as on its transcript (DGS 2026-12-27; W-CL1206).
+    const [asGraduate, asUndergraduate] =
+      student.background !== undefined && isFourPlusOne(student.background)
+        ? ['after the first four years of your combined program', 'in the first four years of your combined program']
+        : ['after your bachelor’s degree was awarded', 'before your bachelor’s degree was awarded'];
+    levelSel.append(option('', `Grad student — ${asGraduate} (can transfer, §5.2)`, lastEntry?.degreeLevel !== 'bachelors'));
+    levelSel.append(option('bachelors', `UG student — ${asUndergraduate} (${student.program === 'phd' ? 'core knowledge only, no transfer credit' : 'no transfer credit'})`, lastEntry?.degreeLevel === 'bachelors'));
     const groupSel = el('select', { 'data-key': 'course.new.group' });
     // Only the course's own groups (DGS 2026-09-08: the picker "offers ONLY
     // that course's groups"; red-team RT-152: it offered all five, and a pick

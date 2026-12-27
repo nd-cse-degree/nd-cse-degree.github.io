@@ -11,7 +11,7 @@ import { formatCredits } from '../credits.ts';
 import { compareTerm, termLabel } from '../term.ts';
 import type { DetailPart, RequirementResult, Status } from '../types.ts';
 import type { Ctx } from './context.ts';
-import { conferralWindow, earlierTransferPrograms, firstSemesterComplete, outsideIncompleteNote, transferWindowClosedText, unfinishedPhdEarlier } from '../allocate.ts';
+import { conferralWindow, degreesTogetherReason, earlierTransferPrograms, firstSemesterComplete, outsideIncompleteNote, transferWindowClosedText, unfinishedPhdEarlier } from '../allocate.ts';
 import { countWord, countedCourseIds, hasBegun, joinedDetail, missingParamDetail } from './context.ts';
 import { transferRecordedFor } from '../transfer-recorded.ts';
 import { postedTerms } from '../nd-lump.ts';
@@ -124,7 +124,7 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
     // pass/fail grade, a course taken elsewhere after admission, a lapsed
     // Incomplete, credit from before a readmission after five years or more.
     // The sheet's `yes` does not settle these, so they are never "approved".
-    const held = pending.filter((c) => c.passFailGrade || c.afterAdmission || c.admissionSemester || c.noPriorProgram || c.windowStartUnknown || c.twoPrograms || c.cseUnknown || c.incompleteLapsed || c.outsideIncomplete || c.interrupted || c.ndPostingHeld !== undefined);
+    const held = pending.filter((c) => c.passFailGrade || c.afterAdmission || c.admissionSemester || c.noPriorProgram || c.windowStartUnknown || c.degreesTogether || c.twoPrograms || c.cseUnknown || c.incompleteLapsed || c.outsideIncomplete || c.interrupted || c.ndPostingHeld !== undefined);
     const heldReason = (c: (typeof pending)[number]): string =>
       [
         // Credit on the Notre Dame record that still waits (P3-import-1, 2026-10-05).
@@ -144,6 +144,8 @@ export function transferRow(ctx: Ctx, opts: { id: string; group: string; capKeyC
         // P3-prior-programs-4 (b), 2026-10-07.
         // The numbers are the sheet's (red-team RT-141).
         ...(c.windowStartUnknown ? [`more than ${countWord(ctx.params.number('phd_transfer_window_years'), 5)} years before your Ph.D. entry — §5.2 counts back from your Notre Dame MSCSE admission, which this record does not date`] : []),
+        // Both degrees of a combined program together (DGS 2026-12-27).
+        ...(c.degreesTogether ? [degreesTogetherReason(ctx.student.bachelorsAwarded!)] : []),
         ...(c.cseUnknown ? [`the course rules do not say whether it is a CSE course, so ${ctx.student.program === 'mscse' ? '§3.2' : '§4.2'}’s ${countWord(ctx.params.number(ctx.student.program === 'mscse' ? 'ms_noncse_credits_max' : 'phd_noncse_6xxxx_credits_max'), 9)}-credit non-CSE allowance cannot be applied yet`] : []),
         ...(c.incompleteLapsed ? ['an Incomplete past its deadline (Academic Code §4.4)'] : []),
         // Another university's Incomplete (P3-ac-4-1, 2026-10-05).

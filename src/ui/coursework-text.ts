@@ -5,7 +5,7 @@
 import { transferRecordedFor } from '../engine/transfer-recorded.ts';
 import { isNotreDameInstitution } from '../data/external.ts';
 import type { Rules } from '../data/types.ts';
-import { BS_SHARED_CREDITS_MAX, conferralWindow, firstSemesterComplete, ownMscseEnd, ownMscseStart, transferWindowClosedText } from '../engine/allocate.ts';
+import { BS_SHARED_CREDITS_MAX, combinedDegreesTogether, conferralWindow, firstSemesterComplete, ownMscseEnd, ownMscseStart, transferWindowClosedText } from '../engine/allocate.ts';
 import { compareTerm, normalizeEntryTerm, termLabel } from '../engine/term.ts';
 import type { Student } from '../engine/types.ts';
 import { phdTotalFor } from '../engine/requirements/phd.ts';
@@ -86,9 +86,12 @@ export function transferRuleText(student: Student, rules: Rules, todayIso: strin
       : conferral.closed !== undefined
         ? `${transferWindowClosedText(conferral.closed)}.`
         : `the credit transfer request (below the milestones) goes to the Grad Admin ${firstSemester.done ? `now${firstSemester.byEarlierProgram ? ' (your finished earlier Notre Dame degree already meets §5.2’s first semester)' : ''}` : 'after your first semester'}, ${conferral.before}.`;
+  // Both degrees of a combined program together: the award cannot say which
+  // courses were taken as a graduate student (DGS 2026-12-27; W-CL1205).
+  const together = !fromNotreDame && student.courses.some((c) => c.origin === 'transfer' && c.degreeLevel !== 'bachelors' && combinedDegreesTogether(student, c.institution));
   const limit = transferLimitStated(student) ? `up to ${transferCapLimit(student, rules)} credits` : `and how much — no document sets a limit for your case; this page holds it to ${transferCapLimit(student, rules)} until the DGS decides`;
   return (
-    `Transfer credit (§5.2): a graduate course from ${fromNotreDame ? 'your earlier Notre Dame program' : 'another university'} can count if you took it after your bachelor’s degree, ${window}, and ${grade} — this page checks those three. ` +
+    `Transfer credit (§5.2): a graduate course from ${fromNotreDame ? 'your earlier Notre Dame program' : 'another university'} can count if you took it ${together ? 'as a graduate student' : 'after your bachelor’s degree'}, ${window}, and ${grade} — this page checks ${together ? 'the last two; the DGS decides the first, because you took these courses before your bachelor’s degree was awarded' : 'those three'}. ` +
     `Which courses transfer (normally CSE-related ones, ${limit}) is the DGS’s recommendation, approved by the Graduate School and recorded by the Grad Admin once your official transcript reaches the Graduate School. ` +
     `Until the DGS decides, every graduate course here is a candidate: send the review request (Transcripts card) at any time; ${timing}`
   );

@@ -161,7 +161,8 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
     after the DGS "no" ruling and before the grade floor, a transfer course with
     `compareTerm(term, bachelorsAwarded) <= 0` ⇒ "not counted — taken before / in the term your
     bachelor's degree was awarded (…), so not as a graduate student (§5.2)" + coreNote — absolute
-    since the DGS's second pass that evening: a `transferable: yes` ruling does NOT restore it. `buildExplanation`'s mark regex: `; satisfies the` ⇒ counts, `; may still satisfy` ⇒
+    since the DGS's second pass that evening: a `transferable: yes` ruling does NOT restore it (one
+    exception since 2026-12-27, `combinedDegreesTogether`: see “Taken as on the one transcript of a 4+1”). `buildExplanation`'s mark regex: `; satisfies the` ⇒ counts, `; may still satisfy` ⇒
     pending (so excluded lines with a confirmed core area are green, not struck). audit.ts warns when
     the award term is not before the entry term. prior-nd.ts: registered level → award term → number.
     UI: the standing card's second fieldset (data-keys `standing.bachelors.season/year`, blank year =
@@ -1278,9 +1279,14 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
     - An award term set by hand ends the undergraduate years early, for a bachelor's finished in three. A
       date read from the transcript never does; inside the first four years it is not used at all
       (`awardNotUsed`).
-    - The engine is not part of this. It still refuses transfer credit for a course dated in or before the
-      bachelor's award (2026-09-06, “absolute”), so where both degrees were awarded together the fifth year
-      counts for no credit though its rows say “Grad student”. Asked of the DGS 2026-12-27.
+    - The engine is not part of this, but it meets the same student: a course dated in or before the
+      bachelor's award is refused (2026-09-06), and where both degrees were awarded together that was the
+      whole master's. Since 2026-12-27 each waits for the DGS instead (`combinedDegreesTogether`,
+      `degreesTogether` on the classified course; src/engine/allocate.ts): a combined program by the
+      answers (`combinedProgramElsewhere`, which `isFourPlusOne` calls), finished, and no graduate course
+      of that university after the award. It is one of the record's holds (`heldByFacts`), so the tick on
+      the course releases it. The page's sentences that state the award as the line have the exception
+      beside them for such a student (`TOGETHER_EXCEPTION`, src/ui/background.ts).
     - Tests: four-plus-one.test.ts, course-numbers.test.ts; `checkFourPlusOne` in drive-transcript.mjs, which
       serves a Universities tab of its own.
   - **Taken as on one transcript for two separate programs (DGS 2026-12-27).** A master's begun after the

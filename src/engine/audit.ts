@@ -6,7 +6,7 @@ import { readNdLumps } from './nd-lump.ts';
 import { undergraduateGraduateCourseworkFlagFor } from './review.ts';
 import type { Rules } from '../data/types.ts';
 import { canonicalCourseId } from '../data/assemble.ts';
-import { BS_SHARED_CREDITS_MAX, DUAL_DEGREE_SHARED_CREDITS_MAX, NON_DEGREE_CREDITS_MAX, allocate, bachelorsSixSpent, classify, conferralWindow, levelOf, decidedCaseByCase, forfeitureBoundary, heldByRecord, mscseInterruption, mscseSeparation, overMaxTerms, registrationCaps, spentOnBachelorsAndMasters, type CapId, type CapSpec, type ClassifiedCourse, type CourseMark } from './allocate.ts';
+import { BS_SHARED_CREDITS_MAX, DUAL_DEGREE_SHARED_CREDITS_MAX, NON_DEGREE_CREDITS_MAX, allocate, bachelorsSixSpent, classify, combinedProgramElsewhere, conferralWindow, levelOf, decidedCaseByCase, forfeitureBoundary, heldByRecord, mscseInterruption, mscseSeparation, overMaxTerms, registrationCaps, spentOnBachelorsAndMasters, type CapId, type CapSpec, type ClassifiedCourse, type CourseMark } from './allocate.ts';
 import { specialTracks } from './tracks.ts';
 import { decisionWording, decisionWordingDeep } from './decider.ts';
 import { beforeProgramStart } from './early-start.ts';
@@ -761,7 +761,9 @@ export function audit(asEntered: Student, rules: Rules, today: string, calendarD
   // student has entered coursework for it to apply to.
   if (student.bachelorsAwarded === undefined && student.courses.length > 0) {
     warnings.push(
-      '“Bachelor’s degree awarded” is not set under Your standing. It is required: §5.2 counts a course as transfer credit only when it was taken after your bachelor’s degree was awarded, whether or not you also hold a graduate degree.',
+      student.background !== undefined && combinedProgramElsewhere(student.background)
+        ? '“Bachelor’s degree awarded” is not set under Your standing. It is required: §5.2 counts a course as transfer credit only when you took it as a graduate student. That is after your bachelor’s degree was awarded, or the DGS decides if your combined program awarded both degrees together.'
+        : '“Bachelor’s degree awarded” is not set under Your standing. It is required: §5.2 counts a course as transfer credit only when it was taken after your bachelor’s degree was awarded, whether or not you also hold a graduate degree.',
     );
   }
 

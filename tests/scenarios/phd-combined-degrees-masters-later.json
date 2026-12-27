@@ -1,0 +1,134 @@
+{
+  "name": "phd-combined-degrees-masters-later",
+  "description": "DGS 2026-12-27, the other side: the same 4+1, but the bachelor's was awarded Spring 2025, at the end of the fourth year, and the master's a year later. The graduate courses after the award are ordinary candidates; one the student took as a senior and filed as graduate stays refused, since the award tells the two apart (DGS 2026-09-06: only courses taken with graduate student status).",
+  "today": "2026-12-27",
+  "rules": {
+    "base": "default",
+    "patch": {
+      "external": [
+        {
+          "university": "PURDUE UNIVERSITY",
+          "course_id": "CS 57100",
+          "course_title": "Distributed Systems",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes",
+          "credit_system": "semester"
+        },
+        {
+          "university": "PURDUE UNIVERSITY",
+          "course_id": "CS 57200",
+          "course_title": "Program Analysis",
+          "transferable_PhD": "dgs_approval",
+          "transferable_MSCSE": "adgs_approval",
+          "is_cse": "yes",
+          "credit_system": "semester"
+        },
+        {
+          "university": "PURDUE UNIVERSITY",
+          "course_id": "CS 57300",
+          "course_title": "Computer Vision",
+          "transferable_PhD": "yes",
+          "transferable_MSCSE": "yes",
+          "is_cse": "yes",
+          "credit_system": "semester"
+        },
+        {
+          "university": "PURDUE UNIVERSITY",
+          "course_id": "CS 57400",
+          "course_title": "Databases",
+          "transferable_PhD": "dgs_approval",
+          "transferable_MSCSE": "adgs_approval",
+          "is_cse": "yes",
+          "credit_system": "semester"
+        }
+      ]
+    }
+  },
+  "student": {
+    "schemaVersion": 1,
+    "program": "phd",
+    "entryTerm": {
+      "season": "fall",
+      "year": 2026
+    },
+    "priorMs": "completed",
+    "bachelorsAwarded": {
+      "season": "spring",
+      "year": 2025
+    },
+    "courses": [
+      {
+        "courseId": "CS 57500",
+        "title": "Compiler Construction",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Purdue University",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "CS 57100",
+        "title": "Distributed Systems",
+        "credits": 3,
+        "term": {
+          "season": "fall",
+          "year": 2025
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Purdue University",
+        "degreeLevel": "masters"
+      },
+      {
+        "courseId": "CS 57300",
+        "title": "Computer Vision",
+        "credits": 3,
+        "term": {
+          "season": "spring",
+          "year": 2026
+        },
+        "grade": "A",
+        "origin": "transfer",
+        "institution": "Purdue University",
+        "degreeLevel": "masters"
+      }
+    ],
+    "milestones": {},
+    "attestations": {},
+    "background": {
+      "bachelors": "elsewhere",
+      "graduate": "elsewhere",
+      "samePlace": true,
+      "combinedProgram": true,
+      "oneTranscript": true,
+      "finished": true
+    }
+  },
+  "expect": {
+    "phd.transfer": {
+      "status": "in_progress",
+      "detailIncludes": [
+        "6 of the 24 credits you may transfer are counted"
+      ],
+      "detailExcludes": [
+        "taken in your combined program"
+      ]
+    }
+  },
+  "expectCourseLines": {
+    "CS 57500": [
+      "not counted — taken in the term your bachelor’s degree was awarded (Spring 2025), so not as a graduate student (§5.2)"
+    ],
+    "CS 57100": [
+      "counts toward regular courses (3 cr)"
+    ],
+    "CS 57300": [
+      "counts toward regular courses (3 cr)"
+    ]
+  }
+}

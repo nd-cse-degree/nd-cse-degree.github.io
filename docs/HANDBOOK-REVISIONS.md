@@ -605,3 +605,9 @@ not the app's:
     listed; the email adds “If you need a form or anything else from me, please tell me”, and the student enters the
     date it was recorded. The research component has the advisor’s own form (§4.4.3). §4.4 could name the form, or say
     *“… they must notify the Graduate Program Administrator, who records the completion.”*
+37. **§5.2 — “graduate student status” in a combined program at another university.** Criterion 2 transfers a course only if
+    “the student had graduate student status when they took these courses”. The app reads it from the semester the
+    bachelor's was awarded. A combined program (a 4+1 or 5+1) may award both degrees together, so all its graduate courses
+    are dated by then. The DGS ruled on 2026-12-27 that they are candidates and decides each. §5.2 could say what counts
+    there: *“In a combined bachelor's and master's program, the student has graduate student status from the first semester
+    after [the fourth year / admission to the master's program].”*

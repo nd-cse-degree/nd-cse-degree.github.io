@@ -2456,6 +2456,31 @@ async function checkFourPlusOne(s, baseUrl, pdfs) {
     const saved = JSON.parse(await s.evalJs(`JSON.stringify(JSON.parse(localStorage.getItem('cse-degree-audit/v1/student')).courses.map((c) => [c.courseId, c.degreeLevel, c.changedOnImport ?? null]))`));
     console.log('  added:', JSON.stringify(saved));
     if (!same(saved.filter(([, level]) => level === 'masters'), [['CS 6200', 'masters', null], ['CS 5300', 'masters', ['level']], ['CS 6400', 'masters', null]])) throw new Error('the fifth year’s graduate courses are the master’s, and only the chosen one is the student’s own word: ' + JSON.stringify(saved));
+
+    // The award in the fifth year's last semester: both degrees together (DGS 2026-12-27). Every graduate course is
+    // dated by then, so each waits for the DGS, where all of them used to be refused. On the MSCSE, for the ADGS.
+    const together = async (program) => {
+      await s.waitFor(`document.querySelector('[data-key="standing.bachelors.year"]')?.value === '2024' && document.querySelector('table.courses td.counts')`);
+      await s.settle();
+      const got = JSON.parse(await s.evalJs(`JSON.stringify({
+        lines: Object.fromEntries([...document.querySelectorAll('table.courses tr')].map((tr) => [/CS (6200|5300|6400)/.exec(tr.querySelector('.cell-course')?.textContent ?? '')?.[0], tr.querySelector('td.counts')?.textContent ?? '']).filter(([id]) => id)),
+        standing: document.querySelector('.bachelors-note').textContent,
+        group: [...document.querySelectorAll('#coursework p.hint')].map((e) => e.textContent).find((t) => t.startsWith('Transfer credit (CSE §5.2)')) ?? '',
+      })`));
+      console.log(`  both degrees awarded together, Spring 2024 (${program}):`, JSON.stringify(got));
+      const who = program === 'mscse' ? 'ADGS' : 'DGS';
+      const waits = `taken in your combined program before your bachelor’s degree was awarded (Spring 2024), so the ${who} decides whether you took it as a graduate student (CSE §5.2)`;
+      if (Object.keys(got.lines).length !== 3 || !Object.values(got.lines).every((t) => t.includes(`waiting for the ${who}`) && t.includes(waits))) throw new Error('each graduate course waits for the decision: ' + JSON.stringify(got.lines));
+      if (!got.standing.includes(`so the ${who} decides which of them you took as a graduate student (CSE §5.2)`)) throw new Error('the award’s hint must say who decides: ' + got.standing);
+      if (!got.group.includes('can count if you took it as a graduate student') || !got.group.includes(`the ${who} decides the first, because you took these courses before your bachelor’s degree was awarded`)) throw new Error('the rule above the courses must say the same: ' + got.group);
+    };
+    await s.evalJs(`(() => { const y = document.querySelector('[data-key="standing.bachelors.year"]'); y.value = '2024'; y.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await together('phd');
+    await s.shotElement('four-plus-one-together', '#coursework');
+    await s.shotElement('four-plus-one-together-standing', '#standing');
+    await s.evalJs(`(() => { const k = 'cse-degree-audit/v1/student'; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), program: 'mscse' })); })()`);
+    await s.open(baseUrl, '.transcript-upload');
+    await together('mscse');
   } finally {
     await release();
   }
