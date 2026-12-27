@@ -2,6 +2,10 @@
 
 Last updated: 2026-12-27
 
+2026-12-27, afternoon (DGS, in Korean, with a picture of Your standing: the two yellow boxes have too much text; shorten them and hide the explanation until it is clicked) — **each of the two boxes is one line, with “Looks right”; the explanation is behind “Relevant Policies”.** What the student needs in order to answer stays in view: whose semester it is after an MSCSE or another Notre Dame program, and when a second semester the transcript allows is the right one. After “Looks right” the grey explanation is behind the same selector. DECISIONS 2026-12-27 (one line under each of the two semesters); W-CL1220–W-CL1227.
+- **Unchanged:** every rule and deadline, when “Looks right” is offered, the Next steps, the saved file.
+- **Not tried** on a real phone.
+
 2026-12-27, afternoon (DGS, in Korean: students put in only their Notre Dame transcript and do not know the others belong on the page; then, choosing: the list first) — **while a transcript is missing, a list of the transcripts stands where the results would**, until every one is in or the student presses “Continue without them for now”. The results then say what is not in them: under the score, first among the Next steps, in the Print file and in the advisor summary. DECISIONS 2026-12-27 (the missing transcripts first); W-CL1208–W-CL1219; docs/CLAUDE-HANDOFF.md, “The missing transcripts first”.
 - **Which ones:** the Notre Dame transcript, and the Previous rows the earlier-degree answers call for. Courses typed by hand count as in; a row's Skip counts as answered.
 - **Continue** lasts for the visit and for what was missing when it was pressed; Reset forgets it. Nothing of it is saved with the record.

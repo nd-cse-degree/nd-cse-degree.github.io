@@ -1902,16 +1902,16 @@ async function checkUndoOrder(s, baseUrl) {
 
 /** A Ph.D. student who finished the Notre Dame MSCSE, with a transcript that
  * shows a degree awarded mid-record (red-team RT-297, 2026-12-10): the entry
- * note and its next step name the term that degree suggests, hedged, and the
- * note no longer says the transcript "does not show" the Ph.D.'s start and
- * then quotes it in a Note. The state an import leaves; invented terms. */
+ * note and its next step name the term that degree suggests, hedged, in view
+ * and not behind the click (DGS 2026-12-27), and the note does not also say
+ * that the transcript "does not show" the Ph.D.'s start. The state an import leaves; invented terms. */
 async function checkHeldMscseSuggestion(s, baseUrl) {
   const nd = (courseId, credits, season, year, grade) => ({ courseId, credits, term: { season, year }, grade, origin: 'nd' });
   const why = 'your transcript also shows a Master of Science awarded 2024-05-12. If that was a separate degree finished before this program (a prior Notre Dame degree, or a 4+1 program), the entry term is Fall 2024 — the earlier term is the safe assumption, so Fall 2022 is set until you change it';
   await loadExampleRecord(s, 'phd', { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2022 }, entryTermInferred: { how: 'the first graduate-level term on your transcript', alternative: { term: { season: 'fall', year: 2024 }, why } }, background: { bachelors: 'nd-cse', graduate: 'nd-mscse' }, milestones: {}, attestations: {}, courses: [nd('CSE 60111', 3, 'fall', 2022, 'A'), nd('CSE 60641', 3, 'fall', 2022, 'A'), nd('CSE 63801', 1, 'fall', 2024, 'S'), nd('CSE 63802', 1, 'spring', 2025, 'S')] });
-  const seen = JSON.parse(await s.evalJs(`JSON.stringify({ note: document.querySelector('.entry-note')?.textContent ?? null, step: [...document.querySelectorAll('[data-key="report.nextsteps"] ol.next-steps li')].map((li) => li.textContent).find((t) => t.startsWith('Set the semester you entered the Ph.D.')) ?? null })`));
+  const seen = JSON.parse(await s.evalJs(`JSON.stringify({ line: document.querySelector('.entry-note .note-line')?.textContent.trim() ?? null, note: document.querySelector('.entry-note')?.textContent ?? '', step: [...document.querySelectorAll('[data-key="report.nextsteps"] ol.next-steps li')].map((li) => li.textContent).find((t) => t.startsWith('Set the semester you entered the Ph.D.')) ?? null })`));
   console.log('  held MSCSE with a degree mid-record:', JSON.stringify(seen));
-  if (!seen.note?.includes('so set the semester you entered the Ph.D. here — your transcript suggests Fall 2024, the first graduate semester after a degree it shows awarded.') || seen.note.includes('does not show it') || seen.note.includes('Note:')) throw new Error('the entry note names the suggested Ph.D. start once, without "does not show it" (RT-297): ' + JSON.stringify(seen));
+  if (seen.line !== 'Fall 2022 is your MSCSE’s first semester. Set the semester you entered the Ph.D.: your transcript suggests Fall 2024.' || !seen.note.includes('Fall 2024 is the first graduate semester after a degree your transcript shows awarded.') || seen.note.includes('does not show it')) throw new Error('the entry note names the suggested Ph.D. start once, without "does not show it" (RT-297): ' + JSON.stringify(seen));
   if (!seen.step?.includes('is your MSCSE’s first semester; your transcript suggests Fall 2024.')) throw new Error('the next step names the suggested Ph.D. start (RT-297): ' + JSON.stringify(seen));
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);

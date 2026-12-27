@@ -185,10 +185,12 @@ export async function driveA11y(s, baseUrl) {
 /** An ASSUMED entry term — a fresh record's — carries "Looks right" right
  * after the sentence it confirms, as a term read from a transcript does (DGS
  * 2026-12-08: "I don't see a button to confirm this. Add a button for
- * students to confirm."). Clicking it keeps the term as it is and drops the
- * note; the step is done, so the next one is ringed and focused (DGS
- * 2026-10-17) — on this record the first earlier transcript, the step ranked
- * after the entry term. */
+ * students to confirm."). The box is that one line: what counts from the term
+ * is behind "Relevant Policies" until it is clicked (DGS 2026-12-27), and one
+ * click opens it, on a phone too. "Looks right" keeps the term as it is and
+ * takes the yellow box away, the explanation still a click away; the step is
+ * done, so the next one is ringed and focused (DGS 2026-10-17) — on this record
+ * the first earlier transcript, the step ranked after the entry term. */
 async function checkAssumedEntry(s, baseUrl) {
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);
@@ -196,13 +198,16 @@ async function checkAssumedEntry(s, baseUrl) {
   const read = `JSON.stringify((() => {
     const note = document.querySelector('.entry-note');
     const btn = note?.querySelector('[data-key="standing.entry.confirm"]');
-    const br = note?.querySelector('br');
+    const fold = note?.querySelector('details.policy-fold');
     return {
-      note: !!note,
-      text: note?.firstChild?.textContent ?? '',
+      waiting: note?.classList.contains('warn') ?? null,
+      text: note?.querySelector('.note-line')?.firstChild.textContent ?? '',
       button: btn?.textContent ?? null,
       label: btn?.getAttribute('aria-label') ?? null,
-      beforeBreak: !!(btn && br && (btn.compareDocumentPosition(br) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      fold: fold?.querySelector('summary').textContent ?? null,
+      open: fold?.open ?? null,
+      explained: [...(fold?.querySelectorAll('p') ?? [])].some((p) => p.checkVisibility()), // a closed fold's text still has a size
+      height: Math.round(note?.getBoundingClientRect().height ?? 0),
       year: document.querySelector('[data-key="standing.year"]')?.value ?? null,
       season: document.querySelector('[data-key="standing.season"]')?.value ?? null,
     };
@@ -210,14 +215,34 @@ async function checkAssumedEntry(s, baseUrl) {
   const before = JSON.parse(await s.evalJs(read));
   console.log('  assumed entry term:', JSON.stringify(before));
   if (!/^(Fall|Spring|Summer) \d{4} is assumed — set the semester you entered the program\. $/.test(before.text)) throw new Error('a fresh record must say its entry term is assumed: ' + JSON.stringify(before));
-  if (before.button !== 'Looks right' || !before.beforeBreak) throw new Error('"Looks right" must follow the assumed term, before the explanation: ' + JSON.stringify(before));
+  if (before.button !== 'Looks right' || !before.waiting) throw new Error('"Looks right" must follow the assumed term: ' + JSON.stringify(before));
   // Its words first, then the term (red-team RT-230, WCAG 2.5.3 — W-CL921).
   if (before.label !== `Looks right — ${before.text.split(' is assumed')[0]}`) throw new Error('"Looks right" must name the term it confirms: ' + JSON.stringify(before));
+  if (before.fold !== 'Relevant Policies' || before.open || before.explained || before.height > 80) throw new Error('the box is one line, its explanation behind a click (DGS 2026-12-27): ' + JSON.stringify(before));
   await s.shotElement('entry-assumed', '.entry-note');
+  // The bachelor's box is the same: one line, no explanation until it is clicked.
+  const bachelors = JSON.parse(await s.evalJs(`JSON.stringify((() => { const n = document.querySelector('.bachelors-note'); return { line: n.querySelector('.note-line').textContent.trim(), waiting: n.classList.contains('warn'), open: n.querySelector('details.policy-fold').open, height: Math.round(n.getBoundingClientRect().height) }; })())`));
+  if (bachelors.line !== 'Enter the semester your bachelor’s degree was awarded.' || !bachelors.waiting || bachelors.open || bachelors.height > 80) throw new Error('the bachelor’s box is one line too: ' + JSON.stringify(bachelors));
+  // One click opens it, on a phone too, where it is a full-size target and nothing is wider than the page.
+  for (const [where, size] of [['a phone', { width: 390, height: 844, mobile: true, deviceScaleFactor: 2 }], ['a computer', { width: 1280, height: 900 }]]) {
+    await s.setViewport(size);
+    await s.settle(200);
+    const target = await s.evalJs(`document.querySelector('.entry-note summary').getBoundingClientRect().height`);
+    await s.evalJs(`document.querySelector('.entry-note summary').click()`);
+    await s.settle(200);
+    const opened = JSON.parse(await s.evalJs(read));
+    const rule = await s.evalJs(`document.querySelector('.entry-note details p').textContent`);
+    const wide = await s.evalJs(`document.documentElement.scrollWidth`);
+    if (!opened.open || !opened.explained || !rule.startsWith('The residency count (CSE §4.3) and every deadline') || wide > size.width) throw new Error(`a click shows what counts from the term, on ${where}: ` + JSON.stringify({ opened, rule, wide }));
+    if (size.mobile && target < 40) throw new Error('on a phone the selector is a full-size target: ' + target);
+    await s.evalJs(`document.querySelector('.entry-note summary').click()`);
+    await s.settle(200);
+  }
   await s.evalJs(`document.querySelector('[data-key="standing.entry.confirm"]').click()`);
-  await s.waitFor(`!document.querySelector('.entry-note')`);
+  await s.waitFor(`!document.querySelector('.entry-note.warn')`);
   const after = JSON.parse(await s.evalJs(read));
   if (after.year !== before.year || after.season !== before.season) throw new Error('"Looks right" must keep the term as it is: ' + JSON.stringify({ before, after }));
+  if (after.text !== '' || after.button !== null || after.fold !== 'Relevant Policies' || after.explained) throw new Error('once confirmed, only the selector stays: ' + JSON.stringify(after));
   const next = await nextStepShown(s);
   console.log('  after "Looks right": the term kept; the next step:', JSON.stringify(next));
   if (next.focused !== 'ext.import.bachelors') throw new Error('after "Looks right" the next step is the first earlier transcript: ' + JSON.stringify(next));

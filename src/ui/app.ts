@@ -5,7 +5,7 @@ import { dayHasChanged, type NotreDameNow } from '../data/clock.ts';
 import { canonicalCourseId, resolveRuleRow } from '../data/assemble.ts';
 import { courseName, findExternalRule, hasNoCourseId, isNotreDameInstitution } from '../data/external.ts';
 import { CORE_TITLE_RE } from '../engine/core-title.ts';
-import { asksWhichDegrees, BS_SHARED_CREDITS_MAX, type ClassifiedCourse, classify, combinedDegreesTogether, conferralWindow, firstSemesterComplete, mscseSeparation, ndUndergraduateCounting, NON_DEGREE_CREDITS_MAX, overMaxTerms, priorNdUndergraduateCanCount, staleInProgressTerms } from '../engine/allocate.ts';
+import { asksWhichDegrees, BS_SHARED_CREDITS_MAX, type ClassifiedCourse, classify, conferralWindow, firstSemesterComplete, mscseSeparation, ndUndergraduateCounting, NON_DEGREE_CREDITS_MAX, overMaxTerms, priorNdUndergraduateCanCount, staleInProgressTerms } from '../engine/allocate.ts';
 import { ndPostingOf } from '../engine/nd-posting.ts';
 import { lumpCoverOf } from '../engine/nd-lump.ts';
 import { fullTimeRecordsFrom, residencyToday, summerFullTimeFloor } from '../engine/requirements/residency.ts';
@@ -68,7 +68,7 @@ import {
 import { inferMsOption } from '../engine/requirements/mscse.ts';
 import { qualifierClockStart, qualifierPriorRulesEligible } from '../engine/requirements/phd.ts';
 import { candidacySemesters, candidacySemestersPhrase, candidacyShiftClause, nonCseWord, timeLimitYearsWord, transferWindowWord } from './sheet-numbers.ts';
-import { applyBackground, backgroundQuestions, choiceRow, completeBackground, describeBackground, isFourPlusOne, openBackgroundDialog, TOGETHER_EXCEPTION, transferClocksClause, type Background } from './background.ts';
+import { applyBackground, backgroundQuestions, choiceRow, completeBackground, describeBackground, isFourPlusOne, openBackgroundDialog, transferClocksClause, type Background } from './background.ts';
 import { draftForProgram, mergeReading } from './background-read.ts';
 import { DEGREE_SLOTS, importsBusy, priorTranscriptSection, resetPriorImports } from './external-rows.ts';
 import { EARLIER_OPEN, askedTranscripts, listComesFirst, listHeading, missingCount, missingForSummary, missingInBar, resultsWaitNote, skipsOf, transcriptsState, waitingFor } from './missing-transcripts.ts';
@@ -86,6 +86,7 @@ import { labelCitations, labelCitationsIn } from './citations.ts';
 import { canonicalUniversityName, knownUniversities } from './university-name.ts';
 import { confirmDialog, openModal, returnFocusTo } from './dialogs.ts'; // not copy-dialog.ts, which loads at a click (2026-12-24)
 import { plural } from './words.ts';
+import { type StandingNote, bachelorsNote, entryTermNote } from './standing-notes.ts';
 import { policyFold, rareFold, clearInvalid, errorLine, field, fieldset, labelWrap, markInvalid, radios } from './form-helpers.ts';
 import { sectionRef } from './section-ref.ts';
 import { createFocusKeeper } from './focus-keeper.ts';
@@ -1716,20 +1717,37 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     }
     return ` No graduate degree before this program: ${noStatedLimit}.`;
   }
-  /** The whose-semester sentence, only for a student who came through the
-   * Notre Dame MSCSE (DGS 2026-09-27, clarity proposal 5); it stood on every
-   * Ph.D. record before. */
-  function mscseClockSentence(): string {
-    const cameThroughMscse = student.program === 'phd' && (student.background?.graduate === 'nd-mscse-transfer' || student.ndMasters !== undefined);
-    if (!cameThroughMscse) return '';
-    // Only the case the earlier-degrees answer names, once it names one (UI
-    // review, 2026-10-08; extends clarity proposal 5); both while unanswered.
-    const g = (student.background ?? student.backgroundDraft)?.graduate;
-    const unfinished = ` You came into the Ph.D. from an unfinished Notre Dame MSCSE, so this is the semester you started the MSCSE (§4.3, §4.5 and admission to candidacy count from it; the §4.4 qualifier clocks and the first-year seminars ${transferClocksClause((student.background ?? student.backgroundDraft)?.transferredTerm, { your: true, start: 'this semester' })}).`;
-    const finished = ' You finished the MSCSE first, so this is the semester you started the Ph.D. (§4.5).';
-    if (g === 'nd-mscse-transfer') return unfinished;
-    if (g === 'nd-mscse' || g === 'nd-4plus1') return finished;
-    return ' Came into the Ph.D. from an unfinished Notre Dame MSCSE? Then this is the semester you started the MSCSE (§4.3, §4.5 and admission to candidacy count from it; the §4.4 qualifier clocks and the first-year seminars from your transfer). Finished the MSCSE first? Then it is the semester you started the Ph.D. (§4.5).';
+  /** What stands under one semester of Your standing: a line saying what to do,
+   * with "Looks right" where the semester can be confirmed as it is, and the
+   * rest behind "Relevant Policies" (DGS 2026-12-27; standing-notes.ts has the
+   * words). Yellow while it waits for the student; once it is settled, only the
+   * selector. */
+  function standingNote(cls: string, key: string, note: StandingNote, looksRight: () => void): HTMLElement {
+    return el(
+      'div',
+      { class: `hint field-hint standing-note ${cls}${note.waiting ? ' warn' : ''}` },
+      note.line === ''
+        ? null
+        : el(
+            'span',
+            { class: 'note-line' },
+            `${note.line} `,
+            note.confirm
+              ? el(
+                  'button',
+                  {
+                    class: 'btn tiny confirm-reading',
+                    type: 'button',
+                    'data-key': `standing.${key}.confirm`,
+                    'aria-label': `Looks right — ${termLabel(key === 'entry' ? student.entryTerm : student.bachelorsAwarded!)}`, // the visible words first (red-team RT-230, WCAG 2.5.3)
+                    onclick: looksRight,
+                  },
+                  'Looks right',
+                )
+              : null,
+          ),
+      policyFold(`standing.${key}`, ...note.more.map((text) => el('p', {}, text))),
+    );
   }
   function standingCard(classified: readonly ClassifiedCourse[]): HTMLElement {
     // The entry term drives the §4.3 residency count and every deadline. When
@@ -1787,83 +1805,11 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       attrs: { 'aria-label': 'Entered the program — year' },
       commit: (value) => setEntry((s) => void (s.entryTerm.year = value!)),
     }, refusedValues, toast);
-    // While the term is a guess (fresh record) or a transcript reading, say so
-    // — a wrong entry term silently shifts every deadline (bug report 2026-09-05).
-    const inferred = student.entryTermInferred;
-    // A Notre Dame MSCSE finished before the Ph.D. (blue/red-team review of
-    // Option 1, 2026-10-08): the Ph.D.'s clocks start at the Ph.D. admission
-    // (DGS 2026-09-10, 2026-09-26), which insideND's transcript does not show —
-    // its first graduate term is the MSCSE's. The action comes right after the
-    // reading (UI review, 2026-10-08).
-    const heldMscseReading = student.program === 'phd' && inferred !== undefined && inferred.how !== 'assumed' && !/admit-term|admission/.test(inferred.how) && heldNdMscse(student.background ?? student.backgroundDraft);
-    // A move into CSE from an unfinished program in another Notre Dame
-    // department (UI review item 11; DGS 2026-10-09: option (b)): the term read
-    // is the first CSE term; the transfer keeps the earlier clock (DGS Handbook
-    // §3.15), so the note asks for that program's first term, which the
-    // transcript shows.
-    const earlierAnswer = student.background ?? student.backgroundDraft;
-    const unfinishedOtherReading = inferred?.alternative?.otherProgram === true && earlierAnswer?.graduate === 'nd-other' && earlierAnswer.finished === false;
-    const entryNote = inferred
-      ? el(
-          'p',
-          { class: 'hint warn entry-note' },
-          inferred.how === 'assumed'
-            ? `${termLabel(student.entryTerm)} is assumed — set the semester you entered the program. `
-            : unfinishedOtherReading && inferred.alternative
-              ? `${termLabel(student.entryTerm)} was read from your transcript (${inferred.how}). Your earlier degrees say you moved into CSE from an unfinished program in another Notre Dame department — a program transfer, which keeps that program’s clock (DGS Handbook §3.15): set the semester you entered it, ${termLabel(inferred.alternative.term)} on your transcript. `
-            : heldMscseReading
-              ? // A transcript that shows a degree awarded mid-record suggests the
-                // Ph.D.'s start (red-team RT-297, 2026-12-10): said here, hedged —
-                // the degree need not be the MSCSE — and not again as a Note below.
-                `${termLabel(student.entryTerm)} was read from your transcript (${inferred.how}). That is your MSCSE’s first semester: your earlier degrees say you finished the Notre Dame MSCSE before the Ph.D., so set the semester you entered the Ph.D. here — ${inferred.alternative ? `your transcript suggests ${termLabel(inferred.alternative.term)}, the first graduate semester after a degree it shows awarded` : 'your transcript does not show it'}. `
-              : `${termLabel(student.entryTerm)} was read from your transcript (${inferred.how}). Check it. `,
-          // "Looks right" sits right after the fact it confirms (blue-team
-          // review 2026-10-17, U5): it was the last token of a six-line box,
-          // after the W-CL103 sentence, the Note and the non-degree sentence,
-          // and the next-step ring circled the whole box. Every sentence
-          // stays as approved; the explanation follows on a second line.
-          // Confirming the reading as it is (UI review, 2026-10-08) — the same
-          // as re-picking the term; not offered where the term read is known
-          // to be the MSCSE's.
-          // A Ph.D. reading that may be the MSCSE's start waits for the
-          // earlier-degrees answer, which says whether it is (verification of
-          // the UI review, 2026-10-08).
-          // …and an ASSUMED term too (DGS 2026-12-08: "I don't see a button to
-          // confirm this. Add a button for students to confirm.").
-          inferred.how === 'assumed' || (!heldMscseReading && !unfinishedOtherReading && (student.program === 'mscse' || student.background !== undefined || /admit-term|admission/.test(inferred.how)))
-            ? el(
-                'button',
-                {
-                  class: 'btn tiny confirm-reading',
-                  'data-key': 'standing.entry.confirm',
-                  'aria-label': `Looks right — ${termLabel(student.entryTerm)}`, // the visible words first (red-team RT-230, WCAG 2.5.3)
-                  onclick: () => {
-                    setFocusAfterRender(student.bachelorsAwardedInferred?.before ? 'standing.bachelors.exact' : 'standing.bachelors.season');
-                    setEntry(() => undefined);
-                  },
-                },
-                'Looks right',
-              )
-            : '',
-          el('br'),
-          student.program === 'phd'
-            // The four deadlines are each a report row with a Deadline chip;
-            // the §s stay (trim review 2026-09-18, P-11); the approved wording
-            // (W-CL103) — "a transfer" is a move before finishing, which keeps
-            // the clock.
-            ? `The residency count (§4.3) and every deadline (§4.2’s first-year seminars, §4.3, §4.4, §4.4.3, §4.5 and admission to candidacy) are counted from this term — your matriculation at the Graduate School, which a transfer from another Notre Dame program does not reset.${heldMscseReading ? '' : mscseClockSentence()}`
-            : `The residency count and the ${timeLimitYearsWord(rules, 'mscse')}-year limit on completing the degree (§3.3) are counted from this term.`,
-          inferred.alternative && !unfinishedOtherReading && !heldMscseReading ? ` Note: ${inferred.alternative.why}.` : '',
-          // A non-degree semester read as the program's start (policy review
-          // round 3, P3-dh-front-1-2-3, part (1)): said where the import picked
-          // an earlier admission or the first graduate-level term. The import
-          // keeps the earlier term as its default, and this sentence is how a
-          // non-degree student corrects it (DGS 2026-10-07, option (a)).
-          inferred.how !== 'assumed' && (inferred.alternative !== undefined || /first graduate-level term|earlier of the admit-term lines/.test(inferred.how))
-            ? ` If you were a non-degree (unclassified or departmental non-degree) student at Notre Dame before your degree admission, set the entry term to that admission; up to ${NON_DEGREE_CREDITS_MAX} non-degree credits may count (Academic Code §2.3).`
-            : '',
-        )
-      : null;
+    // "Looks right" keeps the term as it is, the same as picking it again.
+    const entryNote = standingNote('entry-note', 'entry', entryTermNote(student, rules), () => {
+      setFocusAfterRender(student.bachelorsAwardedInferred?.before ? 'standing.bachelors.exact' : 'standing.bachelors.season');
+      setEntry(() => undefined);
+    });
     // The prior-degree controls — "Prior graduate study", "I already hold the
     // MSCSE", the Integrated 4+1 question — left this card on 2026-09-22 (DGS):
     // the opening dialog's earlier-degrees questions settle all three
@@ -1931,14 +1877,6 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       const refused = refusedValues.get('standing.bachelors.year');
       toast(refused ? refused.message : inputRefusal(text, BACHELORS_YEAR_RANGE));
     });
-    const hasGraduateTransfers = student.courses.some((c) => c.origin === 'transfer' && c.degreeLevel !== 'bachelors');
-    // A combined program that gave both degrees together (DGS 2026-12-27): all
-    // its graduate courses are dated by then, and the DGS decides them (W-CL1201).
-    const togetherException = student.background !== undefined && isFourPlusOne(student.background) ? TOGETHER_EXCEPTION : '';
-    const degreesTogether = student.courses.some((c) => c.origin === 'transfer' && c.degreeLevel !== 'bachelors' && combinedDegreesTogether(student, c.institution));
-    const awardRule = degreesTogether
-      ? 'Every graduate course of your combined program was taken by then, so the DGS decides which of them you took as a graduate student (§5.2).'
-      : 'Courses taken in or before this term, even graduate-level ones, are not counted as transfer credit (§5.2: graduate student status).';
     const bsInferred = student.bachelorsAwardedInferred;
     // A standalone master's transcript (DGS 2026-09-20): the award is only
     // known to be BEFORE the master's first semester, and that is what the
@@ -1969,49 +1907,11 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
           ),
         )
       : undefined;
-    const bsNote = el(
-      'p',
-      // Required since 2026-09-07 (DGS): every student has a bachelor's
-      // degree, and §5.2 counts a course as transfer credit only if it was
-      // taken after that degree — so the term is needed whether or not the
-      // student also holds a graduate degree. An unset field always warns.
-      { class: `hint${(bsInferred && !bsBefore) || awarded === undefined ? ' warn' : ''} field-hint bachelors-note` },
-      awarded && bsBefore
-        ? // The transcript that set it: a master's or, since 2026-10-08, a Ph.D. (RT-127).
-          `Your ${/your Ph\.D\. transcript/.test(bsInferred?.how ?? '') ? 'Ph.D.' : 'master’s'} transcript starts in ${termLabel(bsBefore)}, so your bachelor’s degree counts as awarded before then — which is all §5.2 needs for the courses on it. Set the exact semester only if you also have coursework from before your ${/your Ph\.D\. transcript/.test(bsInferred?.how ?? '') ? 'Ph.D.' : 'master’s'}.`
-        : awarded && bsInferred
-        ? // The fact and "Looks right" on the first line, the rule on the
-          // second (blue-team review 2026-10-17, U5) — the one approved
-          // sentence split at "Check it".
-          `${termLabel(awarded)} was read from your transcript (${bsInferred.how}). Check it. `
-        : awarded
-          ? awardRule
-          : hasGraduateTransfers
-            ? `Required, and you already have coursework from before Notre Dame: enter the semester your bachelor’s degree was awarded. Courses taken in or before it, even graduate-level ones, cannot transfer (§5.2)${togetherException === '' ? '; until' : `${togetherException}. Until`} it is set, every graduate-level course from before Notre Dame is taken as graduate coursework.`
-            // The legend above already names the field (trim review 2026-09-18, P-23).
-            : `§5.2 counts a course as transfer credit only if it was taken after the bachelor’s degree${togetherException}.`,
-      // Confirming the reading as it is (UI review, 2026-10-08), as touching
-      // the field does.
-      ...(awarded && bsInferred && !bsBefore
-        ? [
-            el(
-              'button',
-              {
-                class: 'btn tiny confirm-reading',
-                'data-key': 'standing.bachelors.confirm',
-                'aria-label': `Looks right — ${termLabel(awarded)}`, // the visible words first (RT-230)
-                onclick: () => {
-                  setFocusAfterRender(student.background ? 'standing.background.change' : 'standing.background.goto');
-                  update((s) => void (s.bachelorsAwardedInferred = undefined));
-                },
-              },
-              'Looks right',
-            ),
-            el('br'),
-            awardRule,
-          ]
-        : []),
-    );
+    // Confirming the reading as it is, as touching the field does (UI review, 2026-10-08).
+    const bsNote = standingNote('bachelors-note', 'bachelors', bachelorsNote(student), () => {
+      setFocusAfterRender(student.background ? 'standing.background.change' : 'standing.background.goto');
+      update((s) => void (s.bachelorsAwardedInferred = undefined));
+    });
     const card = el(
       'section',
       { class: 'card', id: 'standing' },
@@ -2019,19 +1919,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       // A fieldset with a legend (item 5): the two controls share one question.
       fieldset(enteredProgramLabel(), el('div', { class: 'pair' }, seasonSel, yearInput)),
       yearError,
-      // What this field drives (item 11) — the longer note takes over while
-      // the term is inferred or assumed.
-      entryNote ??
-        el(
-          'p',
-          { class: 'hint field-hint' },
-          'Every deadline and the residency count are counted from this term.' +
-            // Whose semester 1 (DGS 2026-09-26): the MSCSE start for a transfer
-            // into the Ph.D., the Ph.D. start after a finished MSCSE.
-            (student.program === 'phd'
-              ? mscseClockSentence()
-              : ''),
-        ),
+      entryNote,
       bsBeforeLine ? fieldset('Bachelor’s degree awarded', bsBeforeLine) : fieldset('Bachelor’s degree awarded (required)', el('div', { class: 'pair' }, bsSeason, bsYear)),
       bsBeforeLine ? null : bsYearError,
       bsNote,
@@ -4921,13 +4809,6 @@ function openingNotesSaid(notes: readonly OpeningNote[]): string {
 /** "CSE 60111", "CSE 60111 and CSE 60321", "A, B and C". */
 function listIds(ids: readonly string[]): string {
   return ids.length <= 1 ? (ids[0] ?? '') : `${ids.slice(0, -1).join(', ')} and ${ids[ids.length - 1]!}`;
-}
-
-/** The earlier-degrees answer (or draft) says the Notre Dame MSCSE was
- * finished before this program: held as a regular master's student or
- * through the 4+1. */
-function heldNdMscse(b: Partial<Background> | undefined): boolean {
-  return b?.graduate === 'nd-mscse' || b?.graduate === 'nd-4plus1';
 }
 
 function deadlineNote(d: MilestoneDeadline | undefined, id: string): HTMLElement | null {

@@ -166,7 +166,7 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
     pending (so excluded lines with a confirmed core area are green, not struck). audit.ts warns when
     the award term is not before the entry term. prior-nd.ts: registered level → award term → number.
     UI: the standing card's second fieldset (data-keys `standing.bachelors.season/year`, blank year =
-    unknown, `.bachelors-note` in four variants); `bachelorsAwardFrom()` / `bachelorsMayBeSet()` /
+    unknown, `.bachelors-note` from standing-notes.ts since 2026-12-27); `bachelorsAwardFrom()` / `bachelorsMayBeSet()` /
     `bachelorsTermFor()` in app.ts fill it from the ND transcript's `degreesAwarded` (preview
     `.bachelors-line`, toast fragment) and `ExternalPreview.bachelorsConferredOn` from the external
     parser; an import replaces only an inferred value; Remove/Undo leave it alone. The Master's-row
@@ -1720,7 +1720,7 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   The ND preview offers the term as a ticked checkbox (`.use-entry-term`); on add, app.ts sets
   `entryTerm` + `entryTermInferred: {how, alternative}` (also `{how:'assumed'}` on a fresh
   record — `validateStudent` never lets a saved file inherit it) and the standing card shows
-  the `.entry-note` warning until the dropdown is touched (`setEntry` clears the flag and calls
+  the yellow `.entry-note` until the dropdown is touched or “Looks right” is pressed (“One line under each of the two semesters” below; `setEntry` clears the flag and calls
   `reclassifyNotreDameCourses`). `src/ui/prior-nd.ts` (pure): a Notre Dame course dated before
   the entry term becomes origin 'transfer' / institution `NOTRE_DAME` ("University of Notre
   Dame", `src/data/external.ts`, with `isNotreDameInstitution`) / `degreeLevel` from
@@ -3260,6 +3260,21 @@ DECISIONS 2026-12-22 (four rows) says what was decided; this is how it is built.
   nearly every check looks at results. A check that presses Reset, clears sessionStorage or loads the page
   without `open` needs `goOnWithout()` again, or it finds the list. The list itself: tests/missing-transcripts.test.ts,
   `checkMissingTranscripts` (drive-a11y.mjs) and `checkListUntilAllIn` (drive-transcript.mjs, real imports).
+
+## One line under each of the two semesters (DGS 2026-12-27)
+
+- **`src/ui/standing-notes.ts` (DOM-free) has every word** under the entry semester (`entryTermNote`) and the
+  bachelor's award (`bachelorsNote`): `line` (in view), `confirm` (“Looks right” after it), `waiting` (the yellow
+  box) and `more` (a paragraph each, behind “Relevant Policies”). app.ts `standingNote` draws one; the box is a
+  `div.standing-note` with the class `entry-note` or `bachelors-note`, and stands there in every state. **What
+  waits for the student has the class `warn`** — a check for “is it settled” looks for that, not for the box.
+- **A line has no “§” and no reason.** But what the student needs in order to answer is never only behind the
+  selector: whose semester it is, and when the transcript's second semester is the right one.
+- **The second semester's condition** (`whenTheOther`) is read off `entryTermInferred.alternative.why`, the
+  sentence parse.ts `inferEntryTerm` writes and a saved record keeps. Reword one of the three there and the line
+  falls back to “Fall 2024 is also possible”; tests/standing-notes.test.ts runs the reader itself, so it fails.
+- next-steps.ts asks for the same semesters with its own sentences and conditions; change both together.
+- next-step.ts `boxOf` rings the whole `.standing-note`, not the line.
 
 ## “In progress” and “Not met” (DGS 2026-12-24)
 

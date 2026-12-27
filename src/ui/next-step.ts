@@ -164,7 +164,7 @@ const usable = (e: Element | null | undefined): e is HTMLElement => e instanceof
  * question's text. Focus still goes to the first answer. */
 const boxOf = (control: HTMLElement): HTMLElement =>
   (control instanceof HTMLInputElement && control.type === 'radio' ? control.closest<HTMLElement>('fieldset') : null) ??
-  (control.closest('.external-slot, .earlier-done, fieldset, .field, label, td, li, .save-buttons, p') as HTMLElement | null) ??
+  (control.closest('.external-slot, .earlier-done, .standing-note, fieldset, .field, label, td, li, .save-buttons, p') as HTMLElement | null) ??
   control.parentElement ??
   control;
 

@@ -620,6 +620,13 @@ details.policy-fold { margin: 2px 0 6px; font-size: 14px; }
 details.policy-fold > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 3px 0 3px 18px; min-height: 24px; box-sizing: border-box; }
 details.policy-fold[open] > summary { color: var(--navy); }
 details.policy-fold > .hint { margin-top: 2px; }
+/* Under a semester of Your standing (DGS 2026-12-27): one line saying what to do, the
+   selector at its end, as the two strips at the top of the page. */
+.standing-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+.standing-note > details.policy-fold { margin: 0; }
+.standing-note > details.policy-fold[open] { flex: 1 0 100%; }
+.standing-note > details.policy-fold > p { margin: 4px 0 0; }
+.standing-note.warn > details.policy-fold > summary { color: inherit; }
 .req .req-more, .req .req-why { margin: 4px 0 0; font-size: 14px; }
 .req .req-why > p { margin: 2px 0 0; color: var(--muted); }
 .req .req-why > ul { margin: 2px 0 0; padding-left: 18px; }
