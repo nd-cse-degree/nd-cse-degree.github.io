@@ -7,7 +7,7 @@
 // `pdfs` is the name → path map run.mjs builds from tests/fixtures/.
 import { copyFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { STAMP_RE, hideForShot, showAfterShot } from './session-common.mjs';
+import { STAMP_RE, copiedMessage, hideForShot, recordCopies, showAfterShot } from './session-common.mjs';
 import { runFile } from './example-record.mjs';
 import { nextStepShown } from './drive-a11y.mjs';
 
@@ -314,8 +314,9 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   // the footer and blank space instead of the card.
   await s.evalJs(`document.querySelector('.dgs-review').scrollIntoView({ block: 'start' })`);
   await s.shot('nd-review');
-  // Copy → the check-before-you-send dialog (2026-09-06 evening): the DGS by
-  // name and address, the subject, the message; OK closes it, focus returns.
+  // Copy → its window (2026-09-06 evening): the DGS by name and address, the
+  // subject, what to do next; OK closes it, focus returns.
+  await recordCopies(s);
   await s.evalJs(`document.querySelector('[data-key="review.copy"]').click()`);
   await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
   {
@@ -327,20 +328,23 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     const d = document.querySelector('dialog.copy-check');
     const dgs = [...document.querySelectorAll('.contact-card li')].find(li => li.textContent.startsWith('Director of Graduate Studies'));
     const lead = d.querySelector('.copy-lead');
-    return { title: d.querySelector('h2').textContent, to: d.querySelector('.copy-to').textContent, subject: d.querySelector('.copy-subject').textContent, text: d.querySelector('textarea').value.slice(0, 260), last: d.querySelector('textarea').value.trimEnd().split('\\n').pop(), dgsEmail: dgs?.querySelector('a')?.textContent ?? '', lead: lead?.querySelector('strong')?.textContent ?? '', leadBeforeMessage: !!lead && !!(lead.compareDocumentPosition(d.querySelector('textarea')) & Node.DOCUMENT_POSITION_FOLLOWING) };
+    return { title: d.querySelector('h2').textContent, to: d.querySelector('.copy-to').textContent, subject: d.querySelector('.copy-subject').textContent, dgsEmail: dgs?.querySelector('a')?.textContent ?? '', lead: lead?.querySelector('strong')?.textContent ?? '', step1: d.querySelector('ol.copy-steps li').textContent };
   })())`));
+  const sent = await copiedMessage(s);
+  dlg.text = sent.text.slice(0, 260);
+  dlg.last = sent.text.trimEnd().split('\n').pop();
   console.log('  copy dialog:', dlg.title, '|', dlg.to, '|', dlg.subject);
   // What the request was checked with (DGS 2026-10-11, item 8): its last line.
   if (!new RegExp(`^Checked with: ${STAMP_RE.source}\\.$`).test(dlg.last)) throw new Error('the review request must end with its "Checked with" line: ' + JSON.stringify(dlg.last));
-  if (!/^Review request (copied — check it before you send|— copy it yourself \(the clipboard was blocked\))$/.test(dlg.title)) throw new Error('copy dialog title: ' + dlg.title);
+  if (!/^Review request (copied|— copy it yourself \(the clipboard was blocked\))$/.test(dlg.title)) throw new Error('copy dialog title: ' + dlg.title);
   if (dlg.dgsEmail === '' || !dlg.to.startsWith('To: Director of Graduate Studies') || !dlg.to.includes(dlg.dgsEmail)) throw new Error('copy dialog recipient: ' + dlg.to);
   // The subject carries the Notre Dame programs since 2026-09-28.
   if (!/^Subject: Course review request \(degree self-check\) — Ph\.D\., entered Fall \d{4}$/.test(dlg.subject) || !dlg.text.startsWith('[BEFORE YOU SEND: attach ALL your transcripts as PDFs — previous undergraduate, previous graduate, and current Notre Dame — even if you have sent them before. Then delete this line.]\n\nSubject: Course review request')) throw new Error('copy dialog subject/text: ' + dlg.subject + ' | ' + dlg.text);
   // The message itself reminds the student to attach every transcript (DGS 2026-12-27): its first line, marked, in the part they may edit.
-  const reminder = JSON.parse(await s.evalJs(`JSON.stringify((() => { const line = document.querySelector('dialog.copy-check .copy-message p'); const words = line?.querySelector('strong'); const css = words ? getComputedStyle(words) : undefined; return { text: line?.textContent ?? '', ground: css?.backgroundColor ?? '', ink: css?.color ?? '', inView: line ? line.getBoundingClientRect().bottom <= line.closest('.copy-message').getBoundingClientRect().bottom : false }; })())`));
-  if (dlg.title.includes('blocked') ? reminder.text !== '' : reminder.text !== '[BEFORE YOU SEND: attach ALL your transcripts as PDFs — previous undergraduate, previous graduate, and current Notre Dame — even if you have sent them before. Then delete this line.]' || reminder.ground !== 'rgb(255, 227, 201)' || reminder.ink !== 'rgb(138, 58, 0)' || !reminder.inView) throw new Error('the message opens with the marked reminder to attach every transcript: ' + JSON.stringify(reminder));
-  // The emphasised lead line (DGS request 2026-09-06, late evening) sits right above the message and says it is on the clipboard.
-  if (!/^(✓ This message has been copied to your clipboard\.|The following message was NOT copied — your browser blocked the clipboard\.)$/.test(dlg.lead) || !dlg.leadBeforeMessage) throw new Error('copy dialog lead line: ' + JSON.stringify(dlg.lead) + ' before message: ' + dlg.leadBeforeMessage);
+  if (!sent.refused && !/^(?:<div[^>]*>)?<p><strong style="background:#ffe3c9;color:#8a3a00">\[BEFORE YOU SEND: attach ALL your transcripts as PDFs [^<]+\]<\/strong><\/p>/.test(sent.html)) throw new Error('the message opens with the marked reminder to attach every transcript: ' + sent.html.slice(0, 300));
+  // The lead line says the message is on the clipboard (DGS request 2026-09-06, late evening), and step 1 both ways to paste it (DGS 2026-12-27).
+  if (dlg.lead !== (sent.refused ? 'The following message was NOT copied — your browser blocked the clipboard.' : '✓ The message has been copied to your clipboard.')) throw new Error('copy dialog lead line: ' + JSON.stringify(dlg.lead));
+  if (!sent.refused && dlg.step1 !== 'Click “Open in my email app”, then paste the message there. Or open your email in a browser, paste the message into a new email, then add the To and subject above.') throw new Error('step 1 names both ways to paste the message: ' + dlg.step1);
   // Numbered steps (2026-09-06 evening): paste, fill in the Student line,
   // attach ALL the transcripts — the one marked step (DGS 2026-12-19: "In all
   // the popup after clicking the button, highlight that the students must
@@ -350,14 +354,14 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   const marked = reviewSteps.filter((t) => t.must);
   if (reviewSteps.length !== 5 || marked.length !== 1 || marked[0].text !== 'Attach ALL your transcripts as PDFs — your current Notre Dame transcript and every earlier one, undergraduate and graduate — even if you have sent them before: the DGS reviews this request against them.' || reviewSteps[2].text !== marked[0].text || !/^The official transcript is separate: /.test(reviewSteps[3].text)) throw new Error('the review dialog marks ONE step, the transcripts (DGS 2026-12-19): ' + JSON.stringify(reviewSteps));
   // In a new student's words (DGS 2026-12-19): what is asked, why, what happens next.
-  const reviewText = await s.evalJs(`document.querySelector('dialog.copy-check textarea').value`);
+  const reviewText = sent.text;
   if (!/\n\nI am asking you to decide whether the courses listed below can count toward my Ph\.D\.\n\nAttached: all my transcripts \(PDF\)\.\n/.test(reviewText) || /Why I am asking|What happens next/.test(reviewText) || !/BELOW THIS LINE\)\n\nPrior graduate study: /.test(reviewText)) throw new Error('the review request opens with the ask alone, prior graduate study below the line (DGS 2026-12-26): ' + reviewText.slice(0, 900));
   await s.shot('copy-dialog');
   await s.shotElement('copy-dialog-steps', 'dialog.copy-check ol.copy-steps');
   await s.evalJs(`document.querySelector('[data-key="copy.ok"]').click()`);
   await s.waitFor(`!document.querySelector('dialog.copy-check')`);
   if ((await s.evalJs(`document.activeElement?.dataset?.key ?? ''`)) !== 'review.copy') throw new Error('focus must return to the copy button after OK');
-  console.log('  copy dialog names the DGS, shows subject and message; OK closes it, focus back on the button');
+  console.log('  copy dialog names the DGS and the subject, and how to paste the message; OK closes it, focus back on the button');
 
   // The tables must survive every copy path (DGS 2026-09-23: "They used to
   // be"). As inside the sites.nd.edu iframe, the async clipboard is refused;
@@ -628,9 +632,10 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   await s.evalJs(`(() => { const c = [...document.querySelectorAll('.card')].find(c => c.querySelector('h2')?.textContent.includes('Transcripts')); if (c) c.id = 'shot-transcripts'; })()`);
   await s.shotElement('unofficial-row', '#shot-transcripts');
   await s.waitFor(`document.querySelector('#dgs-review .cid')`);
+  await recordCopies(s);
   await s.evalJs(`document.querySelector('[data-key="review.copy"]').click()`);
   await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
-  const reviewWithUnofficial = await s.evalJs(`document.querySelector('dialog.copy-check textarea').value`);
+  const reviewWithUnofficial = (await copiedMessage(s)).text;
   await s.evalJs(`document.querySelector('[data-key="copy.ok"]').click()`);
   await s.waitFor(`!document.querySelector('dialog.copy-check')`);
   if (!reviewWithUnofficial.includes('Note: the prior Ph.D. transcript I imported into the self-check appears to be an unofficial copy — the self-check’s reading of its wording, which may be a false alarm. If so, it is for your informal review — I understand it will not be accepted for official processing; the university’s registrar will send the official transcript directly to the Graduate School.')) throw new Error('the review request must note the unofficial copy: ' + reviewWithUnofficial.slice(0, 900));

@@ -110,7 +110,7 @@ export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsRe
             { class: 'hint' },
             // Shortened in place (UI review item 3; DGS 2026-10-09: option (b)).
             el('strong', {}, 'Decisions are made only by email: '),
-            `the button below opens the review request in your own email app, for you to check and send to the ${deciderTitle(student.program)} (`,
+            `the button below copies the review request, for you to paste into an email and send to the ${deciderTitle(student.program)} (`, // it "opens … for you to check" until the DGS 2026-12-27
             mailto(decider.email),
             // The DGS's own sentence (2026-09-15) and the attach reminder
             // (2026-09-03); the email's format and the two-roles statement are

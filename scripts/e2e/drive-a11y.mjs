@@ -284,7 +284,7 @@ async function checkMobilePieces(s, page) {
   await at(1400, false);
 }
 
-// 2b. The check-before-you-send dialog behind the copy buttons (2026-09-06
+// 2b. The dialog behind the copy buttons (2026-09-06
 // evening): axe-clean, names the advisor, Escape closes it, focus returns.
 async function checkCopyDialog(s) {
   await s.evalJs(`document.querySelector('[data-key="save.copy"]').click()`);

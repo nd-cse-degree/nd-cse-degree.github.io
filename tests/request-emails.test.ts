@@ -70,7 +70,7 @@ describe('a request’s button and its email, over every scenario', () => {
 describe('what loads at a click stays out of the first download', () => {
   // One of these files in the first download is in every visitor's again
   // (npm run bundle-report shows the size).
-  const AT_A_CLICK = ['request-emails.ts', 'grad-admin-request.ts', 'review-request.ts', 'advisor-summary.ts', 'copy-dialog.ts', 'message-preview.ts', 'email-html.ts', 'email-why.ts', 'results-page.ts'].map((f) => `src/ui/${f}`);
+  const AT_A_CLICK = ['request-emails.ts', 'grad-admin-request.ts', 'review-request.ts', 'advisor-summary.ts', 'copy-dialog.ts', 'email-html.ts', 'email-why.ts', 'results-page.ts'].map((f) => `src/ui/${f}`);
   it('the self-check reaches none of the emails’ files, the copy window or Print’s file without a click', () => {
     const from = firstDownload('src/main.ts');
     assert.ok(['app', 'request-items', 'words'].every((f) => from.has(`src/ui/${f}.ts`)), 'the walk follows the page’s own imports');

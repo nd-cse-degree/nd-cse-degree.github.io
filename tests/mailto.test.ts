@@ -2,6 +2,7 @@
 // dialog carries To, Cc and Subject; the body only while short enough for
 // every client (Outlook for Windows cuts a mailto: at about 2 000 characters).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { MAILTO_BODY_LIMIT } from '../src/ui/contacts.ts';
 import { mailtoHref } from '../src/ui/copy-dialog.ts';
@@ -91,4 +92,34 @@ describe('an unusable To or Cc is left out of the email-app link (RT-193)', asyn
     assert.equal(ccClause({ role: 'Grad Admin', name: 'Y', email: 'csalmons@nd.edu', cc: { role: 'Director of Graduate Studies (DGS)', name: 'X', email: 'csalmons@nd,edu', addressPhrase: 'the DGS’s address' } }), ' and add the DGS’s address in Cc');
     assert.equal(ccClause({ role: 'Grad Admin', name: 'Y', email: 'csalmons@nd.edu', cc: { role: 'DGS', name: 'X', email: 'tjung@nd.edu' } }), '');
   });
+});
+
+// DGS 2026-12-27: "Just let them open the mail app or go to their email (e.g.,
+// on a browser) to paste the message." The message goes in before anything
+// else: copying an address from the window would replace it on the clipboard.
+describe('step 1 also says how to send it from email in a browser', async () => {
+  const { browserClause } = await import('../src/ui/copy-dialog.ts');
+  const PASTE = ' Or open your email in a browser, paste the message into a new email, then add the ';
+  const cc = { role: 'Director of Graduate Studies (DGS)', name: 'X', email: 'tjung@nd.edu', addressPhrase: 'the DGS’s address' };
+  it('names what the window shows: To, Cc and subject; without a Cc, To and subject', () => {
+    assert.equal(browserClause({ role: 'Grad Admin', email: 'csalmons@nd.edu', cc }), `${PASTE}To, Cc and subject above.`);
+    assert.equal(browserClause({ role: 'DGS', email: 'tjung@nd.edu' }), `${PASTE}To and subject above.`);
+  });
+  it('an advisor has no address on file: the subject, and the address the student knows', () => {
+    assert.equal(browserClause({ role: 'Your advisor', name: 'A' }), `${PASTE}subject above and your advisor’s email address.`);
+    assert.equal(browserClause({ role: 'Your advisors', name: 'A and B', addressPhrase: 'your advisors’ email addresses' }), `${PASTE}subject above and your advisors’ email addresses.`);
+  });
+  it('an unusable address of the rules sheet is asked for (RT-193)', () => {
+    assert.equal(browserClause({ role: 'Grad Admin', email: 'csalmons@nd.edu', cc: { ...cc, email: 'csalmons@nd,edu' } }), `${PASTE}To and subject above and the DGS’s address in Cc.`);
+    assert.equal(browserClause({ role: 'Grad Admin', email: 'csalmons@nd,edu', addressPhrase: 'the Grad Admin’s email address', cc }), `${PASTE}Cc and subject above and the Grad Admin’s email address.`);
+  });
+});
+
+// DGS 2026-12-27: "don't show the HTML text either. Don't let students check."
+// No DOM here: the browser checks look at the window itself.
+it('the copy window draws the message only where the browser refused the clipboard', () => {
+  const dialog = readFileSync(new URL('../src/ui/copy-dialog.ts', import.meta.url), 'utf8');
+  assert.equal((dialog.match(/opts\.text/g) ?? []).length, 3, 'the link’s body, its length, and the box to copy by hand');
+  assert.match(dialog, /const byHand = copied \? null : /);
+  assert.doesNotMatch(dialog, /drawMessage|check it before you send|Read it through|'As plain text'/);
 });

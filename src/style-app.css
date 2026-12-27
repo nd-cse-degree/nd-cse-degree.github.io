@@ -153,17 +153,8 @@ html:not(.embed):not(.opening-dialog):has(> body > dialog.consent[open]) { scrol
 /* The step no request may be sent without (DGS 2026-12-19): attach ALL the
    transcripts — a marked box, in the warning colours, its number inside. */
 .copy-check .copy-steps li.copy-must { list-style-position: inside; margin: 8px 0 8px -22px; padding: 8px 12px; border: 1px solid var(--warn-line); border-left: 4px solid var(--warn); border-radius: 6px; background: var(--warn-bg); color: var(--warn-ink-strong); }
-.copy-check .save-buttons { justify-content: flex-end; }
-/* The message as it will look once pasted (2026-12-23; message-preview.ts), with
-   its plain text behind a selector: a white page at night too, as a mail program
-   shows it. */
-.copy-check .copy-message { height: min(38vh, calc(100vh - 530px)); min-height: 180px; overflow: auto; box-sizing: border-box; margin: 6px 0 4px; padding: 0 16px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); color: var(--sheet-ink); font-size: 15px; }
-.copy-check .copy-message * { box-sizing: content-box; } /* the page's border-box shrank the marks, which a mail program sizes by their contents */
-.copy-check .copy-message td, .copy-check .copy-message th { overflow-wrap: normal; }
-.copy-check .copy-plain { margin: 0 0 8px; }
-.copy-check .copy-plain > summary { cursor: pointer; font-size: 14px; font-weight: 500; color: var(--navy); min-height: 24px; }
-@media (max-width: 600px) { .copy-check .copy-preview, .copy-check .copy-message { height: 34vh; } .copy-check .copy-preview { font-size: 16px; } .copy-check .copy-message { padding: 0 8px 10px; } .copy-check .copy-plain > summary { padding: 8px 0 8px 18px; } }
-@media (max-width: 350px) { .copy-check .copy-box { padding-left: 10px; padding-right: 10px; } .copy-check .copy-message { padding: 0 6px 10px; } } /* a status beside a long word fits the narrowest phones */
+.copy-check .save-buttons { justify-content: flex-end; margin-top: 14px; }
+@media (max-width: 600px) { .copy-check .copy-preview { height: 34vh; font-size: 16px; } }
 /* Phone tap targets (UI review, 2026-10-08): the course-feeds box, § chips and
    the Change link-buttons (the previews' row boxes: style-preview.css). */
 @media (max-width: 600px) {
@@ -1003,7 +994,7 @@ html.embed .toast-stack { position: absolute; bottom: auto; }
 html.embed .sticky-score { display: none; }
 /* `40vh` in a content-height frame is 40% of the whole document — a screenful of
    empty textarea under a short summary (DGS 2026-09-16). A fixed height instead. */
-html.embed .copy-check .copy-preview, html.embed .copy-check .copy-message { height: 320px; }
+html.embed .copy-check .copy-preview { height: 320px; }
 /* The self-check tool only: where its saved work is going (src/ui/app.ts). */
 /* No band to overlap: in a frame the tools bar is a card like the others. */
 html.embed .masthead-tools { margin: 12px 0 0; }

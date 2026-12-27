@@ -1,13 +1,17 @@
-// The check-before-you-send dialog behind every copy button (DGS request
-// 2026-09-06 evening): the review request for the DGS, the summary for the
-// advisor, the three requests for the Grad Admin (one per button since
-// 2026-12-19). A toast vanished in
+// The dialog behind every copy button (DGS request 2026-09-06 evening): the
+// review request for the DGS, the summary for the advisor, the three requests
+// for the Grad Admin (one per button since 2026-12-19). A toast vanished in
 // four seconds; this stays until OK, showing WHO the message is for (name and
-// address from the contact card), its subject, and the message itself — so a
-// student can read it before pasting, and can still copy it by hand when the
-// browser refused the clipboard. An emphasised lead line right above the
-// message says that THIS is what is on the clipboard (DGS request 2026-09-06,
-// late evening) — or that the clipboard was blocked. A native <dialog> like the opening notice
+// address from the contact card), its subject, and what to do now. An
+// emphasised lead line says that the message is on the clipboard (DGS request
+// 2026-09-06, late evening) — or that the clipboard was blocked.
+// The message itself is NOT shown (DGS 2026-12-27: "don't show the HTML text
+// either. Don't let students check. Just let them open the mail app or go to
+// their email (e.g., on a browser) to paste the message"); until then the
+// dialog drew it, with its plain text behind a selector. Only where the
+// browser refused the clipboard does its plain text stand here, to be copied
+// by hand: the student would have nothing to paste otherwise.
+// A native <dialog> like the opening notice
 // (focus trapped, Escape closes); NOT class `consent-overlay`, which the e2e
 // harness dismisses on sight. Appended to document.body, so a re-render of
 // the page cannot destroy it.
@@ -18,7 +22,6 @@ import { el } from './dom.ts';
 import { placeInFrame } from './embed.ts';
 import { labelCitations } from './citations.ts';
 import { withVerbatim } from './first-mention.ts';
-import { drawMessage, readMessage } from './message-preview.ts';
 import { wellFormed } from '../data/unicode.ts';
 
 export interface CopyRecipient {
@@ -49,7 +52,19 @@ export function ccClause(r: CopyRecipient): string {
 /** Step 1's " and type … in the To field" when the address is missing; empty
  * otherwise (DGS 2026-09-15: the link opens with an empty To). */
 export function typeAddressClause(r: CopyRecipient, addressMissing: boolean): string {
-  return addressMissing ? ` and type ${r.addressPhrase ?? `your ${r.role.replace(/^your /i, '')}’s email address`} in the To field` : '';
+  return addressMissing ? ` and type ${addressPhrase(r)} in the To field` : '';
+}
+const addressPhrase = (r: CopyRecipient): string => r.addressPhrase ?? `your ${r.role.replace(/^your /i, '')}’s email address`;
+
+/** Step 1's other way (DGS 2026-12-27: "or go to their email (e.g., on a
+ * browser) to paste the message"). The message goes in first: copying an
+ * address or the subject from this window replaces it on the clipboard. */
+export function browserClause(r: CopyRecipient): string {
+  const to = usable(r.email) !== undefined;
+  const cc = r.cc !== undefined && usable(r.cc.email) !== undefined;
+  const above = to && cc ? 'To, Cc and subject' : to ? 'To and subject' : cc ? 'Cc and subject' : 'subject';
+  const missing = `${to ? '' : ` and ${addressPhrase(r)}`}${ccClause(r).replace(/^ and add /, ' and ')}`;
+  return ` Or open your email in a browser, paste the message into a new email, then add the ${above} above${missing}.`;
 }
 
 export interface CopyDialogOptions {
@@ -243,15 +258,11 @@ function showCopyDialog(opts: CopyDialogOptions, copied: boolean, closed: () => 
   const bodyIncluded = !hasTables && encodeURIComponent(wellFormed(opts.text)).length <= MAILTO_BODY_LIMIT;
   const openMail = el('a', { class: 'btn primary', 'data-key': 'copy.email', href, target: '_blank', rel: 'noopener' }, 'Open in my email app');
   const addressMissing = usable(r.email) === undefined; // missing, or unusable (RT-193)
-  const plain = el('textarea', { class: 'copy-preview', readonly: 'readonly', 'aria-label': copied ? 'The copied message as plain text' : 'The message to copy', spellcheck: 'false' }) as HTMLTextAreaElement;
-  plain.value = opts.text;
-  // The message as it will look once pasted (2026-12-23); its plain text, which
-  // a program without formatting receives, behind a selector. When the
-  // clipboard was refused, the plain text itself: it is selected to be copied.
-  const preview = copied ? el('div', { class: 'copy-message', role: 'region', tabindex: '0', 'aria-label': 'The copied message' }) : plain;
-  if (copied) preview.append(drawMessage(readMessage(opts.html)));
-  const asText = copied ? el('details', { class: 'copy-plain' }, el('summary', {}, 'As plain text'), plain) : null;
-  const title = copied ? `${opts.what} copied — check it before you send` : `${opts.what} — copy it yourself (the clipboard was blocked)`;
+  // Only when the clipboard was refused: the message as plain text, selected to
+  // be copied by hand. A copied one is not shown (DGS 2026-12-27).
+  const byHand = copied ? null : (el('textarea', { class: 'copy-preview', readonly: 'readonly', 'aria-label': 'The message to copy', spellcheck: 'false' }) as HTMLTextAreaElement);
+  if (byHand) byHand.value = opts.text;
+  const title = copied ? `${opts.what} copied` : `${opts.what} — copy it yourself (the clipboard was blocked)`;
   const to = el(
     'p',
     { class: 'copy-to' },
@@ -261,23 +272,20 @@ function showCopyDialog(opts: CopyDialogOptions, copied: boolean, closed: () => 
   );
   const cc = r.cc ? el('p', { class: 'copy-to' }, el('strong', {}, 'Cc: '), `${r.cc.role}, ${r.cc.name} (`, mailto(r.cc.email), ')') : null;
   const subject = el('p', { class: 'copy-subject' }, el('strong', {}, 'Subject: '), opts.subject);
-  // The lead line above the message (DGS request 2026-09-06, late evening):
-  // say plainly that the text below is what was copied. Shortened in the trim
-  // review (P-34, 2026-09-18): since 2026-09-13 "Open in my email app" can
-  // carry the body itself, so "exactly what you will paste" no longer
-  // described step 1. The copied statement stays its own bold sentence.
+  // The lead line (DGS request 2026-09-06, late evening): say plainly that the
+  // message was copied — or was not. It asked to read the message through until
+  // 2026-12-27, when the DGS took the message out of the window.
   const lead = copied
-    ? el('p', { class: 'copy-lead copied' }, el('strong', {}, '✓ This message has been copied to your clipboard.'), ' Read it through before you send.')
+    ? el('p', { class: 'copy-lead copied' }, el('strong', {}, '✓ The message has been copied to your clipboard.'))
     : el('p', { class: 'copy-lead blocked' }, el('strong', {}, 'The following message was NOT copied — your browser blocked the clipboard.'), ' Select it and copy it yourself: on a phone, touch and hold the message, then Select All and Copy.');
   // Numbered steps (DGS request 2026-09-06 evening): what to do now, in order.
-  // One short step when the email app can be opened (DGS 2026-09-13: "just
-  // 'Click open in my email app'"); the paste instructions only when it
-  // cannot, or when the clipboard was blocked.
+  // The email app first, then the browser (DGS 2026-12-27); by hand when the
+  // clipboard was blocked.
   const typeAddress = typeAddressClause(r, addressMissing) + ccClause(r);
   const first = copied
     ? bodyIncluded
-      ? `Click “Open in my email app”${typeAddress}.`
-      : `Click “Open in my email app”${typeAddress}, then paste the copied message into the email.`
+      ? `Click “Open in my email app”${typeAddress}.${browserClause(r)}`
+      : `Click “Open in my email app”${typeAddress}, then paste the message there.${browserClause(r)}`
     : `Click “Open in my email app”${typeAddress}, then select the whole message above, copy it (on a phone: touch and hold, Select All, Copy) and paste it into the email.`;
   const steps = el(
     'ol',
@@ -288,13 +296,10 @@ function showCopyDialog(opts: CopyDialogOptions, copied: boolean, closed: () => 
     // review 2026-09-18, P-38).
     el('li', {}, 'Send it. This page sends nothing.'),
   );
-  // No closing "Check the message, the name and the address" note: the title,
-  // the lead and the printed To/Cc/Subject lines already say to check it
-  // (trim review 2026-09-18, P-28).
   const dialog = el(
     'dialog',
     { class: 'consent copy-check', 'aria-labelledby': 'copy-check-title' },
-    el('div', { class: 'consent-box copy-box' }, el('h2', { id: 'copy-check-title' }, title), to, cc, subject, lead, preview, asText, steps, el('div', { class: 'save-buttons' }, openMail, ok)),
+    el('div', { class: 'consent-box copy-box' }, el('h2', { id: 'copy-check-title' }, title), to, cc, subject, lead, byHand, steps, el('div', { class: 'save-buttons' }, openMail, ok)),
   );
   const close = (): void => {
     if (dialog.open) dialog.close();
@@ -307,14 +312,14 @@ function showCopyDialog(opts: CopyDialogOptions, copied: boolean, closed: () => 
   document.body.append(dialog);
   placeInFrame(dialog, document.querySelector(`[data-key="${CSS.escape(opts.returnFocusKey)}"]`)); // embed mode: beside the button (2026-09-16)
   openModal(dialog);
-  if (copied) openMail.focus({ preventScroll: true }); // the window stays at its title: the button is at its end
-  else {
-    plain.focus();
-    plain.select();
+  if (byHand === null) {
+    openMail.focus({ preventScroll: true }); // the window stays at its title: the button is at its end
+    return;
   }
-  // The message opens at its first line: "Read it through before you send".
-  // Selecting it scrolled the box to its last lines (Chrome and Safari).
-  const top = (): void => void (preview.scrollTop = 0);
+  byHand.focus();
+  byHand.select();
+  // Selecting the text scrolled its box to the last lines (Chrome and Safari).
+  const top = (): void => void (byHand.scrollTop = 0);
   top();
   requestAnimationFrame(top);
 }

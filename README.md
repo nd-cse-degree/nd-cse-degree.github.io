@@ -798,8 +798,10 @@ The browser's own print command (⌘P / Ctrl+P) still prints the page as before.
 
 ## Send summary to advisor — what the email says and how it looks
 
-The button copies an email and opens a window that shows it as it will look once pasted; its plain
-text, which a mail program without formatting receives, is behind "As plain text". The email has
+The button copies an email and opens a window with its subject and the steps to send it: paste it
+into the student's email app, or into a new email in the browser. The window does not show the email
+(DGS 2026-12-27); only where the browser refuses to copy does its plain text stand there, to be
+copied by hand. The requests to the DGS and the Grad Admin work the same way. The email has
 the score and the credit bars on the app's navy panel, what the advisor is asked, then one row per
 requirement: the status mark, the title with its section, the status word, the deadline, and why
 the requirement stands as it does. That "why" is what the app's card shows (DGS 2026-12-23); the

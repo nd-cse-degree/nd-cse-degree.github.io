@@ -5,7 +5,7 @@ import { SHEET_TABS } from '../../src/data/types.ts';
 import { semesterSeq, termLabel, termOfDate } from '../../src/engine/term.ts';
 import { afterTeachingTerm, sameTeachingTerm, teachingTermOf } from '../../src/ui/schedule-terms.ts';
 import { applyPatch, fixtureCsvTexts } from '../../tests/helpers.ts';
-import { STAMP_RE } from './session-common.mjs';
+import { STAMP_RE, copiedMessage, recordCopies } from './session-common.mjs';
 import { exampleRecord, loadExampleRecord, localToday, runFile } from './example-record.mjs';
 import { checkAxe } from './drive-a11y.mjs';
 
@@ -585,6 +585,16 @@ async function checkWrongTypedFiles(s, baseUrl) {
   await s.open(baseUrl);
 }
 
+/** A stand-in for the clipboard, which takes the message or refuses it. A
+ * headless Chrome or Firefox refuses its own to a script's click, and the copy
+ * window then has other words. */
+const clipboard = (ok) => `(() => {
+  window.__copied = {};
+  window.ClipboardItem = class { constructor(d) { this.d = d; } };
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: async (items) => { if (!${ok}) throw new Error('refused'); for (const t of Object.keys(items[0].d)) window.__copied[t] = await items[0].d[t].text(); }, writeText: async () => { throw new Error('refused'); } } });
+  document.execCommand = () => false;
+})()`;
+
 /** Two advisors: step 1 of the advisor summary's dialog asks for both
  * addresses in the plural possessive (red-team RT-192, 2026-12-10: it read
  * "type your advisors’s email address"). Invented record. */
@@ -593,11 +603,12 @@ async function checkTwoAdvisorsStep(s, baseUrl) {
   const record = { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2025 }, bachelorsAwarded: { season: 'spring', year: 2025 }, priorMs: 'none', background: { bachelors: 'elsewhere', graduate: 'none' }, gpa: 3.7, attestations: {}, milestones: { advisorIdentified: '2025-10-01', advisorName: 'Prof. Invented One', advisorTtt: 'yes', advisorName2: 'Prof. Invented Two', advisorTtt2: 'yes' }, courses: [nd('CSE 60641', 3, 'fall', 2025, 'A'), nd('CSE 63801', 1, 'fall', 2025, 'S'), nd('CSE 60111', 3, 'spring', 2026, 'A-'), nd('CSE 60321', 3, 'spring', 2026, 'A'), nd('CSE 63802', 1, 'spring', 2026, 'S')] };
   await s.open(baseUrl);
   await loadExampleRecord(s, 'phd', record);
+  await s.evalJs(clipboard(true));
   await s.evalJs(`document.querySelector('[data-key="save.copy"]').click()`);
   await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
   const step1 = await s.evalJs(`document.querySelector('dialog.copy-check ol.copy-steps li')?.textContent ?? ''`);
   await s.evalJs(`document.querySelector('dialog.copy-check').close()`);
-  if (!/type your advisors’ email addresses in the To field/.test(step1) || /advisors’s/.test(step1)) throw new Error('two advisors: step 1 asks for both addresses (RT-192): ' + step1);
+  if (!/type your advisors’ email addresses in the To field/.test(step1) || !/then add the subject above and your advisors’ email addresses\.$/.test(step1) || /advisors’s/.test(step1)) throw new Error('two advisors: step 1 asks for both addresses (RT-192): ' + step1);
   console.log('  two advisors: step 1 —', step1.slice(0, 110));
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);
@@ -615,9 +626,12 @@ async function checkNoteOnlyReviewRequest(s, baseUrl) {
   await loadExampleRecord(s, 'phd', record);
   const card = JSON.parse(await s.evalJs(`JSON.stringify({ head: document.querySelector('.dgs-review h2')?.textContent ?? '', processNote: !!document.querySelector('.dgs-review .process-note') })`));
   if (!card.head.startsWith('Ask the DGS to review a note') || card.processNote) throw new Error('a note-only review card: “a note”, and no process note about courses (RT-186): ' + JSON.stringify(card));
+  await recordCopies(s);
   await s.evalJs(`document.querySelector('[data-key="review.copy"]').click()`);
-  await s.waitFor(`document.querySelector('dialog.copy-check[open] textarea')`);
-  const dlg = JSON.parse(await s.evalJs(`JSON.stringify({ subject: document.querySelector('dialog.copy-check .copy-subject')?.textContent ?? '', text: document.querySelector('dialog.copy-check textarea').value, steps: [...document.querySelectorAll('dialog.copy-check ol.copy-steps li')].map((li) => li.textContent), must: [...document.querySelectorAll('dialog.copy-check ol.copy-steps li.copy-must')].map((li) => li.textContent), mail: decodeURIComponent(document.querySelector('dialog.copy-check [data-key="copy.email"]')?.getAttribute('href') ?? '') })`));
+  await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
+  const sent = await copiedMessage(s);
+  const dlg = JSON.parse(await s.evalJs(`JSON.stringify({ subject: document.querySelector('dialog.copy-check .copy-subject')?.textContent ?? '', steps: [...document.querySelectorAll('dialog.copy-check ol.copy-steps li')].map((li) => li.textContent), must: [...document.querySelectorAll('dialog.copy-check ol.copy-steps li.copy-must')].map((li) => li.textContent), mail: decodeURIComponent(document.querySelector('dialog.copy-check [data-key="copy.email"]')?.getAttribute('href') ?? '') })`));
+  dlg.text = sent.text;
   await s.evalJs(`document.querySelector('dialog.copy-check').close()`);
   // Every transcript with every request, the marked step (DGS 2026-12-19) —
   // "Attach copies of your transcripts …" and "My transcripts are attached." until then.
@@ -653,9 +667,11 @@ async function checkHalfCharacterReviewRequest(s, baseUrl) {
   await s.open(baseUrl);
   await loadExampleRecord(s, 'phd', record);
   await s.evalJs(`window.__uriErrors = []; window.addEventListener('unhandledrejection', (e) => window.__uriErrors.push(String(e.reason)));`);
+  await recordCopies(s);
   await s.evalJs(`document.querySelector('[data-key="review.copy"]').click()`);
-  await s.waitFor(`document.querySelector('dialog.copy-check[open] textarea') || window.__uriErrors.length > 0`);
-  const dlg = JSON.parse(await s.evalJs(`JSON.stringify({ errors: window.__uriErrors, open: !!document.querySelector('dialog.copy-check[open]'), text: document.querySelector('dialog.copy-check textarea')?.value ?? '', mail: document.querySelector('dialog.copy-check [data-key="copy.email"]')?.getAttribute('href') ?? '' })`));
+  await s.waitFor(`document.querySelector('dialog.copy-check[open]') || window.__uriErrors.length > 0`);
+  const dlg = JSON.parse(await s.evalJs(`JSON.stringify({ errors: window.__uriErrors, open: !!document.querySelector('dialog.copy-check[open]'), mail: document.querySelector('dialog.copy-check [data-key="copy.email"]')?.getAttribute('href') ?? '' })`));
+  dlg.text = dlg.open ? (await copiedMessage(s)).text : '';
   if (!dlg.open || dlg.errors.length > 0 || !dlg.text.includes('Special Topics in Computer Systems \uFFFD') || !dlg.mail.startsWith('mailto:')) throw new Error('a title ending in half a character must not stop the review request (RT-288): ' + JSON.stringify({ ...dlg, text: dlg.text.slice(0, 200) }));
   await s.evalJs(`document.querySelector('dialog.copy-check').close()`);
   console.log('  a title ending in half a character: loaded made whole (U+FFFD), the review request opens');
@@ -698,9 +714,10 @@ async function checkSummaryNamesReviewCourses(s, baseUrl) {
   await loadExampleRecord(s, 'phd', record);
   const step = await s.evalJs(`[...document.querySelectorAll('.next-steps li')].map((li) => li.textContent).find((t) => /review request/.test(t)) ?? ''`);
   if (!step) throw new Error('the record’s unlisted 50000-level course is in the page’s review request (RT-185 setup)');
+  await recordCopies(s);
   await s.evalJs(`document.querySelector('[data-key="save.summary"]').click()`);
-  await s.waitFor(`document.querySelector('dialog.copy-check[open] textarea')`);
-  const text = await s.evalJs(`document.querySelector('dialog.copy-check textarea').value`);
+  await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
+  const { text } = await copiedMessage(s);
   await s.evalJs(`document.querySelector('dialog.copy-check').close()`);
   if (!text.includes('- Send the DGS the review request for CSE 59997.') || !text.includes('Enter CSE 59997 in the course rules') || /Nothing is pending with the DGS/.test(text)) throw new Error('the summary names the review request’s course for the student and the DGS (RT-185): ' + JSON.stringify({ step, send: text.split('\n').filter((l) => /review request|CSE 59997|Nothing is pending/.test(l)) }));
   console.log('  the advisor summary names the review request’s unlisted 50000-level course, and the DGS has it to do');
@@ -708,72 +725,64 @@ async function checkSummaryNamesReviewCourses(s, baseUrl) {
   await s.open(baseUrl);
 }
 
-/** The copy window shows the message as it will look once pasted (DGS
- * 2026-12-23: "did you match the visual style of those with the current one
- * of app?"): the app's navy panel, headings and status marks, on a white page
- * by day and by night, inside the window at every width; its plain text waits
- * behind a selector — and stands there by itself, selected, when the browser
- * refuses the clipboard. The clipboard is a stand-in, so every engine answers
- * alike. */
-async function checkCopiedMessage(s, baseUrl) {
-  const clipboard = (ok) => `(() => {
-    window.__copied = {};
-    window.ClipboardItem = class { constructor(d) { this.d = d; } };
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: async (items) => { if (!${ok}) throw new Error('refused'); for (const t of Object.keys(items[0].d)) window.__copied[t] = await items[0].d[t].text(); }, writeText: async () => { throw new Error('refused'); } } });
-    document.execCommand = () => false;
-  })()`;
+/** The window behind a copy button: who the message is for, its subject and what
+ * to do next, never the message itself (DGS 2026-12-27: "don't show the HTML text
+ * either. Don't let students check. Just let them open the mail app or go to their
+ * email (e.g., on a browser) to paste the message") — inside the window at every
+ * width, by day and by night. Both flavours are on the clipboard all the same.
+ * Only where the browser refuses the clipboard does the message's plain text
+ * stand there, selected: the student would have nothing to paste. The clipboard
+ * is a stand-in, so every engine answers alike. */
+async function checkCopyWindow(s, baseUrl) {
   const open = async () => {
     await s.evalJs(`document.querySelector('[data-key="save.copy"]').click()`);
     await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
     await s.settle(150);
     return JSON.parse(await s.evalJs(`JSON.stringify((() => {
-      const m = document.querySelector('.copy-message');
-      const words = (t) => t.replace(/[\\s\\u00a0]+/g, '');
-      const plain = document.querySelector('dialog.copy-check textarea');
-      const cell = m && [...m.querySelectorAll('td')].find((td) => /requirements met/.test(td.textContent) && getComputedStyle(td).borderTopWidth === '4px');
-      // The copied string read by hand: set as innerHTML its styles would be refused by the page's own policy.
-      const html = window.__copied['text/html'] ?? '';
-      const said = html.replace(/<[^>]+>/g, '').replace(/&#(\\d+);/g, (_, c) => String.fromCodePoint(Number(c))).replace(/&(nbsp|middot|quot|lt|gt|amp);/g, (_, n) => ({ nbsp: ' ', middot: '·', quot: '"', lt: '<', gt: '>', amp: '&' })[n]);
+      const d = document.querySelector('dialog.copy-check');
+      const box = d.querySelector('textarea');
+      const frame = d.querySelector('.consent-box').getBoundingClientRect();
       return {
-        title: document.querySelector('dialog.copy-check h2').textContent,
-        shown: m !== null, sameWords: m !== null && words(m.textContent) === words(said), elements: m ? m.querySelectorAll('*').length : 0, sent: (html.match(/<[a-z]/g) ?? []).length,
-        panel: cell ? getComputedStyle(cell).backgroundColor + ' ' + getComputedStyle(cell).borderTopColor : 'none', page: m ? getComputedStyle(m).backgroundColor : 'none', scrolls: m ? m.scrollWidth - m.clientWidth : 0,
-        fold: document.querySelector('.copy-plain') ? document.querySelector('.copy-plain').open : null, plain: plain.getClientRects().length > 0, text: plain.value.startsWith('Subject: Degree self-check'), selected: plain.selectionEnd - plain.selectionStart === plain.value.length,
-        within: document.querySelector('dialog.copy-check').scrollWidth <= document.documentElement.clientWidth,
+        title: d.querySelector('h2').textContent, lead: d.querySelector('.copy-lead').textContent, step1: d.querySelector('ol.copy-steps li').textContent,
+        shown: /Dear |As plain text|\\[MET\\]/.test(d.textContent) || d.querySelector('table, details') !== null,
+        copied: { text: (window.__copied['text/plain'] ?? '').slice(0, 40), tables: ((window.__copied['text/html'] ?? '').match(/<table\\b/g) ?? []).length },
+        box: box && { shown: box.getClientRects().length > 0, text: box.value.slice(0, 40), selected: box.selectionEnd - box.selectionStart === box.value.length },
+        focus: document.activeElement?.dataset?.key ?? '',
+        within: d.scrollWidth <= document.documentElement.clientWidth, left: frame.left, right: document.documentElement.clientWidth - frame.right, whole: frame.top >= 0 && frame.bottom <= window.innerHeight,
       };
     })())`));
   };
   const close = () => s.evalJs(`document.querySelector('dialog.copy-check').close()`);
-  const good = (d) => d.shown && d.sameWords && d.elements === d.sent && d.elements > 100 && d.panel === 'rgb(12, 35, 64) rgb(174, 145, 66)' && d.page === 'rgb(255, 255, 255)' && d.scrolls <= 0 && d.fold === false && d.text && d.within;
+  const STEP = 'Click “Open in my email app” and type your advisor’s email address in the To field, then paste the message there. Or open your email in a browser, paste the message into a new email, then add the subject above and your advisor’s email address.';
+  const good = (d) => d.title === 'Summary for your advisor copied' && d.lead === '✓ The message has been copied to your clipboard.' && d.step1 === STEP && !d.shown && d.box === null && d.focus === 'copy.email' && d.copied.text.startsWith('Subject: Degree self-check') && d.copied.tables > 5 && d.within && d.left >= 0 && d.right >= 0 && d.whole;
   await s.setViewport({ width: 1200, height: 900 });
   await s.open(baseUrl);
   await loadExampleRecord(s, 'phd');
   await s.evalJs(clipboard(true));
   const wide = await open();
-  if (!good(wide)) throw new Error('the copy window must show the message as it will look once pasted: ' + JSON.stringify(wide));
+  if (!good(wide)) throw new Error('the copy window says what to do next and does not show the message: ' + JSON.stringify(wide));
   await s.shot('copy-window');
-  await s.evalJs(`document.querySelector('.copy-plain > summary').click()`);
-  if (!(await s.evalJs(`document.querySelector('.copy-plain').open && document.querySelector('.copy-plain textarea').offsetHeight > 100`))) throw new Error('“As plain text” must show the plain text');
   await close();
   for (const width of [390, 360, 320]) {
     await s.setViewport({ width, height: 844, mobile: true });
     const phone = await open();
-    if (!good(phone)) throw new Error(`on a phone of ${width} px too, inside the window: ` + JSON.stringify(phone));
+    if (!good(phone)) throw new Error(`on a phone of ${width} px too, whole on one screen: ` + JSON.stringify(phone));
     if (width === 390) await s.shot('copy-window-phone');
     await close();
   }
   await s.setViewport({ width: 1200, height: 900 });
   await s.evalJs(`document.documentElement.dataset.theme = 'dark'`);
   const night = await open();
-  if (!good(night)) throw new Error('at night the message keeps its white page: ' + JSON.stringify(night));
+  if (!good(night)) throw new Error('at night too: ' + JSON.stringify(night));
   await s.shot('copy-window-dark');
   await close();
   await s.evalJs(`document.documentElement.dataset.theme = 'light'`);
   await s.evalJs(clipboard(false));
   const refused = await open();
-  if (refused.shown || refused.fold !== null || !refused.plain || !refused.selected || !/copy it yourself/.test(refused.title)) throw new Error('with the clipboard refused the plain text stands by itself, selected: ' + JSON.stringify(refused));
+  if (!refused.box?.shown || !refused.box.selected || !refused.box.text.startsWith('Subject: Degree self-check') || !/ — copy it yourself \(the clipboard was blocked\)$/.test(refused.title) || !/^The following message was NOT copied/.test(refused.lead)) throw new Error('with the clipboard refused the plain text stands there, selected: ' + JSON.stringify(refused));
+  await s.shot('copy-window-refused');
   await close();
-  console.log(`  the copy window shows the message as it will be pasted (${wide.elements} elements, day, night and phone); refused, its plain text, selected`);
+  console.log(`  the copy window says what to do next and does not show the message (day, night and phone; ${wide.copied.tables} tables on the clipboard); refused, the plain text, selected`);
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);
 }
@@ -1064,9 +1073,11 @@ async function checkThreeGradAdminRequests(s, baseUrl) {
       masters: { title: 'MSCSE along the way request', subject: 'MSCSE along the way (degree self-check) — Ph.D., entered Fall 2025', mail: 'MSCSE%20along%20the%20way', steps: 4, has: [/\nI would like to receive the MSCSE that Ph\.D\. students can be awarded along the way, and I am asking you to process it\.\n/, /\nACTION REQUESTED\n1\. Process the MSCSE along the way — [^\n]+\n2\. Initiate my Application for Admission to Master’s Degree Candidacy — [^\n]+\n\nThank you!/, /\n\[MET\] MSCSE awarded along the way\n/], not: /Transfer of Credits|TRANSFER CREDIT|qualifying examination|COURSES THAT COMPLETE/ },
     };
     for (const [kind, want] of Object.entries(DIALOGS)) {
+      await recordCopies(s);
       await s.evalJs(`document.querySelector('[data-key="gradadmin.${kind}"]').click()`);
       await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
-      const dlg = JSON.parse(await s.evalJs(`JSON.stringify((() => { const d = document.querySelector('dialog.copy-check'); return { title: d.querySelector('h2').textContent, to: [...d.querySelectorAll('.copy-to')].map((e) => e.textContent), subject: d.querySelector('.copy-subject').textContent, text: d.querySelector('textarea').value, steps: [...d.querySelectorAll('ol.copy-steps li')].map((li) => ({ must: li.classList.contains('copy-must'), text: li.textContent })), mail: d.querySelector('[data-key="copy.email"]')?.getAttribute('href') ?? '' }; })())`));
+      const dlg = JSON.parse(await s.evalJs(`JSON.stringify((() => { const d = document.querySelector('dialog.copy-check'); return { title: d.querySelector('h2').textContent, to: [...d.querySelectorAll('.copy-to')].map((e) => e.textContent), subject: d.querySelector('.copy-subject').textContent, steps: [...d.querySelectorAll('ol.copy-steps li')].map((li) => ({ must: li.classList.contains('copy-must'), text: li.textContent })), mail: d.querySelector('[data-key="copy.email"]')?.getAttribute('href') ?? '' }; })())`));
+      dlg.text = (await copiedMessage(s)).text;
       const problems = [];
       if (!dlg.title.startsWith(want.title + ' ')) problems.push('title ' + JSON.stringify(dlg.title));
       if (dlg.subject !== 'Subject: ' + want.subject) problems.push('subject ' + JSON.stringify(dlg.subject));
@@ -1635,7 +1646,7 @@ async function checkRequestWithoutConnection(s, baseUrl) {
     await clickAt(s, '[data-key="review.copy"]');
     await s.waitFor(`document.querySelector('dialog.copy-check')`);
     const title = await s.evalJs(`document.querySelector('dialog.copy-check h2')?.textContent ?? ''`);
-    if (title !== 'Review request copied — check it before you send') throw new Error('a request clicked with the connection gone must open its email, copied: ' + title);
+    if (title !== 'Review request copied') throw new Error('a request clicked with the connection gone must open its email, copied: ' + title);
     await s.evalJs(`document.querySelector('[data-key="copy.ok"]').click()`);
     await s.waitFor(`!document.querySelector('dialog.copy-check')`);
   });
@@ -2056,7 +2067,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await checkCurrentSemester(s, baseUrl);
   await checkNotMetNearDeadline(s, baseUrl);
   await checkSummaryNamesReviewCourses(s, baseUrl);
-  await checkCopiedMessage(s, baseUrl);
+  await checkCopyWindow(s, baseUrl);
   await checkMscseGradAdminReason(s, baseUrl);
   await checkNoteOnlyReviewRequest(s, baseUrl);
   await checkHalfCharacterReviewRequest(s, baseUrl);
@@ -2904,9 +2915,12 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   // The other request stays its own: nothing to transfer, so its button is still inactive.
   if (gaTransfer.ready || gaTransfer.inactive !== 'true' || gaTransfer.lines.length !== 0) throw new Error('one request ready leaves the other button inactive: ' + JSON.stringify(gaTransfer));
   await s.shotElement('grad-admin-card', '.grad-admin-request');
+  await recordCopies(s);
   await s.evalJs(`document.querySelector('[data-key="gradadmin.qualifier"]').click()`);
   await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
-  const gaDlg = JSON.parse(await s.evalJs(`JSON.stringify((() => { const d = document.querySelector('dialog.copy-check'); return { title: d.querySelector('h2').textContent, to: [...d.querySelectorAll('.copy-to')].map(p => p.textContent), subject: d.querySelector('.copy-subject').textContent, text: d.querySelector('textarea').value.slice(0, 400), full: d.querySelector('textarea').value }; })())`));
+  const gaDlg = JSON.parse(await s.evalJs(`JSON.stringify((() => { const d = document.querySelector('dialog.copy-check'); return { title: d.querySelector('h2').textContent, to: [...d.querySelectorAll('.copy-to')].map(p => p.textContent), subject: d.querySelector('.copy-subject').textContent }; })())`));
+  gaDlg.full = (await copiedMessage(s)).text;
+  gaDlg.text = gaDlg.full.slice(0, 400);
   console.log('  Grad Admin dialog:', gaDlg.title, '|', JSON.stringify(gaDlg.to), '|', gaDlg.subject);
   // What the request was checked with (DGS 2026-10-11, item 8): its last line.
   if (!new RegExp(`\\nChecked with: ${STAMP_RE.source}\\.\\n?$`).test(gaDlg.full)) throw new Error('the qualifier request must end with its "Checked with" line: ' + JSON.stringify(gaDlg.full.slice(-260)));

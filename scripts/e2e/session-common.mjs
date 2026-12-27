@@ -120,6 +120,34 @@ export function sessionHelpers({ navigate, evalJs, shot }) {
   return { waitFor, open };
 }
 
+/** What a copy button puts on the clipboard. Its window does not show the message
+ * (DGS 2026-12-27), so a check of a message's words asks for it here:
+ * `recordCopies(s)` before the click, `copiedMessage(s)` once the window is open.
+ * The page's own call goes through, within the click that made it; where the
+ * browser refuses the clipboard, the window's text box holds the message. */
+export const recordCopies = (s) =>
+  s.evalJs(`(() => {
+    window.__copied = null;
+    if (window.__copiesRecorded) return;
+    window.__copiesRecorded = true;
+    window.addEventListener('copy', (e) => { const d = e.clipboardData; if (d) window.__copied = { text: d.getData('text/plain'), html: d.getData('text/html') }; });
+    const board = navigator.clipboard;
+    if (!board) return;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      write: async (items) => {
+        await board.write(items);
+        const flavour = async (type) => (items[0].types.includes(type) ? (await items[0].getType(type)).text() : '');
+        window.__copied = { text: await flavour('text/plain'), html: await flavour('text/html') };
+      },
+      writeText: async (text) => { await board.writeText(text); window.__copied = { text, html: '' }; },
+    } });
+  })()`);
+export const copiedMessage = async (s) => {
+  const m = JSON.parse(await s.evalJs(`JSON.stringify((() => { const box = document.querySelector('dialog.copy-check textarea'); return box ? { text: box.value, html: '', refused: true } : { text: window.__copied?.text ?? '', html: window.__copied?.html ?? '', refused: false }; })())`));
+  if (m.text === '') throw new Error('the window says the message was copied, and nothing was');
+  return m;
+};
+
 /** Script that hides page elements for a screenshot crop, and the script that
  * shows them again. A constructed stylesheet, not a <style> element: the built
  * pages' Content-Security-Policy refuses a <style> the test adds (red-team
