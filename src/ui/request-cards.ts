@@ -26,6 +26,9 @@ export interface RequestCardArgs {
   toast: (msg: string) => void;
   inSimulation: boolean;
   simulationChip: () => HTMLElement | null;
+  /** The Grad Admin's card, while a transcript is missing: what the requests
+   * may lack (null when every one is in). */
+  transcriptsNote: () => HTMLElement | null;
   /** Opens a request's email in the copy window (app.ts): builds it from what
    * the page shows, or says why it cannot. */
   openRequest: (button: RequestButton) => void;
@@ -341,6 +344,7 @@ export function askGradAdminCard(args: RequestCardArgs, items: RequestItems, rep
     'section',
     { class: 'card grad-admin-request', id: 'grad-admin' },
     el('h2', {}, 'Ask the Grad Admin ', el('span', { class: 'chip-note' }, n === 0 ? 'nothing to request yet' : `${plural(n, 'request')} ready`), simulationChip()), // the mode repeated on the card (D9; in every mode since the review fix of 2026-10-09)
+    simulation ? null : args.transcriptsNote(), // nothing is sent, or imported, in the mode
     // Two people, two jobs (DGS 2026-09-06), in a new student's words since
     // 2026-12-19: who the Grad Admin is, what a button does, and that the
     // page cannot see the Notre Dame record — the reason for one button per

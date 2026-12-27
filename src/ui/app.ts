@@ -72,7 +72,7 @@ import { applyBackground, backgroundQuestions, choiceRow, completeBackground, de
 import { draftForProgram, mergeReading } from './background-read.ts';
 import { DEGREE_SLOTS, importsBusy, priorTranscriptSection, resetPriorImports } from './external-rows.ts';
 import { EARLIER_OPEN, askedTranscripts, listComesFirst, listHeading, missingCount, missingForSummary, missingInBar, resultsWaitNote, skipsOf, transcriptsState, waitingFor } from './missing-transcripts.ts';
-import { notImportedNote, transcriptsFirst, transcriptsFirstSummary, type ListActions } from './transcripts-first.ts';
+import { notImportedNote, requestsLackNote, transcriptsFirst, transcriptsFirstSummary, type ListActions } from './transcripts-first.ts';
 import { statusMark } from './marks.ts';
 import { courseCellLines } from '../engine/course-lines.ts';
 import { hasBegun } from '../engine/requirements/context.ts';
@@ -1598,7 +1598,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   /** What the two request cards (request-cards.ts) read, built per call —
    * the record as it is now, never captured. */
   function requestCardArgs(): RequestCardArgs {
-    return { student, toast, inSimulation: simulation !== undefined, simulationChip, openRequest: (button) => void openRequest(button) };
+    return { student, toast, inSimulation: simulation !== undefined, simulationChip, transcriptsNote: () => requestsLackNote(transcriptsState(student), 'gradadmin.notImported', toFirstMissing), openRequest: (button) => void openRequest(button) };
   }
 
   /** A request's button: its email's builder and the copy window do not come

@@ -2,6 +2,9 @@
 
 Last updated: 2026-12-27
 
+2026-12-27, afternoon (DGS, in Korean: a warning on the Grad Admin's card too, because without every transcript the app does not recognize all the coursework, so a request may be incomplete or disabled) — **the Grad Admin's card names the missing transcripts and what that means for its requests**, with a button to the missing row. No request is blocked by it. DECISIONS 2026-12-27 (missing transcripts, on the Grad Admin’s card); W-CL1228.
+- **The review request's card has no such line.** Offered to the DGS in the same reply.
+
 2026-12-27, afternoon (DGS, in Korean, with a picture of Your standing: the two yellow boxes have too much text; shorten them and hide the explanation until it is clicked) — **each of the two boxes is one line, with “Looks right”; the explanation is behind “Relevant Policies”.** What the student needs in order to answer stays in view: whose semester it is after an MSCSE or another Notre Dame program, and when a second semester the transcript allows is the right one. After “Looks right” the grey explanation is behind the same selector. DECISIONS 2026-12-27 (one line under each of the two semesters); W-CL1220–W-CL1227.
 - **Unchanged:** every rule and deadline, when “Looks right” is offered, the Next steps, the saved file.
 - **Not tried** on a real phone.

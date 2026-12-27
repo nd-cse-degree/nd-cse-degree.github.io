@@ -7,7 +7,7 @@
 // press the Transcripts card's own, so a file is read, previewed and added in
 // one place, with that card's rules.
 import { el } from './dom.ts';
-import { continueLabel, continueNote, listHeading, missingCount, notImportedLine, skippedLine, type TranscriptsState, type WantedTranscript } from './missing-transcripts.ts';
+import { continueLabel, continueNote, listHeading, missingCount, notImportedLine, requestsLackLine, skippedLine, type TranscriptsState, type WantedTranscript } from './missing-transcripts.ts';
 import { plural } from './words.ts';
 
 export interface ListActions {
@@ -75,18 +75,29 @@ export function transcriptsFirstSummary(state: TranscriptsState, actions: ListAc
   return el('section', { class: 'summary-mobile transcripts-first', 'aria-label': 'Transcripts to import' }, ...listOf(state, actions, true));
 }
 
-/** On the results: what is not in them, right under the score. `importThem`,
- * absent where nothing can be imported (simulation mode), leads to the first
- * missing one's row. */
+/** What is missing, in amber, and the way to it. `importThem`, absent where
+ * nothing can be imported (simulation mode), leads to the first missing one's
+ * row. */
+function missingBox(state: TranscriptsState, text: string, key: string, importThem?: () => void): HTMLElement {
+  const label = state.missing.length === 0 ? 'Answer' : state.missing.length === 1 ? 'Import it' : 'Import them';
+  return el('p', { class: 'not-imported-box' }, `⚠ ${text} `, importThem ? el('button', { class: 'btn tiny', type: 'button', 'data-key': `${key}.import`, onclick: importThem }, label) : null);
+}
+
+/** On the results: what is not in them, right under the score. */
 export function notImportedNote(state: TranscriptsState, key: string, importThem?: () => void): HTMLElement | null {
   const missing = notImportedLine(state);
   const skipped = skippedLine(state);
   if (missing === undefined && skipped === undefined) return null;
-  const label = state.missing.length === 0 ? 'Answer' : state.missing.length === 1 ? 'Import it' : 'Import them';
   return el(
     'div',
     { class: 'not-imported', role: 'note', 'data-key': key },
-    missing === undefined ? null : el('p', { class: 'not-imported-box' }, `⚠ ${missing} `, importThem ? el('button', { class: 'btn tiny', type: 'button', 'data-key': `${key}.import`, onclick: importThem }, label) : null),
+    missing === undefined ? null : missingBox(state, missing, key, importThem),
     skipped === undefined ? null : el('p', { class: 'not-imported-skipped' }, skipped),
   );
+}
+
+/** On the Grad Admin's card: what that means for the requests. */
+export function requestsLackNote(state: TranscriptsState, key: string, importThem: () => void): HTMLElement | null {
+  const line = requestsLackLine(state);
+  return line === undefined ? null : el('div', { class: 'not-imported', role: 'note', 'data-key': key }, missingBox(state, line, key, importThem));
 }
