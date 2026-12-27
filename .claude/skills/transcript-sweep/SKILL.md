@@ -38,6 +38,9 @@ Its log: `VERIFICATION-LOG.md` in that folder — never in the repo.
    - **new**: every `*.pdf` the log does not name;
    - **exact copy**: a new file whose bytes are those of another PDF in the folder (same size,
      then `cmp -s`); step 2 replaces the older file with it, and it is not read again;
+   - **updated transcript**: a new file holding the same student's record from the same school
+     and level as a file already in the folder, with different bytes; step 2 keeps the newer of
+     the two and moves the older to the Trash;
    - **re-check**: a `-verified` file whose reader changed after the commit its row gives —
      `git log <commit>..HEAD -- src/transcript/` in the repo shows any change (`parse.ts` and
      `nd-markers.ts` read Notre Dame; `external.ts`, `layout.ts`, `ocr*.ts`, `marks-memo.ts`
@@ -72,6 +75,24 @@ For each new file that is an exact copy:
 Two new files that are exact copies of each other: keep the one added later, move the other to
 the Trash, and name the kept one as below.
 
+**Then updated transcripts** (DGS 2026-12-26: "If there is an updated transcript for someone,
+delete the old one and keep the newer one."). A new file is an updated transcript when it is the
+same student's record from the same school and level as a file already in the folder (the same
+name and level by the rules below; for Notre Dame, the same program) and not an exact copy.
+1. Read both (step 3) and decide which is newer **from the records**: the later printed or issued
+   date; else the later last term with courses; else more grades posted in the same terms.
+   Finder's Date Added alone never decides it.
+2. The newer one must hold every course of the older one; a grade posted where the older showed
+   the course in progress, or a changed grade, is fine. If it drops a course, or the records do
+   not settle which is newer, keep both, name the new file with `-updated`, and ask the DGS.
+3. Otherwise move the **older** file to the Trash through Finder (as above; never `rm`). The
+   DGS's word is "delete": the Trash is how, so he can put it back. Give the newer file the plain
+   name, without `-updated`, by `mv -n` in the folder, so it keeps its Date Added. When the new
+   download turns out to be the older record (an old copy downloaded again), it is the one moved
+   to the Trash, and the file already logged keeps its name and row.
+4. The newer file is read and checked like any new file (steps 3–4): its bytes are new, so the
+   older file's `-verified` does not carry over. Step 7 says how its log row replaces the older's.
+
 The folder's convention is `<Given>-<Family>-<Level>[-<tag>].pdf`, e.g. `Jane-Doe-PhD.pdf`
 (shape only — never copy a real name into the repo).
 
@@ -87,8 +108,8 @@ The folder's convention is `<Given>-<Family>-<Level>[-<tag>].pdf`, e.g. `Jane-Do
   master's of a combined program. A Notre Dame graduate transcript is named by its graduate
   program (Ph.D. → `PhD`, MSCSE → `MS`).
 - **Tag**, only when needed to tell two files apart: a second transcript of the same level from
-  another school gets a short school tag (`-CSU`); a newer copy of a logged file gets
-  `-updated`.
+  another school gets a short school tag (`-CSU`); `-updated` only while the DGS decides between
+  two copies of one record (updated transcripts, above).
 - Never overwrite: check the target does not exist, then `mv -n`. Record the old name in the
   log row's "was" column (the original download name is fine there — the log stays local).
 - If the name or level cannot be read with confidence, leave the file named as it is, say so,
@@ -230,6 +251,9 @@ In `VERIFICATION-LOG.md` (keep its format):
 - An exact copy (step 2): the row of the file it replaced keeps its name, commit and date; its
   note gains "replaced <date> by an exact copy downloaded as `<download name>`; the older copy
   is in the Trash".
+- An updated transcript (step 2): the older file's row is removed; the newer file gets its own
+  row (verified or not, as checked), whose note says "replaces `<older file name>` (`<was>`,
+  `<commit>`), now in the Trash".
 - **Sweeps**: one line for this sweep — date, app commit(s), files read, what was fixed,
   what was verified.
 - Update the counts in the two section headings.
@@ -237,8 +261,9 @@ In `VERIFICATION-LOG.md` (keep its format):
 ## 8. Finish
 
 - Delete every scratch copy (`$SP` dumps, page images, browser JSON).
-- Report to the DGS: each file by its new name — verified, or not and why; each exact copy, the
-  file it replaced and that the older copy is in the Trash; the fixes (commit,
+- Report to the DGS: each file by its new name — verified, or not and why; each exact copy and
+  each updated transcript, the file it replaced and that the older copy is in the Trash (an
+  updated transcript kept beside the older one, and why); the fixes (commit,
   deployed); each Universities cell filled in, with its source, and each left blank, with the
   reason; the checks run, and any skipped with the reason; new wording numbered; questions with a
   recommended answer.
