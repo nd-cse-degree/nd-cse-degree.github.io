@@ -136,8 +136,9 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
     the review request asks about (kind nd / priorNd / external, reason, unlisted = needs a new sheet
     row — a Courses-tab row for any unlisted Notre Dame course, CSE or not). An ExternalCourses row
     is a decision only where its cells say something: `transferable` for §5.2, `satisfies_core_area`
-    for §4.4.1 (`none` parses to `null` = decided, no core area; blank = undefined = undecided,
-    and the course stays in the request). `askDgsCard` (src/ui/request-cards.ts since W11, 2026-10-22) only formats. Matrix: tests/review-pending.test.ts.
+    for §4.4.1 (`none` parses to `null` = decided, no core area — so does the DGS's label `org`, until
+    the Categories tab lists it: `CORE_AREA_LABELS` in parse.ts, 2026-12-26; blank = undefined =
+    undecided, and the course stays in the request). `askDgsCard` (src/ui/request-cards.ts since W11, 2026-10-22) only formats. Matrix: tests/review-pending.test.ts.
   - Toasts: `.toast-stack` created once in startApp OUTSIDE the root (render() no longer holds a
     toast element); `toast()` = one plain slot, 4 s; `toastWithAction(msg, label, action, { ttlMs,
     focusKey, onDismiss })` = one element per Undo (12 s default, 20 s for the ND / slot Removes), never

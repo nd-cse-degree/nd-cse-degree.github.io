@@ -255,7 +255,9 @@ the words is still left for the student.
 
 Since 2026-09-06 the ExternalCourses tab's `satisfies_core_area` also accepts `none` ("decided: no core
 area" — it stops a core-sounding title from staying in the review request); blank still means not
-decided yet, and a course with a blank-verdict row stays in the request (`data/README.md`). When two
+decided yet, and a course with a blank-verdict row stays in the request (`data/README.md`). `org` there
+(since 2026-12-26) is the DGS's label for a Computer Organization course and reads as `none` until the
+Categories tab lists it as a core area. When two
 rows name the same university + course, the LAST row wins (DGS 2026-09-06 — a corrected row pasted
 below an old one takes effect; the diagnostics still warn so the older row can be deleted). Since
 2026-11-07 the course is the code AND the `course_title` (DGS: same code, different titles = different

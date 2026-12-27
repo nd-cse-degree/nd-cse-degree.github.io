@@ -540,6 +540,15 @@ const EXTERNAL_COLUMNS_READ = ['university', 'course_id', 'course_title', 'satis
 /** As the DGS sees them in the sheet's header row, for the messages. */
 const EXTERNAL_COLUMNS_SHOWN = 'university, course_id, course_title, satisfies_core_area, transferable_PhD, transferable_MSCSE, is_cse override, nd_credits, decided_on, notes';
 
+/** Labels the DGS keeps in satisfies_core_area for an area that does not exist
+ * yet. `org` marks a Computer Organization course "in case Organization becomes
+ * one of the core knowledge areas. No need to change any logic/engine/rule. I'm
+ * labeling them in the spreadsheets only" (DGS 2026-12-26). It answers as `none`
+ * does — decided, no core area (DGS the same day: "Read as none") — for as long
+ * as the Categories tab does not list it. That tab is asked first: the day it
+ * lists `org`, the labeled rows count for it with no change here. */
+const CORE_AREA_LABELS: readonly string[] = ['org'];
+
 export function parseExternalTab(
   text: string,
   coreAreas: { code: string; name: string }[],
@@ -608,11 +617,13 @@ export function parseExternalTab(
 
     // satisfies_core_area: a core-area code, `none` (decided: no core area —
     // DGS 2026-09-06, so a core-sounding title stops asking for a ruling), or
-    // blank (not decided yet — the course stays in the review request).
+    // blank (not decided yet — the course stays in the review request). A label
+    // (`org`) is a `none` until the Categories tab lists it: CORE_AREA_LABELS.
     const core = (cells['satisfies_core_area'] ?? '').trim().toLowerCase();
     if (core === 'none') rule.satisfiesCoreArea = null;
     else if (core !== '') {
       if (coreAreas.some((a) => a.code === core)) rule.satisfiesCoreArea = core;
+      else if (CORE_AREA_LABELS.includes(core)) rule.satisfiesCoreArea = null;
       else {
         rule.coreAreaUnread = true;
         err(rowNum, 'satisfies_core_area',
