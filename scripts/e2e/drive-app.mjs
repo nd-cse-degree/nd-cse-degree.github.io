@@ -4386,7 +4386,9 @@ async function checkHeadStart(s, label) {
   if (got.left.length > 0) throw new Error(`${label}: the loader must take over every request the <head> started; left waiting: ${got.left.join(', ')}`);
   // Measurable only when the script took a while to arrive: from the preview
   // server on this machine it can land in 4 ms, the same moment as the requests.
-  if (!got.scriptCached && got.scriptMs >= 15 && got.scriptEnd !== null && got.firstStart >= got.scriptEnd) throw new Error(`${label}: the rules must start downloading before the app's script has finished loading: ` + JSON.stringify(got));
+  // Both times are whole milliseconds, so a tie does not say which came first;
+  // requests the script itself made would start well after it arrived.
+  if (!got.scriptCached && got.scriptMs >= 15 && got.scriptEnd !== null && got.firstStart > got.scriptEnd) throw new Error(`${label}: the rules must start downloading before the app's script has finished loading: ` + JSON.stringify(got));
   if (got.slowest < 1900 && got.requests !== got.tabs) throw new Error(`${label}: with no request slow enough to hedge, each tab must be asked for once (the <head> request, taken over): ` + JSON.stringify(got));
   console.log(`  rules head start (${label}): ${got.tabs} tabs, ${got.requests} requests, the first at ${got.firstStart} ms (the app's script ${got.scriptCached ? 'came from the cache' : `finished at ${got.scriptEnd} ms`}); none left waiting`);
 }
