@@ -53,6 +53,29 @@ describe('night mode (src/ui/theme.ts)', () => {
     assert.ok(css.includes(':where(html[data-theme="dark"]) a { color: var(--link); }'));
   });
 
+  it('a button is never the colour of what it sits on: on a card at night, and in the highlighted next step (DGS 2026-12-27)', () => {
+    const base = readFileSync(new URL('../src/style-base.css', import.meta.url), 'utf8');
+    const app = readFileSync(new URL('../src/style-app.css', import.meta.url), 'utf8');
+    const day = /:root\s*\{([^}]*)\}/.exec(base)?.[1] ?? '';
+    const night = /:root\[data-theme="dark"\]\s*\{([^}]*)\}/.exec(base)?.[1] ?? '';
+    const token = (block: string, name: string): string => new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`).exec(block)?.[1] ?? assert.fail(`--${name}`);
+    const luminance = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const ratio = (a: string, b: string): number => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+    // At night a plain button stands out as the “Spring ’27” tag does, which the DGS asked for on 2026-11-08.
+    assert.ok(ratio(token(night, 'btn'), token(night, 'card')) >= 1.7, 'the plain button on a card at night');
+    assert.ok(ratio(token(night, 'btn'), token(night, 'btn-hover')) >= 1.2, 'the pointer over it still shows');
+    // The highlight's ground is near a plain button's fill in both themes: there a button has an edge, and the row's Import is filled.
+    for (const [theme, block] of [['day', day], ['night', night]] as const) {
+      assert.ok(ratio(token(block, 'control-line'), token(block, 'navy-tint')) >= 3, `the edge, ${theme}`);
+      assert.ok(ratio(token(block, 'navy-fill'), token(block, 'navy-tint')) >= 3, `the filled Import, ${theme}`);
+    }
+    assert.ok(app.includes('.next-step-ring .btn:not(.primary, .link, .inactive) { border-color: var(--control-line); }'));
+    assert.ok(app.includes('.external-slot.next-step-ring .btn:not(.primary, .tiny, .inactive) { background: var(--navy-fill);'));
+  });
+
   it('both pages’ first-paint scripts probe forced dark with the same link colour as theme.ts', () => {
     for (const page of ['index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html']) {
       const html = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');

@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-27
 
+2026-12-27, night (DGS, in Korean, with a picture: “Import from PDF” is hard to see in dark mode) — **in the “Next step” highlight a transcript row's Import is now the filled button**, the other buttons there have an edge, and at night every plain button is one step brighter. Colours only: no text, rule or verdict changed. DECISIONS 2026-12-27 (buttons that stand out in dark mode).
+
 2026-12-27, evening (DGS, in Korean: yes, the same warning on the review request's card) — **both request cards now name the missing transcripts and what that means for the request**, with a button to the missing row. On the review request's card the box also takes the place of the line about unanswered earlier degrees, so the card has one warning. No request is blocked by it. DECISIONS 2026-12-27 (missing transcripts, on the review request’s card); W-CL1229.
 
 2026-12-27, afternoon (DGS, in Korean: a warning on the Grad Admin's card too, because without every transcript the app does not recognize all the coursework, so a request may be incomplete or disabled) — **the Grad Admin's card names the missing transcripts and what that means for its requests**, with a button to the missing row. No request is blocked by it. DECISIONS 2026-12-27 (missing transcripts, on the Grad Admin’s card); W-CL1228.

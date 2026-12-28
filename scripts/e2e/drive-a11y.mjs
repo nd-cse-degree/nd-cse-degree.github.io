@@ -356,7 +356,40 @@ export async function nextStepShown(s) {
   if (!/Next step/.test(found.tag)) throw new Error('the ring must carry its "Next step" tag: ' + JSON.stringify(found));
   if (found.pulses !== 'infinite') throw new Error('the ring must keep pulsing until its step is done: ' + JSON.stringify(found));
   if (!found.focusInRing) throw new Error('focus must be on the highlighted step: ' + JSON.stringify(found));
+  await ringedButtonsStandOut(s);
   return found;
+}
+
+/** Every button in the highlight stands out from the ground the highlight
+ * lays under it, by day and at night (DGS 2026-12-27: in dark mode “Import from
+ * PDF” was all but the ground's own blue, 1.07:1): its fill or its edge reaches
+ * 3:1, and the transcript row's own Import is the filled one. The other theme is
+ * set for the reading alone, within one task, so nothing is painted with it. */
+async function ringedButtonsStandOut(s) {
+  const r = JSON.parse(await s.evalJs(`JSON.stringify((() => { ${COLOUR_JS}
+    const ring = document.querySelector('.next-step-ring');
+    const root = document.documentElement;
+    const was = root.dataset.theme;
+    const out = {};
+    for (const theme of ['light', 'dark']) {
+      root.dataset.theme = theme;
+      out[theme] = [...ring.querySelectorAll('.btn:not(.link, .inactive, [disabled])')].filter((b) => b.checkVisibility()).map((b) => {
+        const cs = getComputedStyle(b);
+        const seat = ground(b.parentElement);
+        const fill = ratio(over(rgba(cs.backgroundColor), seat), seat);
+        const edge = parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none' ? ratio(over(rgba(cs.borderTopColor), seat), seat) : 1;
+        return { key: b.dataset.key ?? b.textContent, fill: Math.round(fill * 100) / 100, edge: Math.round(edge * 100) / 100 };
+      });
+    }
+    root.dataset.theme = was;
+    return out;
+  })())`));
+  for (const [theme, buttons] of Object.entries(r)) {
+    for (const b of buttons) {
+      const least = /^(ext\.import\.|import\.nd$)/.test(b.key) ? b.fill : Math.max(b.fill, b.edge);
+      if (!(least >= 3)) throw new Error(`the highlighted step's button must stand out from the highlight, ${theme}: ` + JSON.stringify(b));
+    }
+  }
 }
 
 /** A transfer or 4+1 admission year the app cannot keep (red-team RT-135,

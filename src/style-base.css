@@ -177,8 +177,8 @@ html { color-scheme: light; }
        has them; its palette below is as it was. */
     --band: #081629; /* the theme's darkest blue: --brand-blue-dark */
     --band-link: #ddc278; /* its links at night, in the band too */
-    --btn: #1b3d68;
-    --btn-hover: #24508a;
+    --btn: #1f4a80; /* 1.77:1 on a card, as the “Spring ’27” tag below; #1b3d68 until 2026-12-27 was 1.44:1 */
+    --btn-hover: #2a5c9b;
     --shadow: 0 0 0 1px rgba(193, 205, 221, 0.1);
     --shadow-bar: 0 0 0 1px rgba(193, 205, 221, 0.14);
     --shadow-float: 0 0 0 1px rgba(193, 205, 221, 0.28), 0 10px 30px rgba(0, 0, 0, 0.5);
