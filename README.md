@@ -356,7 +356,9 @@ been decided is then processed by the Grad Admin through the separate requests t
 writes — since 2026-12-19 one button and one email per request in the "Ask the Grad Admin" card:
 a credit transfer, the recording of the qualifier's completion, and the master's degree; the
 doctoral candidacy application, the defense and the dissertation are not processed through the
-page). Every one of these emails asks the student to attach ALL their transcripts, each time.
+page). Each of the three is one sentence of what is asked — the credit transfer's says how many
+credits — with its evidence below the line, and no list of actions (DGS 2026-12-28).
+Every one of these emails asks the student to attach ALL their transcripts, each time.
 For courses that are not
 in the sheet at all, the email contains paste-ready rows (`course_id`,
 `title`), one table per tab — paste each into the tab its heading names (**Courses** for CSE
