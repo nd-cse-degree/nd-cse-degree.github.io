@@ -5,7 +5,7 @@
 // transcript-folder bullet).
 //
 // FOR A REAL RECORD THIS OUTPUT IS THE RECORD (CLAUDE.md, FERPA, DGS
-// 2026-12-04): run it only on the FERPA-approved plan; write <out.json> into the
+// 2026-12-04): run it only in a FERPA-approved tool; write <out.json> into the
 // session scratchpad, never into the repository. The PDF's bytes go to the
 // local dev server's page only (localhost), nowhere else.
 //

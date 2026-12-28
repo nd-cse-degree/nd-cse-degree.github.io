@@ -1,6 +1,9 @@
 # Where things stand (kept current by every session — read after CLAUDE.md and docs/CLAUDE-HANDOFF.md)
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
+
+2026-12-28, morning (DGS: a prompt that runs the transcript-sweep skill on Codex; “that Codex is FERPA-approved.”) — **Codex on the DGS's Mac may open real transcripts**, under the same rules as Claude on Notre Dame's enterprise plan. CLAUDE.md, AGENTS.md, MAINTENANCE.md and the skill's step 0 say so; until now they told Codex never to. The skill's step 0 also has “On Codex”: its own clone of the repository, and what it uses for the tools only Claude has. DECISIONS 2026-12-28 (Codex may open a transcript).
+- **Not run yet:** the sweep on Codex itself. The set-up and both readers were tried in a fresh clone, on an invented transcript.
 
 2026-12-27, night (DGS, in Korean, with a picture: “Import from PDF” is hard to see in dark mode) — **in the “Next step” highlight a transcript row's Import is now the filled button**, the other buttons there have an edge, and at night every plain button is one step brighter. Colours only: no text, rule or verdict changed. DECISIONS 2026-12-27 (buttons that stand out in dark mode).
 
@@ -41,7 +44,7 @@ Last updated: 2026-12-27
 
 2026-12-27, midday (DGS, in Korean: update the transcript-sweep skill, so that a transcript's university is looked up for how it numbers its courses and how its grades map to letters, with only what is certain entered on the sheet; the key a transcript prints comes first; compare the existing transcripts too) — **the transcript-sweep skill's step 6 now fills in every university's grade table, course numbers and credit system, where they are certain**, from the transcript's own key first, then the university's own documents, then, for grades only, a published table that another one agrees with. What is not certain stays blank for the DGS and is listed under “Universities looked up” below. DECISIONS 2026-12-27 (two rows).
 - **Which plan may open a transcript (DGS, the same day):** Notre Dame's enterprise plan only; the personal subscription and the team plan are on the same address and work from public data alone. CLAUDE.md, AGENTS.md and the skill's step 0 say so.
-- **Not run yet:** comparing the transcripts already in the DGS's folder with the sheet (step 6) opens real transcripts, so it waits for a session on the enterprise plan.
+- **Not run yet:** comparing the transcripts already in the DGS's folder with the sheet (step 6) opens real transcripts, so it waits for a session on the enterprise plan or, since 2026-12-28, for Codex on the DGS's Mac.
 - **The sheet, from public documents alone:** twelve more universities have a grade table or course numbers, each with its source in `notes`. Course numbers: Xi'an Jiaotong, Tsinghua, Western Ontario, DGIST, Leeds, National Tsing Hua. Grades: Tongji, University of Washington, National Tsing Hua (marks or numbers read as letters); Illinois Institute of Technology, JNTU Hyderabad, Anna, Campinas (a failing or top grade that is not one of our letters). Changelog row of 2026-12-27.
 - **Two small changes in the app for it:** a `course_numbers` cell takes numbers of up to nine digits (Tsinghua's have eight), and DGIST's plain letters, printed “A°”, read as “A”.
 - **Checked:** every cell on an invented transcript through the app's own parsers; the published tab against what was written; the live pages show no new warning about the sheet.
@@ -1537,7 +1540,8 @@ committed `data/snapshot.json` lags the sheet by up to six hours; the deployed p
 ## Open work (optional)
 
 - Parser samples: any transcript layout that misreads in practice → the DGS gives a session on Notre
-  Dame's enterprise plan the PDF (FERPA-approved since 2026-12-04; no other plan is) or runs `npm run diagnose`, then pin it with an INVENTED fixture
+  Dame's enterprise plan the PDF (FERPA-approved since 2026-12-04; no other plan is), or Codex on the DGS's
+  Mac (approved since 2026-12-28), or runs `npm run diagnose`, then pin it with an INVENTED fixture
   (never a real or sanitized file; neither enters the repo).
 - Hands-on full pass in real Safari and on a phone; email round-trips (review request and advisor
   summary pasted into Gmail — tables, red bold names/deadlines).
@@ -1596,9 +1600,10 @@ What a session found online for the Universities tab of the rules sheet and did 
   read by Claude at all). Claude on Notre Dame's enterprise plan is approved: its sessions may read a
   transcript the DGS gives them, from a path outside the repo, with a working copy in the scratchpad only,
   deleted after. The DGS's personal subscription and team plan are on the same address and are **not**
-  approved (DGS 2026-12-27): public data only there. Not approved unless the DGS names them: git and GitHub (nothing read from a record — name,
+  approved (DGS 2026-12-27): public data only there. Codex on the DGS's Mac is approved too, in the account
+  it was signed in to when the DGS named it (DGS 2026-12-28). Not approved unless the DGS names them: git and GitHub (nothing read from a record — name,
   id, course list, grade, its file name — enters code, fixtures, docs or commit messages), other AI
-  tools (Codex, Cowork in another account), artifacts, web searches, cloud sessions and the other
+  tools (Codex on another machine or account, Cowork in another account), artifacts, web searches, cloud sessions and the other
   connectors (Gmail, Drive, Sheets).
 - The app itself sends nothing anywhere but the read-only rules fetch — keep the page's promise true.
 - Only synthetic records on GitHub (DGS 2026-12-04): no line, grade, term, course list, identifier or

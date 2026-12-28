@@ -3,7 +3,7 @@
 // every row, the printed totals check, and the facts the import uses.
 //
 // FOR A REAL RECORD THIS OUTPUT IS THE RECORD (CLAUDE.md, FERPA, DGS
-// 2026-12-04): run it only on the FERPA-approved plan, send stdout to the session
+// 2026-12-04): run it only in a FERPA-approved tool, send stdout to the session
 // scratchpad or the terminal, never into the repository, a commit, an
 // artifact or another tool.
 //

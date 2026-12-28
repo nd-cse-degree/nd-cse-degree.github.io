@@ -14,10 +14,16 @@ observe."). This skill is that whole job, start to finish.
 The folder: `~/Library/Mobile Documents/com~apple~CloudDocs/Downloads/CSE Degree Audit/`.
 Its log: `VERIFICATION-LOG.md` in that folder — never in the repo.
 
-## 0. Which plan is this?
+## 0. May this session open a transcript?
 
-A student record may be opened only on a Claude plan the DGS has named as FERPA-approved. The DGS
-signs in to three plans with one address (DGS 2026-12-27):
+A student record may be opened only in a tool the DGS has named as FERPA-approved.
+
+**Codex on the DGS's Mac is approved** (DGS 2026-12-28), in the account it was signed in to that day, and
+the whole skill runs there. Nothing here tells a Codex session which account or machine it is on: when the
+DGS's message does not say that it is the approved one, ask before opening anything. What Codex uses for
+Claude's tools is under “On Codex”, at the end of this step.
+
+**Claude goes by the plan.** The DGS signs in to three plans with one address (DGS 2026-12-27):
 - **Notre Dame's enterprise plan is approved.** The whole skill runs there.
 - **The personal subscription and the team plan are not.** There, run **step 6 only**, from public web
   pages, for the universities already on the public rules sheet or ones the DGS names. Do not open,
@@ -29,9 +35,24 @@ a session runs on. `echo $CLAUDE_CODE_ORGANIZATION_UUID` does: look the id up in
 (`ferpa-by-plan`), which keeps what the DGS answered. When the id or the note is not there, ask the DGS
 before anything else and add the answer to the note, never to the repo.
 
+### On Codex
+
+The steps below were written for Claude Code. On Codex:
+- **Your own clone:** work in `~/degree-audit-app-codex`, on a branch `codex/<name>` made from
+  `origin/main`. A Claude session works in `~/degree-audit-app`; change nothing there. Commit and push as
+  CLAUDE.md's session protocol says of Claude: every check first, then `git push origin HEAD:main`.
+- **The session scratchpad** (`$SP`) is a new folder from `mktemp -d`, outside the repo, deleted at the end.
+- **A page image** (step 4) is opened with your image viewer, every page of it.
+- **The rules sheet** (step 6) is written with a Google Sheets connector if yours can write, else in the
+  DGS's Chrome. With neither, change nothing on it and give the DGS each cell, ready to paste.
+- **The `web-fetch` agent** (step 6): download the page or the PDF to `$SP` yourself (`curl`).
+- **Memories:** nothing read from a record goes into them. Unless the DGS's message says they are off for
+  this chat (`/memories`), ask before opening the first file.
+- **This Mac only:** no cloud task. A subagent of the same chat may help, as step 4 says.
+
 ## Records rules (read first; they override convenience)
 
-- A real transcript is opened only on the FERPA-approved plan (step 0; CLAUDE.md, DGS
+- A real transcript is opened only in a FERPA-approved tool (step 0; CLAUDE.md, DGS
   2026-12-04). Working copies, dumps, page images and browser output go to the **session
   scratchpad** and are deleted when the sweep ends. Never to the repo, an artifact, a cloud
   session, another tool, a web search or a connector. (Step 6 searches the web for a university's
@@ -220,7 +241,7 @@ every cell below that is blank:
   need no table.
 
 **Where to look, in this order**
-1. **The transcript's own key** (enterprise plan only). Read it on the page image: the back of a page,
+1. **The transcript's own key** (only where step 0 lets you open one). Read it on the page image: the back of a page,
    the last page or a footer. Take its table from marks or words to letters, what it says of course
    numbers, and its credit unit. What it prints wins over anything online. Its graduate table goes in
    `graduate_grade_scale`. Compare a filled cell with it too: where they differ, ask the DGS and
@@ -243,7 +264,7 @@ ranges, the credit system. Not its sentences, nor whose transcript it was, which
 **Searching online.** The query holds the university's name, its country, the degree level and general
 words ("course numbering", "grading system", "credit system", "academic regulations", "transcript key").
 Nothing else from the record goes in: no name, number, year, course, grade, mark or wording of its key.
-A search leaves this plan.
+A search leaves the approved tool.
 - Read the document itself; a search's summary can misstate it (on 2026-12-24 one doubled the
   credit of a tutorial). For a PDF, the `web-fetch` agent only saves the file; read that file with
   `read-node.mts <saved file> --head 9999`.

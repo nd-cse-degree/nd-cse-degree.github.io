@@ -43,8 +43,9 @@ line dumps used for regression checks in that session (session scratchpads only)
   `node --experimental-strip-types scripts/dev/pdf-to-lines.mts sample.pdf > lines.json`
   (or `scripts/dev/ocr-lines.mjs` for an image-only PDF) — so the fixture is exactly what the
   browser would read.
-- A real transcript is opened only in a FERPA-approved tool (the DGS's own machine, and since
-  2026-12-04 Claude on Notre Dame's enterprise plan — CLAUDE.md) and never enters this folder or the repo.
+- A real transcript is opened only in a FERPA-approved tool (the DGS's own machine; since 2026-12-04
+  Claude on Notre Dame's enterprise plan, and since 2026-12-28 Codex on the DGS's Mac — CLAUDE.md) and
+  never enters this folder or the repo.
   To report how one reads to anything else, `scripts/diagnose-transcript.mjs` prints shapes only; to share a
   de-identified copy with the maintainer, the sanitizers in `MAINTENANCE.md` — but neither
   output belongs in this folder.

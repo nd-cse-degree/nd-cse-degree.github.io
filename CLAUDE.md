@@ -239,10 +239,12 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
   in to two other plans with the same address, a personal subscription and a team plan, and neither is
   approved (DGS 2026-12-27): a session on one of them works from public data only. This file is the same
   on all three, so find out which plan a session is on before opening a record (the transcript-sweep
-  skill, step 0). Nothing else counts as approved unless the DGS names it — not git or GitHub (so nothing read
+  skill, step 0). **Codex on the DGS's Mac** is another, in the account it was signed in to when the DGS
+  named it (2026-12-28: "that Codex is FERPA-approved"); Codex on another machine or account is not.
+  Nothing else counts as approved unless the DGS names it — not git or GitHub (so nothing read
   from a record enters the repo: no fixture, doc or commit message carries a name, id, course list or
-  grade from one; fixtures stay invented lines of the same shape), not another AI tool (Codex, …),
-  not an artifact, a web search or fetch, a cloud session, or a connector to another service (Gmail,
+  grade from one; fixtures stay invented lines of the same shape), not another AI tool,
+  not an artifact, a web search or fetch, a cloud session or task, or a connector to another service (Gmail,
   Drive, Sheets). A working copy stays in the session's scratchpad and is deleted when the work is
   done. `npm run diagnose` (shapes only) remains the way to report a layout from anywhere else.
 - **Only synthetic records on GitHub** (DGS 2026-12-04: "Real records should never appear on Github. On
