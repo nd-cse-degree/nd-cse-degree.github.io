@@ -2,14 +2,14 @@
 // the plan of study (DGS Handbook §2.9) is said to wait for the Graduate
 // School everywhere (red-team RT-173, 2026-12-10): its own line, the fold
 // titles and the approvals card already did (DECISIONS 2026-10-11, P4-ac-5),
-// but the sentence under the score said "waiting for the DGS", and so did the
-// mark of the admission card's regular-credit condition.
+// but the mark of the admission card's regular-credit condition said "waiting
+// for the DGS" — and so did the sentence about the courses under the score,
+// which left the card on 2026-12-28 (DGS).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import type { ConditionMark, DetailPart, Student } from '../src/engine/types.ts';
 import { conditionWord } from '../src/ui/marks.ts';
-import { courseworkSentence } from '../src/ui/next-steps.ts';
 import { buildRules, loadScenario } from './helpers.ts';
 
 const scenario = loadScenario('phd-dual-degree-plan-pending-candidacy');
@@ -28,17 +28,15 @@ function marked(parts: DetailPart[] | undefined): [string, ConditionMark][] {
 }
 
 describe('a wait for the plan of study names the Graduate School (RT-173)', () => {
-  it('the sentence under the score names the Graduate School for the shared course', () => {
-    const sentence = courseworkSentence(run(scenario.student as Student), [], '2030-01-01') ?? '';
-    assert.ok(sentence.includes('1 is waiting for the Graduate School (CSE 60641)'), sentence);
-    assert.ok(!sentence.includes('waiting for the DGS'), sentence);
+  const waits = (student: Student): [string, string][] => run(student).courseLines.filter((l) => l.mark === 'pending').map((l) => [l.courseId, l.text.split(' — ')[0]!]);
+  it('the shared course’s own line names the Graduate School', () => {
+    assert.deepEqual(waits(scenario.student as Student), [['CSE 60641', 'waiting for the Graduate School']]);
   });
 
   it('a course the DGS decides beside it is still waiting for the DGS', () => {
     const s = structuredClone(scenario.student) as Student;
     s.courses.push({ courseId: 'CSE 60999', title: 'Invented Topics', credits: 3, term: { season: 'spring', year: 2026 }, grade: 'A', origin: 'nd' });
-    const sentence = courseworkSentence(run(s), [], '2030-01-01') ?? '';
-    assert.ok(sentence.includes('1 is waiting for the DGS (CSE 60999), 1 is waiting for the Graduate School (CSE 60641)'), sentence);
+    assert.deepEqual(waits(s), [['CSE 60641', 'waiting for the Graduate School'], ['CSE 60999', 'waiting for the DGS']]);
   });
 
   // The exam's coursework facts are on the Oral Candidacy Exam's date line

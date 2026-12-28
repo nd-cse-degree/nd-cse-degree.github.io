@@ -13,7 +13,6 @@ import type { AuditReport, CourseEntry, RequirementResult, Term } from '../src/e
 import { creditsLacking, formatCreditsShortOf } from '../src/engine/credits.ts';
 import { hasBegun } from '../src/engine/requirements/context.ts';
 import { actionItems } from '../src/ui/advisor-summary.ts';
-import { courseworkSentence } from '../src/ui/next-steps.ts';
 import { attentionRows, attentionText, contribSummary, furthestBehind, glossaryEntries, headlineCounts, isNotMet, isOverdue, scoredRows, statusWord } from '../src/ui/report.ts';
 import { allScenarios, buildRules, loadScenario } from './helpers.ts';
 import { ndCourse, phdStudent } from './helpers/student.ts';
@@ -137,12 +136,11 @@ describe('a course being taken, and one registered for later', () => {
     assert.equal(statusWord(row(spring, 'phd.qualifier.core.algorithms')), 'In progress');
   });
 
-  it('both: each under its own words, on the card, its fold and the line under the score', () => {
+  it('both: each under its own words, on the card and its fold', () => {
     const r = report(now, later);
     const nd = row(r, 'phd.credits.nd');
     assert.match(nd.detail, /In progress: CSE 60641 \(3 credits\) — 3 of 9 once passed\. Registered for Spring 2027: CSE 60111 \(3 credits\) — 6 of 9 once passed\./);
     assert.equal(contribSummary(nd.contributions!, 9), 'Courses counted (none yet) · 2 to come (6 credits)');
-    assert.equal(courseworkSentence(r, [], TODAY), 'Your coursework: 1 is in progress, 1 is registered for Spring 2027.');
   });
 
   it('in the coursework table too: a course whose semester has not begun is registered, not in progress', () => {

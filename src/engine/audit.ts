@@ -993,8 +993,6 @@ export function audit(asEntered: Student, rules: Rules, today: string, calendarD
       text: startsLater(p) ? p.explanation.replace(/^in progress —/, `registered for ${termLabel(p.course.entry.term)} —`) : p.explanation,
       mark: p.mark,
       ...(p.also ? { also: p.also } : {}),
-      // Its only wait is the Graduate School's (RT-173).
-      ...(p.mark === 'pending' && p.course.dualPlanOnly === true ? { planOnly: true as const } : {}),
       ...(qualifier ? { qualifier } : {}),
       // The tick box belongs on a course the sheet decides case by case
       // (DGS 2026-09-27), and only while the course can still count.

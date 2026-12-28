@@ -1,12 +1,13 @@
 // The "Next steps" block under the dial (DGS 2026-09-27, clarity proposal 1):
-// the coursework sentence read off the course lines, the record-level steps
-// each shown only when it applies, and the nearest deadline for the empty
-// state. Minimal hand-built reports; no DOM.
+// the record-level steps, each shown only when it applies, and the nearest
+// deadline for the empty state. Minimal hand-built reports; no DOM. (The
+// coursework sentence that proposal also put under the dial left it on
+// 2026-12-28 — DGS.)
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import type { AuditReport, CourseLine, RequirementResult, Student } from '../src/engine/types.ts';
-import { courseworkSentence, nearestDeadline, nextSteps } from '../src/ui/next-steps.ts';
+import { nearestDeadline, nextSteps } from '../src/ui/next-steps.ts';
 import { validateStudent } from '../src/ui/state.ts';
 import { buildRules } from './helpers.ts';
 import { ndCourse, phdStudent } from './helpers/student.ts';
@@ -22,19 +23,6 @@ const report = (requirements: RequirementResult[], courseLines: CourseLine[] = [
 const ANSWERED: Student['background'] = { bachelors: 'elsewhere', graduate: 'none' };
 
 describe('next steps (DGS 2026-09-27)', () => {
-  it('the coursework sentence counts the marks and quotes a refused line’s own reason', () => {
-    const r = report([], [
-      line('CSE 60641', 'counts', 'counts toward regular courses (3 cr)'),
-      line('CSE 60876', 'in_progress', 'in progress — will count toward regular courses (3 cr) when passed'),
-      line('MATH 60610', 'pending', 'waiting for the DGS — would count toward regular courses (3 cr) once approved'),
-      line('CS 50300', 'excluded', 'not counted — taken before your bachelor’s degree was awarded (Spring 2021), so not as a graduate student (§5.2); may still satisfy the Operating Systems core-knowledge requirement (§4.4.1) after DGS review'),
-    ]);
-    assert.equal(
-      courseworkSentence(r, [], '2030-01-01'),
-      'Your coursework: 1 course counts now, 1 is in progress, 1 is waiting for the DGS (MATH 60610), 1 does not count (CS 50300 — taken before your bachelor’s degree was awarded (Spring 2021), so not as a graduate student (§5.2)).',
-    );
-    assert.equal(courseworkSentence(report([]), [], '2030-01-01'), undefined);
-  });
   it('each step appears only when it applies, in the order a student takes them', () => {
     const s: Student = { ...phdStudent(), background: ANSWERED, courses: [{ courseId: 'CSE 60641', credits: 3, term: { season: 'fall', year: 2026 }, grade: 'A', origin: 'nd' }] };
     s.entryTermInferred = { how: 'the admit-term line on your transcript' };
@@ -242,12 +230,11 @@ describe('the earlier-degrees questions, asked on the page (2026-10-08)', () => 
 });
 
 describe('UI review (2026-10-08): what waits for the student, and what waits for the earlier degrees', () => {
-  it('a course waiting on the student’s answer “needs your answer”, with a step', () => {
+  it('a course waiting on the student’s answer gets a step', () => {
     const r = report([], [
       line('CSE 60111', 'pending', 'not counted yet — say which degrees this course has already counted toward, next to the course'),
       line('CSE 60999', 'pending', 'waiting for the DGS — would count toward regular courses (3 cr) once approved'),
     ]);
-    assert.equal(courseworkSentence(r, ['CSE 60111'], '2030-01-01'), 'Your coursework: 1 needs your answer (CSE 60111), 1 is waiting for the DGS (CSE 60999).');
     const s: Student = { ...phdStudent(), background: ANSWERED, courses: [{ courseId: 'CSE 60111', credits: 3, term: { season: 'fall', year: 2024 }, grade: 'A', origin: 'nd' }] };
     const steps = nextSteps({ report: r, student: s, review: { unlisted: 0, caseByCase: 0 }, needsAnswer: ['CSE 60111', 'CSE 60321'] });
     assert.ok(steps.some((x) => x.text === 'Say which degrees CSE 60111 and CSE 60321 already counted toward — next to each course under Coursework; if you are not sure, ask the DGS.' && x.href === '#coursework'));

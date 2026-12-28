@@ -105,7 +105,7 @@ import { dayInCurrentSemester } from './schedule-terms.ts';
 import { diagnosticsCard, footer, masthead, noticeStrip, snapshotBanner, tabsNotLoadedBanner } from './page-frame.ts';
 import { type RequestCardArgs, askDgsCard, askGradAdminCard } from './request-cards.ts';
 import { renderReport, renderSummary, reqAnchorId, scoreLine } from './report.ts';
-import { courseworkSentence, nearestDeadline, nextSteps, type NextStep } from './next-steps.ts';
+import { nearestDeadline, nextSteps, type NextStep } from './next-steps.ts';
 import { finishedIn, importKey, keepRing, nextAfter, pendingOn, showNextStep, skippedBetween, stillToDo, targetOf, type PendingId } from './next-step.ts';
 import { pageSheetIssues } from './sheet-warnings.ts'; // + a last_offered too late to be true (DGS 2026-11-08) and rows that disagree on the schedule (Q16, 2026-12-11)
 import { mergeOrder, undoPosition } from './undo-order.ts';
@@ -1343,7 +1343,6 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     // 2026-10-08): which degrees they already counted toward.
     const needsAnswer = audited.courses.filter((c) => c.countedToward === undefined && asksWhichDegrees(c, audited, rules)).map((c) => c.courseId);
     const next = {
-      sentence: courseworkSentence(report, needsAnswer, todayIso()),
       steps: nextSteps({
         report,
         student: audited,

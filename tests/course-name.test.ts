@@ -9,7 +9,6 @@ import { courseName, courseNameWithTitle } from '../src/data/external.ts';
 import { parseExternalTab } from '../src/data/parse.ts';
 import type { SheetIssue } from '../src/data/types.ts';
 import { audit } from '../src/engine/audit.ts';
-import { courseworkSentence } from '../src/ui/next-steps.ts';
 import { buildRules } from './helpers.ts';
 import { phdStudent, transferCourse } from './helpers/student.ts';
 
@@ -50,9 +49,6 @@ describe('the lists name courses with no number by their titles', () => {
     assert.match(row.detail, /Waiting for the DGS: “Harbour Signals”\. “Harbour Signals”: The course rules do not say whether it is a CSE course/);
     assert.match(row.detail, /Waiting for the DGS: “Lantern Networks”\./);
     assert.doesNotMatch(row.detail, /N\/A/);
-  });
-  it('the next steps’ coursework sentence, by title', () => {
-    assert.match(courseworkSentence(report, [], '2030-01-01') ?? '', /2 are waiting for the DGS \(“Harbour Signals”, “Lantern Networks”\)/);
   });
   it('each course line keeps its id for matching, and carries its title', () => {
     assert.deepEqual(report.courseLines.map((l) => [l.courseId, l.title]), [['N/A', 'Harbour Signals'], ['N/A', 'Lantern Networks']]);

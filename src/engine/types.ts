@@ -969,11 +969,6 @@ export interface CourseLine {
   ndCredits?: number;
   ndCreditsHow?: string;
   text: string;
-  /** Set when the course's only wait is the Graduate School's approval of the
-   * dual-degree plan of study (DGS Handbook §2.9; `dualPlanOnly`): the
-   * coursework sentence names the Graduate School, not the DGS, as the line
-   * itself does (red-team RT-173, 2026-12-10; DECISIONS 2026-10-11, P4-ac-5). */
-  planOnly?: true;
   /** Every requirement row this course feeds, in report order (DGS request
    * 2026-09-08). One course routinely serves several — a 60000-level course
    * counts toward the total credits, the regular-course credits, the nine at

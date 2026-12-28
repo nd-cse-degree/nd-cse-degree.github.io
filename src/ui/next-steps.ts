@@ -7,9 +7,7 @@
 // the dial and in the phone summary. Every "DGS" here is a bare token so the
 // page's ADGS rewrite applies on the M.S. tab.
 import { termLabel } from '../engine/term.ts';
-import { hasBegun, semesterOf } from '../engine/requirements/context.ts';
-import type { AuditReport, CourseLine, Student, Term } from '../engine/types.ts';
-import { courseName } from '../data/external.ts';
+import type { AuditReport, Student, Term } from '../engine/types.ts';
 import { plural } from './words.ts'; // the one plural (W9, 2026-10-22): this file had a copy
 
 /** Each step's identity, the same from one render to the next whatever its
@@ -159,54 +157,6 @@ export function graduationSemesterSteps(report: AuditReport): { key: 'incomplete
   else if (allRequirementsMet(report) && gradIncompletes.length === 0 && (g !== undefined || report.program !== 'phd'))
     out.push({ key: 'graduation', text: g !== undefined ? `Complete ND Roll Call in ${termLabel(g.term)}, the semester you graduate — you are registered for it (Academic Code §3.7).` : GRADUATION_SEMESTER_STEP });
   return out;
-}
-
-/** The reason after "not counted — ", cut at the first semicolon: the line's
- * own words, never re-summarised. */
-function reasonOf(line: CourseLine): string {
-  // Up to the first semicolon outside brackets — "(Academic Code §2.3; CSE
-  // §4.2)" stays whole (review of the fixes, 2026-10-29).
-  const m = /^not counted(?: yet)? — ((?:[^;()]|\([^()]*\))+)/.exec(line.text);
-  return m ? m[1]!.trim() : 'see its line';
-}
-
-/** "Your coursework: 5 courses count now, 1 is in progress, 4 are waiting for
- * the DGS (…), 1 does not count (…)." — from the course lines' marks. */
-export function courseworkSentence(report: AuditReport, needsAnswer: readonly string[], todayIso: string): string | undefined {
-  const lines = report.courseLines;
-  if (lines.length === 0) return undefined;
-  const by = (mark: CourseLine['mark']) => lines.filter((l) => l.mark === mark);
-  const parts: string[] = [];
-  const counts = by('counts').length;
-  if (counts > 0) parts.push(`${plural(counts, 'course')} count${counts === 1 ? 's' : ''} now`);
-  // A course registered for a later semester has not begun, so it is not “in
-  // progress” here either, as on the cards (DGS 2026-12-24).
-  const coming = by('in_progress');
-  const later = coming.filter((l) => !hasBegun(l.term, todayIso));
-  const inProgress = coming.length - later.length;
-  if (inProgress > 0) parts.push(`${inProgress} ${inProgress === 1 ? 'is' : 'are'} in progress`);
-  if (later.length > 0) parts.push(`${later.length} ${later.length === 1 ? 'is' : 'are'} registered for ${semesterOf(later.map((l) => l.term))}`);
-  // A pending course that waits for the student's answer says so (UI review,
-  // 2026-10-08: "waiting for the DGS" left the student waiting).
-  const pendingAll = by('pending');
-  // A "not counted yet — …" line always waits on the student's own input.
-  const waitsOnStudent = (l: CourseLine): boolean => needsAnswer.includes(l.courseId) || /^not counted yet/.test(l.text);
-  const yours = pendingAll.filter(waitsOnStudent);
-  const pending = pendingAll.filter((l) => !waitsOnStudent(l));
-  if (yours.length > 0) parts.push(`${yours.length} need${yours.length === 1 ? 's' : ''} your answer (${yours.map((l) => courseName(l)).join(', ')})`);
-  // A dual-degree course whose only wait is the plan of study waits for the
-  // Graduate School, as its own line says (red-team RT-173, 2026-12-10).
-  const forDgs = pending.filter((l) => l.planOnly !== true);
-  const forGraduateSchool = pending.filter((l) => l.planOnly === true);
-  if (forDgs.length > 0) parts.push(`${forDgs.length} ${forDgs.length === 1 ? 'is' : 'are'} waiting for the DGS (${forDgs.map((l) => courseName(l)).join(', ')})`);
-  if (forGraduateSchool.length > 0) parts.push(`${forGraduateSchool.length} ${forGraduateSchool.length === 1 ? 'is' : 'are'} waiting for the Graduate School (${forGraduateSchool.map((l) => courseName(l)).join(', ')})`);
-  const excluded = by('excluded');
-  if (excluded.length > 0) {
-    // Up to three with their reasons; more than that, the ids alone.
-    const what = excluded.length <= 3 ? excluded.map((l) => `${courseName(l)} — ${reasonOf(l)}`).join('; ') : `${excluded.map((l) => courseName(l)).join(', ')} — each line says why`;
-    parts.push(`${excluded.length} ${excluded.length === 1 ? 'does' : 'do'} not count (${what})`);
-  }
-  return `Your coursework: ${parts.join(', ')}.`;
 }
 
 /** The steps, each only when it applies, in the order a student takes them. */

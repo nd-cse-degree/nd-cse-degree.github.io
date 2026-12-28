@@ -19,7 +19,6 @@ import { sliceWhole } from '../data/unicode.ts';
  * handed in by renderReport / renderSummary and read by the dial and the
  * attention list. */
 export interface NextInfo {
-  sentence?: string;
   steps: NextStep[];
   nearest?: string;
   /** How many requests to the Grad Admin are ready (request-items.ts `count`): the
@@ -333,10 +332,11 @@ function dial(report: AuditReport, untouched = false): HTMLElement {
   const subline = remaining === 0 && scored > 0 ? el('div', { class: 'subline' }, allMetSubline(currentNext?.requestCount, mastersApplicationOpen(report))) : null;
   // …and what "every requirement this page checks" leaves out (DGS 2026-12-19).
   const notChecked = remaining === 0 && scored > 0 && !untouched ? el('div', { class: 'subline not-checked-line' }, notCheckedLine(report.program)) : null;
-  // The coursework sentence under the headline on every record with courses
-  // (DGS 2026-09-27; P-10's all-met sentence stays above it).
-  const coursework = currentNext?.sentence && !untouched ? el('div', { class: 'subline coursework-line' }, currentNext.sentence) : null;
-  return el('div', { class: 'scorehead' }, svg, el('div', {}, headline, subline, notChecked, coursework));
+  // No sentence about the courses here (DGS 2026-12-28: "let's not show 'Your
+  // coursework:'. Just show the rest."): "Your coursework: 5 courses count now,
+  // 1 does not count (…)" stood under the headline from 2026-09-27 and grew by
+  // a course number at a time. Each course's own line says what it counts toward.
+  return el('div', { class: 'scorehead' }, svg, el('div', {}, headline, subline, notChecked));
 }
 
 /** The credit bars' numbers, for the page and for the advisor summary's
@@ -1044,7 +1044,7 @@ function attentionList(report: AuditReport, untouched = false): HTMLElement | nu
   const steps = currentNext?.steps ?? [];
   if (rows.length === 0 && steps.length === 0) {
     // Nothing to do: say so, with the nearest deadline (DGS 2026-09-27).
-    if (!currentNext?.sentence) return null;
+    if (currentNext === undefined || report.courseLines.length === 0) return null;
     return el(
       'section',
       { class: 'attention attention-clear', 'aria-labelledby': 'attention-title' },

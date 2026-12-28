@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-28
 
+2026-12-28, afternoon (DGS: “let's not show ‘Your coursework:’. Just show the rest.”) — **The results card has no sentence about the courses**: the ring, the headline and the credit bars only, on the page, on a phone and in Print. Each course's own line still says whether it counts and why. No verdict changed. DECISIONS 2026-12-28 (no sentence about the courses beside the score).
+
 2026-12-28, early afternoon (DGS: “clarify that students must have 24 credits of regular courses and 6 credits of research taken at Notre Dame”) — **The MSCSE along the way card says what it needs**: while the award is open, “Must be taken at Notre Dame: 24 credits of regular courses and 6 credits of research.” stands on the card, right above what is earned so far, in the same words (W-CL1235–1237). Both numbers are the sheet's. No verdict changed. DECISIONS 2026-12-28 (the MSCSE along the way card).
 
 2026-12-28, early afternoon (DGS: “simplify the email to DGS”) — **The review request lists nothing under A**: “A. Decide in the course rules — no reply needed.” is one line, and B's questions keep their numbers, from 1. What only A said, about a university's row, is below the “do not modify” line with that tab's rows (W-CL1233, W-CL1234). No verdict changed. Copied from the live page with an invented Ph.D. record and an invented MSCSE record. DECISIONS 2026-12-28 (the review request).

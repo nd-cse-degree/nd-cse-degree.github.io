@@ -958,7 +958,7 @@ async function checkAllMetRequest(s, baseUrl) {
   const nd = (courseId, season, year, grade) => ({ courseId, credits: 3, term: { season, year }, grade, origin: 'nd' });
   const courses = [nd('CSE 60130', 'fall', 2025, 'A'), nd('CSE 60166', 'fall', 2025, 'A-'), nd('CSE 60171', 'fall', 2025, 'B+'), nd('CSE 60243', 'fall', 2025, 'A'), nd('CSE 60326', 'spring', 2026, 'A'), nd('CSE 60427', 'spring', 2026, 'B+'), nd('CSE 60431', 'spring', 2026, 'A-'), nd('CSE 60445', 'spring', 2026, 'A'), nd('CSE 68902', 'spring', 2026, 'S'), nd('CSE 68902', 'summer', 2026, 'S')];
   const record = (milestones) => ({ schemaVersion: 1, program: 'mscse', msOption: 'project', entryTerm: { season: 'fall', year: 2025 }, priorMs: 'none', bachelorsAwarded: { season: 'spring', year: 2025 }, background: { bachelors: 'elsewhere', graduate: 'none' }, gpa: 3.5, milestones: { advisorName: 'Prof. Invented', advisorTtt: 'yes', advisorIdentified: '2025-11-02', projectReportAccepted: '2026-08-05', ...milestones }, attestations: { advisorApprovedPlan: true }, courses });
-  const seen = () => s.evalJs(`JSON.stringify({ headline: document.querySelector('.audit .scorehead .headline')?.textContent ?? null, subline: document.querySelector('.audit .scorehead .subline:not(.coursework-line):not(.not-checked-line)')?.textContent ?? null, notChecked: document.querySelector('.audit .scorehead .not-checked-line')?.textContent ?? null })`).then(JSON.parse);
+  const seen = () => s.evalJs(`JSON.stringify({ headline: document.querySelector('.audit .scorehead .headline')?.textContent ?? null, subline: document.querySelector('.audit .scorehead .subline:not(.not-checked-line)')?.textContent ?? null, notChecked: document.querySelector('.audit .scorehead .not-checked-line')?.textContent ?? null })`).then(JSON.parse);
   await s.open(baseUrl);
   await loadExampleRecord(s, 'mscse', record({ msCandidacyApplied: '2026-05-20' }));
   const none = await seen();
@@ -970,6 +970,11 @@ async function checkAllMetRequest(s, baseUrl) {
   await s.shotElement('phone-all-met-application-open', '.summary-mobile');
   await s.setViewport({ width: 1400, height: 1900 });
   if (phone !== one.headline) throw new Error('the phone summary reuses the dial’s headline (RT-307): ' + JSON.stringify(phone));
+  // No sentence about the courses beside the score (DGS 2026-12-28): this
+  // record has courses, and the card holds its headline and two lines only —
+  // in the report and in the phone's copy.
+  const heads = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('.scorehead')].map((h) => ({ lines: h.querySelectorAll('.subline').length, coursework: /Your coursework/.test(h.textContent) })))`));
+  if (JSON.stringify(heads) !== JSON.stringify([{ lines: 2, coursework: false }, { lines: 2, coursework: false }])) throw new Error('the results card says nothing of the courses beside the score: ' + JSON.stringify(heads));
   console.log('  all met, nothing to process / the candidacy application to process:', JSON.stringify([none.subline, one.subline]));
   if (none.headline !== 'Every requirement this page checks is currently satisfied' || none.subline !== 'All automatic checks pass — the ADGS still confirms eligibility.') throw new Error('all met with nothing to process: no request named under the dial (RT-040): ' + JSON.stringify(none));
   // What "every requirement this page checks" leaves out is said under it
