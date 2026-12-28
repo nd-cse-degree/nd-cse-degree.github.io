@@ -34,14 +34,15 @@ const ndRow = (verdict: string) => ({ university: 'UNIVERSITY OF NOTRE DAME', co
 const transferCard = (s: Student, rules = buildRules()) => audit(s, rules, TODAY).requirements.find((r) => r.id === 'phd.transfer')!;
 
 describe('the review request asks for the ExternalCourses row (P3-dh-10-2)', () => {
-  it('a paste-ready UNIVERSITY OF NOTRE DAME row in the "enter in the course rules" list, no email question', () => {
+  it('a paste-ready UNIVERSITY OF NOTRE DAME row to enter in the course rules, no email question', () => {
     const pending = coursesNeedingDgsReview(student(), buildRules(), TODAY);
     assert.equal(pending.length, 1);
     assert.match(pending[0]!.reason, /no transfer decision recorded yet — the DGS enters it in the course rules \(§5\.2\)/);
     const { nd, external } = reviewRequestCourses(pending, () => 'Master’s');
     assert.equal(nd.length, 0, 'the Courses tab lists the course: nothing to enter there');
     const { text } = buildCombinedReviewRequest({ priorStudy: 'Completed prior M.S. or Ph.D.', nd, external });
-    assert.match(text, /A\. Decide in the course rules — no reply needed:\n1\. CSE 60111 Complexity and Algorithms \(UNIVERSITY OF NOTRE DAME, Fall 2024\) — new row: transferable to the Ph\.D\. \(§5\.2\): yes \/ no \/ case by case/);
+    assert.match(text, /\nA\. Decide in the course rules — no reply needed\.\n\nThank you!\n/);
+    assert.match(text, /— UNIVERSITY OF NOTRE DAME:\n- CSE 60111 Complexity and Algorithms\n.*\n {3}Please decide: transferable to the Ph\.D\. \(§5\.2\): yes \/ no \/ case by case\n/);
     assert.doesNotMatch(text, /B\. Please decide these for me|recommend the transfer credit/);
     assert.match(text, /Rows for the rules sheet — ExternalCourses tab:\n\nUNIVERSITY OF NOTRE DAME\tCSE 60111\tComplexity and Algorithms/);
   });

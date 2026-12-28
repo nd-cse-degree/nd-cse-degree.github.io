@@ -310,11 +310,13 @@ review request (the app writes ONE request covering their Notre Dame and
 external courses together), the email names the student (a line they fill in
 with their name, netID and NDID), their Notre Dame programs and entry terms in
 the subject, their prior-graduate-study choice (§5.2 caps), notes that their
-transcript PDFs are attached, and opens with a numbered **Action requested**
-list in two parts (since 2026-09-28): **A** — rows to enter or complete in the
-sheet, which need no reply because the page reads the sheet on its next visit;
-**B** — decisions for that student (`dgs_approval` courses, §5.2
-recommendations), which do need a reply. Everything
+transcript PDFs are attached, and opens with **Action requested**
+in two parts (since 2026-09-28): **A** — rows to enter or complete in the
+sheet, which need no reply because the page reads the sheet on its next visit.
+It is one line (DGS 2026-12-28): the courses, and what is open on each, are in
+the tables below the divider. **B** — decisions for that student
+(`dgs_approval` courses, §5.2 recommendations), which do need a reply, as
+numbered questions. Everything
 below its "(DO NOT MODIFY ANYTHING BELOW THIS LINE)" divider is
 machine-readable — one tab-separated table per sheet tab, plus course details
 grouped per transcript. Paste the ExternalCourses table straight into that tab
@@ -334,9 +336,9 @@ trimesters is set ONCE in the **Universities** tab (since 2026-10-10): one row,
 the name exactly as in ExternalCourses, `credit_system` = `quarter`,
 `trimester` or `semester`; every course from it then converts from what the
 student's transcript prints. When the request includes a university the sheet
-gives no system for, list A asks for it: a paste-ready Universities row
+gives no system for, its Universities part asks for it: a paste-ready row
 (prefilled when the student's record carries quarter or trimester hours), or,
-if the university is listed with a blank system, completing that row. When the
+if the university is listed with a blank system, a line to complete that row. When the
 student's bachelor's and master's are both from there, on one transcript, it also
 asks which of its course numbers are graduate ones (`course_numbers`). The student's page
 updates within minutes; anything without a row honestly shows "not yet reviewed

@@ -161,9 +161,13 @@ describe('the review request opens with the ask alone, over every scenario (DGS 
       // Prior graduate study is the first thing below the marker line.
       const below = r.text.slice(r.text.indexOf('(DO NOT MODIFY ANYTHING BELOW THIS LINE)\n\n') + '(DO NOT MODIFY ANYTHING BELOW THIS LINE)\n\n'.length);
       assert.ok(below.startsWith(`Prior graduate study: ${prior}`), below.slice(0, 80));
-      const hasA = top.includes('\nA. Decide in the course rules — no reply needed:\n');
+      // A is its line alone, whatever it stands for (DGS 2026-12-28): B, or the thanks, comes next.
+      const hasA = /\nA\. Decide in the course rules — no reply needed\.\n(?:B\. |\nThank you!)/.test(top);
+      assert.equal(hasA, top.includes('Decide in the course rules'));
       const hasB = top.includes('\nB. Decide for my record — please reply:\n');
-      assert.ok(hasA || hasB, 'at least one list');
+      assert.ok(hasA || hasB, 'at least one of the two');
+      // …and nothing is lost by it: every course, and all that is open on it, is below the line.
+      for (const c of [...nd, ...external]) for (const d of c.ask?.decide ?? []) assert.ok(below.replaceAll('Oral Candidacy Exam (OCE)', 'OCE').includes(d.replaceAll('Oral Candidacy Exam (OCE)', 'OCE')), `${c.courseId}: ${d}`);
       assert.ok(!/audit/i.test(r.text), 'never "audit"');
     });
   }

@@ -70,12 +70,13 @@ function buildReviewRequest(opts: {
   /** Facts of the record printed first below the marker line (DGS
    * 2026-12-26: prior graduate study, moved there from above it). */
   record: readonly string[];
-  /** The numbered "Action requested" list (DGS 2026-09-28): what the reader
-   * must do, grouped — a group with no items is skipped. Items are numbered
-   * straight through the groups. */
+  /** "Action requested" (DGS 2026-09-28): what the reader must do, one heading
+   * each. What takes a reply has its questions under it, numbered; what is
+   * done in the sheet has none (DGS 2026-12-28: "I know what to do"). */
   actions: readonly { heading: string; items: readonly string[] }[];
-  /** Sheet-paste sections (one per tab); a section with no rows is skipped. */
-  sections: readonly { rowsIntro: string; rows: readonly (readonly string[])[] }[];
+  /** Sheet-paste sections (one per tab), each with what its rows cannot say
+   * (`notes`); a section with neither is skipped. */
+  sections: readonly { rowsIntro: string; rows: readonly (readonly string[])[]; notes?: readonly string[] }[];
   detailsTitle: string;
   /** Column headers of the detail tables. */
   detailHeaders: readonly string[];
@@ -95,10 +96,10 @@ function buildReviewRequest(opts: {
   const sheetCell = (v: string): string => v.replace(/\s*[\t\r\n]+\s*/g, ' ').trim();
   const formulaLike = (row: readonly string[]): boolean => row.some((v) => /^[=+\-@]/.test(v));
   const sections = opts.sections
-    .filter((s) => s.rows.length > 0)
+    .filter((s) => s.rows.length > 0 || (s.notes ?? []).length > 0)
     .map((s) => {
       const rows = s.rows.map((r) => r.map(sheetCell));
-      return { rowsIntro: s.rowsIntro, paste: rows.filter((r) => !formulaLike(r)), byHand: rows.filter(formulaLike) };
+      return { rowsIntro: s.rowsIntro, paste: rows.filter((r) => !formulaLike(r)), byHand: rows.filter(formulaLike), notes: s.notes ?? [] };
     });
   const BY_HAND = 'Type these rows in by hand — a cell starts with “=”, “+”, “-” or “@”, which the sheet would read as a formula:';
   const handLine = (r: readonly string[]): string => `- ${r.join(' | ')}`;
@@ -133,15 +134,12 @@ function buildReviewRequest(opts: {
   // line, the intro and standing, then the numbered actions — the reader's
   // own — above the sign-off; the sheet rows and details below the line. The
   // reminder to the student comes before all of it (DGS 2026-12-27).
-  const actionGroups = opts.actions.filter((g) => g.items.length > 0);
-  let n = 0;
-  const actionsText = actionGroups.length === 0 ? '' : `${ACTION_HEADING.toUpperCase()}\n` + actionGroups.map((g) => `${g.heading}\n${g.items.map((i) => `${++n}. ${i}`).join('\n')}\n`).join('') + '\n';
-  n = 0;
+  const actionsText = opts.actions.length === 0 ? '' : `${[ACTION_HEADING.toUpperCase(), ...opts.actions.flatMap((a) => [a.heading, ...a.items.map((q, i) => `${i + 1}. ${q}`)])].join('\n')}\n\n`;
   const actionsHtml =
-    actionGroups.length === 0
+    opts.actions.length === 0
       ? ''
       : `<p><strong>${esc(ACTION_HEADING)}</strong></p>` +
-        actionGroups.map((g) => `<p>${esc(g.heading)}</p><ol start="${n + 1}">${g.items.map((i) => (++n, `<li>${esc(i)}</li>`)).join('')}</ol>`).join('');
+        opts.actions.map((a) => `<p>${esc(a.heading)}</p>${a.items.length > 0 ? `<ol>${a.items.map((q) => `<li>${esc(q)}</li>`).join('')}</ol>` : ''}`).join('');
   const text =
     `${ATTACH_REMINDER}\n\nSubject: ${opts.subject}\n\n${greeting}\n\n${STUDENT_LINE}\n\n${opts.ask}\n\n` +
     opts.context.map((c) => `${c}\n`).join('') +
@@ -152,7 +150,8 @@ function buildReviewRequest(opts: {
         (s) =>
           `${s.rowsIntro}\n\n` +
           (s.paste.length > 0 ? `${s.paste.map((r) => r.join('\t')).join('\n')}\n\n` : '') +
-          (s.byHand.length > 0 ? `${BY_HAND}\n${s.byHand.map(handLine).join('\n')}\n\n` : ''),
+          (s.byHand.length > 0 ? `${BY_HAND}\n${s.byHand.map(handLine).join('\n')}\n\n` : '') +
+          (s.notes.length > 0 ? `${s.notes.map((x) => `- ${x}`).join('\n')}\n\n` : ''),
       )
       .join('') +
     // The heading only over details (red-team RT-186: a note-only request
@@ -170,7 +169,8 @@ function buildReviewRequest(opts: {
         (s) =>
           `<p>${esc(s.rowsIntro)}</p>` +
           (s.paste.length > 0 ? `<table border="1" cellspacing="0" cellpadding="4">` + s.paste.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('') + `</table>` : '') +
-          (s.byHand.length > 0 ? `<p>${esc(BY_HAND)}</p><ul>${s.byHand.map((r) => `<li>${esc(r.join(' | '))}</li>`).join('')}</ul>` : ''),
+          (s.byHand.length > 0 ? `<p>${esc(BY_HAND)}</p><ul>${s.byHand.map((r) => `<li>${esc(r.join(' | '))}</li>`).join('')}</ul>` : '') +
+          (s.notes.length > 0 ? `<ul>${s.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''),
       )
       .join('') +
     (groups.length > 0 ? `<p>${esc(opts.detailsTitle)}</p>` : '') +
@@ -334,10 +334,10 @@ export function buildCombinedReviewRequest(opts: {
   decider?: 'DGS' | 'ADGS';
   /** Where the rules sheet stands on this university's credit system (the
    * Universities tab, DGS 2026-10-10): `set`; `blank` — listed, credit_system
-   * empty or rejected, so list A asks to complete that row; `absent` — no row,
-   * so list A asks for one and a paste-ready row goes in the tables. The
-   * system is entered once, when the university first arrives. Omitted by
-   * older callers: nothing is asked. */
+   * empty or rejected, so a line below the marker asks to complete that row;
+   * `absent` — no row, so a paste-ready one goes there. The system is entered
+   * once, when the university first arrives. Omitted by older callers: nothing
+   * is asked. */
   universityRow?: (university: string) => 'set' | 'blank' | 'absent';
   /** Whether to ask the DGS as well which of the university's course numbers
    * are undergraduate, shared and graduate (DGS 2026-12-27): the sheet does not
@@ -393,14 +393,15 @@ export function buildCombinedReviewRequest(opts: {
     }
     g.rows.push(detail(c));
   }
-  // The action list (DGS 2026-09-28): A — rows to enter or complete, which
-  // need no reply because the page reads the sheet; B — decisions for this
-  // student, which do. A course can be in both (prior Notre Dame coursework
-  // with no row AND a §5.2 recommendation to give).
+  // The actions (DGS 2026-09-28): A — rows to enter or complete, which need no
+  // reply because the page reads the sheet; B — decisions for this student,
+  // which do. A course can be in both (prior Notre Dame coursework with no row
+  // AND a §5.2 recommendation to give). A lists nothing since 2026-12-28 (DGS:
+  // "Nothing needs to be listed … I know what to do"): its courses, and what is
+  // open on each, are in the tables below the marker line.
   const all = [...opts.nd, ...opts.external];
   const name = (c: PendingReviewCourse): string => `${courseNameWithTitle(c)} (${c.institution ?? 'Notre Dame'}, ${c.termText})`;
-  // One item per course (a course taken twice is asked about once), listed
-  // or not — unlike the paste-ready rows, which are for unlisted courses only.
+  // One question per course: a course taken twice is asked about once.
   const distinct = (courses: readonly PendingReviewCourse[]): PendingReviewCourse[] => {
     const seen = new Set<string>();
     return courses.filter((c) => {
@@ -411,12 +412,13 @@ export function buildCombinedReviewRequest(opts: {
     });
   };
   // The Universities tab (DGS 2026-10-10): for each university of the request
-  // whose credit system the sheet does not give, an item in list A — a new row
-  // (with a paste-ready one in the tables, prefilled with what this student's
-  // record carries: quarter or trimester) or, when the row exists with a blank
-  // system, completing it. Not for the Notre Dame transfer rows.
+  // whose credit system the sheet does not give, a paste-ready row, prefilled
+  // with what this student's record carries (quarter or trimester) — or, when
+  // the row exists with a blank system, a line asking to complete it. What a row
+  // cannot say stands under the rows: where a prefilled system comes from, and
+  // the course numbers asked for. Not for the Notre Dame transfer rows.
   const uniRows: string[][] = [];
-  const uniItems: string[] = [];
+  const uniNotes: string[] = [];
   if (opts.universityRow) {
     const seen = new Set<string>();
     for (const c of opts.external) {
@@ -427,33 +429,18 @@ export function buildCombinedReviewRequest(opts: {
       const state = opts.universityRow(university);
       const numbers = opts.asksCourseNumbers?.(university) ? 'which of its course numbers are undergraduate, shared and graduate (course_numbers), because my bachelor’s and master’s are both from there' : undefined; // W-CL1177
       if (state === 'set') {
-        if (numbers) uniItems.push(`${university} — complete its row in the Universities tab: ${numbers}`);
+        if (numbers) uniNotes.push(`${university} — complete its row: ${numbers}`);
         continue;
       }
-      const andNumbers = numbers ? `; and ${numbers}` : '';
       const carried = opts.external.find((x) => normalizeUniversity(x.institution ?? '') === key && x.creditSystem);
-      const clause = carried?.creditSystem
-        ? carried.creditSystemChosen
-          ? `; I chose ${carried.creditSystem} hours when importing`
-          : `; my transcript reads as ${carried.creditSystem} hours`
-        : '';
-      if (state === 'absent') {
-        uniRows.push([university, carried?.creditSystem ?? '']);
-        uniItems.push(`${university} — new row in the Universities tab: its credit system (quarter, trimester or semester)${clause}${andNumbers}`);
-      } else {
-        uniItems.push(`${university} — complete its row in the Universities tab: credit_system (quarter, trimester or semester)${clause}${andNumbers}`);
-      }
+      const source = carried?.creditSystem ? (carried.creditSystemChosen ? `I chose ${carried.creditSystem} hours when importing` : `my transcript reads as ${carried.creditSystem} hours`) : undefined;
+      if (state === 'absent') uniRows.push([university, carried?.creditSystem ?? '']);
+      const said = [state === 'blank' ? 'complete its row: credit_system (quarter, trimester or semester)' : undefined, source, numbers].filter((x) => x !== undefined);
+      if (said.length > 0) uniNotes.push(`${university} — ${said.join('; ')}`);
     }
   }
-  const sheetItems = distinct(all)
-    .map((c) => {
-      const a = askOf(c);
-      // The sheet's part of the ask: everything that is not a ruling for the student.
-      const rulings = new Set(rulingsOf(c));
-      const decide = a.decide.filter((d) => !rulings.has(d));
-      return decide.length === 0 ? '' : `${name(c)} — ${a.needsRow ? 'new row: ' : 'complete the row: '}${decide.join('; ')}`;
-    })
-    .filter((s) => s !== '');
+  // Is anything asked of the sheet: a university's row, or a course's — every part of its ask that is no ruling for the student?
+  const sheetAsked = uniRows.length > 0 || uniNotes.length > 0 || all.some((c) => askOf(c).decide.some((d) => !rulingsOf(c).includes(d)));
   // List B: the rulings, with their text — never an item with nothing after the dash.
   const replyItems = distinct(all.filter((c) => rulingsOf(c).length > 0)).map((c) => `${name(c)} — ${rulingsOf(c).join('; ')}`);
   const history = opts.history;
@@ -461,10 +448,9 @@ export function buildCombinedReviewRequest(opts: {
   // course: the request asks for what it carries (red-team RT-186, 2026-12-10).
   const noCourses = opts.nd.length === 0 && opts.external.length === 0;
   // The ask alone (DGS 2026-12-26: the “Why I am asking” and “What happens
-  // next” paragraphs of 2026-12-19 are gone). The action list names list A,
-  // decided in the course rules, and list B, a ruling for this student
-  // decided by reply (P3-emails-2), only when the request has it.
-  const listA = [...sheetItems, ...uniItems];
+  // next” paragraphs of 2026-12-19 are gone). The actions name A, decided in
+  // the course rules, and B, a ruling for this student decided by reply
+  // (P3-emails-2), only when the request has it.
   const one = distinct(all).length === 1;
   // "…toward my Ph.D." — the degree's own full stop ends the sentence.
   const towardDegree = (opts.decider ?? 'DGS') === 'ADGS' ? 'toward my MSCSE.' : 'toward my Ph.D.';
@@ -489,8 +475,8 @@ export function buildCombinedReviewRequest(opts: {
     // label that ends in one — "…or Ph.D.".)
     record: [`Prior graduate study: ${opts.priorStudy}${opts.priorStudy.endsWith('.') ? '' : '.'}`],
     actions: [
-      { heading: 'A. Decide in the course rules — no reply needed:', items: listA },
-      { heading: 'B. Decide for my record — please reply:', items: replyItems },
+      ...(sheetAsked ? [{ heading: 'A. Decide in the course rules — no reply needed.', items: [] }] : []),
+      ...(replyItems.length > 0 ? [{ heading: 'B. Decide for my record — please reply:', items: replyItems }] : []),
     ],
     // The reader owns the sheet (DGS 2026-09-03 wording, shortened in the trim
     // review 2026-09-18, P-15); naming no owner also keeps "the DGS's sheet"
@@ -505,8 +491,9 @@ export function buildCombinedReviewRequest(opts: {
         rows: extRows.map((c) => [c.institution ?? '', hasNoCourseId(c.courseId) ? 'N/A' : c.courseId, c.title ?? '']),
       },
       {
-        rowsIntro: 'Rows for the rules sheet — Universities tab (university, credit_system):',
+        rowsIntro: uniRows.length > 0 ? 'Rows for the rules sheet — Universities tab (university, credit_system):' : 'For the rules sheet — Universities tab:',
         rows: uniRows,
+        notes: uniNotes,
       },
     ],
     detailsTitle: 'Course details:',

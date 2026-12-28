@@ -521,7 +521,7 @@ export function coursesNeedingDgsReviewFor(
       // DAME, asked for as a row — not an email reply the page cannot record.
       const transferRow = policyAsks.length === 0 && !bachelors && !c.ndMastersCredit && c.ineligibleReason === undefined && c.caps.includes('transfer') && c.external === undefined;
       // "Case by case" only when the row says so: a blank verdict is a sheet
-      // question (list A), as for a course taken in the program, and an
+      // question (the request's part A), as for a course taken in the program, and an
       // unlisted course's questions are its row's (credit-transfer review
       // 2026-10-28, #26 — both were asked "the course rules say case by case").
       const verdict = student.program === 'mscse' ? c.rule?.countsTowardMscse : c.rule?.countsTowardPhd;

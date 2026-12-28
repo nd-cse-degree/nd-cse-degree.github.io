@@ -362,6 +362,10 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   // In a new student's words (DGS 2026-12-19): what is asked, why, what happens next.
   const reviewText = sent.text;
   if (!/\n\nI am asking you to decide whether the courses listed below can count toward my Ph\.D\.\n\nAttached: all my transcripts \(PDF\)\.\n/.test(reviewText) || /Why I am asking|What happens next/.test(reviewText) || !/BELOW THIS LINE\)\n\nPrior graduate study: /.test(reviewText)) throw new Error('the review request opens with the ask alone, prior graduate study below the line (DGS 2026-12-26): ' + reviewText.slice(0, 900));
+  // A, what the DGS enters in the sheet, is one line with nothing listed under it (DGS 2026-12-28: "I know what to do").
+  const asked = /\nACTION REQUESTED\n([\s\S]*?)\n\nThank you!\n/.exec(reviewText)?.[1] ?? '';
+  console.log('  what the review request asks:', JSON.stringify(asked));
+  if (!/^A\. Decide in the course rules — no reply needed\.(?:\nB\. Decide for my record — please reply:\n1\. |$)/.test(asked)) throw new Error('A is one line, then B with its questions from 1: ' + JSON.stringify(asked));
   await s.shot('copy-dialog');
   await s.shotElement('copy-dialog-steps', 'dialog.copy-check ol.copy-steps');
   await s.evalJs(`document.querySelector('[data-key="copy.ok"]').click()`);

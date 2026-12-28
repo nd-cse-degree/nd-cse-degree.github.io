@@ -218,7 +218,7 @@ describe('the combined review request (one email for everything, 2026-09-03)', (
     assert.ok(!html.includes('<II>'), 'no raw markup leaks from titles');
   });
 
-  it('the same skeleton as the other emails (DGS 2026-09-28): the student line, the programs in the subject, and a numbered action list split by whether a reply is needed', () => {
+  it('the same skeleton as the other emails (DGS 2026-09-28): the student line, the programs in the subject, and the actions split by whether a reply is needed', () => {
     const r = buildCombinedReviewRequest({
       priorStudy: 'No prior graduate degree',
       history: { compact: 'Ph.D. (transferred Spring 2025 from the Notre Dame MSCSE, entered Fall 2023)', earlier: '' },
@@ -239,16 +239,20 @@ describe('the combined review request (one email for everything, 2026-09-03)', (
     );
     assert.match(
       r.text,
-      /\nACTION REQUESTED\nA\. Decide in the course rules — no reply needed:\n1\. MATH 60610 Real Analysis I \(Notre Dame, Fall 2026\) — new row: counts toward the Ph\.D\.: yes \/ no \/ case by case; core area \(§4\.4\.1\), if any\n2\. CS 51400 Data Structures II \(Purdue University, Fall 2024\) — complete the row: transferable to the Ph\.D\. \(§5\.2\): yes \/ no \/ case by case — the row is blank\nB\. Decide for my record — please reply:\n3\. CSE 40567 \(Notre Dame, Fall 2026\) — approve it for me \(the allowance for courses below the 60000 level\)\n4\. STAT 51200 Applied Regression Analysis \(Purdue University, Fall 2023\) — approve the transfer for me — the course rules say case by case \(§5\.2\)\n\nThank you!\n/,
+      /\nACTION REQUESTED\nA\. Decide in the course rules — no reply needed\.\nB\. Decide for my record — please reply:\n1\. CSE 40567 \(Notre Dame, Fall 2026\) — approve it for me \(the allowance for courses below the 60000 level\)\n2\. STAT 51200 Applied Regression Analysis \(Purdue University, Fall 2023\) — approve the transfer for me — the course rules say case by case \(§5\.2\)\n\nThank you!\n/,
     );
+    // What A leaves unsaid is with each course, below the line (DGS 2026-12-28: "I know what to do").
+    const [above, below] = r.text.split('(DO NOT MODIFY ANYTHING BELOW THIS LINE)') as [string, string];
+    assert.doesNotMatch(above, /MATH 60610|CS 51400|yes \/ no/);
+    assert.match(below, /- MATH 60610 Real Analysis I\n.*\n {3}Please decide: counts toward the Ph\.D\.: yes \/ no \/ case by case; core area \(§4\.4\.1\), if any\n/);
+    assert.match(below, /- CS 51400 Data Structures II\n.*\n {3}Please decide: transferable to the Ph\.D\. \(§5\.2\): yes \/ no \/ case by case — the row is blank\n/);
     // The student is writing: the engine's "your advisor" reads "my advisor" here.
     assert.match(r.text, /\n {3}Why: not in the course rules yet; a course from outside CSE also needs my advisor’s approval \(§4\.2\)\n/);
     assert.doesNotMatch(r.text, /your advisor/);
     assert.match(r.html, /<p>Dear DGS,<\/p><p>Student: <strong>\[your name, netID and NDID\]<\/strong><\/p>/);
     assert.match(r.html, /<p>I am asking you to decide whether the courses listed below can count toward my Ph\.D\.<\/p><p>Attached: all my transcripts[^<]*<\/p>/);
     assert.match(r.html, /DO NOT MODIFY ANYTHING BELOW THIS LINE\)<\/strong><\/p><p>Prior graduate study: No prior graduate degree\.<\/p>/);
-    assert.match(r.html, /<p><strong>Action requested<\/strong><\/p><p>A\. Decide in the course rules — no reply needed:<\/p><ol start="1"><li>MATH 60610 Real Analysis I/);
-    assert.match(r.html, /<p>B\. Decide for my record — please reply:<\/p><ol start="3"><li>CSE 40567/);
+    assert.match(r.html, /<p><strong>Action requested<\/strong><\/p><p>A\. Decide in the course rules — no reply needed\.<\/p><p>B\. Decide for my record — please reply:<\/p><ol><li>CSE 40567/);
     // The earlier programs, when there are any, sit in the standing lines.
     const withEarlier = buildCombinedReviewRequest({ priorStudy: 'No prior graduate degree', nd: [], external: [], history: { compact: 'Ph.D., entered Fall 2025; B.S. at Notre Dame CSE, awarded Spring 2025', earlier: 'Earlier Notre Dame programs: B.S. at Notre Dame CSE, awarded Spring 2025.' } });
     assert.match(withEarlier.text, /\nEarlier Notre Dame programs: B\.S\. at Notre Dame CSE, awarded Spring 2025\.\n/);
@@ -775,20 +779,23 @@ describe('review request: a Universities-tab row for a university the sheet does
       ...(withCallback ? { universityRow: (u: string) => (known.has(u.toUpperCase()) ? ('set' as const) : listedBlank.has(u.toUpperCase()) ? ('blank' as const) : ('absent' as const)) } : {}),
     });
 
+  /** What the request says for that tab: its rows, and the lines under them. */
+  const section = (text: string): string => /Universities tab \(university, credit_system\):\n([\s\S]*?)\nCourse details:/.exec(text)?.[1] ?? '';
+
   it('one row per such university, prefilled with what the transcript reads; none for a known one or for Notre Dame', () => {
     const { text, html } = build(true);
     assert.match(text, /Rows for the rules sheet — Universities tab \(university, credit_system\):\n\nUniversity of California, San Diego\tquarter\nRice University\t\n/);
-    assert.doesNotMatch(text.split('Universities tab')[1] ?? '', /SOUTHERN CALIFORNIA|NOTRE DAME/);
-    assert.match(text, /University of California, San Diego — new row in the Universities tab: its credit system \(quarter, trimester or semester\); my transcript reads as quarter hours/);
-    assert.match(text, /Rice University — new row in the Universities tab: its credit system \(quarter, trimester or semester\)\n/);
-    assert.match(html, /<p>Rows for the rules sheet — Universities tab \(university, credit_system\):<\/p><table/);
+    assert.doesNotMatch(section(text), /SOUTHERN CALIFORNIA|NOTRE DAME/);
+    // Where a prefilled system comes from, under the rows (DGS 2026-12-28: nothing is listed above); a row that says it all has no line.
+    assert.match(text, /\n- University of California, San Diego — my transcript reads as quarter hours\n/);
+    assert.doesNotMatch(text, /- Rice University — /);
+    assert.match(html, /<p>Rows for the rules sheet — Universities tab \(university, credit_system\):<\/p><table.*?<\/table><ul><li>University of California, San Diego — my transcript/);
   });
 
   it('a university listed with a blank system is asked to be completed, not added again; a system the student chose says so', () => {
     const { text } = build(true);
-    assert.match(text, /Princeton University — complete its row in the Universities tab: credit_system \(quarter, trimester or semester\); I chose trimester hours when importing/);
-    const table = (text.split('Universities tab (university, credit_system):')[1] ?? '').split('Course details:')[0] ?? '';
-    assert.doesNotMatch(table, /Princeton/, 'no second row to paste');
+    assert.match(text, /\n- Princeton University — complete its row: credit_system \(quarter, trimester or semester\); I chose trimester hours when importing\n/);
+    assert.doesNotMatch(section(text), /Princeton University\t/, 'no second row to paste');
   });
 
   it('an older caller without the check gets no Universities rows', () => {
@@ -796,13 +803,17 @@ describe('review request: a Universities-tab row for a university the sheet does
   });
 
   // DGS 2026-12-27: a new university's course numbers are asked for as its credit system is.
-  it('a 4+1 student’s university is asked for its course numbers too, in the same item', () => {
+  it('a 4+1 student’s university is asked for its course numbers too, in the same line', () => {
     const ask = 'which of its course numbers are undergraduate, shared and graduate \\(course_numbers\\), because my bachelor’s and master’s are both from there\n';
     const text = (state: 'set' | 'blank' | 'absent') => buildCombinedReviewRequest({ priorStudy: 'Master’s elsewhere', nd: [], external: [course('Rice University', 'COMP 540', 'quarter')], universityRow: () => state, asksCourseNumbers: () => true }).text;
-    assert.match(text('absent'), new RegExp(`Rice University — new row in the Universities tab: its credit system \\(quarter, trimester or semester\\); my transcript reads as quarter hours; and ${ask}`));
-    assert.match(text('blank'), new RegExp(`Rice University — complete its row in the Universities tab: credit_system \\(quarter, trimester or semester\\); my transcript reads as quarter hours; and ${ask}`));
-    assert.match(text('set'), new RegExp(`Rice University — complete its row in the Universities tab: ${ask}`));
-    assert.doesNotMatch(text('set'), /Rows for the rules sheet — Universities tab/, 'nothing to paste for a row that is there');
+    assert.match(text('absent'), new RegExp(`\n- Rice University — my transcript reads as quarter hours; ${ask}`));
+    assert.match(text('blank'), new RegExp(`\n- Rice University — complete its row: credit_system \\(quarter, trimester or semester\\); my transcript reads as quarter hours; ${ask}`));
+    assert.match(text('set'), new RegExp(`\n- Rice University — complete its row: ${ask}`));
+    for (const state of ['set', 'blank'] as const) assert.match(text(state), /\nFor the rules sheet — Universities tab:\n\n- Rice/, 'nothing to paste for a row that is there');
+    // A row to complete is a thing to do in the sheet even where every course is decided by reply.
+    const byReply = { ...course('Rice University', 'COMP 540'), ask: { needsRow: false, replyNeeded: true, decide: ['approve the transfer for me'] } };
+    const actions = (state: 'set' | 'blank') => /ACTION REQUESTED\n([\s\S]*?)\n\nThank you!/.exec(buildCombinedReviewRequest({ priorStudy: 'Master’s elsewhere', nd: [], external: [byReply], universityRow: () => state }).text)?.[1]?.split('\n').map((l) => l.slice(0, 2));
+    assert.deepEqual([actions('set'), actions('blank')], [['B.', '1.'], ['A.', 'B.', '1.']]);
   });
 
   it('…only where one transcript covers both degrees and the sheet does not have them', () => {
