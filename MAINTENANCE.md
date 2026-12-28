@@ -302,6 +302,8 @@ version of the file needs only step 1 below. To (re)install it, the DGS:
 2. Opens Triggers (the alarm clock on the left) > Add Trigger, and picks the function `stampDecidedOn`, event
    source “From spreadsheet” and event type “On edit”.
 3. Saves, and allows access when Google asks (`@OnlyCurrentDoc` limits it to this spreadsheet).
+4. Checks it: changes one cell of a row, sees `decided_on` become now, by them, and changes the cell back. Retyping
+   the same value is no test: Sheets does not count it as an edit, so the script does not run.
 
 It must be a trigger the DGS installs, not the simple `onEdit` it was until 2026-12-08. The `decided_on` columns
 are protected so that only the DGS may change them (DGS 2026-12-08). A simple trigger runs as the person
@@ -330,8 +332,8 @@ a student sees; its Executions page lists every run. The date and time are in th
 > Settings): Eastern since 2026-12-05 (DGS; it was Pacific, which dated an edit made between midnight and 3 AM
 Eastern the day before). tests/decided-on-script.test.ts runs the file against a stand-in for a sheet. Claude pasted
 and saved it in the DGS's Chrome on 2026-12-08. The trigger was added the same evening, after the DGS authorized it; it is owned by
-his account. Its first stamp, from a same-value test edit, carried its note. The version of 2026-12-28 was installed and
-tested the same way, and the 371 dated rows of the three tabs were changed to the new form that day, their times as they were.
+his account. Its first stamp, from a same-value test edit, carried its note. The version of 2026-12-28 was installed
+the same way and tested with a real edit, and the 371 dated rows of the three tabs were changed to the new form that day, their times as they were.
 
 The optional Parameters row `rules_effective_date` (`2026-09-01` format) replaces the automatic
 "The course rules here were last updated on <date>" half of the dated line on both pages with
