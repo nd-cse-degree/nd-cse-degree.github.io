@@ -2374,6 +2374,11 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   // of the report, answering "No" brings it back.
   const msRow = () => `!!document.getElementById('req-phd-msAlongTheWay')`;
   if ((await s.evalJs(msRow())) !== true) throw new Error('the §4.5 along-the-way row should be in the report for the example');
+  // What the award needs is on the card itself, right above what is earned so
+  // far, both at Notre Dame (DGS 2026-12-28), and not only behind Relevant Policies.
+  const awardCard = JSON.parse(await s.evalJs(`JSON.stringify((() => { const row = document.querySelector('#req-phd-msAlongTheWay'); const box = row.querySelector('.req-detail'); return { shown: box.offsetParent !== null && !box.closest('details:not([open])'), facts: [...(box.matches('ul') ? box.children : [box])].map((n) => n.textContent) }; })())`));
+  console.log('  along the way, on the card:', JSON.stringify(awardCard.facts));
+  if (!awardCard.shown || awardCard.facts[0] !== 'Must be taken at Notre Dame: 24 credits of regular courses and 6 credits of research.' || !/^Earned at Notre Dame so far: [\d.]+ credits? of regular courses and [\d.]+ credits? of research\.$/.test(awardCard.facts[1] ?? '')) throw new Error('the along-the-way card must say what the award needs, then what is earned: ' + JSON.stringify(awardCard));
   const answerGraduate = async (value) => {
     await s.evalJs(`document.querySelector('[data-key="standing.background.change"]').click()`);
     await s.waitFor(`document.querySelector('dialog.background-dialog[open]')`);

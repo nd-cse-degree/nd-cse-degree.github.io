@@ -1855,7 +1855,9 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   (transferRow filter). `alloc.ndResearch` (rule.courseType research|project, ND origin) feeds the
   along-the-way MSCSE: candidacy + ms_regular_credits_min ND regular + ms_project_credits_min ND
   research credits (research = research/dissertation + thesis-project direction; independent study
-  excluded). `RequirementResult.detailParts` + `joinedDetail()` (context.ts) let report.ts render
+  excluded). While the award is open its card states both minimums as a fact, above what is earned, in
+  the same words (`neededAndEarned` in phd.ts, DGS 2026-12-28); an earned award keeps them behind
+  “Relevant Policies”. `RequirementResult.detailParts` + `joinedDetail()` (context.ts) let report.ts render
   long multi-part details as a bulleted list (>120 chars, >1 part); `detail` stays the joined
   prose for the advisor summary and tests. External parser (2026-09-04): lowercase codes accepted
   (with a term/summary stopword guard), numeric grades (85, 9.5) kept as rawGrade, and two-line

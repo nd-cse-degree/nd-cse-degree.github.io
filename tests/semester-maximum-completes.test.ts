@@ -35,7 +35,7 @@ const run = (s: Student, rules = buildRules()) => {
 describe('the research the MSCSE along the way still needs keeps the room', () => {
   it('the regular credits are complete without the last course: it yields, and the award is complete', () => {
     const { r, row, lines } = run(student());
-    assert.match(row('phd.msAlongTheWay').detail, /Earned at Notre Dame: 24 regular-course credits and 6 research credits/);
+    assert.match(row('phd.msAlongTheWay').detail, /Earned at Notre Dame: 24 credits of regular courses and 6 credits of research/);
     assert.equal(row('phd.credits.regular').status, 'met');
     assert.equal(lines('CSE 98900')[0]!.mark, 'counts');
     // The last of the semester in the record's order (term, then course number) yields.

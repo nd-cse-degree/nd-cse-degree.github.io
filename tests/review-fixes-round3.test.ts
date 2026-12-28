@@ -88,7 +88,7 @@ describe('the two passes refuse the same course for a semester’s maximum', () 
     // semester's room (DGS 2026-10-31, question 12: "Keep the courses that
     // complete requirements") — in both passes: the course's line and the award
     // read the same, and the nine keeps its regular credit.
-    assert.match(r.requirements.find((x) => x.id === 'phd.msAlongTheWay')!.detail, /24 regular-course credits and 6 research credits/);
+    assert.match(r.requirements.find((x) => x.id === 'phd.msAlongTheWay')!.detail, /Earned at Notre Dame: 24 credits of regular courses and 6 credits of research/);
     assert.ok(r.courseLines.filter((l) => l.courseId === 'CSE 98900').every((l) => l.mark === 'counts'));
     const acms = r.courseLines.find((l) => l.courseId === 'ACMS 60427')!.text;
     assert.match(acms, /^not counted — over the 9-credit non-CSE cap and 15-credit semester maximum for Fall 2026 \(§4\.2; Academic Code §3\.8\) — the room went first to the courses your requirements still need/);
@@ -127,7 +127,7 @@ describe('the two passes refuse the same course for a semester’s maximum', () 
     assert.doesNotMatch(ee, /not counted/, ee);
     assert.match(lineOf(r, 'CSE 98900', 'fall', 2026), /counts 6 of 9 credits/);
     // The award reads the research the course lines count: 3 + 6 + 6.
-    assert.match(r.requirements.find((x) => x.id === 'phd.msAlongTheWay')!.detail, /15 research credits/);
+    assert.match(r.requirements.find((x) => x.id === 'phd.msAlongTheWay')!.detail, /Earned at Notre Dame so far: 18 credits of regular courses and 15 credits of research/);
   });
 });
 

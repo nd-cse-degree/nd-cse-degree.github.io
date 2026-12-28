@@ -115,7 +115,7 @@ describe('an overloaded semester', () => {
       ],
     } as never);
     const report = audit(s, buildRules({ courses: renames }), '2027-06-01');
-    assert.match(report.requirements.find((r) => r.id === 'phd.msAlongTheWay')!.detail, /and 6 research credits/);
+    assert.match(report.requirements.find((r) => r.id === 'phd.msAlongTheWay')!.detail, /Earned at Notre Dame so far: 21 credits of regular courses and 6 credits of research/);
     assert.match(report.courseLines.find((l) => l.courseId === 'ACMS 60427')!.text, /^not counted — over the 9-credit non-CSE cap and 15-credit semester maximum for Fall 2026/);
   });
 });

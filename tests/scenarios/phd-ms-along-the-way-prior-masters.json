@@ -71,12 +71,13 @@
       "status": "not_applicable",
       "statusLabel": "Not met",
       "detailIncludes": [
-        "Earned at Notre Dame: 3 of 24 regular-course credits and 0 of 6 research credits",
+        "Must be taken at Notre Dame: 24 credits of regular courses and 6 credits of research",
+        "Earned at Notre Dame so far: 3 credits of regular courses and 0 credits of research",
         "does not rule this award out",
         "count toward the Ph.D., not toward this award",
         "Only credits earned at Notre Dame count toward this award",
         "A course in progress joins the count once it is graded",
-        "Up to 6 of the 24 regular-course credits may be approved CSE courses below the 60000 level"
+        "Up to 6 of the 24 credits of regular courses may be approved CSE courses below the 60000 level"
       ],
       "detailExcludes": [
         "does not apply"

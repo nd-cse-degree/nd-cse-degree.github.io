@@ -17,6 +17,6 @@
   "attestations": {}
  },
  "expect": {
-  "phd.msAlongTheWay": { "status": "in_progress", "detailIncludes": ["6 of 24 regular", "0 of 6 research"] }
+  "phd.msAlongTheWay": { "status": "in_progress", "detailIncludes": ["Must be taken at Notre Dame: 24 credits of regular courses and 6 credits of research", "Earned at Notre Dame so far: 6 credits of regular courses and 0 credits of research"] }
  }
 }

@@ -1,6 +1,6 @@
 // §4 — Requirements for the Doctor of Philosophy Degree.
 // Every builder quotes the handbook sentence it implements.
-import { creditsLacking, exactCredits, formatCredits, formatCreditsShortOf } from '../credits.ts';
+import { creditsLacking, creditsPhrase, exactCredits, formatCredits, formatCreditsShortOf } from '../credits.ts';
 import { canonicalCourseId } from '../../data/course-id.ts';
 import { PHD_TOTAL_CREDITS_FLOOR } from '../../data/params.ts';
 import { courseName, courseNameWithTitle, isNotreDameInstitution } from '../../data/external.ts';
@@ -2604,18 +2604,33 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
   // The credits and the exam are the facts; the conditions, the Grad Admin's
   // step and the Graduate School form are notes (DGS 2026-10-03).
   let parts: DetailPart[];
-  // "Earned at Notre Dame: 9 of 24 regular-course credits and 0 of 6 research
-  // credits" — a count that has reached its number drops the "of 24".
-  const countOf = (done: number, req: number, unit: string): string => (done >= req ? `${done} ${unit}` : `${done} of ${req} ${unit}`);
-  const earnedLine =
-    reqReg === undefined || reqRes === undefined
-      ? ''
-      : `Earned at Notre Dame: ${countOf(doneReg, reqReg, 'regular-course credits')} and ${countOf(doneRes, reqRes, 'research credits')}`;
-  // The rule behind the count, and — for a student with a master's from
-  // another university or credits transferred in — why those do not help.
-  const whatCounts: DetailPart = {
-    note: `Only credits earned at Notre Dame count toward this award: ${reqReg} regular-course credits and ${reqRes} research credits — research and dissertation, thesis direction or project courses, not independent study (§4.5)`,
+  // What the award needs and what the student has, in the same words, so the
+  // two lines compare at a glance. The words are §3.1's: "The MSCSE degree
+  // requires 24 credits of regular courses and 6 credits of research"; that all
+  // of them are Notre Dame's is §4.5's, above, and §3.2's ("earned at Notre
+  // Dame"). The need is on the card while the award is open (DGS 2026-12-28:
+  // "clarify that students must have 24 credits of regular courses and 6
+  // credits of research taken at Notre Dame"). Until then only the earned
+  // credits were, "9 of 24", and a count that had reached its number dropped it:
+  // "17 research credits" did not say that 6 are needed.
+  const bothKinds = (regular: string, research: string): string => `${regular} of regular courses and ${research} of research`;
+  /** The credits earned, never printed as the number needed while they are short of it. */
+  const earned = (done: number, needed: number | undefined): string => {
+    const n = needed === undefined ? formatCredits(done) : formatCreditsShortOf(done, needed);
+    return `${n} ${n === '1' ? 'credit' : 'credits'}`;
   };
+  const earnedCredits = bothKinds(earned(doneReg, reqReg), earned(doneRes, reqRes));
+  const earnedLine = `Earned at Notre Dame: ${earnedCredits}`;
+  const neededAndEarned =
+    reqReg === undefined || reqRes === undefined ? [] : [`Must be taken at Notre Dame: ${bothKinds(creditsPhrase(reqReg), creditsPhrase(reqRes))}`, `Earned at Notre Dame so far: ${earnedCredits}`];
+  // The rule behind the count, and — for a student with a master's from
+  // another university or credits transferred in — why those do not help. An
+  // open card has the two numbers above; an earned one has them only here.
+  const researchMeans = 'research and dissertation, thesis direction or project courses, not independent study';
+  const whatCounts: DetailPart = {
+    note: `Only credits earned at Notre Dame count toward this award: ${reqReg} credits of regular courses and ${reqRes} credits of research — ${researchMeans} (§4.5)`,
+  };
+  const whatCountsOpen: DetailPart = { note: `Only credits earned at Notre Dame count toward this award (§4.5). Credits of research come from ${researchMeans}` };
   // The 24 may include the 40000-level allowance (DGS 2026-10-03: "the 40xxx
   // allowance can be used to satisfy the 24 regular course credits
   // requirement"). The count is the Ph.D.'s own Notre Dame regular credits,
@@ -2624,7 +2639,7 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
   const fourkMax = ctx.params.number('phd_4xxxx_cse_credits_max');
   const countNotes: DetailPart[] = [
     ...(fourkMax !== undefined && fourkMax > 0
-      ? [{ note: `Up to ${fourkMax} of the ${reqReg} regular-course credits may be approved CSE courses below the 60000 level — the same allowance as the Ph.D.’s (§4.2)` }]
+      ? [{ note: `Up to ${fourkMax} of the ${reqReg} credits of regular courses may be approved CSE courses below the 60000 level — the same allowance as the Ph.D.’s (§4.2)` }]
       : []),
     // Said only where it explains a gap: a course in progress at Notre Dame
     // while a count is still short.
@@ -2675,12 +2690,12 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
     msLimit === undefined
       ? undefined
       : lastCompletion([
-          creditsReachedAt(ctx, (a) => a.ndRegularCredits ?? 0, reqReg, `the ${reqReg} regular-course credits at Notre Dame`),
+          creditsReachedAt(ctx, (a) => a.ndRegularCredits ?? 0, reqReg, `the ${reqReg} credits of regular courses taken at Notre Dame`),
           creditsReachedAt(
             ctx,
             researchCredits,
             reqRes,
-            `the ${reqRes} research credits at Notre Dame`,
+            `the ${reqRes} credits of research taken at Notre Dame`,
           ),
         ]);
   const creditsAfterMsLimit = lateCredits !== undefined && msLimit !== undefined && pastDeadline(lateCredits.date, msLimit) ? lateCredits : undefined;
@@ -2746,13 +2761,13 @@ function msAlongTheWayRow(ctx: Ctx): RequirementResult {
     // The courses taken now that the short count waits for (DGS 2026-12-24).
     const coming = [...(doneReg < reqReg ? courseContributions(ctx, (a) => a.ndRegularCredits ?? 0) : []), ...(doneRes < reqRes ? courseContributions(ctx, researchCredits) : [])];
     underWay = [...new Set(coming.filter((c) => c.kind === 'in_progress' && c.startsIn === undefined).map((c) => c.title ?? c.courseId))];
-    parts = [`Oral Candidacy Exam (OCE) passed ${passed}, as you entered it`, earnedLine, ...(underWay.length > 0 ? [`${NOW_LEAD}${underWay.join(', ')}`] : []), whatCounts, ...countNotes, ...transferNotes];
+    parts = [`Oral Candidacy Exam (OCE) passed ${passed}, as you entered it`, ...neededAndEarned, ...(underWay.length > 0 ? [`${NOW_LEAD}${underWay.join(', ')}`] : []), whatCountsOpen, ...countNotes, ...transferNotes];
   } else {
     // Before the OCE, for every student the row covers — a master's from
     // another university included since 2026-10-03 (above).
     status = 'not_applicable';
     statusLabel = 'Not met'; // “Not started” until 2026-12-24 (DGS: what has not started is “not met”)
-    parts = [earnedLine, `${doneReg >= reqReg && doneRes >= reqRes ? 'Still' : 'Also'} needed: the Oral Candidacy Exam (OCE)`, { note: 'Pass the Oral Candidacy Exam (OCE) and you can also receive the MSCSE (§4.5)' }, whatCounts, ...countNotes, ...transferNotes];
+    parts = [...neededAndEarned, `${doneReg >= reqReg && doneRes >= reqRes ? 'Still' : 'Also'} needed: the Oral Candidacy Exam (OCE)`, { note: 'Pass the Oral Candidacy Exam (OCE) and you can also receive the MSCSE (§4.5)' }, whatCountsOpen, ...countNotes, ...transferNotes];
   }
   return {
     id: 'phd.msAlongTheWay',

@@ -124,7 +124,7 @@ describe('the emails', () => {
     // milestone dates "for the record" since 2026-12-19. The exam has no row
     // of its own in a request: it is a date the page shows and does not check
     // (DGS 2026-12-19). No handbook section beside it (DGS 2026-10-28).
-    assert.match(ga.text, /\n\[MET\] MSCSE awarded along the way\n    Evidence: Oral Candidacy Exam \(OCE\) passed 2023-11-15, as I entered it\. Earned at Notre Dame: 24 regular-course credits and 21 research credits\.\n/);
+    assert.match(ga.text, /\n\[MET\] MSCSE awarded along the way\n    Evidence: Oral Candidacy Exam \(OCE\) passed 2023-11-15, as I entered it\. Earned at Notre Dame: 24 credits of regular courses and 21 credits of research\.\n/);
     assert.doesNotMatch(ga.text, /\n\[[A-Z ]+\] (?:Oral Candidacy Exam \(OCE\)|OCE)\b/);
     assert.doesNotMatch(ga.text, /Record the milestone|MILESTONE DATES, FOR THE RECORD/);
   });

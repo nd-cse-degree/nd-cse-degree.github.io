@@ -50,7 +50,7 @@ describe('CSE 50502 and the along-the-way MSCSE, by the sheet’s dated rows (DG
     assert.equal(line.mark, 'counts');
     assert.match(line.text, /uses the 50000-level allowance \(6 credits, §4\.2\)/);
     assert.equal(along.status, 'met');
-    assert.match(along.detail, /Earned at Notre Dame: 24 regular-course credits and 6 research credits/);
+    assert.match(along.detail, /Earned at Notre Dame: 24 credits of regular courses and 6 credits of research/);
   });
 
   it('a dgs_approval row (Fall 2026 until 2026-12-05), approved: counts inside §4.2’s allowance and completes the 24', () => {
@@ -64,14 +64,14 @@ describe('CSE 50502 and the along-the-way MSCSE, by the sheet’s dated rows (DG
     const { along, line } = run(at('CSE 50502', { season: 'fall', year: 2026 }), caseByCase);
     assert.equal(line.mark, 'pending');
     assert.equal(along.status, 'in_progress');
-    assert.match(along.detail, /Earned at Notre Dame: 21 of 24 regular-course credits/);
+    assert.match(along.detail, /Earned at Notre Dame so far: 21 credits of regular courses/);
   });
 
   it('Spring 2027 on ("no"): counts toward neither the regular credits nor the total, whatever is ticked', () => {
     const { along, line, total } = run(at('CSE 50502', { season: 'spring', year: 2027 }, { dgsApproved: true }));
     assert.equal(line.mark, 'excluded');
     assert.match(line.text, /^not counted — the course rules say it does not count toward the Ph\.D\./);
-    assert.match(along.detail, /Earned at Notre Dame: 21 of 24 regular-course credits/);
+    assert.match(along.detail, /Earned at Notre Dame so far: 21 credits of regular courses/);
     assert.match(total.detail, /^27 of 60 credits complete — 33 more needed\./);
   });
 });

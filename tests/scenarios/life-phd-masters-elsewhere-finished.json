@@ -372,7 +372,8 @@
     "phd.msAlongTheWay": {
       "status": "in_progress",
       "detailIncludes": [
-        "12 of 24 regular-course credits"
+        "Must be taken at Notre Dame: 24 credits of regular courses and 6 credits of research",
+        "Earned at Notre Dame so far: 12 credits of regular courses"
       ]
     },
     "phd.timeLimit": {

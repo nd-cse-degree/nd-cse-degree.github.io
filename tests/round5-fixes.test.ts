@@ -592,7 +592,7 @@ describe('36: test gaps', async () => {
     });
     const row = audit(s, rules, '2026-06-01').requirements.find((r) => r.id === 'phd.msAlongTheWay')!;
     assert.equal(row.status, 'needs_dgs_review', row.detail);
-    assert.match(row.detail, /The 6 research credits at Notre Dame were completed in Spring 2026/);
+    assert.match(row.detail, /The 6 credits of research taken at Notre Dame were completed in Spring 2026/);
   });
   it('3(a): a record that only qualifies keeps the award out of the email; asked for, it is in', () => {
     const sc = loadScenario('life-phd-finished');
