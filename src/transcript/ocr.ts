@@ -20,7 +20,7 @@ import { columnTables, paintPieces, PIECE_PSM, printOf, readColumnTables, readsC
 import type { OcrReducedPage } from './preview-layout.ts';
 import { stripPageSize } from './scan-strip.ts';
 import { needsTranslationReview, reviewedTranslation } from './ocr-translation.ts';
-import { paintTableCrop, reviewPageTables, reviewTable, tableHeading } from './ocr-table-review.ts';
+import { cropOptions, paintTableCrop, reviewPageTables, reviewTable, tableHeading } from './ocr-table-review.ts';
 import { eraseCrossingRules, REREAD_PSM, rereadBox, rereadTasks, rereadWords, withRereadWords, type RereadWord } from './ocr-reread.ts';
 
 export type { OcrLine } from './ocr-lines.ts';
@@ -361,10 +361,11 @@ async function rereadWeakWords(worker: OcrWorker, page: HTMLCanvasElement, block
   const replace = new Map<RereadWord, readonly RereadWord[]>();
   for (const task of rereadTasks(blocks)) {
     const { word } = task;
-    if (task.kind === 'gap') {
+    if (task.kind === 'pixels') {
       const { x0, y0, x1, y1 } = word.bbox;
       const image = pageContext(page)?.getImageData(x0 + offset.x, y0 + offset.y, x1 - x0, y1 - y0);
-      if (image && task.empty(image.data)) replace.set(word, []);
+      const chosen = image && task.choose(image.data);
+      if (chosen) replace.set(word, chosen);
       continue;
     }
     const readings: RereadWord[][] = [];
@@ -377,7 +378,7 @@ async function rereadWeakWords(worker: OcrWorker, page: HTMLCanvasElement, block
     const canvas = document.createElement('canvas');
     try {
       paintTableCrop(canvas, page, offset, ...args);
-      const { data } = await worker.recognize(canvas, { tessedit_pageseg_mode: REREAD_PSM, ...(args[4] ? { tessedit_char_whitelist: '0123456789-' } : {}) } as Parameters<OcrWorker['recognize']>[1], { blocks: true });
+      const { data } = await worker.recognize(canvas, { tessedit_pageseg_mode: REREAD_PSM, ...cropOptions(args[4]) } as Parameters<OcrWorker['recognize']>[1], { blocks: true });
       return (data.blocks ?? []).flatMap(b => b.paragraphs.flatMap(p => p.lines.flatMap(l => l.words)));
     } finally {
       releaseCanvas(canvas);

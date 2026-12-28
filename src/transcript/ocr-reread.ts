@@ -46,7 +46,13 @@ export const REREAD_RULE_SHARE = 0.9;
 export const REREAD_MAX_PER_PAGE = 80;
 
 /** A word of the engine's blocks. */
-export type RereadWord = { text: string; confidence: number; bbox: OcrBox };
+export type RereadWord = {
+  text: string;
+  confidence: number;
+  bbox: OcrBox;
+  /** Present on original page words, absent on replacements and older fixtures. */
+  symbols?: { text: string; bbox: OcrBox }[];
+};
 
 /** A word that looks like a course code: letters and digits together, four
  * characters or more once a rule mark at either end is set aside. */
@@ -72,7 +78,7 @@ export function rereadCandidates(blocks: readonly OcrBlockLike[] | null | undefi
 
 type Readings = readonly (readonly RereadWord[])[];
 type RereadTask =
-  | { kind: 'gap'; word: RereadWord; empty: (pixels: Uint8ClampedArray) => boolean }
+  | { kind: 'pixels'; word: RereadWord; choose: (pixels: Uint8ClampedArray) => RereadWord[] | undefined }
   | { kind: 'code' | 'grade'; word: RereadWord; widths: readonly number[]; choose: (readings: Readings) => readonly RereadWord[] | undefined };
 
 /** A watermark can make the engine see a word in the gap after a code.
@@ -82,6 +88,35 @@ function paperOnly(pixels: Uint8ClampedArray): boolean {
     if (0.299 * pixels[i]! + 0.587 * pixels[i + 1]! + 0.114 * pixels[i + 2]! <= LIGHT_PAPER_ABOVE) return false;
   }
   return pixels.length > 0;
+}
+
+/**
+ * A short parenthesized part beside a class rank can end in what the
+ * engine takes for a lowercase n. Check the crop for four separate bands
+ * of ink, with two tall, narrow strokes between the parentheses. A single
+ * stroke, three strokes, or joined ink leaves the reading alone.
+ */
+function secondPart(word: RereadWord, pixels: Uint8ClampedArray): RereadWord[] | undefined {
+  const width = word.bbox.x1 - word.bbox.x0;
+  const h = word.bbox.y1 - word.bbox.y0;
+  const bands: { start: number; end: number; peak: number }[] = [];
+  for (let x = 0; x < width; x++) {
+    let ink = 0;
+    for (let y = 0; y < h; y++) {
+      const i = (y * width + x) * 4;
+      if (Math.max(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!) < 180) ink++;
+    }
+    if (ink < h / 4) continue;
+    const last = bands.at(-1);
+    if (!last || last.end !== x) bands.push({ start: x, end: x + 1, peak: ink });
+    else {
+      last.end++;
+      last.peak = Math.max(last.peak, ink);
+    }
+    if (bands.length > 4) return undefined;
+  }
+  if (bands.length !== 4 || bands.slice(1, 3).some(b => b.peak < h * 0.65 || b.end - b.start > h / 3)) return undefined;
+  return [{ ...word, text: '(II)' }];
 }
 
 type GradePair = { letter: RereadWord; point: RereadWord };
@@ -141,12 +176,18 @@ export function rereadTasks(blocks: readonly OcrBlockLike[] | null | undefined):
   const wide: RereadWord[] = [];
   for (const block of blocks ?? []) for (const paragraph of block.paragraphs ?? []) for (const line of paragraph.lines ?? []) {
     const words = line.words ?? [];
+    const [part, rank] = words;
+    if (words.length === 2 && part && rank && part.confidence < REREAD_BELOW &&
+        /^\([Il1]n$/.test(part.text) && /^\d{1,3}\/\d{1,4}$/.test(rank.text) &&
+        height(part) > 0 && part.bbox.x1 > part.bbox.x0 && rank.bbox.x0 - part.bbox.x1 > height(part)) {
+      tasks.push({ kind: 'pixels', word: part, choose: pixels => secondPart(part, pixels) });
+    }
     for (let i = 1; i < words.length; i++) {
       const prev = words[i - 1]!;
       const word = words[i]!;
       const next = words[i + 1];
       if (next && possibleWatermark(prev, word, next)) {
-        tasks.push({ kind: 'gap', word, empty: paperOnly });
+        tasks.push({ kind: 'pixels', word, choose: pixels => paperOnly(pixels) ? [] : undefined });
       }
       if (!/^\d{1,2}(?:[.,]\d{1,2})?$/.test(prev.text)) continue;
       if (next && gradePair(word, next)) pairs.push({ letter: word, point: next });

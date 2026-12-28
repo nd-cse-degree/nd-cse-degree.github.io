@@ -5675,12 +5675,15 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
   // (DGS 2026-12-25: a "Relative Grade" header, rows' "12/47", invented): the
   // rank is the last cell of a wrapped title's next line, no part of it.
   const rankLineRecord = lines.some((l) => /^\s*relative\s+grade\s*$|\s{2,}relative\s+grade\b/i.test(l));
+  const parenthesizedPart = /^\((?:I{1,3}|IV|VI{0,3}|IX|XI{0,2})\)$/;
   const titleContinuation = (raw: string | undefined): string | undefined => {
     if (raw === undefined || !bannerTotalsRecord) return undefined;
     const cell = (rankLineRecord ? raw.replace(/\s{2,}\d{1,3}\s*\/\s*\d{1,4}\s*$/, '') : raw).trim();
     // One cell (the layout joins a line's cells with wide gaps), no wider than
     // a title column.
     if (cell === '' || /\s{2,}/.test(cell) || cell.length > 48) return undefined;
+    // A title's final parenthesized part can be the whole next line.
+    if (parenthesizedPart.test(cell)) return cell;
     // A stray repeat mark ("R", "I") has fewer letters than a word — but a
     // Roman numeral of two letters or more ("II", "IV") ends a title wrapped
     // under its row (2026-12-09: a title lost its last line, a lone "II").
@@ -5708,6 +5711,12 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
       more.push(next);
     }
     if (more.length === 0) return 0;
+    // On a scan a stray mark in the space before the credits is no
+    // part of the title when its numeral is printed below beside the rank.
+    if (ocrLines && rankLineRecord && parenthesizedPart.test(more[0]!) && course.title?.endsWith(' ~~')) {
+      course.title = course.title.slice(0, -3);
+      course.lowConfidence = true;
+    }
     course.title = sliceWhole([course.title ?? '', ...more].join(' ').trim(), 150);
     if (course.sourceLines) course.sourceLines = { ...course.sourceLines, to: Math.max(course.sourceLines.to, from + more.length - 1) };
     return more.length;

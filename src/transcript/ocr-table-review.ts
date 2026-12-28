@@ -10,7 +10,12 @@ import type { OcrBlockLike, OcrBox, OcrLine } from './ocr-lines.ts';
 import { REREAD_BELOW, withRereadWords, type RereadWord as Word } from './ocr-reread.ts';
 
 type Token = Pick<Word, 'text' | 'confidence'>;
-export type CropReader = (box: OcrBox, scale: number, threshold: number, margin: number, digits?: boolean) => Promise<Token[]>;
+type CropMode = 'digits' | 'subject';
+export type CropReader = (box: OcrBox, scale: number, threshold: number, margin: number, mode?: CropMode) => Promise<Token[]>;
+
+export function cropOptions(mode?: CropMode): Record<string, string> {
+  return mode ? { tessedit_char_whitelist: mode === 'digits' ? '0123456789-' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' } : {};
+}
 
 const height = (w: Word) => w.bbox.y1 - w.bbox.y0;
 const span = (a: Word, b: Word): OcrBox => ({
@@ -24,6 +29,41 @@ const creditKey = (s: string) => s.replace(',', '.');
 type Code = { word: Word; prefix: string; number: string; row: readonly Word[] };
 type Pair = { credit: Word; grade: Word };
 type Replacement = Map<Word, readonly Word[]>;
+
+/**
+ * Narrow capitals can look like figures at the start of a subject.
+ * Establish the column from other rows, then read each suspect glyph on
+ * its own. Never derive a subject from the neighbouring courses. Keep the
+ * original word confidence so the preview still asks for a check.
+ */
+async function reviewSubject(row: readonly Word[], rows: readonly Word[][], read: CropReader, replace: Replacement) {
+  const subject = row[0]!;
+  const number = row[1]!;
+  if (subject.confidence >= REREAD_BELOW || !/^11[A-Z]{1,4}$/.test(subject.text) ||
+      !/^\d{3,6}$/.test(number.text) || !/^\p{L}/u.test(row[2]!.text)) return;
+  const { symbols } = subject;
+  if (!symbols || symbols.map(s => s.text).join('') !== subject.text || symbols.length !== subject.text.length) return;
+  const peers = rows.filter(([prefix, n]) => prefix && n && /^[A-Z]{2,6}$/.test(prefix.text) &&
+    /^\d+$/.test(n.text) && n.text.length === number.text.length &&
+    Math.abs(prefix.bbox.x0 - subject.bbox.x0) <= height(subject) / 2 &&
+    Math.abs(n.bbox.x0 - number.bbox.x0) <= height(number) / 2 &&
+    Math.abs(n.bbox.y0 - number.bbox.y0) >= height(number));
+  if (peers.length < 3) return;
+
+  let text = '';
+  for (const symbol of symbols.slice(0, 2)) {
+    const matches: Token[] = [];
+    for (const [scale, threshold] of [[1.5, 140], [1.5, 170], [1.6, 150]] as const) {
+      const [token, extra] = await read(symbol.bbox, scale, threshold, 3, 'subject');
+      if (!token || extra || token.confidence < 50) continue;
+      if (token.text !== 'I') return;
+      matches.push(token);
+    }
+    if (matches.length < 2 || !matches.some(t => t.confidence > subject.confidence)) return;
+    text += matches[0]!.text;
+  }
+  replace.set(subject, [{ ...subject, text: text + subject.text.slice(2) }]);
+}
 
 /** Require a peer subject in the same column and two new readings of
  * the entire code. Never change the number or derive it from nearby rows.
@@ -114,7 +154,7 @@ async function figures(read: CropReader, box: OcrBox, month: boolean) {
     [[1, 215], [1.3, 215], [1.3, 224], [1.5, 215]] as const;
   const values: string[] = [];
   for (const [scale, threshold] of sizes) {
-    const [value, extra] = await read(box, scale, threshold, 6, true);
+    const [value, extra] = await read(box, scale, threshold, 6, 'digits');
     if (value && !extra && valid.test(value.text) && value.confidence >= 75) values.push(value.text);
   }
   return values.length >= 2 && new Set(values).size === 1 ? values[0] : undefined;
@@ -211,6 +251,10 @@ export async function reviewTable(blocks: OcrBlockLike[] | null, read: CropReade
     if (code.word.confidence < REREAD_BELOW) await reviewCode(code, codes, bounded, replace);
     await reviewGrade(code.row, pairs, bounded, replace);
   }
+  for (const row of rows) {
+    if (budget < 6) break;
+    await reviewSubject(row, rows, bounded, replace);
+  }
   return replace.size ? withRereadWords(blocks, replace) : blocks;
 }
 
@@ -218,12 +262,12 @@ const PANEL_PAD = 15;
 
 /** Resample from the original page, never from the cleaned retry. A
  * scale below one compresses the width alone, as in the word re-read. */
-export function paintTableCrop(canvas: HTMLCanvasElement, page: CanvasImageSource, offset: { x: number; y: number }, box: OcrBox, scale: number, threshold: number, margin: number, mode: boolean | 'panel' = false) {
+export function paintTableCrop(canvas: HTMLCanvasElement, page: CanvasImageSource, offset: { x: number; y: number }, box: OcrBox, scale: number, threshold: number, margin: number, mode?: CropMode | 'panel') {
   const w = box.x1 - box.x0 + margin * 2;
   const h = box.y1 - box.y0 + margin * 2;
   const pad = mode === 'panel' ? PANEL_PAD : 12;
   canvas.width = Math.round(w * scale) + 2 * pad;
-  canvas.height = Math.round(h * (mode === true ? 1 : Math.max(1, scale))) + 2 * pad;
+  canvas.height = Math.round(h * (mode && mode !== 'panel' ? 1 : Math.max(1, scale))) + 2 * pad;
   const ctx = pageContext(canvas);
   if (!ctx) throw new Error('no canvas 2d context');
   ctx.fillStyle = '#fff';

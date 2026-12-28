@@ -108,7 +108,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { pdfToPagePngsAt } from '../pdf-lines-node.mts';
 import { cleanScanImage, RULED_PAGE_MIN_RULES, withoutRuleMarks } from '../../../src/transcript/ocr-clean.ts';
-import { paintTableCrop, reviewPageTables, reviewTable, tableHeading } from '../../../src/transcript/ocr-table-review.ts';
+import { cropOptions, paintTableCrop, reviewPageTables, reviewTable, tableHeading } from '../../../src/transcript/ocr-table-review.ts';
 import { eraseCrossingRules, REREAD_PSM, rereadBox, rereadTasks, rereadWords, withRereadWords } from '../../../src/transcript/ocr-reread.ts';
 import { columnTables, paintPieces, PIECE_PSM, printOf, readColumnTables, readsCourses } from '../../../src/transcript/ocr-columns.ts';
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines } from '../../../src/transcript/ocr-grid.ts';
@@ -430,12 +430,13 @@ async function rereadBlocks(worker, image, blocks, offset, options, context) {
   let seconds = 0;
   for (const task of candidates) {
     const { word } = task;
-    if (task.kind === 'gap') {
+    if (task.kind === 'pixels') {
       const { x0, y0, x1, y1 } = word.bbox;
       const gap = createCanvas(x1 - x0, y1 - y0);
       const ctx = gap.getContext('2d');
       ctx.drawImage(img, x0 + offset.x, y0 + offset.y, gap.width, gap.height, 0, 0, gap.width, gap.height);
-      if (task.empty(ctx.getImageData(0, 0, gap.width, gap.height).data)) replace.set(word, []);
+      const chosen = task.choose(ctx.getImageData(0, 0, gap.width, gap.height).data);
+      if (chosen) replace.set(word, chosen);
       continue;
     }
     const crop = rereadBox({ x0: word.bbox.x0 + offset.x, y0: word.bbox.y0 + offset.y, x1: word.bbox.x1 + offset.x, y1: word.bbox.y1 + offset.y }, img.width, img.height);
@@ -471,7 +472,7 @@ async function rereadBlocks(worker, image, blocks, offset, options, context) {
     const canvas = createCanvas(1, 1);
     paintTableCrop(canvas, img, offset, ...args);
     const t0 = process.hrtime.bigint();
-    const { data } = await worker.recognize(canvas.toBuffer('image/png'), { ...options, tessedit_pageseg_mode: REREAD_PSM, ...(args[4] ? { tessedit_char_whitelist: '0123456789-' } : {}) }, { blocks: true, text: false });
+    const { data } = await worker.recognize(canvas.toBuffer('image/png'), { ...options, tessedit_pageseg_mode: REREAD_PSM, ...cropOptions(args[4]) }, { blocks: true, text: false });
     seconds += Number(process.hrtime.bigint() - t0) / 1e9;
     return (data.blocks ?? []).flatMap(b => b.paragraphs.flatMap(p => p.lines.flatMap(l => l.words)));
   }, context);

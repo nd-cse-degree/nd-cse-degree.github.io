@@ -16,6 +16,11 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
 
 ## Non-obvious engineering decisions (and why — don't undo these casually)
 
+- **Scanned subjects and wrapped part numbers** (2026-12-28). Keep the original symbol boxes
+  for `reviewSubject` in `ocr-table-review.ts`. The other rows establish column positions only.
+  The browser and benchmark use the same `cropOptions`. A weak parenthesized part beside a rank
+  gets a pixel check in `ocr-reread.ts`. In `external.ts`, `takeTitleLines` extends the row's scan
+  strip to include the continuation, so the student can inspect both printed lines.
 - **A table re-read uses the original page** (2026-12-20). Keep the browser and benchmark
   adapters on the same `reviewTable` and `reviewPageTables` paths in `ocr-table-review.ts`.
   The panel reader requires complete bands. Memo cells stay attached to their own semester

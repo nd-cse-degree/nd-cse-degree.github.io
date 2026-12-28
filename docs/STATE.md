@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-28
 
+2026-12-28 — **Scanned course subjects and wrapped titles.** The reader checks a weak subject with two leading strokes against the scan, one character at a time. It also reads a parenthesized Roman numeral on the next line of a course title, keeping the class rank out of the title. Both repairs keep the preview flag. The examples in `tests/scenarios/ocr-table-review.test.ts` are invented. No change to the rules sheet or saved records.
+
 2026-12-28, morning (DGS: a prompt that runs the transcript-sweep skill on Codex; “that Codex is FERPA-approved.”) — **Codex on the DGS's Mac may open real transcripts**, under the same rules as Claude on Notre Dame's enterprise plan. CLAUDE.md, AGENTS.md, MAINTENANCE.md and the skill's step 0 say so; until now they told Codex never to. The skill's step 0 also has “On Codex”: its own clone of the repository, and what it uses for the tools only Claude has. DECISIONS 2026-12-28 (Codex may open a transcript).
 - **Not run yet:** the sweep on Codex itself. The set-up and both readers were tried in a fresh clone, on an invented transcript.
 

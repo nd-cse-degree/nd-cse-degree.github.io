@@ -29,7 +29,7 @@ const paper = () => new Uint8ClampedArray(25 * 47 * 4).fill(223);
 function recover(blocks: OcrBlockLike[], reads = [reading(), [], reading()], pixels = paper()) {
   const replacements = new Map<RereadWord, readonly RereadWord[]>();
   for (const task of rereadTasks(blocks)) {
-    const result = task.kind === 'gap' ? task.empty(pixels) ? [] : undefined : task.choose(reads);
+    const result = task.kind === 'pixels' ? task.choose(pixels) : task.choose(reads);
     if (result) replacements.set(task.word, result);
   }
   return replacements;

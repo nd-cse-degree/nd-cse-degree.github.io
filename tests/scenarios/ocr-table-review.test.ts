@@ -3,14 +3,16 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseExternalTranscript } from '../../src/transcript/external.ts';
 import { reviewTable, type CropReader } from '../../src/transcript/ocr-table-review.ts';
-import type { OcrBlockLike } from '../../src/transcript/ocr-lines.ts';
+import { rereadTasks } from '../../src/transcript/ocr-reread.ts';
+import { ocrLinesFromPage, type OcrBlockLike } from '../../src/transcript/ocr-lines.ts';
 
 const scan = (lines: string[]) => parseExternalTranscript(['East Mill Institute of Applied Craft', 'Academic Transcript', 'Courses completed as part of a degree', ...lines, 'East Mill registrar office seal'], Array(lines.length + 4).fill(62)).courses;
 const word = (text: string, x0: number, x1: number, confidence = 92) => ({ text, confidence, bbox: { x0, x1, y0: 40, y1: 60 } });
-function table(rows: ReturnType<typeof word>[][]): OcrBlockLike[] {
+function table(rows: (ReturnType<typeof word> & { symbols?: ReturnType<typeof word>[] })[][]): OcrBlockLike[] {
+  const place = (w: ReturnType<typeof word>, i: number) => ({ ...w, bbox: { ...w.bbox, y0: 40 + i * 30, y1: 60 + i * 30 } });
   return [{ paragraphs: [{ lines: rows.map((row, i) => ({
     text: '', confidence: 60, baseline: { x0: 0, y0: 60 + i * 30, x1: 800, y1: 60 + i * 30 },
-    words: row.map(w => ({ ...w, bbox: { ...w.bbox, y0: 40 + i * 30, y1: 60 + i * 30 } })),
+    words: row.map(w => ({ ...place(w, i), symbols: w.symbols?.map(s => place(s, i)) })),
   })) }] }];
 }
 const row = (code: string, ...tail: ReturnType<typeof word>[]) =>
@@ -105,4 +107,101 @@ it('recovers a stamped exam cell only from repeated readings in its column', asy
   assert.match((await read(rows, async box => crop(box.x0 < 600 ? '68' : '2033-08'))).at(-1)!, /68 2033-08$/);
   assert.match((await read(rows, async () => crop('2033-17'))).at(-1)!, /08 stain$/);
   assert.match((await read(rows.slice(1), async () => crop('68'))).at(-1)!, /08 stain$/);
+});
+
+describe('a weak subject before a separate course number', () => {
+  const entry = (subject: string, number: string, confidence = 94, left = 90) => [
+    { ...word(subject, 32, 80, confidence), symbols: [...subject].map((text, i) => word(text, 32 + i * 16, 42 + i * 16)) },
+    word(number, left, left + 85), word('GLAZING', 225, 320),
+    word('4', 520, 530), word('B', 610, 625),
+  ];
+  const others = ['631742', '655138', '622952'].map(n => entry('QA', n));
+  const unclear = entry('11K', '684719', 53);
+
+  it('recovers the course from repeated readings of its own subject and keeps the flag', async () => {
+    const rows = [...others, unclear];
+    const seen = new Set<number>();
+    const reviewed = await reviewTable(table(rows), async (box, _scale, _threshold, _margin, mode) => {
+      assert.equal(mode, 'subject');
+      assert.equal(box.y0, 130);
+      seen.add(box.x0);
+      return crop('I');
+    });
+    assert.deepEqual([...seen], [32, 48]);
+    const lines = ocrLinesFromPage(reviewed, 900, 400, 2);
+    assert.equal(lines.at(-1)?.confidence, 53);
+    const header = ['East Mill Institute of Applied Craft', 'Academic Transcript', 'Courses completed as part of a degree in ceramic arts', 'Course Number   Title   Credits   Grade', 'Spring 2033'];
+    const courses = parseExternalTranscript([...header, ...lines.map(l => l.text)], [...header.map(() => 98), ...lines.map(l => l.confidence)]).courses;
+    assert.equal(courses.length, 4);
+    const last = courses.at(-1)!;
+    assert.equal(last.courseId, 'IIK 684719');
+    assert.equal(last.title, 'GLAZING');
+    assert.equal(last.credits, 4);
+    assert.equal(last.grade, 'B');
+    assert.equal(last.season, 'spring');
+    assert.equal(last.year, 2033);
+    assert.equal(last.lowConfidence, true);
+  });
+
+  it('leaves the subject alone without repeated, consistent readings', async () => {
+    for (const samples of [[crop('I')], [crop('I'), crop('I'), crop('J')], [crop('L'), crop('L')], [crop('I', 'I'), crop('I', 'I')], [crop('I'), [{ text: 'I', confidence: 25 }]]]) {
+      let i = 0;
+      const result = await read([...others, unclear], async box => box.x0 === 32 ? crop('I') : samples[i++] ?? []);
+      assert.match(result.at(-1)!, /^11K /);
+    }
+  });
+
+  it('leaves a confident code, a misaligned number and an isolated row alone', async () => {
+    for (const rows of [
+      [...others, entry('11K', '684719')],
+      [...others, entry('11K', '684719', 32, 165)],
+      [...others, entry('1QA', '684719', 32)],
+      [...others, [word('11K', 32, 80, 48), ...unclear.slice(1)]],
+      [unclear],
+    ]) {
+      await read(rows, async () => assert.fail('no crop should be taken'));
+    }
+  });
+});
+
+describe('a parenthesized part on its own line beside a class rank', () => {
+  const record = (part: string, title = 'Ceramic Pigments   ~~') => [
+    'East Mill Institute of Applied Craft', 'Academic Transcript', 'Course Number   Title   Credits   Grade',
+    'Relative Grade', 'Spring 2034', 'QZ 74220   ' + title + '   4   B+', part + '   17/53',
+    'QA 63174   Decorative Printing   4   B', 'Subtotal of Credits Earned: 8   Cumulative Credits: 8',
+  ];
+  const parse = (part: string, title?: string) => {
+    const lines = record(part, title);
+    return parseExternalTranscript(lines, lines.map(() => 46)).courses;
+  };
+
+  it('joins a printed numeral to the title and includes both lines in its preview', () => {
+    const rows = parse('(II)');
+    assert.equal(rows[0]?.title, 'Ceramic Pigments (II)');
+    assert.deepEqual(rows[0]?.sourceLines, { from: 5, to: 6 });
+    assert.equal(rows[0]?.grade, 'B+');
+    assert.equal(rows[1]?.title, 'Decorative Printing');
+    assert.equal(parseExternalTranscript(record('(IV)', 'Colour Mixing')).courses[0]?.title, 'Colour Mixing (IV)');
+    assert.equal(parse('')[0]?.title, 'Ceramic Pigments ~~');
+    assert.equal(parse('(ln')[0]?.title, 'Ceramic Pigments ~~');
+  });
+
+  it('requires two distinct strokes between the brackets of a weak scan before a rank', () => {
+    const part = word('(ln', 150, 182, 41);
+    const rank = word('17/53', 630, 700);
+    const pixels = (strokes: number[]) => {
+      const data = new Uint8ClampedArray(32 * 20 * 4).fill(255);
+      for (const x of strokes) for (let y = 2; y < 18; y++) data.fill(60, (y * 32 + x) * 4, (y * 32 + x) * 4 + 3);
+      return data;
+    };
+    const task = rereadTasks(table([[part, rank]]))[0];
+    assert.ok(task && task.kind === 'pixels');
+    const result = task.choose(pixels([2, 11, 20, 29]))?.[0];
+    assert.equal(result?.text, '(II)');
+    assert.equal(result.confidence, 41);
+    assert.equal(parse(result.text)[0]?.title, 'Ceramic Pigments (II)');
+    for (const ink of [[], [2, 15, 29], [2, 9, 15, 22, 29]]) assert.equal(task.choose(pixels(ink)), undefined);
+    assert.deepEqual(rereadTasks(table([[part, word('Pottery', 200, 280)]])), []);
+    assert.deepEqual(rereadTasks(table([[{ ...part, confidence: 95 }, rank]])), []);
+  });
 });
