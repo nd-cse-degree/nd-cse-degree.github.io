@@ -82,6 +82,9 @@ export interface ExternalRule {
    * 2026-12-07; `false` comes only from an `is_cse` cell's `no`, the column's
    * pre-checkbox form). Undefined = no ruling: the list decides. */
   isCse?: boolean;
+  /** When the row was last written and by whom ("12/28/2026 11:05:12 by
+   * tjung"), filled in by the sheet's own script. For the record only: nothing
+   * reads it, and no page or email may show it, as it names a colleague. */
   decidedOn?: string;
   notes?: string;
   /** 1-based spreadsheet row, for diagnostics. */
