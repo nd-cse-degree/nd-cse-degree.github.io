@@ -253,7 +253,8 @@ leave such a mark for the student. Since the same day an entry may also give the
 transcript prints as a result, the word in quotes (`B "Good"`); a result that is neither a mark nor one of
 the words is still left for the student. Since 2026-12-28 (DGS, for UW–Madison) such a word may also be read
 as S, U, I, W or V (`W "DR"` for a dropped course), and a grade halfway between two of the app's letters is
-entered as the lower one (`B+ "AB"` for 3.5 points, `C+ "BC"` for 2.5).
+entered as the lower one (`B+ "AB"` for 3.5 points, `C+ "BC"` for 2.5). A word that marks credit from
+another school or an exam is entered as TR (`TR "T"`): the import leaves those rows out and says how many.
 A fourth optional column since 2026-12-27, `course_numbers` (DGS: every school numbers its courses
 differently): which numbers are undergraduate, shared and graduate ("undergraduate 1-499; shared 500-699;
 graduate 700-999"; the other ways to write it are in `data/README.md`; `src/data/course-numbers.ts`). It is

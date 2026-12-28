@@ -379,7 +379,7 @@ const UC_SYSTEM = [
 ];
 
 // A system that prints no campus, with grades between two of the app's letters
-// and results that are no letter (DGS 2026-12-28). The marks are those of
+// and results that are no letter, two rows of them credit from elsewhere (DGS 2026-12-28). The marks are those of
 // UW–Madison's public transcript key (https://kb.wisc.edu/registrar/102294);
 // the student, the courses, the terms and the credits are invented.
 const UW_SYSTEM = [
@@ -390,6 +390,8 @@ const UW_SYSTEM = [
   'Program: Master of Science, Computer Science',
   '',
   'Fall 2023',
+  'MATH 790       Borrowed Fractions              5.0   T',
+  'PHYSICS 791    Pretend Pendulums               4.0   T',
   'COMP SCI 701   Imaginary Compilers             3.0   AB',
   'COMP SCI 702   Pretend Networks                3.0   BC',
   'COMP SCI 703   Sample Queues                   3.0   A',

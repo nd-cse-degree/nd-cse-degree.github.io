@@ -297,7 +297,9 @@ points is B+ and 2.5 is C+ (since 2026-12-28, for UW–Madison: `B+ "AB"; C+ "BC
 - `grade_scale`, or `graduate_grade_scale` when the graduate table differs: marks as ranges, a word
   or symbol in quotes (`A+ "O"`), each letter from the key or a published table. A result that is no
   letter but means one of the app's own goes in the same way: S, U, I, W or V (`W "DR"` for a dropped
-  course). Leave out the ones the import reads or asks for by itself: P, CR, I, W, AU.
+  course). A mark the key gives to credit from another school or an exam goes in as TR (`TR "T"`): the
+  import then leaves those rows out, as it already does for a printed TR and for rows under a
+  transfer-credit heading. Leave out the ones the import reads or asks for by itself: P, CR, I, W, AU.
 - `notes`: what each value rests on, with the clause and the link.
 - Never overwrite a filled cell: a source that contradicts one is a question for the DGS.
 - **What is not certain is left alone**: the cell stays blank, and it is not a question for the DGS. Note

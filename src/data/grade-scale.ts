@@ -14,7 +14,10 @@
 // in quotes: B "Good". Since DGS 2026-12-28 (a university whose transcripts
 // print AB between A and B, and DR on a dropped course: "Add grade conversion
 // so that the grades are imported correctly") a word may also be read as one of
-// the app's results that is no letter grade: W "DR". The transcript import
+// the app's results that is no letter grade: W "DR". And a word may stand for
+// no grade at all but for credit from another school or an exam (DGS the same
+// day, for that university's T): TR "T", as Notre Dame's own transcript marks
+// such credit. The import leaves those rows out. The transcript import
 // fills in the letter of each row whose mark falls in a range, or whose result
 // is one of the words; a mark in no range, or any other result, is left for the
 // student to read, as before. A letter the app's grade scale does not
@@ -25,8 +28,8 @@ import type { Grade } from '../engine/types.ts';
  * written "below 70" — every mark under `high`; or one printed word (`word`,
  * DGS 2026-12-07), whose `low` and `high` are NaN. */
 export interface GradeBand {
-  /** The app's letter for the range. */
-  letter: Grade;
+  /** The app's letter for the range — none on a `transfer` entry. */
+  letter?: Grade;
   /** The letter as the DGS wrote it ("A+"), for the preview's note. */
   written: string;
   low: number;
@@ -36,6 +39,10 @@ export interface GradeBand {
   /** A result the transcript prints as a word — as the DGS wrote it, for
    * the note; compared case and spacing aside. */
   word?: string;
+  /** TR "T" (DGS 2026-12-28): the word marks credit from another school or an
+   * exam, so a row with it is no course of this university's
+   * (`isTransferMark`). */
+  transfer?: true;
 }
 
 export type GradeScale = readonly GradeBand[];
@@ -62,6 +69,8 @@ const TABLE_LETTERS: Readonly<Record<string, Grade>> = {
  * withdrawn, audited. Not "in progress": the import says that itself. A range
  * of marks gives letters only. */
 const WORD_RESULTS: Readonly<Record<string, Grade>> = { S: 'S', U: 'U', I: 'I', W: 'W', V: 'V' };
+/** What an entry gives a word that marks transferred credit. */
+const TRANSFER = 'TR';
 
 const NUMBER = String.raw`\d{1,3}(?:[.,]\d{1,3})?`;
 const toNumber = (text: string): number => Number(text.replace(',', '.'));
@@ -69,18 +78,18 @@ const toNumber = (text: string): number => Number(text.replace(',', '.'));
  * inside it, aside. */
 const wordKey = (text: string): string => text.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 /** An entry giving a printed word's letter: the letter, then the word in
- * quotes — straight, curly or single (B "Good", B “良”, W "DR"). No digit in the
- * word: a mark is a range's. */
-const WORD_ENTRY_RE = /^([A-FISUVWa-fisuvw])\s*([+\-−–]?)\s*:?\s+(?:"([^"\d]{1,30})"|“([^”\d]{1,30})”|'([^'\d]{1,30})'|‘([^’\d]{1,30})’)$/;
+ * quotes — straight, curly or single (B "Good", B “良”, W "DR", TR "T"). No digit
+ * in the word: a mark is a range's. */
+const WORD_ENTRY_RE = /^([A-FISUVWa-fisuvw]|[Tt][Rr])\s*([+\-−–]?)\s*:?\s+(?:"([^"\d]{1,30})"|“([^”\d]{1,30})”|'([^'\d]{1,30})'|‘([^’\d]{1,30})’)$/;
 
 /** The `grade_scale` cell as a table, or what is wrong with it (in words for a
  * DGS editing a spreadsheet). A blank cell is no table. */
 export function parseGradeScale(text: string): { scale: GradeBand[] } | { problem: string } {
   // Ranges are separated by semicolons or line breaks; a comma works too
   // where a letter follows it ("A 93-100, B 85-92"), or one of the other
-  // results with its word in quotes (`B "Good", W "DR"`).
+  // results with its word in quotes (`B "Good", W "DR", TR "T"`).
   const entries = text
-    .split(new RegExp(String.raw`[;\n]|,(?=\s*(?:[A-Fa-f][+\-−–]?\s|[ISUVWisuvw]\s+["“'‘]))`))
+    .split(new RegExp(String.raw`[;\n]|,(?=\s*(?:[A-Fa-f][+\-−–]?\s|(?:[ISUVWisuvw]|[Tt][Rr])\s+["“'‘]))`))
     .map((s) => s.trim())
     .filter((s) => s !== '');
   if (entries.length === 0) return { problem: 'it has no ranges' };
@@ -92,15 +101,19 @@ export function parseGradeScale(text: string): { scale: GradeBand[] } | { proble
       const writtenLetter = `${w[1]!.toUpperCase()}${w[2] === '+' ? '+' : w[2] ? '-' : ''}`;
       const wordLetter = TABLE_LETTERS[writtenLetter] ?? WORD_RESULTS[writtenLetter];
       const word = (w[3] ?? w[4] ?? w[5] ?? w[6] ?? '').trim().replace(/\s+/g, ' ');
-      if (wordLetter === undefined) return { problem: `“${writtenLetter}” in “${entry}” is not a grade a word can have (A+ to D-, F, S, U, I, W or V)` };
+      if (wordLetter === undefined && writtenLetter !== TRANSFER) return { problem: `“${writtenLetter}” in “${entry}” is not a grade a word can have (A+ to D-, F, S, U, I, W or V, or TR for transfer credit)` };
       if (word === '') return { problem: `“${entry}” gives a letter to no word` };
+      if (wordLetter === undefined) {
+        scale.push({ written: TRANSFER, low: NaN, high: NaN, word, transfer: true });
+        continue;
+      }
       scale.push({ letter: wordLetter, written: writtenLetter, low: NaN, high: NaN, word });
       continue;
     }
     // A range "85-92" (or "85~92", either way round, as a key may print it
     // highest first), one mark alone ("D 60"), or "below 70".
     const m = new RegExp(String.raw`^([A-Fa-f])\s*([+\-−–]?)\s*:?\s+(?:(${NUMBER})\s*%?(?:\s*[-–—~～]\s*(${NUMBER}))?|(?:below|under|<)\s*(${NUMBER}))\s*%?$`, 'i').exec(entry);
-    if (!m) return { problem: `“${entry}” is not a letter and a range of marks (write it like “B 85-92”, “D 60”, or “F below 70” — or, for a word the transcript prints, the word in quotes: B "Good", or W "DR" for a dropped course)` };
+    if (!m) return { problem: `“${entry}” is not a letter and a range of marks (write it like “B 85-92”, “D 60”, or “F below 70” — or, for a word the transcript prints, the word in quotes: B "Good", W "DR" for a dropped course, or TR "T" for transfer credit)` };
     const written = `${m[1]!.toUpperCase()}${m[2] === '+' ? '+' : m[2] ? '-' : ''}`;
     const letter = TABLE_LETTERS[written];
     if (letter === undefined) return { problem: `“${written}” in “${entry}” is not a letter grade (A+ to D-, or F)` };
@@ -161,8 +174,17 @@ export function gradeFromScale(scale: GradeScale | undefined, mark: string | und
   return scale.find((b) => b.word === undefined && (b.belowHigh ? n < b.high : n >= b.low && n <= b.high))?.letter;
 }
 
-/** The table as the preview's note prints it: "A 93–100, B 85–92, D 60, …, F below 70, B “Good”". */
+/** Does the table say that this printed result is no grade but credit from
+ * another school or an exam (TR "T", DGS 2026-12-28)? */
+export function isTransferMark(scale: GradeScale | undefined, mark: string | undefined): boolean {
+  if (scale === undefined || mark === undefined) return false;
+  const key = wordKey(mark);
+  return scale.some((b) => b.transfer === true && wordKey(b.word ?? '') === key);
+}
+
+/** The table as the preview's note prints it: "A 93–100, B 85–92, D 60, …, F below 70, B “Good”"
+ * — its letters: the rows a `transfer` entry leaves out have a note of their own. */
 export function gradeScaleText(scale: GradeScale): string {
   const num = (n: number) => String(n);
-  return scale.map((b) => (b.word !== undefined ? `${b.written} “${b.word}”` : b.belowHigh ? `${b.written} below ${num(b.high)}` : b.low === b.high ? `${b.written} ${num(b.low)}` : `${b.written} ${num(b.low)}–${num(b.high)}`)).join(', ');
+  return scale.filter((b) => b.transfer !== true).map((b) => (b.word !== undefined ? `${b.written} “${b.word}”` : b.belowHigh ? `${b.written} below ${num(b.high)}` : b.low === b.high ? `${b.written} ${num(b.low)}` : `${b.written} ${num(b.low)}–${num(b.high)}`)).join(', ');
 }

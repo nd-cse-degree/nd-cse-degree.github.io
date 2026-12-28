@@ -7,14 +7,14 @@
 // tests/README.md) — none is a real transcript's or a real university's key.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { gradeFromScale, gradeScaleText, markNumber, parseGradeScale, type GradeBand } from '../src/data/grade-scale.ts';
+import { gradeFromScale, gradeScaleText, isTransferMark, markNumber, parseGradeScale, type GradeBand } from '../src/data/grade-scale.ts';
 import { parseUniversitiesTab } from '../src/data/parse.ts';
 import type { SheetIssue } from '../src/data/types.ts';
-import { universityCreditFactor, universityGradeScale, universityGradeScaleByLevel } from '../src/data/external.ts';
+import { universityCreditFactor, universityGradeScale, universityGradeScaleByLevel, universityTransferMark } from '../src/data/external.ts';
 import { audit } from '../src/engine/audit.ts';
 import { coursesNeedingDgsReview } from '../src/engine/review.ts';
 import type { CourseEntry, Student } from '../src/engine/types.ts';
-import { applyGradeScale, courseEntryOf, creditFactorNote, gradeScaleNote, levelGradeScaleNote, previewRowOf } from '../src/ui/external-upload.ts';
+import { applyGradeScale, courseEntryOf, creditFactorNote, gradeScaleNote, levelGradeScaleNote, previewRowOf, setTransferRowsAside, transferMarkedNote } from '../src/ui/external-upload.ts';
 import { parseExternalTranscript } from '../src/transcript/external.ts';
 import { reviewRequestCourses } from '../src/ui/review-request.ts';
 import { withoutGrades } from '../src/ui/results-page.ts';
@@ -339,8 +339,8 @@ describe('a table for grades between two letters, and for results that are no le
     // Separated by commas or line breaks, and with curly quotes, as a letter's.
     for (const text of ['B+ "AB", W "DR", S "SD"', 'B+ “AB”\nw “DR”\ns “SD”']) assert.deepEqual(scaleOf(text).map((b) => [b.letter, b.word]), [['B+', 'AB'], ['W', 'DR'], ['S', 'SD']], text);
     assert.match((parseGradeScale('W 0-10') as { problem: string }).problem, /“W 0-10” is not a letter and a range of marks/);
-    assert.match((parseGradeScale('IP "P"') as { problem: string }).problem, /“IP "P"” is not a letter and a range of marks .* or W "DR" for a dropped course/);
-    for (const [text, letter] of [['S+ "SD"', 'S+'], ['W- "DR"', 'W-'], ['E "Poor"', 'E']] as const) assert.equal((parseGradeScale(text) as { problem: string }).problem, `“${letter}” in “${text}” is not a grade a word can have (A+ to D-, F, S, U, I, W or V)`);
+    assert.match((parseGradeScale('IP "P"') as { problem: string }).problem, /“IP "P"” is not a letter and a range of marks .* W "DR" for a dropped course, or TR "T" for transfer credit/);
+    for (const [text, letter] of [['S+ "SD"', 'S+'], ['W- "DR"', 'W-'], ['E "Poor"', 'E']] as const) assert.equal((parseGradeScale(text) as { problem: string }).problem, `“${letter}” in “${text}” is not a grade a word can have (A+ to D-, F, S, U, I, W or V, or TR for transfer credit)`);
   });
   const parsed = parseExternalTranscript([
     'UNIVERSITY OF WISCONSIN-MADISON',
@@ -387,5 +387,46 @@ describe('a table for grades between two letters, and for results that are no le
     const asIs = audit(s, madison, '2027-06-01').requirements.map((r) => [r.id, r.status]);
     assert.deepEqual(other('A-', '701'), asIs);
     assert.deepEqual(other('B-', '702'), asIs);
+  });
+
+  // T and TI on that key are no grades: Transfer Credit Awarded, and Transfer in
+  // Progress. The registrar lists credit from other schools and from exams with a T.
+  const TRANSFERRED = `${BETWEEN}; TR "T"; TR "TI"`;
+  it('TR gives a word no letter: it marks credit from another school or an exam', () => {
+    const scale = scaleOf(TRANSFERRED);
+    assert.deepEqual(scale.slice(-2).map((b) => [b.word, b.letter, b.written, b.transfer]), [['T', undefined, 'TR', true], ['TI', undefined, 'TR', true]]);
+    assert.deepEqual(['T', ' t ', 'TI', 'AB', 'TT', '', undefined].map((m) => isTransferMark(scale, m)), [true, true, true, false, false, false, false]);
+    assert.equal(isTransferMark(undefined, 'T'), false);
+    assert.equal(gradeFromScale(scale, 'T'), undefined, 'no letter is made up for it');
+    assert.equal(gradeScaleText(scale), gradeScaleText(scaleOf(BETWEEN)), 'the note on the letters does not list it');
+    assert.deepEqual(scaleOf('W "DR", TR "T", B+ "AB"\ntr “TI”').map((b) => b.word), ['DR', 'T', 'AB', 'TI'], 'separated as the other entries are');
+    assert.match((parseGradeScale('TR 0-10') as { problem: string }).problem, /“TR 0-10” is not a letter and a range of marks/);
+    assert.match((parseGradeScale('TR+ "T"') as { problem: string }).problem, /“TR\+” in “TR\+ "T"” is not a grade a word can have/);
+    assert.match((parseGradeScale('W "T"; TR "t"') as { problem: string }).problem, /“T” is given two letters/);
+  });
+  it('its rows leave the preview, wherever the table stands, and come back for a university whose table does not mark them', () => {
+    const MILWAUKEE = 'University of Wisconsin–Milwaukee';
+    const rules = buildRules({ universities: [{ university: MADISON, grade_scale: TRANSFERRED }, { university: MILWAUKEE, grade_scale: BETWEEN }, { university: 'Example Harbour University', grade_scale: 'A 90-100; F below 90', graduate_grade_scale: 'A 80-100; F below 80; TR "XC"' }] });
+    const marks = (university: string, mark: string) => universityTransferMark(rules.universities, university, mark);
+    assert.deepEqual([marks(MADISON, 'T'), marks(MILWAUKEE, 'T'), marks('University of Wisconsin', 'T'), marks('Example Harbour University', 'XC'), marks('University of Notre Dame', 'T')], [true, false, false, true, false]);
+    type Preview = Parameters<typeof setTransferRowsAside>[0];
+    const row = (courseId: string, rawGrade?: string) => ({ include: true, courseId, title: 'Sample Title', credits: 3, grade: rawGrade === undefined ? 'A' : '', ...(rawGrade !== undefined ? { rawGrade } : {}), season: 'fall', year: 2031, level: 'undergraduate', levelSource: 'slot' }) as Preview['rows'][number];
+    const read = [row('MATH 790', 'T'), row('COMP SCI 701', 'AB'), row('PHYSICS 791', 'TI'), row('COMP SCI 703')];
+    const p: Preview = { university: 'University of Wisconsin', rows: [...read], allRows: read };
+    const shown = () => p.rows.map((r) => r.courseId);
+    setTransferRowsAside(p, rules);
+    assert.deepEqual([shown(), p.transferRows], [read.map((r) => r.courseId), undefined], 'the system alone has no table');
+    p.rows.push({ ...row('TYPED 100'), manual: true });
+    p.university = MADISON;
+    for (const again of [1, 2]) {
+      setTransferRowsAside(p, rules);
+      assert.deepEqual([shown(), p.transferRows?.map((r) => r.courseId)], [['COMP SCI 701', 'COMP SCI 703', 'TYPED 100'], ['MATH 790', 'PHYSICS 791']], `run ${again}`);
+    }
+    assert.equal(p.allRows, read, 'the check against the printed totals still sees every row read, and none typed');
+    assert.equal(transferMarkedNote(p.transferRows!, p.university), '2 rows graded “T” or “TI” were left out: at University of Wisconsin–Madison, that is credit from another school or an exam. A course taken at another school belongs on that school’s own transcript.');
+    assert.match(transferMarkedNote([read[0]!], MADISON), /^1 row graded “T” was left out: /);
+    p.university = MILWAUKEE;
+    setTransferRowsAside(p, rules);
+    assert.deepEqual([shown(), 'transferRows' in p], [[...read.map((r) => r.courseId), 'TYPED 100'], false]);
   });
 });

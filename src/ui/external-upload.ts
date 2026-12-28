@@ -25,7 +25,7 @@ import { APP_BUILD } from './build-info.ts';
 import { bachelorsPrefill, ocrReducedPagesNote, ocrTurnedNote, rowIsCompact, type OcrReducedPage } from '../transcript/preview-layout.ts';
 import { canonicalCourseId, resolveRuleRow } from '../data/assemble.ts';
 import { courseNumbersText, type CourseNumbers } from '../data/course-numbers.ts';
-import { courseName, creditSystemFactor, findExternalRule, isNotreDameInstitution, normalizeUniversity, universityCourseNumbers, universityCreditFactor, universityGradeScale, universityGradeScaleByLevel } from '../data/external.ts';
+import { courseName, creditSystemFactor, findExternalRule, isNotreDameInstitution, normalizeUniversity, universityCourseNumbers, universityCreditFactor, universityGradeScale, universityGradeScaleByLevel, universityTransferMark } from '../data/external.ts';
 import { gradeFromScale, gradeScaleText, type GradeScale } from '../data/grade-scale.ts';
 import { exactCredits, formatCredits } from '../engine/credits.ts';
 import { readBackgroundFromPriorBachelors, readBackgroundFromPriorGraduate } from './background-from-transcript.ts';
@@ -178,6 +178,40 @@ export function applyGradeScale(rows: PreviewRow[], scales: RowGradeScales): voi
   }
 }
 
+/** Take out the rows whose printed result the university's table marks as
+ * credit from another school or an exam (TR "T"; DGS 2026-12-28, for UW–Madison,
+ * whose registrar lists both with a T), as the reader leaves out the rows under a
+ * transfer-credit heading: a course taken elsewhere belongs on that school's own
+ * transcript. Before anything else goes by the rows — such credit is posted in
+ * a semester the student may not have studied in. Run again when the
+ * university's name changes: a row its table does not mark comes back, in the
+ * transcript's order, before the rows typed by hand. */
+export function setTransferRowsAside(p: Pick<ExternalPreview, 'university' | 'rows' | 'allRows' | 'transferRows'>, rules: Rules): void {
+  const marked = (r: PreviewRow): boolean => universityTransferMark(rules.universities, p.university, r.rawGrade);
+  const read = p.allRows ?? [];
+  const aside = read.filter(marked);
+  if (aside.length === 0 && p.transferRows === undefined) return;
+  p.rows = [...read.filter((r) => !marked(r)), ...p.rows.filter((r) => r.manual)];
+  if (aside.length > 0) p.transferRows = aside;
+  else delete p.transferRows;
+}
+
+/** The preview's note on them (W-CL1231). */
+export function transferMarkedNote(rows: readonly Pick<PreviewRow, 'rawGrade'>[], university: string): string {
+  const marks = [...new Set(rows.map((r) => `“${(r.rawGrade ?? '').trim()}”`))].join(' or ');
+  return `${rows.length} row${rows.length === 1 ? '' : 's'} graded ${marks} ${rows.length === 1 ? 'was' : 'were'} left out: at ${university}, that is credit from another school or an exam. A course taken at another school belongs on that school’s own transcript.`;
+}
+
+/** The preview's rows follow the university's row in the Universities tab, by
+ * whichever way its name was set — typed, picked as a campus, read from the
+ * logo — so that none of the three is forgotten (2026-12-28: a campus picked
+ * by hand brought its course numbers but not its grade table). */
+function followUniversity(p: ExternalPreview, rules: Rules, program: Program): void {
+  setTransferRowsAside(p, rules);
+  applyGradeScale(p.rows, gradeScalesFor(rules, p.university));
+  refillTakenAs(p, rules, program);
+}
+
 /** One preview row's reading, for the comparison on Add. */
 interface ImportReading {
   course: string;
@@ -272,9 +306,14 @@ interface ExternalPreview {
   rows: PreviewRow[];
   /** The transcript's own totals lines (item 11, 2026-10-11), and every row
    * read — the shown ones are the same objects as in `rows`, so a correction
-   * reaches the check — index-aligned with the lines' `rows`. */
+   * reaches the check — index-aligned with the lines' `rows`. A list of its
+   * own: a row typed by hand joins `rows` alone (2026-12-28: it joined both,
+   * and the check counted it twice). */
   printedTotals?: PrintedTotals[];
   allRows?: PreviewRow[];
+  /** The rows of `allRows` that the university's table marks as credit from
+   * another school or an exam, kept out of `rows` (`setTransferRowsAside`). */
+  transferRows?: PreviewRow[];
   /** Rows came from OCR of a scan — approximate; the preview says so. */
   fromOcr?: boolean;
   /** …from the text a SCANNER embedded in the scan, read OCR-grade (Batch C
@@ -959,16 +998,19 @@ function previewFromParsed(
   flags: { unofficial: boolean; fromOcr: boolean; scannerLayer?: boolean; ocrReducedPages?: OcrReducedPage[]; ocrTurned?: 0 | 90 | 180 | 270 },
 ): { mapped: PreviewRow[]; kept: { rows: PreviewRow[]; omitted: number } } {
   const mapped: PreviewRow[] = parsed.courses.map((c) => previewRowOf(c, slot));
+  // Another school's credit, by the university's table, is no row of this transcript's (DGS 2026-12-28).
+  const read: Pick<ExternalPreview, 'university' | 'rows' | 'allRows' | 'transferRows'> = { university: parsed.university ?? '', rows: [...mapped], allRows: mapped };
+  setTransferRowsAside(read, args.rules);
   // The student's answers before the transcript's dates and words (DGS 2026-12-27).
-  const takenAs = fillTakenAs(mapped, slot, parsed, args.student.background ?? args.student.backgroundDraft, handSetBachelors(args.student), universityCourseNumbers(args.rules.universities, parsed.university));
+  const takenAs = fillTakenAs(read.rows, slot, parsed, args.student.background ?? args.student.backgroundDraft, handSetBachelors(args.student), universityCourseNumbers(args.rules.universities, parsed.university));
   const { mixed, termPrefill } = takenAs;
   // The DGS's mark-to-letter table for the university (DGS 2026-12-05) — the
   // table of each row's level (DGS 2026-12-07), so after the levels are set —
   // before the reading is taken, so a letter it gives is the import's, not a change.
-  applyGradeScale(mapped, gradeScalesFor(args.rules, parsed.university));
-  const kept = keepRelevantRows(parsed.university ?? '', args.rules, mapped, mixed, args.student.program);
+  applyGradeScale(read.rows, gradeScalesFor(args.rules, parsed.university));
+  const kept = keepRelevantRows(parsed.university ?? '', args.rules, read.rows, mixed, args.student.program);
   // What the reader read, as the preview first shows it (item 6, 2026-10-11).
-  for (const r of [...mapped, ...kept.rows]) r.read ??= readingOf(r);
+  for (const r of mapped) r.read ??= readingOf(r);
   const bachelors = bachelorsForPreview(slot, mixed, takenAs.bachelorsConferredOn, termPrefill !== undefined, handSetBachelors(args.student));
   releaseScanStrips(); // an earlier preview's scanned lines go with it (Batch C answer (5))
   preview = {
@@ -999,6 +1041,8 @@ function previewFromParsed(
     ...(takenAs.maybeUndergraduate && transcriptsInSlot(args.student, 'bachelors').length === 0 ? { maybeUndergraduate: true as const } : {}),
     ...bachelors,
     rows: kept.rows,
+    allRows: mapped,
+    ...(read.transferRows ? { transferRows: read.transferRows } : {}),
     // A single-level transcript's locked rows go behind the toggle (U3).
     ...(mixed ? {} : { tuckIrrelevant: true as const }),
     transferSkipped: parsed.transferRowsSkipped,
@@ -1006,7 +1050,7 @@ function previewFromParsed(
     ...(parsed.nonLatinScript ? { nonLatinScript: true as const } : {}),
     mixedLevels: mixed || undefined,
     termPrefill,
-    ...(parsed.printedTotals ? { printedTotals: parsed.printedTotals, allRows: mapped } : {}),
+    ...(parsed.printedTotals ? { printedTotals: parsed.printedTotals } : {}),
   };
   // The student's own award term re-fills the rows the two-year rule guessed (red-team RT-289), or
   // would have, had the student's answers not ruled its guess out (DGS 2026-12-27).
@@ -1081,8 +1125,7 @@ function readNameFromLogo(data: ArrayBuffer, p: ExternalPreview, args: ExternalC
     }
     p.university = name;
     p.universityFromLogo = true;
-    applyGradeScale(p.rows, gradeScalesFor(args.rules, name));
-    refillTakenAs(p, args.rules, args.student.program); // …and its course numbers
+    followUniversity(p, args.rules, args.student.program);
     // A row the DGS ruled on for this university is relevant now (the
     // import's relevance filter ran without a name).
     let offered = false;
@@ -1168,8 +1211,8 @@ export async function readPreviousTranscript(file: File, read: number, slot: { l
   if (kept.omitted > 0 && kept.omitted === kept.rows.length) {
     previewError =
       args.student.program === 'phd'
-        ? `All ${mapped.length} courses read from this transcript were left out — none matched the Alg / OS / Comp Arch core keywords, and none are in the DGS’s course rules. Courses taken as an undergraduate student do not transfer, whether or not the course itself is a graduate course (§5.2); if a course belongs to a core area under a different title, add it by hand below.`
-        : `All ${mapped.length} courses read from this transcript were left out: every one of them was taken as an undergraduate student, and undergraduate credits do not transfer (§5.2), whether or not the course itself is a graduate course. If you took any of them after your bachelor’s degree was awarded, add it by hand below and set “Taken as” to Grad student.`;
+        ? `All ${kept.rows.length} courses read from this transcript were left out — none matched the Alg / OS / Comp Arch core keywords, and none are in the DGS’s course rules. Courses taken as an undergraduate student do not transfer, whether or not the course itself is a graduate course (§5.2); if a course belongs to a core area under a different title, add it by hand below.`
+        : `All ${kept.rows.length} courses read from this transcript were left out: every one of them was taken as an undergraduate student, and undergraduate credits do not transfer (§5.2), whether or not the course itself is a graduate course. If you took any of them after your bachelor’s degree was awarded, add it by hand below and set “Taken as” to Grad student.`;
     if (preview) preview.leftOutNote = previewError;
   }
   // A university named only in the transcript's logo (DGS 2026-12-07):
@@ -1842,8 +1885,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
       const replacedBefore = replaceNoteText(student, p.slot, p.university);
       p.university = v;
       const converts = conversions(v).some((c, i) => c !== before[i]);
-      if (converts) applyGradeScale(p.rows, gradeScalesFor(rules, v));
-      if (converts) refillTakenAs(p, rules, student.program);
+      if (converts) followUniversity(p, rules, student.program);
       if (converts || replaceNoteText(student, p.slot, v) !== replacedBefore) render();
     });
     uniInput.addEventListener('input', () => {
@@ -1974,6 +2016,8 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
           ),
         ]
       : []),
+    // …and the rows the university's table marks as such credit (DGS 2026-12-28).
+    ...(p.transferRows ? [el('p', { class: 'hint warn', 'data-key': 'ext.preview.transferMarked' }, transferMarkedNote(p.transferRows, p.university))] : []),
     // A second copy of the record (DGS 2026-12-07; W-CL713): the same
     // courses again, after the first copy — left out, never offered twice.
     ...(p.copySkipped
@@ -2037,8 +2081,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
         p.campus = chosen?.name;
         p.university = chosen ? chosen.full : system.system;
         p.campusFromTranscript = false;
-        applyGradeScale(p.rows, gradeScalesFor(rules, p.university)); // the grade table is the campus's (DGS 2026-12-28)
-        refillTakenAs(p, rules, student.program); // …and so are the course numbers
+        followUniversity(p, rules, student.program); // the rules are the campus's
         if (previewError) previewError = undefined;
         render();
       });

@@ -12,7 +12,7 @@ endobj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
 endobj
 5 0 obj
-<< /Length 711 >>
+<< /Length 837 >>
 stream
 BT /F1 9 Tf 40 760 Td 12 TL
 (UNIVERSITY OF WISCONSIN) Tj T*
@@ -22,6 +22,8 @@ BT /F1 9 Tf 40 760 Td 12 TL
 (Program: Master of Science, Computer Science) Tj T*
 () Tj T*
 (Fall 2023) Tj T*
+(MATH 790       Borrowed Fractions              5.0   T) Tj T*
+(PHYSICS 791    Pretend Pendulums               4.0   T) Tj T*
 (COMP SCI 701   Imaginary Compilers             3.0   AB) Tj T*
 (COMP SCI 702   Pretend Networks                3.0   BC) Tj T*
 (COMP SCI 703   Sample Queues                   3.0   A) Tj T*
@@ -45,5 +47,5 @@ xref
 trailer
 << /Size 6 /Root 1 0 R >>
 startxref
-1073
+1199
 %%EOF

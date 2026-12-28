@@ -30,6 +30,7 @@ tr.totals-doubt > td { background: var(--warn-tint); }
 .external-card .transcript-preview input[type="number"][max="2040"] { width: 66px; } /* 4 digits AND the spinner: at 58px the last digit sat under the arrows (DGS 2026-09-09) */
 .external-card .transcript-preview .bachelors-field input[type="number"] { width: 88px; } /* not in a table column, so it can breathe */
 .external-card .transcript-preview select { max-width: 74px; }
+.external-card .transcript-preview .campus-field select { max-width: 100%; } /* the campus's whole name (2026-12-28: it read "Univers") */
 .external-card .transcript-preview select.row-level { max-width: 118px; } /* Taken as: "UG student" / "Grad student" (DGS 2026-09-07) */
 /* The credit system is a sentence, not a table cell: the 74 px cap cut
    "Semester hours — counted as printed" to "Semest" in every engine

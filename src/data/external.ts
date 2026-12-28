@@ -12,7 +12,7 @@
 // names.ts (since 2026-12-24): the course rules' pages need that and none of the rest.
 import { exactCredits } from '../engine/credits.ts';
 import type { CourseNumbers } from './course-numbers.ts';
-import type { GradeScale } from './grade-scale.ts';
+import { isTransferMark, type GradeScale } from './grade-scale.ts';
 import { courseIdKey, courseName, hasNoCourseId, isNotreDameInstitution, normalizeCourseTitle, normalizeUniversity, schoolKey, subjectCodes } from './names.ts';
 import type { ExternalRule, Transferable, UniversityRow } from './types.ts';
 
@@ -243,6 +243,15 @@ export function universityGradeScale(universities: readonly UniversityRow[], uni
   if (isNotreDameInstitution(university)) return undefined;
   const row = universityRowFor(universities, university);
   return level === 'graduate' ? (row?.graduateGradeScale ?? row?.gradeScale) : row?.gradeScale;
+}
+
+/** Is this printed result the university's mark for credit from another school
+ * or an exam (TR "T" in either of its tables, DGS 2026-12-28)? Such credit is
+ * another school's whatever level it was taken at. */
+export function universityTransferMark(universities: readonly UniversityRow[], university: string | undefined, mark: string | undefined): boolean {
+  if (mark === undefined || isNotreDameInstitution(university)) return false;
+  const row = universityRowFor(universities, university);
+  return isTransferMark(row?.gradeScale, mark) || isTransferMark(row?.graduateGradeScale, mark);
 }
 
 /** Does the university read its graduate courses by a table of their own

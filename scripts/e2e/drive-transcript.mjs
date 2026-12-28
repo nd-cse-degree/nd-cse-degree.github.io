@@ -1252,6 +1252,18 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     if (!check.items.includes('Fall 2023 prints 6.0 earned hours; the rows read add to 3.0 — a row may be missing or misread.') || !check.items.some((t) => /^The transcript's totals print 12\.0 earned hours; the rows read add to 9\.0/.test(t))) throw new Error('the preview must name the term and both figures: ' + JSON.stringify(check.items));
     if (JSON.stringify(check.doubted) !== JSON.stringify(['CS 50100']) || check.note !== '⚠ Fall 2023 does not add up: check this row') throw new Error('only the Fall 2023 row is marked: ' + JSON.stringify(check));
     await s.shotElement('totals-check-preview', '.external-card .transcript-preview');
+    // The missing row typed in by hand settles it (2026-12-28: it was counted
+    // twice against the whole record's line, which then read 15.0 of 12.0).
+    await s.evalJs(`document.querySelector('[data-key="ext.preview.addRow"]').click()`);
+    const typedRow = await s.evalJs(`Math.max(...[...document.querySelectorAll('.external-card [data-key^="ext.row."][data-key$=".id"]')].map((e) => Number(e.dataset.key.split('.')[2])))`);
+    for (const [field, value] of [['id', 'CS 50300'], ['title', 'Typed Example'], ['credits', '3'], ['grade', 'A'], ['season', 'fall'], ['year', '2023']]) {
+      await s.evalJs(`(() => { const e = document.querySelector('[data-key="ext.row.${typedRow}.${field}"]'); e.value = '${value}'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    }
+    await s.evalJs(`document.querySelector('[data-key="ext.row.0.include"]').click()`); // anything that draws the preview again
+    await s.settle();
+    const settled = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('[data-key="ext.preview.totals"] li')].map((li) => li.textContent))`));
+    console.log('  …after the missing row is typed in:', JSON.stringify(settled));
+    if (settled.some((t) => /earned hours/.test(t))) throw new Error('a row typed by hand counts once toward the printed totals: ' + JSON.stringify(settled));
     await s.evalJs(`document.querySelector('[data-key="ext.preview.cancel"]').click()`);
     await s.waitFor(`!document.querySelector('[data-key="ext.preview.totals"]')`);
   }
@@ -2071,7 +2083,8 @@ async function checkListUntilAllIn(s, baseUrl, pdfs) {
 /** Grades between two of the app's letters, and results that are no letter (DGS
  * 2026-12-28: "Add grade conversion so that the grades are imported correctly"):
  * the table of the campus the student picks fills them in, each with its printed
- * mark beside it, and a mark the table does not name stays the student's. The page
+ * mark beside it, a mark the table does not name stays the student's, and a row the
+ * table marks as credit from elsewhere (T) is left out and counted. The page
  * is served the committed snapshot with that campus's row as this check needs it,
  * whatever the live sheet says. Chrome only (the Fetch domain). */
 async function checkCampusGradeTable(s, baseUrl, pdfs) {
@@ -2080,7 +2093,7 @@ async function checkCampusGradeTable(s, baseUrl, pdfs) {
   const snapshot = JSON.parse(readFileSync(new URL('../../data/snapshot.json', import.meta.url), 'utf8')).csv;
   const gidOf = (tab) => /gid=([0-9]+)/.exec(urls[tab] ?? '')?.[1];
   const [head, ...rows] = parseCsv(snapshot.universities);
-  const cells = { university: 'University of Wisconsin–Madison', credit_system: 'semester', grade_scale: 'B+ "AB"; C+ "BC"; S "SD"; U "UD"; U "N"; W "DR"' };
+  const cells = { university: 'University of Wisconsin–Madison', credit_system: 'semester', grade_scale: 'B+ "AB"; C+ "BC"; S "SD"; U "UD"; U "N"; W "DR"; TR "T"; TR "TI"' };
   const universities = serializeCsv([head, ...rows.filter((r) => r[head.indexOf('university')] !== cells.university), head.map((h) => cells[h] ?? '')]);
   const restore = await s.serveSheetTabs(Object.fromEntries(Object.entries({ ...snapshot, universities }).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), csv])));
   try {
@@ -2091,13 +2104,17 @@ async function checkCampusGradeTable(s, baseUrl, pdfs) {
     const grades = async () => JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('.transcript-preview [data-key$=".grade"]')].map((e) => (e.tagName === 'SELECT' ? e.selectedOptions[0].textContent : e.textContent)))`));
     const left = (mark) => `choose… (transcript says “${mark}”)`;
     const before = await grades();
-    if (JSON.stringify(before) !== JSON.stringify([left('AB'), left('BC'), 'A', left('DR'), left('SD'), left('UD'), left('NW')])) throw new Error('without a campus every mark but the A is the student’s to read: ' + JSON.stringify(before));
+    if (JSON.stringify(before) !== JSON.stringify([left('T'), left('T'), left('AB'), left('BC'), 'A', left('DR'), left('SD'), left('UD'), left('NW')])) throw new Error('without a campus every mark but the A is the student’s to read: ' + JSON.stringify(before));
     await s.evalJs(`(() => { const sel = document.querySelector('[data-key="ext.preview.campus"]'); sel.value = 'Madison'; sel.dispatchEvent(new Event('change')); })()`);
     await s.waitFor(`document.querySelector('[data-key="ext.preview.university"]')?.value === 'University of Wisconsin–Madison'`);
     const after = await grades();
     if (JSON.stringify(after) !== JSON.stringify(['B+ (AB)', 'C+ (BC)', 'A', 'W (DR)', 'S (SD)', 'U (UD)', left('NW')])) throw new Error('the campus’s grade table must fill in its marks: ' + JSON.stringify(after));
     const note = await s.evalJs(`document.querySelector('[data-key="ext.preview.gradescale"]')?.textContent ?? ''`);
     if (!/DGS’s table for University of Wisconsin–Madison \(B\+ “AB”, C\+ “BC”, S “SD”, U “UD”, U “N”, W “DR”\)/.test(note)) throw new Error('the preview must say which table read the marks: ' + note);
+    const campusWidth = await s.evalJs(`Math.round(document.querySelector('[data-key="ext.preview.campus"]').getBoundingClientRect().width)`);
+    if (campusWidth < 200) throw new Error(`the campus menu must show the campus's name: ${campusWidth} px wide`);
+    const aside = await s.evalJs(`document.querySelector('[data-key="ext.preview.transferMarked"]')?.textContent ?? ''`);
+    if (aside !== '2 rows graded “T” were left out: at University of Wisconsin–Madison, that is credit from another school or an exam. A course taken at another school belongs on that school’s own transcript.') throw new Error('the preview must say how many T rows it left out, and why: ' + aside);
     await s.shotElement('campus-grade-table', '.transcript-preview');
     console.log('  the grade table of the campus the student picked:', after.join(', '));
   } finally {
