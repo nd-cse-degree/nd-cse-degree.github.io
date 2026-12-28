@@ -3,7 +3,7 @@
 // takes a word's place.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { agreedReread, codeLikeWord, eraseCrossingRules, innerMarks, REREAD_BELOW, rereadBox, rereadCandidates, rereadWords, withRereadWords, type RereadWord } from '../src/transcript/ocr-reread.ts';
+import { agreedReread, codeLikeWord, eraseCrossingRules, innerMarks, REREAD_BELOW, rereadBox, rereadCandidates, rereadTasks, rereadWords, withRereadWords, type RereadWord } from '../src/transcript/ocr-reread.ts';
 import type { OcrBlockLike } from '../src/transcript/ocr-lines.ts';
 
 const word = (text: string, confidence: number, x0 = 0): RereadWord => ({ text, confidence, bbox: { x0, y0: 100, x1: x0 + 200, y1: 132 } });
@@ -93,5 +93,39 @@ describe('withRereadWords', () => {
     const out = withRereadWords(page, new Map([[weak, [word('QRS10042', 85, 210)]]]));
     assert.deepEqual(out[0]!.paragraphs![0]!.lines![0]!.words!.map((w) => w.text), ['7', 'QRS10042', 'Zoology']);
     assert.equal(page[0]!.paragraphs![0]!.lines![0]!.words![1], weak, 'the page reading is not changed in place');
+  });
+});
+
+describe('a garbled grade cell', () => {
+  // Invented rows of a table: a number of credits, then the grade cell at one
+  // place across the column.
+  const at = (text: string, confidence: number, x0: number, y0: number, x1 = x0 + 40): RereadWord => ({ text, confidence, bbox: { x0, y0, x1, y1: y0 + 28 } });
+  const table = (cells: RereadWord[]): OcrBlockLike[] => [{ paragraphs: [{ lines: cells.map((c) => ({ text: `2 ${c.text}`, confidence: 60, words: [at('2', 95, 900, c.bbox.y0, 915), c] })) }] }];
+  const read = (text: string, confidence = 90): RereadWord[] => [at(text, confidence, 0, 0)];
+  const gradeTasks = (cells: RereadWord[]) => rereadTasks(table(cells)).filter((t) => t.kind === 'grade');
+
+  it('reads a plus misread as a letter again where two other rows print a grade in the column', () => {
+    const garbled = at('Bt', 92, 1000, 200);
+    const [task, ...rest] = gradeTasks([at('A', 95, 1004, 100), garbled, at('#C-', 40, 996, 300)]);
+    assert.equal(rest.length, 0);
+    assert.ok(task && task.kind === 'grade');
+    assert.equal(task.box, undefined);
+    assert.deepEqual(task.choose([read('B+', 91), read('B+', 87), read('Bt', 70)]), [{ ...garbled, text: 'B+' }], 'the page’s own confidence stays');
+    assert.equal(task.choose([read('B+', 91), read('B-', 88), read('B+', 82)]), undefined, 'a clear dissent');
+    assert.equal(task.choose([read('B+', 91), read('B+', 61), read('B+', 62)]), undefined, 'one clear reading is not enough');
+    assert.equal(task.choose([read('Bt', 91), read('Bt', 88), read('Bt', 85)]), undefined, 'no grade');
+  });
+  it('asks for nothing in a column with one grade, or for a word that is no garbled cell', () => {
+    assert.equal(gradeTasks([at('A', 95, 1000, 100), at('Bt', 20, 1000, 200)]).length, 0);
+    assert.equal(gradeTasks([at('A', 95, 1000, 100), at('B', 95, 1000, 150), at('Cat', 20, 1000, 200), at('SAT', 20, 1000, 250), at('BC', 20, 1000, 300), at('SB-', 20, 1000, 350)]).length, 0);
+  });
+  it('reads the letter after a course mark on its own where a digit stands in its place', () => {
+    const marked: RereadWord = { ...at('#8', 60, 1000, 200, 1042), symbols: [{ text: '#', bbox: { x0: 1000, y0: 200, x1: 1016, y1: 228 } }, { text: '8', bbox: { x0: 1021, y0: 200, x1: 1042, y1: 228 } }] };
+    const [task] = gradeTasks([at('A', 95, 1004, 100), marked, at('A-', 90, 1000, 300)]);
+    assert.ok(task && task.kind === 'grade');
+    assert.deepEqual(task.box, { x0: 1021, y0: 200, x1: 1042, y1: 228 });
+    assert.equal(task.psm, '13');
+    assert.deepEqual(task.choose([read('C', 86), read('C', 81), read('C', 84)]), [{ ...marked, text: '#C' }]);
+    assert.equal(task.choose([read('8', 91), read('8', 90), read('8', 90)]), undefined);
   });
 });

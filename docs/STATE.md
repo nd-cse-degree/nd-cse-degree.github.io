@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-28
 
+2026-12-28, evening (DGS: “fix the unread grades … A+ is read as ‘At’”) — **A scan's garbled grade cells and a passed-over semester heading are read again** (`gradeCellTask` in `ocr-reread.ts`, the new `ocr-gaps.ts`). On the record reported, all grades and semesters now match its pages in Chrome; a code and some titles still misread, so it stays unverified in the folder's log. DECISIONS 2026-12-28 (a scan with unread grades and semesters).
+
 2026-12-28 — **Separate award dates and course markers on external transcripts.** When a degree header has its own date cell, the reader uses that cell. An unreadable award date leaves course levels open to the normal import workflow. A letter-shaped delivery marker is recognized when the key supplies its meaning. Synthetic scenarios cover both cases.
 
 2026-12-28, afternoon (DGS: “Let's get rid of this for PhD tab. It's important for MS, but not for PhD.”) — **The Ph.D. tab no longer asks when the advisor was identified**, and no longer reads a date an older record holds: the advisor's name and the tenure question decide the row. A Ph.D. record with only the date now reads “No advisor entered yet” and asks for the name (eight pinned rows, Cannot evaluate → Not met). The MSCSE tab keeps the box and its deadline. The sheet's Changelog has a row for it. Looked at on the live page with invented records on both tabs, on a computer and at a phone's width. DECISIONS 2026-12-28 (no advisor date on the Ph.D. tab).

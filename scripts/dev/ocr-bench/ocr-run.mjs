@@ -110,6 +110,7 @@ import { pdfToPagePngsAt } from '../pdf-lines-node.mts';
 import { cleanScanImage, RULED_PAGE_MIN_RULES, withoutRuleMarks } from '../../../src/transcript/ocr-clean.ts';
 import { cropOptions, paintTableCrop, reviewPageTables, reviewTable, tableHeading } from '../../../src/transcript/ocr-table-review.ts';
 import { eraseCrossingRules, REREAD_PSM, rereadBox, rereadTasks, rereadWords, withRereadWords } from '../../../src/transcript/ocr-reread.ts';
+import { GAP_PSM, gapsOf, hasPrint, headingLines, withHeadingLines } from '../../../src/transcript/ocr-gaps.ts';
 import { columnTables, paintPieces, PIECE_PSM, printOf, readColumnTables, readsCourses } from '../../../src/transcript/ocr-columns.ts';
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines } from '../../../src/transcript/ocr-grid.ts';
 import { linesFromBlocks as engineLinesFromBlocks, maskOutsideKeep, meanWordConfidence, OCR_CLEAN_PART_MARGIN, OCR_CLEAN_RETRY_BELOW, OCR_DARK_INK_RETRY_BELOW, OCR_ENGINE_PARAMETERS, OCR_LINE_CONFIDENCE, OCR_ORIENTATION_TRIAL_MARGIN, OCR_ORIENTATION_TRIAL_SKIP_ABOVE, OCR_TRIAL_TURNS, ocrKeepSpaces, ocrLineText, ocrPageLayout, ocrRegionsLayout, ocrRenderScale, ruledPanelRegions } from '../../../src/transcript/ocr-lines.ts';
@@ -403,7 +404,7 @@ async function recognizeParts(worker, input, regions, config, options, { keepBlo
   if (config.reread !== false && border === 0) {
     const again = [];
     for (const r of reads) {
-      const re = await rereadBlocks(worker, input, r.blocks, { x: r.region.x0, y: r.region.y0 }, options, reads.flatMap(part => part.blocks ?? []));
+      const re = await rereadBlocks(worker, input, r.blocks, { x: r.region.x0, y: r.region.y0 }, options, reads.flatMap(part => part.blocks ?? []), { width: r.region.x1 - r.region.x0, height: r.region.y1 - r.region.y0 });
       seconds += re.seconds;
       again.push(re.blocks === r.blocks ? r : { ...r, blocks: re.blocks });
     }
@@ -419,9 +420,10 @@ async function recognizeParts(worker, input, regions, config, options, { keepBlo
 /** White round a re-read crop, in pixels (ocr.ts REREAD_PAD). */
 const REREAD_PAD = 8;
 
-/** The app's second look at weak words (ocr.ts rereadWeakWords) in Node.
- * The crop and pixel boxes are relative to the part given by offset. */
-async function rereadBlocks(worker, image, blocks, offset, options, context) {
+/** The app's second look at weak words (ocr.ts rereadWeakWords) and at the
+ * gaps of the page or part (ocr.ts readGaps), in Node. The crop and pixel
+ * boxes are relative to the part given by offset, `size` pixels large. */
+async function rereadBlocks(worker, image, blocks, offset, options, context, size) {
   const candidates = rereadTasks(blocks);
   if (!blocks?.length) return { blocks, seconds: 0 };
   const { createCanvas, loadImage } = await import('@napi-rs/canvas');
@@ -439,7 +441,8 @@ async function rereadBlocks(worker, image, blocks, offset, options, context) {
       if (chosen) replace.set(word, chosen);
       continue;
     }
-    const crop = rereadBox({ x0: word.bbox.x0 + offset.x, y0: word.bbox.y0 + offset.y, x1: word.bbox.x1 + offset.x, y1: word.bbox.y1 + offset.y }, img.width, img.height);
+    const at = task.box ?? word.bbox;
+    const crop = rereadBox({ x0: at.x0 + offset.x, y0: at.y0 + offset.y, x1: at.x1 + offset.x, y1: at.y1 + offset.y }, img.width, img.height);
     const w = crop.x1 - crop.x0;
     const h = crop.y1 - crop.y0;
     if (w < 4 || h < 4) continue;
@@ -460,7 +463,7 @@ async function rereadBlocks(worker, image, blocks, offset, options, context) {
       nctx.imageSmoothingQuality = 'high';
       nctx.drawImage(source, 0, 0, w, h, REREAD_PAD, REREAD_PAD, nw, h);
       const t0 = process.hrtime.bigint();
-      const { data } = await worker.recognize(narrowed.toBuffer('image/png'), { ...options, tessedit_pageseg_mode: REREAD_PSM }, { blocks: true, text: false });
+      const { data } = await worker.recognize(narrowed.toBuffer('image/png'), { ...options, tessedit_pageseg_mode: task.psm ?? REREAD_PSM }, { blocks: true, text: false });
       seconds += Number(process.hrtime.bigint() - t0) / 1e9;
       readings.push(rereadWords(data.blocks, { x0: crop.x0 - offset.x, y0: crop.y0 - offset.y, x1: crop.x1 - offset.x, y1: crop.y1 - offset.y }, scale, REREAD_PAD));
     }
@@ -476,7 +479,22 @@ async function rereadBlocks(worker, image, blocks, offset, options, context) {
     seconds += Number(process.hrtime.bigint() - t0) / 1e9;
     return (data.blocks ?? []).flatMap(b => b.paragraphs.flatMap(p => p.lines.flatMap(l => l.words)));
   }, context);
-  return { blocks: reviewed, changed: replace.size + Number(reviewed !== words), seconds };
+  const found = [];
+  for (const { box, ink } of gapsOf(reviewed, size.width, size.height)) {
+    const w = box.x1 - box.x0;
+    const h = box.y1 - box.y0;
+    const strip = createCanvas(w + 2 * REREAD_PAD, h + 2 * REREAD_PAD);
+    const ctx = strip.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, strip.width, strip.height);
+    ctx.drawImage(img, box.x0 + offset.x, box.y0 + offset.y, w, h, REREAD_PAD, REREAD_PAD, w, h);
+    if (!hasPrint(ctx.getImageData(0, 0, strip.width, strip.height).data, strip.width, strip.height, ink)) continue;
+    const t0 = process.hrtime.bigint();
+    const { data } = await worker.recognize(strip.toBuffer('image/png'), { ...options, tessedit_pageseg_mode: GAP_PSM }, { blocks: true, text: false });
+    seconds += Number(process.hrtime.bigint() - t0) / 1e9;
+    found.push(...headingLines(data.blocks, box.x0 - REREAD_PAD, box.y0 - REREAD_PAD));
+  }
+  return { blocks: withHeadingLines(reviewed, found), changed: replace.size + Number(reviewed !== words) + found.length, seconds };
 }
 
 /** The app's cell-by-cell reading of a ruled grid (ocr.ts, src/transcript/
@@ -618,7 +636,7 @@ export async function recognizePage(worker, image, config = BASELINE_CONFIG, { k
   // The app's second look at weak words (ocr.ts `rereadWeakWords`), not where
   // the grid's reading was kept. --no-reread measures without it.
   if (config.reread !== false && border === 0 && !out.grid) {
-    const re = await rereadBlocks(worker, input, keptBlocks, { x: 0, y: 0 }, options);
+    const re = await rereadBlocks(worker, input, keptBlocks, { x: 0, y: 0 }, options, undefined, { width, height });
     out.seconds += re.seconds;
     if (re.blocks !== keptBlocks) {
       const relaid = linesFromBlocks(re.blocks, { width, height, scale, hint, engineLines: config.engineLines, interword: config.interword, lineConfidence: config.lineConfidence, words: config.words });

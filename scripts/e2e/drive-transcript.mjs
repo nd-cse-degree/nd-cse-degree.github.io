@@ -2570,6 +2570,12 @@ async function checkFourPlusOne(s, baseUrl, pdfs) {
   if (!unknown.add.endsWith('— 4 ticked rows still need a choice under “Taken as”') || !unknown.note.includes('4 rows left for you to choose, because the transcript does not say and the course rules do not have this university’s course numbers yet')) throw new Error('the page must say what the rows wait for: ' + JSON.stringify(unknown));
   if (!refused.said.includes('CS 6200, CS 5300, CS 6400 and CS 4500 need a choice under “Taken as”') || !/^ext\.row\.\d+\.level$/.test(refused.focus ?? '')) throw new Error('Add must name the rows and take the student to the first: ' + JSON.stringify(refused));
 
+  // The rest needs other course numbers served on the sheet's tab, which only Chrome's session can do.
+  if (typeof s.serveSheetTabs !== 'function') {
+    await s.evalJs(`[...document.querySelectorAll('.external-card .transcript-preview button')].find((b) => b.textContent === 'Cancel')?.click()`);
+    await s.waitFor(`!document.querySelector('.external-card .transcript-preview')`);
+    return;
+  }
   const universities = 'university,credit_system,course_numbers\nSAMPLE LAKESIDE UNIVERSITY,semester,undergraduate 1000-4999; shared 5000-5999; graduate 6000-9999\n';
   const release = await s.serveSheetTabs({ 714661529: universities });
   try {

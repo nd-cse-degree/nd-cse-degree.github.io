@@ -22,6 +22,7 @@ import { stripPageSize } from './scan-strip.ts';
 import { needsTranslationReview, reviewedTranslation } from './ocr-translation.ts';
 import { cropOptions, paintTableCrop, reviewPageTables, reviewTable, tableHeading } from './ocr-table-review.ts';
 import { eraseCrossingRules, REREAD_PSM, rereadBox, rereadTasks, rereadWords, withRereadWords, type RereadWord } from './ocr-reread.ts';
+import { GAP_PSM, gapsOf, hasPrint, headingLines, withHeadingLines } from './ocr-gaps.ts';
 
 export type { OcrLine } from './ocr-lines.ts';
 export { lineGeometry } from './ocr-lines.ts';
@@ -318,8 +319,8 @@ const REREAD_PAD = 8;
  * the page as rendered (`page`; the box is `offset` from its pixels when it
  * comes from a part of the page), the rules crossing the crop whitened, the
  * crop narrowed to `widthScale` of its width and recognised as one text
- * line. Its words come back in the box's pixels. */
-async function rereadCrop(worker: OcrWorker, page: HTMLCanvasElement, box: OcrBox, offset: { x: number; y: number }, widthScale: number): Promise<RereadWord[]> {
+ * line (or as `psm` says). Its words come back in the box's pixels. */
+async function rereadCrop(worker: OcrWorker, page: HTMLCanvasElement, box: OcrBox, offset: { x: number; y: number }, widthScale: number, psm: string = REREAD_PSM): Promise<RereadWord[]> {
   const crop = rereadBox({ x0: box.x0 + offset.x, y0: box.y0 + offset.y, x1: box.x1 + offset.x, y1: box.y1 + offset.y }, page.width, page.height);
   const w = crop.x1 - crop.x0;
   const h = crop.y1 - crop.y0;
@@ -346,7 +347,7 @@ async function rereadCrop(worker: OcrWorker, page: HTMLCanvasElement, box: OcrBo
     nctx.drawImage(source, 0, 0, w, h, REREAD_PAD, REREAD_PAD, nw, h);
     // A Tesseract parameter for this call only (tesseract.js sets it and
     // restores it after), as the grid reader's cells are read.
-    const { data } = await worker.recognize(narrowed, { tessedit_pageseg_mode: REREAD_PSM } as Parameters<OcrWorker['recognize']>[1], { blocks: true });
+    const { data } = await worker.recognize(narrowed, { tessedit_pageseg_mode: psm } as Parameters<OcrWorker['recognize']>[1], { blocks: true });
     return rereadWords(data.blocks as OcrBlockLike[] | null, { x0: crop.x0 - offset.x, y0: crop.y0 - offset.y, x1: crop.x1 - offset.x, y1: crop.y1 - offset.y }, widthScale, REREAD_PAD);
   } finally {
     releaseCanvas(source);
@@ -369,7 +370,7 @@ async function rereadWeakWords(worker: OcrWorker, page: HTMLCanvasElement, block
       continue;
     }
     const readings: RereadWord[][] = [];
-    for (const scale of task.widths) readings.push(await rereadCrop(worker, page, word.bbox, offset, scale));
+    for (const scale of task.widths) readings.push(await rereadCrop(worker, page, task.box ?? word.bbox, offset, scale, task.psm));
     const chosen = task.choose(readings);
     if (chosen !== undefined) replace.set(word, chosen);
   }
@@ -384,6 +385,33 @@ async function rereadWeakWords(worker: OcrWorker, page: HTMLCanvasElement, block
       releaseCanvas(canvas);
     }
   }, context);
+}
+
+/** A page's, or a part's, gaps read again for a term heading the page
+ * reading passed over (ocr-gaps.ts); `size` is its pixels, `offset` where it
+ * lies on the page. */
+async function readGaps(worker: OcrWorker, page: HTMLCanvasElement, blocks: OcrBlockLike[] | null, offset: { x: number; y: number }, size: { width: number; height: number }): Promise<OcrBlockLike[] | null> {
+  const found: ReturnType<typeof headingLines> = [];
+  for (const { box, ink } of gapsOf(blocks, size.width, size.height)) {
+    const w = box.x1 - box.x0;
+    const h = box.y1 - box.y0;
+    const strip = document.createElement('canvas');
+    strip.width = w + 2 * REREAD_PAD;
+    strip.height = h + 2 * REREAD_PAD;
+    try {
+      const ctx = pageContext(strip);
+      if (!ctx) throw new Error('no canvas 2d context');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, strip.width, strip.height);
+      ctx.drawImage(page, box.x0 + offset.x, box.y0 + offset.y, w, h, REREAD_PAD, REREAD_PAD, w, h);
+      if (!hasPrint(ctx.getImageData(0, 0, strip.width, strip.height).data, strip.width, strip.height, ink)) continue;
+      const { data } = await worker.recognize(strip, { tessedit_pageseg_mode: GAP_PSM } as Parameters<OcrWorker['recognize']>[1], { blocks: true });
+      found.push(...headingLines(data.blocks as OcrBlockLike[] | null, box.x0 - REREAD_PAD, box.y0 - REREAD_PAD));
+    } finally {
+      releaseCanvas(strip);
+    }
+  }
+  return withHeadingLines(blocks, found);
 }
 
 /** OCR a scanned PDF into text lines with per-line confidence. Throws when the
@@ -552,14 +580,22 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
           grid = await readColumnPair(worker, best.canvas, image, onCell);
         }
       }
-      // Recheck weak words on the original page, except where the grid's
-      // cell-by-cell reading won (ocr-reread.ts).
+      // Recheck weak words on the original page (ocr-reread.ts) and read the
+      // gaps for a passed-over term heading (ocr-gaps.ts), except where the
+      // grid's cell-by-cell reading won.
       if (grid === undefined) {
         if ('parts' in best && best.parts !== undefined) {
           const parts: typeof best.parts = [];
-          for (const part of best.parts) parts.push({ ...part, blocks: await rereadWeakWords(worker, best.canvas, part.blocks, { x: part.region.x0, y: part.region.y0 }, best.blocks) });
+          for (const part of best.parts) {
+            const { x0, y0, x1, y1 } = part.region;
+            const reread = await rereadWeakWords(worker, best.canvas, part.blocks, { x: x0, y: y0 }, best.blocks);
+            parts.push({ ...part, blocks: await readGaps(worker, best.canvas, reread, { x: x0, y: y0 }, { width: x1 - x0, height: y1 - y0 }) });
+          }
           best = { ...best, parts, blocks: parts.flatMap((r) => r.blocks ?? []) };
-        } else best = { ...best, blocks: await rereadWeakWords(worker, best.canvas, best.blocks, { x: 0, y: 0 }) };
+        } else {
+          const reread = await rereadWeakWords(worker, best.canvas, best.blocks, { x: 0, y: 0 });
+          best = { ...best, blocks: await readGaps(worker, best.canvas, reread, { x: 0, y: 0 }, { width: best.width, height: best.height }) };
+        }
       }
       // The page as it was read, kept small for the preview's scanned-line
       // strips; the engine's canvas goes.

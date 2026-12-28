@@ -47,6 +47,15 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   Keep the row flagged and leave the parser's grade-scale checks in place.
   `tests/scenarios/ocr-split-grade.test.ts` takes invented word boxes through the parser.
 
+- **A garbled grade cell is read again, and so is a passed-over term heading** (2026-12-28).
+  `gradeCellTask` (`ocr-reread.ts`) takes only a word after a credit value that is no grade but
+  looks like one (a plus read as a letter or a star, course marks read as letters, a mark with a
+  digit), in a column where two other rows print a grade. Two clear readings must agree with no
+  clear dissent; the page's own confidence stays, so the row stays flagged. For a mark with a
+  digit, the letter alone is read as a raw line. `ocr-gaps.ts` reads a gap 1.5 line heights tall
+  that holds print, and only a line with a term or season word and a year joins the page: never
+  add a course row from a gap. `ocr.ts` (`readGaps`) and the benchmark share both.
+
 - **Two equal tables side by side are read cell by cell** (`src/transcript/ocr-columns.ts`,
   2026-12-24): rules between the columns, none under the rows. `ocr.ts` (`readColumnPair`) tries it
   only where `ruledTables` found no grid, on no page with a second language or a `tableHeading`,

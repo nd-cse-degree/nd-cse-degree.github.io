@@ -79,7 +79,7 @@ export function rereadCandidates(blocks: readonly OcrBlockLike[] | null | undefi
 type Readings = readonly (readonly RereadWord[])[];
 type RereadTask =
   | { kind: 'pixels'; word: RereadWord; choose: (pixels: Uint8ClampedArray) => RereadWord[] | undefined }
-  | { kind: 'code' | 'grade'; word: RereadWord; widths: readonly number[]; choose: (readings: Readings) => readonly RereadWord[] | undefined };
+  | { kind: 'code' | 'grade'; word: RereadWord; widths: readonly number[]; choose: (readings: Readings) => readonly RereadWord[] | undefined; box?: OcrBox; psm?: string };
 
 /** A watermark can make the engine see a word in the gap after a code.
  * Inspect the original box without padding: even one ink pixel keeps it. */
@@ -164,6 +164,53 @@ function agreedGrade(word: RereadWord, peers: GradePair[], readings: Readings): 
   return [{ ...letter, confidence: word.confidence }, point];
 }
 
+/** A grade cell as a record prints it: a letter and its sign, after the
+ * key's course marks — "#", "$", "§", or the "H" and "S" the engine reads
+ * them as (external.ts `plusFix`). */
+const GRADE_CELL_RE = /^[#$§HS]{0,3}[A-F][+-]?$/;
+/** A grade cell whose plus the engine read as "t", "*" or "H" (invented
+ * shapes "Bt", "#Ct", "HBH"): no grade of its own. */
+const GARBLED_PLUS_RE = /^(?:[A-D][Ht*]|[#$§HS]{1,3}[A-D][Ht*])$/;
+/** …or a course mark with a digit in the letter's place ("#8"). */
+const MARK_DIGIT_RE = /^[#$§]\d$/;
+/** The widths a grade cell is read at: close to full width, as a merged
+ * grade cell is — a narrower crop can turn a plus into a minus. */
+const GRADE_WIDTH_SCALES = [1, 0.95, 0.9] as const;
+
+/** The one text the clear readings (every word at least `REREAD_BELOW`)
+ * agree on, when at least `REREAD_AGREE` of them give it and none gives
+ * another. */
+function agreedClear(readings: Readings, accept: RegExp): string | undefined {
+  const clear = readings.filter((r) => r.length > 0 && r.every((w) => w.confidence >= REREAD_BELOW)).map((r) => r.map((w) => w.text).join(''));
+  const text = clear[0];
+  return text !== undefined && clear.length >= REREAD_AGREE && accept.test(text) && clear.every((t) => t === text) ? text : undefined;
+}
+
+/** A grade cell's symbols after its first one, as a box: the letter a
+ * course mark stands before. */
+function afterMark(word: RereadWord): OcrBox | undefined {
+  const rest = word.symbols?.slice(1);
+  return rest && rest.length > 0 ? { x0: Math.min(...rest.map((c) => c.bbox.x0)), y0: word.bbox.y0, x1: word.bbox.x1, y1: word.bbox.y1 } : undefined;
+}
+
+/** A garbled grade cell read again (the NTHU record's cells, transcript
+ * sweep 2026-12-28): a misread plus on the whole cell, a mark with a digit
+ * on the letter alone, as a raw line. The page's low confidence stays, so
+ * the preview still asks the student to check the row. */
+function gradeCellTask(word: RereadWord): RereadTask | undefined {
+  const keep = (text: string | undefined): RereadWord[] | undefined => (text === undefined ? undefined : [{ ...word, text }]);
+  if (GARBLED_PLUS_RE.test(word.text)) return { kind: 'grade', word, widths: GRADE_WIDTH_SCALES, choose: (readings) => keep(agreedClear(readings, GRADE_CELL_RE)) };
+  const box = MARK_DIGIT_RE.test(word.text) ? afterMark(word) : undefined;
+  if (box === undefined) return undefined;
+  return {
+    kind: 'grade', word, box, psm: '13', widths: GRADE_WIDTH_SCALES,
+    choose: (readings) => {
+      const letter = agreedClear(readings, /^[A-F][+-]?$/);
+      return keep(letter === undefined ? undefined : word.text[0] + letter);
+    },
+  };
+}
+
 /** The browser and the benchmark use the same bounded list. Only consider
  * a wide, weak word after a credit value when other rows print separate
  * grade and point cells at its two ends. Read at close to full width: the
@@ -174,6 +221,10 @@ export function rereadTasks(blocks: readonly OcrBlockLike[] | null | undefined):
   }));
   const pairs: GradePair[] = [];
   const wide: RereadWord[] = [];
+  // Words right after a credit value: the grade column's cells, and those of
+  // them that are no grade but read like one (`gradeCellTask`).
+  const grades: RereadWord[] = [];
+  const garbled: RereadWord[] = [];
   for (const block of blocks ?? []) for (const paragraph of block.paragraphs ?? []) for (const line of paragraph.lines ?? []) {
     const words = line.words ?? [];
     const [part, rank] = words;
@@ -190,6 +241,8 @@ export function rereadTasks(blocks: readonly OcrBlockLike[] | null | undefined):
         tasks.push({ kind: 'pixels', word, choose: pixels => paperOnly(pixels) ? [] : undefined });
       }
       if (!/^\d{1,2}(?:[.,]\d{1,2})?$/.test(prev.text)) continue;
+      if (GRADE_CELL_RE.test(word.text)) grades.push(word);
+      if (GARBLED_PLUS_RE.test(word.text) || MARK_DIGIT_RE.test(word.text)) garbled.push(word);
       if (next && gradePair(word, next)) pairs.push({ letter: word, point: next });
       if (word.confidence < REREAD_BELOW && /^[a-zA-Z]{2,3}$/.test(word.text) && height(word) > 0 && word.bbox.x1 - word.bbox.x0 >= 4 * height(word)) wide.push(word);
     }
@@ -197,6 +250,13 @@ export function rereadTasks(blocks: readonly OcrBlockLike[] | null | undefined):
   for (const word of wide.slice(0, REREAD_MAX_PER_PAGE)) {
     const peers = pairs.filter((p) => Math.abs(p.letter.bbox.y0 - word.bbox.y0) >= height(word) && spansPair(word, p.letter, p.point));
     if (peers.length >= 3) tasks.push({ kind: 'grade', word, widths: [1, 0.95, 0.9], choose: (readings) => agreedGrade(word, peers, readings) });
+  }
+  // A garbled cell only in a column where two other rows print a grade (a
+  // term's short table holds few).
+  for (const word of garbled) {
+    const column = grades.filter((g) => g !== word && g.bbox.x0 < word.bbox.x1 && g.bbox.x1 > word.bbox.x0 && Math.abs(g.bbox.y0 - word.bbox.y0) >= height(word));
+    const task = column.length >= 2 ? gradeCellTask(word) : undefined;
+    if (task) tasks.push(task);
   }
   return tasks.slice(0, REREAD_MAX_PER_PAGE);
 }
