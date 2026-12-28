@@ -2037,7 +2037,8 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
         p.campus = chosen?.name;
         p.university = chosen ? chosen.full : system.system;
         p.campusFromTranscript = false;
-        refillTakenAs(p, rules, student.program); // the course numbers are the campus's
+        applyGradeScale(p.rows, gradeScalesFor(rules, p.university)); // the grade table is the campus's (DGS 2026-12-28)
+        refillTakenAs(p, rules, student.program); // …and so are the course numbers
         if (previewError) previewError = undefined;
         render();
       });

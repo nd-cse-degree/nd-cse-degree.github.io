@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-28
 
+2026-12-28, midday (DGS: add a grade conversion for UW–Madison, “so that the grades are imported correctly”) — **UW–Madison's own grades are read at the import**: AB as B+, BC as C+, SD as S, UD and N as U, DR (Dropped) as W, each with the printed mark beside it. They are in the `grade_scale` cell of its row in the Universities tab, where one edit changes any of them. For DR, a `grade_scale` word may now also be read as S, U, I, W or V (`W "DR"`). Also fixed: a campus picked by hand in the preview brought its course numbers but not its grade table. A record saved before keeps the grades the student chose, until the transcript is imported again. No verdict changed. DECISIONS 2026-12-28 (UW–Madison's grades).
+
 2026-12-28, late morning (DGS: “Don't put it in the note. Put it in the value.”, then the whole address instead of the NetID) — **`decided_on` says who changed a row, in its value**: `12/28/2026 11:05:12 by netid@nd.edu`. The sheet's script is rewritten and installed. The 371 dated rows (Courses 140, NonCSECourses 8, ExternalCourses 223) have the new form with their times as they were, and the notes are gone. The sheet's README tab and Changelog say so. No page shows the column and no verdict changed. DECISIONS 2026-12-28 (decided_on says by whom, in its value).
 - **Not seen yet:** an edit by another account. The installed script was tried with the DGS's own.
 
@@ -1569,7 +1571,6 @@ What a session found online for the Universities tab of the rules sheet and did 
 |---|---|---|
 | University at Buffalo | course_numbers | Its pages refuse automated reading. A web search's summary: undergraduate 100–499, graduate from 500 (its registrar's “Understanding a Transcript”, its Curriculum Policy). |
 | Governors State University | course_numbers | Its pages refuse automated reading. A web search's summary: undergraduate 1000–4999, both levels 5000–5999, graduate from 6000 (its catalog's “Course Information Description”). |
-| University of Wisconsin-Madison | grade_scale | Its AB and BC (3.5 and 2.5) lie between two of the letters used here, and nothing official says which one each becomes. The other letters are read as they are. |
 | SICHUAN UNIVERSITY | course_numbers | Its graduate school's site refuses automated reading, and other sources disagree. |
 | Tongji University | course_numbers | Its undergraduate and graduate documents state no rule. |
 | Central South University | course_numbers | No stated rule tells undergraduate numbers from graduate ones. |

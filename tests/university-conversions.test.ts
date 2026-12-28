@@ -14,7 +14,8 @@ import { universityCreditFactor, universityGradeScale, universityGradeScaleByLev
 import { audit } from '../src/engine/audit.ts';
 import { coursesNeedingDgsReview } from '../src/engine/review.ts';
 import type { CourseEntry, Student } from '../src/engine/types.ts';
-import { applyGradeScale, courseEntryOf, creditFactorNote, gradeScaleNote, levelGradeScaleNote } from '../src/ui/external-upload.ts';
+import { applyGradeScale, courseEntryOf, creditFactorNote, gradeScaleNote, levelGradeScaleNote, previewRowOf } from '../src/ui/external-upload.ts';
+import { parseExternalTranscript } from '../src/transcript/external.ts';
 import { reviewRequestCourses } from '../src/ui/review-request.ts';
 import { withoutGrades } from '../src/ui/results-page.ts';
 import { buildRules } from './helpers.ts';
@@ -319,5 +320,72 @@ describe('a grade table’s quoted words (DGS 2026-12-07)', () => {
     const rows = (['Good', 'Average', 'Pass'] as const).map((rawGrade) => ({ include: true, courseId: 'N/A', title: 'Sample Kite Studies', credits: 2, grade: '', rawGrade, season: 'fall', year: 2031, level: 'graduate', levelSource: 'slot' }) as Row);
     applyGradeScale(rows, row?.graduateGradeScale);
     assert.deepEqual(rows.map((r) => [r.grade, r.gradeFromScale ?? false]), [['B', true], ['C', true], ['', false]]);
+  });
+});
+
+// Grades between two of the app's letters, and results that are no letter
+// (DGS 2026-12-28, for UW–Madison: "Add grade conversion so that the grades are
+// imported correctly"). The table is the one the Universities tab holds: each
+// mark is on the registrar's public transcript key
+// (https://kb.wisc.edu/registrar/102294 — AB is 3.5, BC is 2.5, DR is
+// Dropped). Every course, term and credit below is invented.
+describe('a table for grades between two letters, and for results that are no letter (DGS 2026-12-28)', () => {
+  const MADISON = 'University of Wisconsin–Madison';
+  const BETWEEN = 'B+ "AB"; C+ "BC"; S "SD"; U "UD"; U "N"; W "DR"';
+  it('a word may be read as S, U, I, W or V; a range of marks may not, nor may a word be “in progress”', () => {
+    const scale = scaleOf(`${BETWEEN}; I "IN"; V "AU"`);
+    assert.deepEqual(scale.map((b) => [b.word, b.letter, b.written]), [['AB', 'B+', 'B+'], ['BC', 'C+', 'C+'], ['SD', 'S', 'S'], ['UD', 'U', 'U'], ['N', 'U', 'U'], ['DR', 'W', 'W'], ['IN', 'I', 'I'], ['AU', 'V', 'V']]);
+    assert.equal(gradeScaleText(scaleOf(BETWEEN)), 'B+ “AB”, C+ “BC”, S “SD”, U “UD”, U “N”, W “DR”');
+    // Separated by commas or line breaks, and with curly quotes, as a letter's.
+    for (const text of ['B+ "AB", W "DR", S "SD"', 'B+ “AB”\nw “DR”\ns “SD”']) assert.deepEqual(scaleOf(text).map((b) => [b.letter, b.word]), [['B+', 'AB'], ['W', 'DR'], ['S', 'SD']], text);
+    assert.match((parseGradeScale('W 0-10') as { problem: string }).problem, /“W 0-10” is not a letter and a range of marks/);
+    assert.match((parseGradeScale('IP "P"') as { problem: string }).problem, /“IP "P"” is not a letter and a range of marks .* or W "DR" for a dropped course/);
+    for (const [text, letter] of [['S+ "SD"', 'S+'], ['W- "DR"', 'W-'], ['E "Poor"', 'E']] as const) assert.equal((parseGradeScale(text) as { problem: string }).problem, `“${letter}” in “${text}” is not a grade a word can have (A+ to D-, F, S, U, I, W or V)`);
+  });
+  const parsed = parseExternalTranscript([
+    'UNIVERSITY OF WISCONSIN-MADISON',
+    'Fall 2023-2024',
+    'Course   Title   Credits   Grade   Points',
+    'COMP SCI 701   IMAGINARY COMPILERS   3.00   AB   10.500',
+    'COMP SCI 702   PRETEND NETWORKS   3.00   BC   7.500',
+    'COMP SCI 703   SAMPLE QUEUES   3.00   A   12.000',
+    'COMP SCI 704   MADE-UP LOGIC   3.00   DR   0.000',
+    'Spring 2023-2024',
+    'Course   Title   Credits   Grade   Points',
+    'COMP SCI 705   INVENTED GRAPHS   3.00   SD   0.000',
+    'COMP SCI 706   FICTIONAL CACHES   3.00   UD   0.000',
+    'COMP SCI 707   PRACTICE SEMINAR   1.00   N   0.000',
+    'COMP SCI 708   UNREAL PROOFS   3.00   NW   0.000',
+  ]);
+  const external = ['701', '702', '704'].map((n) => ({ university: MADISON, course_id: `COMP SCI ${n}`, course_title: parsed.courses.find((c) => c.courseId.endsWith(n))!.title!, transferable_PhD: 'yes', transferable_MSCSE: 'yes', is_cse: 'yes' }));
+  const madison = buildRules({ universities: [{ university: MADISON, credit_system: 'semester', grade_scale: BETWEEN }], external });
+  for (const slot of ['bachelors', 'masters'] as const) {
+    it(`the import fills in each grade of the table on a ${slot === 'bachelors' ? 'bachelor’s' : 'master’s'} transcript, the printed one kept beside it`, () => {
+      assert.equal(parsed.university, MADISON, 'the name the reader takes finds the row');
+      const rows = parsed.courses.map((c) => previewRowOf(c, slot));
+      assert.deepEqual(rows.map((r) => r.grade), ['', '', 'A', '', '', '', '', ''], 'without the table every one but the A is left to the student');
+      applyGradeScale(rows, (level) => universityGradeScale(madison.universities, parsed.university, level));
+      assert.deepEqual(rows.map((r) => [r.rawGrade, r.grade, r.gradeFromScale ?? false]), [['AB', 'B+', true], ['BC', 'C+', true], [undefined, 'A', false], ['DR', 'W', true], ['SD', 'S', true], ['UD', 'U', true], ['N', 'U', true], ['NW', '', false]]);
+      const entry = courseEntryOf(rows[0]!, { slot }, MADISON);
+      assert.deepEqual([entry.grade, entry.transcriptMark], ['B+', 'AB']);
+    });
+  }
+  it('in the results an AB can transfer, a BC is below the B of §5.2, and a dropped course earns nothing', () => {
+    const rows = parsed.courses.map((c) => previewRowOf(c, 'masters'));
+    applyGradeScale(rows, (level) => universityGradeScale(madison.universities, MADISON, level));
+    const courses = rows.filter((r) => ['701', '702', '704'].some((n) => r.courseId.endsWith(n))).map((r) => courseEntryOf(r, { slot: 'masters' }, MADISON));
+    const s = { ...student(courses), priorMs: 'completed' as const };
+    const text = (n: string) => audit(s, madison, '2027-06-01').courseLines.find((l) => l.courseId === `COMP SCI ${n}`)!.text;
+    assert.match(text('701'), /counts toward regular courses \(3 cr\).*the transcript’s mark “AB” reads as B\+ by the DGS’s table for this university/);
+    assert.match(text('702'), /^not counted — grade below B \(§5\.2\)/);
+    assert.match(text('704'), /withdrawn \(W\) — earns no credit/);
+    // Where the sheet has no answer yet, the review request asks about the AB alone.
+    const unreviewed = buildRules({ universities: [{ university: MADISON, credit_system: 'semester', grade_scale: BETWEEN }] });
+    assert.deepEqual(reviewRequestCourses(coursesNeedingDgsReview(s, unreviewed), () => undefined).external.map((c) => c.courseId), ['COMP SCI 701']);
+    // Which of the two letters an in-between grade takes changes no result: A- and B+ both reach the B, B- and C+ neither.
+    const other = (grade: 'A-' | 'B-', n: string) => audit({ ...s, courses: courses.map((c) => (c.courseId.endsWith(n) ? { ...c, grade } : c)) }, madison, '2027-06-01').requirements.map((r) => [r.id, r.status]);
+    const asIs = audit(s, madison, '2027-06-01').requirements.map((r) => [r.id, r.status]);
+    assert.deepEqual(other('A-', '701'), asIs);
+    assert.deepEqual(other('B-', '702'), asIs);
   });
 });

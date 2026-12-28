@@ -11,9 +11,12 @@
 // letter for one mark alone as that mark ("D 60"). Since DGS 2026-12-07 ("3.0
 // is B, 2.0 is C", for the word grades a university prints beside its marks) an
 // entry may also give the letter of a WORD the transcript prints as its result,
-// in quotes: B "Good". The transcript import fills in the letter of each row
-// whose mark falls in a range, or whose result is one of the words; a mark in
-// no range, or any other result (a pass, a withdrawal), is left for the
+// in quotes: B "Good". Since DGS 2026-12-28 (a university whose transcripts
+// print AB between A and B, and DR on a dropped course: "Add grade conversion
+// so that the grades are imported correctly") a word may also be read as one of
+// the app's results that is no letter grade: W "DR". The transcript import
+// fills in the letter of each row whose mark falls in a range, or whose result
+// is one of the words; a mark in no range, or any other result, is left for the
 // student to read, as before. A letter the app's grade scale does not
 // have is read the way the import reads it printed: A+ as A, D+ and D− as D.
 import type { Grade } from '../engine/types.ts';
@@ -54,23 +57,30 @@ const TABLE_LETTERS: Readonly<Record<string, Grade>> = {
   F: 'F',
 };
 
+/** What a printed WORD may be read as besides a letter (DGS 2026-12-28): the
+ * app's other final results — satisfactory, unsatisfactory, incomplete,
+ * withdrawn, audited. Not "in progress": the import says that itself. A range
+ * of marks gives letters only. */
+const WORD_RESULTS: Readonly<Record<string, Grade>> = { S: 'S', U: 'U', I: 'I', W: 'W', V: 'V' };
+
 const NUMBER = String.raw`\d{1,3}(?:[.,]\d{1,3})?`;
 const toNumber = (text: string): number => Number(text.replace(',', '.'));
 /** A printed word as the table compares it: case, and the spaces around and
  * inside it, aside. */
 const wordKey = (text: string): string => text.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 /** An entry giving a printed word's letter: the letter, then the word in
- * quotes — straight, curly or single (B "Good", B “良”). No digit in the word:
- * a mark is a range's. */
-const WORD_ENTRY_RE = /^([A-Fa-f])\s*([+\-−–]?)\s*:?\s+(?:"([^"\d]{1,30})"|“([^”\d]{1,30})”|'([^'\d]{1,30})'|‘([^’\d]{1,30})’)$/;
+ * quotes — straight, curly or single (B "Good", B “良”, W "DR"). No digit in the
+ * word: a mark is a range's. */
+const WORD_ENTRY_RE = /^([A-FISUVWa-fisuvw])\s*([+\-−–]?)\s*:?\s+(?:"([^"\d]{1,30})"|“([^”\d]{1,30})”|'([^'\d]{1,30})'|‘([^’\d]{1,30})’)$/;
 
 /** The `grade_scale` cell as a table, or what is wrong with it (in words for a
  * DGS editing a spreadsheet). A blank cell is no table. */
 export function parseGradeScale(text: string): { scale: GradeBand[] } | { problem: string } {
   // Ranges are separated by semicolons or line breaks; a comma works too
-  // where a letter follows it ("A 93-100, B 85-92").
+  // where a letter follows it ("A 93-100, B 85-92"), or one of the other
+  // results with its word in quotes (`B "Good", W "DR"`).
   const entries = text
-    .split(new RegExp(String.raw`[;\n]|,(?=\s*[A-Fa-f][+\-−–]?\s)`))
+    .split(new RegExp(String.raw`[;\n]|,(?=\s*(?:[A-Fa-f][+\-−–]?\s|[ISUVWisuvw]\s+["“'‘]))`))
     .map((s) => s.trim())
     .filter((s) => s !== '');
   if (entries.length === 0) return { problem: 'it has no ranges' };
@@ -80,9 +90,9 @@ export function parseGradeScale(text: string): { scale: GradeBand[] } | { proble
     const w = WORD_ENTRY_RE.exec(entry);
     if (w) {
       const writtenLetter = `${w[1]!.toUpperCase()}${w[2] === '+' ? '+' : w[2] ? '-' : ''}`;
-      const wordLetter = TABLE_LETTERS[writtenLetter];
+      const wordLetter = TABLE_LETTERS[writtenLetter] ?? WORD_RESULTS[writtenLetter];
       const word = (w[3] ?? w[4] ?? w[5] ?? w[6] ?? '').trim().replace(/\s+/g, ' ');
-      if (wordLetter === undefined) return { problem: `“${writtenLetter}” in “${entry}” is not a letter grade (A+ to D-, or F)` };
+      if (wordLetter === undefined) return { problem: `“${writtenLetter}” in “${entry}” is not a grade a word can have (A+ to D-, F, S, U, I, W or V)` };
       if (word === '') return { problem: `“${entry}” gives a letter to no word` };
       scale.push({ letter: wordLetter, written: writtenLetter, low: NaN, high: NaN, word });
       continue;
@@ -90,7 +100,7 @@ export function parseGradeScale(text: string): { scale: GradeBand[] } | { proble
     // A range "85-92" (or "85~92", either way round, as a key may print it
     // highest first), one mark alone ("D 60"), or "below 70".
     const m = new RegExp(String.raw`^([A-Fa-f])\s*([+\-−–]?)\s*:?\s+(?:(${NUMBER})\s*%?(?:\s*[-–—~～]\s*(${NUMBER}))?|(?:below|under|<)\s*(${NUMBER}))\s*%?$`, 'i').exec(entry);
-    if (!m) return { problem: `“${entry}” is not a letter and a range of marks (write it like “B 85-92”, “D 60”, or “F below 70” — or, for a word the transcript prints, the word in quotes: B "Good")` };
+    if (!m) return { problem: `“${entry}” is not a letter and a range of marks (write it like “B 85-92”, “D 60”, or “F below 70” — or, for a word the transcript prints, the word in quotes: B "Good", or W "DR" for a dropped course)` };
     const written = `${m[1]!.toUpperCase()}${m[2] === '+' ? '+' : m[2] ? '-' : ''}`;
     const letter = TABLE_LETTERS[written];
     if (letter === undefined) return { problem: `“${written}” in “${entry}” is not a letter grade (A+ to D-, or F)` };

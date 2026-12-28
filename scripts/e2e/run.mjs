@@ -298,6 +298,7 @@ try {
       password: 'password-transcript.pdf',
       ndUg: 'nd-undergrad-transcript.pdf',
       uc: 'uc-system-transcript.pdf',
+      uw: 'uw-system-transcript.pdf',
       ndOfficial: 'nd-official-transcript.pdf',
       noLines: 'no-lines-transcript.pdf',
       ndUgInProgress: 'nd-undergrad-in-progress-transcript.pdf',

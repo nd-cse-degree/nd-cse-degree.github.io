@@ -378,6 +378,29 @@ const UC_SYSTEM = [
   'Cumulative GPA: 3.85',
 ];
 
+// A system that prints no campus, with grades between two of the app's letters
+// and results that are no letter (DGS 2026-12-28). The marks are those of
+// UW–Madison's public transcript key (https://kb.wisc.edu/registrar/102294);
+// the student, the courses, the terms and the credits are invented.
+const UW_SYSTEM = [
+  'UNIVERSITY OF WISCONSIN',
+  'Office of the Registrar',
+  'Official Transcript',
+  'Student: Jane Q. Example',
+  'Program: Master of Science, Computer Science',
+  '',
+  'Fall 2023',
+  'COMP SCI 701   Imaginary Compilers             3.0   AB',
+  'COMP SCI 702   Pretend Networks                3.0   BC',
+  'COMP SCI 703   Sample Queues                   3.0   A',
+  'COMP SCI 704   Made-Up Logic                   3.0   DR',
+  '',
+  'Spring 2024',
+  'COMP SCI 705   Invented Graphs                 3.0   SD',
+  'COMP SCI 706   Fictional Caches                3.0   UD',
+  'COMP SCI 707   Unreal Proofs                   3.0   NW',
+];
+
 // A text-layer PDF from which no course line can be read (DGS 2026-09-16: such
 // a file is offered OCR, like a scan).
 const NO_LINES = [
@@ -737,6 +760,7 @@ writeFileSync(
   ]),
 );
 writeFileSync(join(here, 'uc-system-transcript.pdf'), makePdf(UC_SYSTEM));
+writeFileSync(join(here, 'uw-system-transcript.pdf'), makePdf(UW_SYSTEM));
 writeFileSync(join(here, 'no-lines-transcript.pdf'), makePdf(NO_LINES));
 writeFileSync(join(here, 'course-outline.pdf'), makePdf(OUTLINE));
 // Each cell at its column's x (a single text stream closes the gaps the

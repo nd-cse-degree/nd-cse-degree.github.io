@@ -276,8 +276,10 @@ it, or, for grades, when a published table agrees with another independent one. 
 - sources online disagree, or the only source is for another level, campus, faculty or edition;
 - two transcripts of one university and level print different keys;
 - it comes from a search's summary, or from how a list of courses looks;
-- you would have to work the value out yourself, or a grade falls between two of the app's letters (an
-  `AB` worth 3.5 is neither A- nor B+).
+- you would have to work the value out yourself.
+
+A grade halfway between two of the app's letters is certain all the same: it takes the lower one, so 3.5
+points is B+ and 2.5 is C+ (since 2026-12-28, for UW–Madison: `B+ "AB"; C+ "BC"`).
 
 **What to fill in**
 - `university`, only for a new row: the name the import reads after step 5, pasted. A name already
@@ -293,7 +295,9 @@ it, or, for grades, when a published table agrees with another independent one. 
   level. Leave out numbers for professional programs. After a renumbering, both sets, if they do not
   overlap.
 - `grade_scale`, or `graduate_grade_scale` when the graduate table differs: marks as ranges, a word
-  or symbol in quotes (`A+ "O"`), each letter from the key or a published table.
+  or symbol in quotes (`A+ "O"`), each letter from the key or a published table. A result that is no
+  letter but means one of the app's own goes in the same way: S, U, I, W or V (`W "DR"` for a dropped
+  course). Leave out the ones the import reads or asks for by itself: P, CR, I, W, AU.
 - `notes`: what each value rests on, with the clause and the link.
 - Never overwrite a filled cell: a source that contradicts one is a question for the DGS.
 - **What is not certain is left alone**: the cell stays blank, and it is not a question for the DGS. Note

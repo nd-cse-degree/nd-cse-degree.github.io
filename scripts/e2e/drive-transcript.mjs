@@ -5,8 +5,9 @@
 // sandbox the ExternalCourses tab is unconfigured, so everything is honestly
 // "not yet reviewed" and the copy-ready review request appears).
 // `pdfs` is the name → path map run.mjs builds from tests/fixtures/.
-import { copyFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { parseCsv, serializeCsv } from '../../src/data/csv.ts';
 import { STAMP_RE, copiedMessage, goOnWithout, hideForShot, recordCopies, showAfterShot } from './session-common.mjs';
 import { runFile } from './example-record.mjs';
 import { nextStepShown } from './drive-a11y.mjs';
@@ -1232,6 +1233,8 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     await s.shot('uc-campus-picker');
   }
 
+  await checkCampusGradeTable(s, baseUrl, pdfs);
+
   // A transcript whose rows do not add up to its own totals (DGS 2026-10-11,
   // item 11): the preview names the term and both figures, and marks that
   // term's row; the whole record's line says so too.
@@ -2063,6 +2066,44 @@ async function checkListUntilAllIn(s, baseUrl, pdfs) {
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl, '.transcript-upload');
   console.log('  the list of missing transcripts: each Add takes its row off, the last one brings the results, a Remove brings the list back; a transcript with nothing to add says to skip its row');
+}
+
+/** Grades between two of the app's letters, and results that are no letter (DGS
+ * 2026-12-28: "Add grade conversion so that the grades are imported correctly"):
+ * the table of the campus the student picks fills them in, each with its printed
+ * mark beside it, and a mark the table does not name stays the student's. The page
+ * is served the committed snapshot with that campus's row as this check needs it,
+ * whatever the live sheet says. Chrome only (the Fetch domain). */
+async function checkCampusGradeTable(s, baseUrl, pdfs) {
+  if (typeof s.serveSheetTabs !== 'function') return;
+  const urls = JSON.parse(readFileSync(new URL('../../data/sheet-urls.json', import.meta.url), 'utf8'));
+  const snapshot = JSON.parse(readFileSync(new URL('../../data/snapshot.json', import.meta.url), 'utf8')).csv;
+  const gidOf = (tab) => /gid=([0-9]+)/.exec(urls[tab] ?? '')?.[1];
+  const [head, ...rows] = parseCsv(snapshot.universities);
+  const cells = { university: 'University of Wisconsin–Madison', credit_system: 'semester', grade_scale: 'B+ "AB"; C+ "BC"; S "SD"; U "UD"; U "N"; W "DR"' };
+  const universities = serializeCsv([head, ...rows.filter((r) => r[head.indexOf('university')] !== cells.university), head.map((h) => cells[h] ?? '')]);
+  const restore = await s.serveSheetTabs(Object.fromEntries(Object.entries({ ...snapshot, universities }).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), csv])));
+  try {
+    await s.evalJs(`localStorage.clear()`);
+    await s.open(baseUrl, '.transcript-upload');
+    await s.setFileInput('.external-file-masters', pdfs.uw);
+    await s.waitFor(`!!document.querySelector('[data-key="ext.preview.campus"]')`);
+    const grades = async () => JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('.transcript-preview [data-key$=".grade"]')].map((e) => (e.tagName === 'SELECT' ? e.selectedOptions[0].textContent : e.textContent)))`));
+    const left = (mark) => `choose… (transcript says “${mark}”)`;
+    const before = await grades();
+    if (JSON.stringify(before) !== JSON.stringify([left('AB'), left('BC'), 'A', left('DR'), left('SD'), left('UD'), left('NW')])) throw new Error('without a campus every mark but the A is the student’s to read: ' + JSON.stringify(before));
+    await s.evalJs(`(() => { const sel = document.querySelector('[data-key="ext.preview.campus"]'); sel.value = 'Madison'; sel.dispatchEvent(new Event('change')); })()`);
+    await s.waitFor(`document.querySelector('[data-key="ext.preview.university"]')?.value === 'University of Wisconsin–Madison'`);
+    const after = await grades();
+    if (JSON.stringify(after) !== JSON.stringify(['B+ (AB)', 'C+ (BC)', 'A', 'W (DR)', 'S (SD)', 'U (UD)', left('NW')])) throw new Error('the campus’s grade table must fill in its marks: ' + JSON.stringify(after));
+    const note = await s.evalJs(`document.querySelector('[data-key="ext.preview.gradescale"]')?.textContent ?? ''`);
+    if (!/DGS’s table for University of Wisconsin–Madison \(B\+ “AB”, C\+ “BC”, S “SD”, U “UD”, U “N”, W “DR”\)/.test(note)) throw new Error('the preview must say which table read the marks: ' + note);
+    await s.shotElement('campus-grade-table', '.transcript-preview');
+    console.log('  the grade table of the campus the student picked:', after.join(', '));
+  } finally {
+    await restore();
+    await s.evalJs(`localStorage.clear()`);
+  }
 }
 
 // Focus around a transcript preview (red-team RT-231, 2026-12-11): a preview
