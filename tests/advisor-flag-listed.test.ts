@@ -5,7 +5,8 @@
 // advisor not on the record, and an answer never given (or the opposite of a
 // Yes clicked for an unnamed, undated first advisor). advisorTttState counts
 // the first advisor only when a name or a date is on file; the line now does
-// the same.
+// the same. On a Ph.D. record the name alone counts since 2026-12-28 (DGS: the
+// date is asked on the MSCSE tab only).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
@@ -44,9 +45,14 @@ for (const [label, make, opening] of [
       assert.ok(f?.startsWith(`${opening}Dr. Outside — not tenured or tenure-track CSE faculty. `), String(f));
       assert.doesNotMatch(f!, /my advisor/);
     });
-    it('control: a first advisor on record by date and answered No is still listed', () => {
+    it('control: a first advisor on record by name and answered No is still listed', () => {
+      const f = flag(make({ advisorName: 'Prof. First', advisorTtt: 'no', advisorName2: 'Dr. Outside', advisorTtt2: 'no' }));
+      assert.ok(f?.startsWith(`${opening}Prof. First — not tenured or tenure-track CSE faculty; Dr. Outside — not tenured or tenure-track CSE faculty. `), String(f));
+    });
+    it(make === msThesis ? 'a first advisor on record by date alone is listed too' : 'a date alone puts no first advisor on a Ph.D. record', () => {
       const f = flag(make({ advisorIdentified: '2025-09-15', advisorTtt: 'no', advisorName2: 'Dr. Outside', advisorTtt2: 'no' }));
-      assert.ok(f?.startsWith(`${opening}my advisor — not tenured or tenure-track CSE faculty; Dr. Outside — not tenured or tenure-track CSE faculty. `), String(f));
+      const first = make === msThesis ? 'my advisor — not tenured or tenure-track CSE faculty; ' : '';
+      assert.ok(f?.startsWith(`${opening}${first}Dr. Outside — not tenured or tenure-track CSE faculty. `), String(f));
     });
   });
 }

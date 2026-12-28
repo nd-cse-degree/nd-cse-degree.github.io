@@ -36,8 +36,11 @@ function at(ctx: Ctx, iso: string, basis: string, doneOn: string | undefined, st
  * calendar") — 2026-10-04. */
 const MS_CANDIDACY_BASIS = 'No date of its own — by the Graduate School calendar’s deadline for the semester you graduate in (Academic Code §6.1.6)';
 
-/** The Ph.D.'s milestones: the advisor, the qualifier's recorded completion,
- * the Oral Candidacy Exam and the master's candidacy application. The other
+/** The Ph.D.'s milestones: the qualifier's recorded completion, the Oral
+ * Candidacy Exam and the master's candidacy application. The date the advisor
+ * was identified left on 2026-12-28 (DGS; types.ts milestoneIsRead) — §2.3 sets
+ * no date for a Ph.D. advisor: "Continuous advisor supervision is required
+ * throughout the duration of the Ph.D. program." The other
  * boxes left the card on 2026-12-19 (DGS: the page checks the course-relevant
  * requirements; what comes after shows its date only, under "Dates to keep in
  * mind") — the research component's pass and fail, the RCR training, the
@@ -45,9 +48,6 @@ const MS_CANDIDACY_BASIS = 'No date of its own — by the Graduate School calend
 export function phdMilestoneDeadlines(ctx: Ctx, rows: readonly RequirementResult[]): Deadlines {
   const m = ctx.student.milestones;
   const out: Deadlines = {};
-  // §2.3 sets no date for a Ph.D. advisor: "Continuous advisor supervision is
-  // required throughout the duration of the Ph.D. program."
-  out.advisorIdentified = { basis: 'No deadline of its own — continuous advisor supervision is required throughout the Ph.D. (§2.3)' };
   // The MSCSE along the way's candidacy application (2026-10-04).
   out.msCandidacyApplied = { basis: MS_CANDIDACY_BASIS };
 

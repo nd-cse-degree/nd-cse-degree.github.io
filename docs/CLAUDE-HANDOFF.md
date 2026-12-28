@@ -2982,6 +2982,15 @@ are dates only”).
   exam waits for (`oceReadiness`: regular credits, core knowledge, specialization — condition marks,
   and `courseworkReady`, which is what offers the date box). Nothing else on a line is judged: the
   admission's conditions are `{ note, pageOnly }` sentences.
+- **The advisor's date is the MSCSE's** (DGS 2026-12-28: “important for MS, but not for PhD”).
+  `milestoneIsRead(program, key)` (src/engine/types.ts) is the one place that says which milestone a
+  record of a program is read for: not the `UNREAD_MILESTONE_KEYS`, and not `advisorIdentified` on a
+  Ph.D. record. The engine (`advisorDate`, `firstAdvisorEntered` in shared.ts), the Milestones card,
+  the Grad Admin's evidence, `hasOwnStatements` and `validMilestones` all ask it. A Ph.D. advisor is
+  on the record by name only; the date is kept in the file and counts again on the MSCSE tab. The
+  Milestones card's line about dates is added last, only if the card holds a date box. Browser checks
+  that need a date box on a new record load the MSCSE example (`checkRealTyping`,
+  `checkImpossibleDate`, `checkLongYear`, `checkOpeningNotes`, `checkAdvisorDate`).
 - **Missing sheet number:** `missing: [key]` → no `dueLine`, a `{ warn }` part naming the key, and
   one DGS to-do in the advisor summary (only when no date can be shown). A sentence on a line never
   types a number the sheet does not give (`regularCreditsPhrase`; “the program's minimum”).

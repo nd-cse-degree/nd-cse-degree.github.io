@@ -18,7 +18,7 @@ import { GRADES } from '../engine/grades.ts';
 import { formatCredits } from '../engine/credits.ts';
 import { transcriptGapSemesters, withdrawalQuestion, withdrawalSemesters } from './withdrawals.ts';
 import { uncoveredRegistrationGaps } from '../engine/registration-gaps.ts';
-import type { AuditReport, CourseEntry, CourseLine, Grade, MilestoneDateKey, MilestoneDeadline, Program, Season, Student, Term } from '../engine/types.ts';
+import { milestoneIsRead, type AuditReport, type CourseEntry, type CourseLine, type Grade, type MilestoneDateKey, type MilestoneDeadline, type Program, type Season, type Student, type Term } from '../engine/types.ts';
 import { deadlineText } from './milestone-deadline.ts';
 import { SOFTWARE_NAME, TOOL_NAME, cardBrand } from './brand.ts';
 import { setGrade } from './course-grade.ts';
@@ -3641,8 +3641,6 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       'section',
       { class: 'card', id: 'milestones' },
       el('h2', {}, el('span', { class: 'step-no' }, '4. '), 'Milestones ', sectionRef(student.program === 'mscse' ? '§2.3, §3.4' : '§2.3, §4.4–4.7', { className: 'chip-note', dataKey: 'secref.milestones' })),
-      // "Optional" once, leading (2026-09-05 item 11; trim review 2026-09-18, P-41).
-      el('p', { class: 'hint' }, 'Every date here is optional — enter a date once it has happened.'),
     );
 
     // Is the advisor tenured or tenure-track CSE faculty? (CSE §2.3; Academic
@@ -3696,7 +3694,9 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         ),
         tttQuestion('advisorTtt2', 'Is your co-advisor tenured or tenure-track CSE faculty?'),
       ),
-      dateField('Advisor identified on (§2.3)', 'advisorIdentified'),
+      // The MSCSE's only (DGS 2026-12-28: "It's important for MS, but not for
+      // PhD. They are flagged much earlier independently from this app").
+      ...(milestoneIsRead(student.program, 'advisorIdentified') ? [dateField('Advisor identified on (§2.3)', 'advisorIdentified')] : []),
     );
 
     if (student.program === 'mscse') {
@@ -3924,6 +3924,10 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         );
       }
     }
+    // "Optional" once, leading (2026-09-05 item 11; trim review 2026-09-18,
+    // P-41) — while the card holds a date: a new Ph.D. record's holds none
+    // since 2026-12-28.
+    if (card.querySelector('.field.dated')) card.querySelector('h2')!.after(el('p', { class: 'hint' }, 'Every date here is optional — enter a date once it has happened.'));
     return card;
   }
 

@@ -3,7 +3,7 @@ import { GPA_RANGE, formatValue, inRange, rangeSpan } from '../ranges.ts';
 import { coursesNeedingDgsReviewFor } from '../review.ts';
 import { openDeadline } from '../status.ts';
 import { compareTerm, endOfTerm, normalizeEntryTerm, termLabel } from '../term.ts';
-import type { DetailPart, RequirementResult, Student } from '../types.ts';
+import { milestoneIsRead, type DetailPart, type RequirementResult, type Student } from '../types.ts';
 import { GRADE_POINTS, isInProgress, passesCreditFloor } from '../grades.ts';
 import { courseName, isNotreDameInstitution } from '../../data/external.ts';
 import type { Ctx } from './context.ts';
@@ -193,9 +193,18 @@ export function advisorCasesRule(ms: boolean): string {
   return `an advisor who is tenured or tenure-track in another Notre Dame department needs the DGS’s approval (§2.3); an advisor who is not tenured or tenure-track cannot advise alone — a tenured or tenure-track co-advisor is required (department policy; ${ms ? 'DGS Handbook §10.3.2' : 'Academic Code §6.2.7; DGS Handbook §10.3.1'})`;
 }
 
+/** The date the advisor was identified, on the MSCSE only (milestoneIsRead). */
+function advisorDate(ctx: Ctx): string | undefined {
+  return milestoneIsRead(ctx.student.program, 'advisorIdentified') ? ctx.student.milestones.advisorIdentified : undefined;
+}
+/** Is a first advisor on the record — by name, or on the MSCSE by the date alone? */
+function firstAdvisorEntered(ctx: Ctx): boolean {
+  return !!(ctx.student.milestones.advisorName || advisorDate(ctx));
+}
+
 export function advisorTttState(ctx: Ctx): 'yes' | 'no' | 'unanswered' {
   const m = ctx.student.milestones;
-  const answers = [...(m.advisorName || m.advisorIdentified ? [m.advisorTtt] : []), ...(m.advisorName2 ? [m.advisorTtt2] : [])];
+  const answers = [...(firstAdvisorEntered(ctx) ? [m.advisorTtt] : []), ...(m.advisorName2 ? [m.advisorTtt2] : [])];
   if (answers.some((a) => a === 'yes')) return 'yes';
   if (answers.length > 0 && answers.every((a) => a === 'no' || a === 'unsure')) return 'no';
   return 'unanswered';
@@ -209,11 +218,11 @@ export function advisorReviewFlag(ctx: Ctx): string | undefined {
   const who = (name: string | undefined, answer: 'yes' | 'no' | 'unsure' | undefined) =>
     `${name ?? 'my advisor'} — ${answer === 'unsure' ? 'not sure whether tenured or tenure-track CSE faculty' : 'not tenured or tenure-track CSE faculty'}`;
   // The advisors on the record only, as advisorTttState counts them (red-team
-  // RT-038, 2026-12-10): a first advisor by name or date, a co-advisor by
-  // name. The line used to list "my advisor — not tenured …" for a first
+  // RT-038, 2026-12-10): a first advisor by name (on the MSCSE, or by date), a
+  // co-advisor by name. The line used to list "my advisor — not tenured …" for a first
   // advisor never entered, with an answer never given.
   const listed = [
-    ...(m.advisorName || m.advisorIdentified ? [who(m.advisorName, m.advisorTtt)] : []),
+    ...(firstAdvisorEntered(ctx) ? [who(m.advisorName, m.advisorTtt)] : []),
     ...(m.advisorName2 ? [who(m.advisorName2, m.advisorTtt2)] : []),
   ];
   return ctx.student.program === 'phd'
@@ -234,7 +243,7 @@ export function advisorReviewFlag(ctx: Ctx): string | undefined {
 function nonTttCoAdvisor(ctx: Ctx): { name: string | undefined; answer: 'no' | 'unsure' } | undefined {
   if (!advisorTttAsked(ctx)) return undefined;
   const m = ctx.student.milestones;
-  if (!(m.advisorName || m.advisorIdentified) || !m.advisorName2) return undefined;
+  if (!firstAdvisorEntered(ctx) || !m.advisorName2) return undefined;
   const open = (a: typeof m.advisorTtt): a is 'no' | 'unsure' => a === 'no' || a === 'unsure';
   if (m.advisorTtt === 'yes' && open(m.advisorTtt2)) return { name: m.advisorName2, answer: m.advisorTtt2 };
   if (m.advisorTtt2 === 'yes' && open(m.advisorTtt)) return { name: m.advisorName, answer: m.advisorTtt };
@@ -290,7 +299,8 @@ export function advisorRow(ctx: Ctx): RequirementResult {
   const quote = ms
     ? 'M.S. students, with assistance from the ADGS, are expected to identify a thesis or project advisor by the end of their first semester, unless an exception is granted by the ADGS.'
     : 'Continuous advisor supervision is required throughout the duration of the Ph.D. program.';
-  const { advisorIdentified, advisorName, advisorName2 } = ctx.student.milestones;
+  const { advisorName, advisorName2 } = ctx.student.milestones;
+  const advisorIdentified = advisorDate(ctx); // the MSCSE's
   const names = [advisorName, advisorName2].filter((n): n is string => !!n);
   let status: RequirementResult['status'];
   const parts: DetailPart[] = [];

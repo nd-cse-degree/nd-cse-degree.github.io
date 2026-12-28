@@ -7,7 +7,7 @@ import { courseName, isNotreDameInstitution } from '../data/external.ts';
 import { formatDateLong } from '../data/rules-date.ts';
 import { GRADES } from '../engine/grades.ts';
 import { COURSE_CREDITS_RANGE, GPA_RANGE, PRINTED_CREDITS_RANGE, SEMESTER_COUNT_RANGE, inRange, isUsableYear, rangeRefusal } from '../engine/ranges.ts';
-import { IMPORTED_FIELDS, UNREAD_MILESTONE_KEYS, type CourseEntry, type Season, type Student, type Term } from '../engine/types.ts';
+import { IMPORTED_FIELDS, milestoneIsRead, type CourseEntry, type Milestones, type Program, type Season, type Student, type Term } from '../engine/types.ts';
 import { plural } from './words.ts';
 import type { ContinuedWithout } from './missing-transcripts.ts'; // a type: that module reads the record, this one keeps it
 import { asksAlsoElsewhere, refileEarlyStartCourses, settleAnsweredPriorMs } from './prior-nd.ts';
@@ -380,12 +380,12 @@ export function isIsoDate(v: string): boolean {
  * — it is no name, and read "Advisor:." under a Met pill (red-team RT-151,
  * 2026-12-10); any key this version does not know passes through.
  *
- * A date the page stopped reading on 2026-12-19 (types.ts
- * UNREAD_MILESTONE_KEYS — the defense, the research component …) is kept when
- * it is a real date, so an older file saves back what it held; one that is no
+ * A date the page does not read (types.ts milestoneIsRead — the defense, the
+ * research component …, and on a Ph.D. record the date the advisor was
+ * identified) is kept when it is a real date, so an older file saves back what it held; one that is no
  * date is dropped WITHOUT a word: nothing reads it, and "enter it again under
  * Milestones" would send the student to a box the page no longer has. */
-function validMilestones(raw: unknown, refusals: Refusal[]): Student['milestones'] {
+function validMilestones(raw: unknown, refusals: Refusal[], program: Program): Student['milestones'] {
   if (!raw || typeof raw !== 'object') return {};
   const out: Record<string, unknown> = { ...(raw as Record<string, unknown>) };
   // The readers'-approval dates, removed on 2026-10-04 (DGS: the committee
@@ -416,7 +416,7 @@ function validMilestones(raw: unknown, refusals: Refusal[]): Student['milestones
     if (typeof v === 'string' && isIsoDate(v)) continue;
     delete out[key];
     if (v === null || v === '') continue;
-    if ((UNREAD_MILESTONE_KEYS as readonly string[]).includes(key)) continue;
+    if (!milestoneIsRead(program, key as keyof Milestones)) continue;
     refusals.push({ key: `milestone.${key}`, text: String(v), message: `${label}: “${String(v)}” in the file is not a date (YYYY-MM-DD), so it was not loaded — enter it again under Milestones.` });
   }
   return out as Student['milestones'];
@@ -723,7 +723,7 @@ export function validateStudent(data: unknown, refusals: Refusal[] = [], cleanup
     fullTimeTermOverrides: validTermList(raw['fullTimeTermOverrides']),
     msOption: validMsOption(raw['msOption'], refusals),
     priorMsInferred: raw['priorMsInferred'] === true ? true : undefined,
-    milestones: validMilestones(d.milestones, refusals),
+    milestones: validMilestones(d.milestones, refusals, d.program),
     attestations: validAttestationTerms(d.attestations),
     courses: d.courses,
   } as Student;

@@ -25,7 +25,7 @@
     "shared.advisor": {
       "status": "needs_dgs_review",
       "detailIncludes": [
-        "Advisor: Prof. Example (since 2026-09-10)",
+        "Advisor: Prof. Example. Your advisor is not (or you are not sure they are)",
         "an advisor who is not tenured or tenure-track cannot advise alone — a tenured or tenure-track co-advisor is required"
       ]
     }

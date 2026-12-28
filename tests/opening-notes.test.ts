@@ -19,8 +19,9 @@ const record = {
   entryTerm: { season: 'fall', year: 2025 },
   bachelorsAwarded: { season: 'spring', year: 2025 },
   gpa: 4.6,
-  // Two dates the page reads, neither a date — and one it stopped reading on
-  // 2026-12-19 (the defense's), which is dropped without a word: it has no box.
+  // A date the page reads and one it stopped reading on 2026-12-19 (the
+  // defense's), neither a date — and the advisor's, which has a box on the MSCSE
+  // tab only since 2026-12-28. The two with no box are dropped without a word.
   milestones: { advisorIdentified: '0002-03-09', candidacyPassed: '2029-02-31', defensePassed: '2029-02-31' },
   attestations: {},
   courses: [{ courseId: 'CSE 60111', credits: 44, term: { season: 'fall', year: 2025 }, grade: 'A-', origin: 'nd' }],
@@ -32,16 +33,30 @@ describe('a stored record’s refused values have a place to be shown (RT-180)',
     const s = validateStudent(structuredClone(record), refusals);
     assert.equal(s.milestones.advisorIdentified, undefined, 'the record does not keep the date');
     assert.equal(s.milestones.candidacyPassed, undefined);
-    assert.equal(s.milestones.defensePassed, undefined, 'nor one the page no longer reads');
+    assert.equal(s.milestones.defensePassed, undefined, 'nor one the page does not read');
     const map: RefusedValues = new Map();
     applyRefusals(map, refusals);
-    assert.deepEqual([...map.keys()].sort(), ['courses.gpa', 'milestone.advisorIdentified', 'milestone.candidacyPassed']);
+    assert.deepEqual([...map.keys()].sort(), ['courses.gpa', 'milestone.candidacyPassed']);
+    assert.equal(map.get('milestone.candidacyPassed')?.text, '2029-02-31', 'the refused text, shown back in the box');
+    assert.equal(
+      map.get('milestone.candidacyPassed')?.message,
+      'Oral Candidacy Exam (OCE) passed: “2029-02-31” in the file is not a date (YYYY-MM-DD), so it was not loaded — enter it again under Milestones.',
+    );
+    assert.equal(refusals.length, 3, 'every refusal is still said: the course’s credits included');
+    assert.equal(refusals.some((r) => /defense|advisor/i.test(r.message)), false, 'nothing is said of a date that has no box');
+  });
+
+  it('on the MSCSE tab, the advisor’s refused date goes back to its box', () => {
+    const refusals: Refusal[] = [];
+    const s = validateStudent({ ...structuredClone(record), program: 'mscse', gpa: 3.6, milestones: { advisorIdentified: '0002-03-09' } }, refusals);
+    assert.equal(s.milestones.advisorIdentified, undefined);
+    const map: RefusedValues = new Map();
+    applyRefusals(map, refusals);
+    assert.deepEqual([...map.keys()], ['milestone.advisorIdentified']);
     assert.equal(map.get('milestone.advisorIdentified')?.text, '0002-03-09', 'the refused text, shown back in the box');
     assert.equal(
       map.get('milestone.advisorIdentified')?.message,
       'Advisor identified: “0002-03-09” in the file is not a date (YYYY-MM-DD), so it was not loaded — enter it again under Milestones.',
     );
-    assert.equal(refusals.length, 4, 'every refusal is still said: the course’s credits included');
-    assert.equal(refusals.some((r) => /defense/i.test(r.message)), false, 'nothing is said of a date that has no box');
   });
 });

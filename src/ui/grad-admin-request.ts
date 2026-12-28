@@ -47,7 +47,7 @@ import type { Rules } from '../data/types.ts';
 import { classify, type ClassifiedCourse } from '../engine/allocate.ts';
 import { lumpCoverOf } from '../engine/nd-lump.ts';
 import { termLabel } from '../engine/term.ts';
-import type { AuditReport, CourseEntry, Milestones, RequirementResult, Student } from '../engine/types.ts';
+import { milestoneIsRead, type AuditReport, type CourseEntry, type Milestones, type RequirementResult, type Student } from '../engine/types.ts';
 import { shortenAfterFirst } from './first-mention.ts';
 import { decisionWording } from '../engine/decider.ts';
 import { gpaText } from '../engine/requirements/shared.ts';
@@ -180,7 +180,8 @@ function metTable(r: RequirementResult, student: Student, countedEntries?: (cour
   if (milestoneKey) {
     const date = student.milestones[milestoneKey];
     // The student's own statement (DGS 2026-10-11, item 6): said beside the date.
-    const rows: string[][] = [['Date', typeof date === 'string' && date !== '' ? `${date}, as I entered it` : 'not entered']];
+    // A Ph.D. advisor has no date (DGS 2026-12-28).
+    const rows: string[][] = milestoneIsRead(student.program, milestoneKey) ? [['Date', typeof date === 'string' && date !== '' ? `${date}, as I entered it` : 'not entered']] : [];
     if (r.id === 'shared.advisor') {
       const names = [student.milestones.advisorName, student.milestones.advisorName2].filter((n): n is string => !!n);
       rows.unshift([names.length > 1 ? 'Advisors' : 'Advisor', names.length > 0 ? names.join(' and ') : 'name not entered']);

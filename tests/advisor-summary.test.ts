@@ -179,8 +179,8 @@ describe('advisor summary: each row says what the app’s card shows (DGS 2026-1
   it('what a folded sentence says about this student is kept, without the rule and the page’s step after it', () => {
     const row = (name: string, id: string) => summaryWhy(runs.find((x) => x.name === name)!.report.requirements.find((r) => r.id === id)!);
     // The advisor (DGS 2026-12-19: "TTT is important"): the answer No, no answer yet, and a co-advisor who needs a request.
-    assert.equal(row('phd-advisor-not-ttt', 'shared.advisor'), 'Advisor: Prof. Example (since 2026-09-10). My advisor is not (or I am not sure they are) tenured or tenure-track CSE faculty — a dissertation director must be (§2.3; Academic Code §6.2.7).');
-    assert.equal(row('phd-qualifier-components-overdue', 'shared.advisor'), 'Advisor: Prof. Example (since 2022-09-01). Not answered yet: whether my advisor is tenured or tenure-track CSE faculty (§2.3).');
+    assert.equal(row('phd-advisor-not-ttt', 'shared.advisor'), 'Advisor: Prof. Example. My advisor is not (or I am not sure they are) tenured or tenure-track CSE faculty — a dissertation director must be (§2.3; Academic Code §6.2.7).');
+    assert.equal(row('phd-qualifier-components-overdue', 'shared.advisor'), 'Advisor: Prof. Example. Not answered yet: whether my advisor is tenured or tenure-track CSE faculty (§2.3).');
     assert.equal(row('mscse-thesis-defense-below-gpa-floor', 'shared.advisor'), 'Advisor: Prof. Example (since 2024-10-01). Not answered yet: whether my thesis advisor is tenured or tenure-track CSE faculty (§2.3).');
     assert.match(row('mscse-thesis-coadvisor-not-ttt', 'shared.advisor'), / needs my research advisor’s written request to the (?:A)?DGS and the (?:A)?DGS’s approval \(§2\.3\)\.$/);
     assert.equal(row('mscse-4plus1-gr-row-admitted-after-bachelors', 'shared.advisor'), 'No advisor entered yet.');

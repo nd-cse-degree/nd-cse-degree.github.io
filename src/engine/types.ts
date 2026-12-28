@@ -188,6 +188,7 @@ export const IMPORTED_FIELDS: readonly ImportedField[] = ['course', 'title', 'cr
  * Oral Candidacy Exam's date line and the MSCSE along the way show it as the
  * student entered it. */
 export interface Milestones {
+  /** Read on an MSCSE record only (DGS 2026-12-28; milestoneIsRead below). */
   advisorIdentified?: string;
   advisorName?: string;
   /** A second advisor (co-advisor), when the student has two (DGS 2026-09-22). */
@@ -270,6 +271,18 @@ export const UNREAD_MILESTONE_KEYS: readonly (keyof Milestones)[] = [
   'thesisDefenseFailed',
   'projectReportAccepted',
 ];
+
+/** Does the page read this milestone on a record of this program? Not the
+ * fields above; and the date an advisor was identified is the MSCSE's alone
+ * (DGS 2026-12-28: "It's important for MS, but not for PhD. They are flagged
+ * much earlier independently from this app or the transcript"). CSE §2.3 dates
+ * it for the M.S. ("by the end of their first semester") and gives the Ph.D. no
+ * date: a Ph.D. student's advisor is the name and the tenure question. A date
+ * already on a Ph.D. record stays on it unread, and counts again on the MSCSE
+ * tab. */
+export function milestoneIsRead(program: Program, key: keyof Milestones): boolean {
+  return !UNREAD_MILESTONE_KEYS.includes(key) && !(program === 'phd' && key === 'advisorIdentified');
+}
 
 /** A transfer course's acceptance on the Notre Dame record (CourseEntry.ndPosted). */
 export interface NdPosting {

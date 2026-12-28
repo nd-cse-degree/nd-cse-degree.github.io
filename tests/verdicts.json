@@ -385,7 +385,7 @@
     "phd.seminar": "in_progress [due_soon]",
     "phd.timeLimit": "date {Due before Fall 2034 — the 8-year limit (approximate)}",
     "phd.transfer": "not_applicable",
-    "shared.advisor": "cannot_evaluate",
+    "shared.advisor": "unmet",
     "shared.approvals": "in_progress",
     "shared.gpa": "in_progress"
   },
@@ -4130,7 +4130,7 @@
     "phd.seminar": "unmet [overdue]",
     "phd.timeLimit": "date {Due before Fall 2032 — the 8-year limit (approximate)}",
     "phd.transfer": "not_applicable",
-    "shared.advisor": "cannot_evaluate",
+    "shared.advisor": "unmet",
     "shared.approvals": "in_progress",
     "shared.gpa": "met"
   },
@@ -4153,7 +4153,7 @@
     "phd.seminar": "unmet [overdue]",
     "phd.timeLimit": "date {Due before Fall 2030 — the 8-year limit (approximate)}",
     "phd.transfer": "not_applicable",
-    "shared.advisor": "cannot_evaluate",
+    "shared.advisor": "unmet",
     "shared.approvals": "in_progress",
     "shared.gpa": "met"
   },
@@ -4361,7 +4361,7 @@
     "phd.seminar": "unmet [overdue]",
     "phd.timeLimit": "date {Due before Fall 2034 — the 8-year limit (approximate)}",
     "phd.transfer": "not_applicable",
-    "shared.advisor": "cannot_evaluate",
+    "shared.advisor": "unmet",
     "shared.approvals": "in_progress",
     "shared.gpa": "met"
   },
@@ -4775,7 +4775,7 @@
     "phd.seminar": "unmet [overdue]",
     "phd.timeLimit": "date {Due before Fall 2034 — the 8-year limit (approximate)}",
     "phd.transfer": "not_applicable",
-    "shared.advisor": "cannot_evaluate",
+    "shared.advisor": "unmet",
     "shared.approvals": "not_applicable",
     "shared.gpa": "met"
   },
@@ -4798,7 +4798,7 @@
     "phd.seminar": "unmet [overdue]",
     "phd.timeLimit": "date {Due before Fall 2032 — the 8-year limit (approximate)}",
     "phd.transfer": "not_applicable",
-    "shared.advisor": "cannot_evaluate",
+    "shared.advisor": "unmet",
     "shared.approvals": "not_applicable",
     "shared.gpa": "met"
   },
@@ -5602,7 +5602,7 @@
     "phd.seminar": "unmet [overdue]",
     "phd.timeLimit": "date {Due before Fall 2034 — the 8-year limit (approximate)}",
     "phd.transfer": "not_applicable",
-    "shared.advisor": "cannot_evaluate",
+    "shared.advisor": "unmet",
     "shared.approvals": "in_progress",
     "shared.gpa": "met"
   },
@@ -6383,7 +6383,7 @@
     "phd.seminar": "unmet [due_soon]",
     "phd.timeLimit": "date {Due before Fall 2034 — the 8-year limit (approximate)}",
     "phd.transfer": "needs_dgs_review “Waiting for the DGS”",
-    "shared.advisor": "cannot_evaluate",
+    "shared.advisor": "unmet",
     "shared.approvals": "needs_dgs_review",
     "shared.gpa": "met"
   },

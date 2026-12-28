@@ -6,9 +6,11 @@
 // (the adversarial review's cases, 2026-10-04).
 //
 // Since 2026-12-19 (DGS: the page checks the course-relevant requirements;
-// what comes after shows its date only) the card has four dates on the Ph.D.
-// tab — the advisor, the qualifier's recorded completion, the Oral Candidacy
-// Exam and the master's candidacy application — and two on the MSCSE tab. The
+// what comes after shows its date only), and since 2026-12-28 without the
+// Ph.D. advisor's date (DGS: "It's important for MS, but not for PhD"), the card
+// has three dates on the Ph.D. tab — the qualifier's recorded completion, the
+// Oral Candidacy Exam and the master's candidacy application — and two on the
+// MSCSE tab: the advisor and that application. The
 // boxes for the research component, the RCR training, the admission, the
 // defense, the dissertation and the MSCSE's thesis and project went, and
 // their deadlines with them: those dates are lines under "Dates to keep in
@@ -29,7 +31,7 @@ const mscse = (over: Partial<Student> = {}): Student => ({ schemaVersion: 1, pro
 const fall = (year: number) => ({ season: 'fall' as const, year });
 const spring = (year: number) => ({ season: 'spring' as const, year });
 
-const PHD_KEYS: MilestoneDateKey[] = ['advisorIdentified', 'qualifierFormFiled', 'candidacyPassed', 'msCandidacyApplied'];
+const PHD_KEYS: MilestoneDateKey[] = ['qualifierFormFiled', 'candidacyPassed', 'msCandidacyApplied'];
 const MS_KEYS: MilestoneDateKey[] = ['advisorIdentified', 'msCandidacyApplied'];
 /** The dates whose boxes left the card on 2026-12-19. */
 const GONE: MilestoneDateKey[] = ['researchQualifierPassed', 'researchQualifierFailed', 'rcrTrainingCompleted', 'candidacyAdmitted', 'defensePassed', 'dissertationSubmitted', 'thesisTopicApproved', 'thesisDefensePassed', 'thesisDefenseFailed', 'thesisSubmitted', 'projectReportAccepted'];
@@ -39,7 +41,6 @@ describe('every date in the card has its deadline', () => {
     const t = texts(phdStudent(), '2026-10-04');
     assert.deepEqual(Object.keys(t).sort(), [...PHD_KEYS].sort());
     assert.deepEqual(t, {
-      advisorIdentified: 'No deadline of its own — continuous advisor supervision is required throughout the Ph.D. (§2.3)',
       qualifierFormFiled: 'Due by the end of Spring 2028 — the qualifier’s 4 semesters (§4.4)',
       candidacyPassed: 'Due by the end of Spring 2030 (semester 8, §4.5) — for your planning; the page does not check this date',
       msCandidacyApplied: 'No date of its own — by the Graduate School calendar’s deadline for the semester you graduate in (Academic Code §6.1.6)',

@@ -151,7 +151,7 @@ describe('processingItems', () => {
     const row = (id: string) => rows.find((t) => t.id === id)!;
     assert.equal(row('shared.gpa').heading, 'Cumulative GPA of at least 3.0 (§2.2)');
     assert.deepEqual(row('shared.gpa').lines, ['Evidence: cumulative GPA 3.50.']);
-    assert.deepEqual(row('shared.advisor').lines, ['Evidence: advisor Prof. Example; date 2026-09-10, as I entered it.']); // the student's own statement (item 6, 2026-10-11)
+    assert.deepEqual(row('shared.advisor').lines, ['Evidence: advisor Prof. Example.']); // the student's own statement (item 6, 2026-10-11)
     // A date the page does not check builds no table — it is never printed
     // as a requirement's standing (the exam's own row did until 2026-12-19).
     assert.deepEqual(requirementTables(report, s, rules, ['phd.candidacy', 'phd.candidacyAdmission', 'phd.qualifier.research', 'phd.timeLimit']).rows, []);

@@ -679,6 +679,76 @@ async function checkHalfCharacterReviewRequest(s, baseUrl) {
   await s.open(baseUrl);
 }
 
+/** The date an advisor was identified is asked on the MSCSE tab only (DGS
+ * 2026-12-28, of its box on the other: "Let's get rid of this for PhD tab. It's
+ * important for MS, but not for PhD"). A Ph.D. record has no such box, and no
+ * line about dates while its Milestones card holds none; the name and the
+ * tenure question stay, and a date an older record holds identifies nobody —
+ * the page asks for the name. On the MSCSE tab the box keeps its deadline. The
+ * date after today is checked there too (blue-team review 2026-10-17, U12):
+ * outside simulation mode the box stops at today (`max`), and a stored later
+ * date — loaded from a file, or typed past the picker — gets an error-style
+ * line under the box, the date kept (DGS 2026-09-13: the student's word, with a
+ * warning). Invented records. */
+async function checkAdvisorDate(s, baseUrl) {
+  const read = () => s.evalJs(`JSON.stringify((() => {
+    const card = document.getElementById('milestones');
+    const row = document.getElementById('req-shared-advisor');
+    return {
+      box: !!card.querySelector('[data-key="milestone.advisorIdentified"]'),
+      note: document.getElementById('deadline-advisorIdentified')?.textContent ?? null,
+      dates: card.querySelectorAll('input[type="date"]').length,
+      hint: [...card.querySelectorAll('p.hint')].filter((p) => p.textContent === 'Every date here is optional \u2014 enter a date once it has happened.').length,
+      name: !!card.querySelector('[data-key="milestone.advisorName"]'),
+      tenure: card.querySelectorAll('[data-key^="milestone.advisorTtt."]').length,
+      pill: row.querySelector('.pill').textContent.trim(),
+      row: row.textContent,
+      asksForTheName: !!document.querySelector('[data-key="report.nextsteps"] li[data-step="advisor.name"]'),
+    };
+  })())`).then(JSON.parse);
+  const problems = [];
+  const same = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`${what}: ${JSON.stringify(got)}`); };
+  await s.open(baseUrl);
+  const { milestones, ...rest } = exampleRecord('phd');
+  await loadExampleRecord(s, 'phd', { ...rest, milestones });
+  const phd = await read();
+  same('Ph.D.', [phd.box, phd.dates, phd.hint, phd.name, phd.tenure, phd.pill, phd.asksForTheName], [false, 0, 0, true, 3, 'Met', false]);
+  if (/since|\d{4}-\d{2}-\d{2}/.test(phd.row)) problems.push('the Ph.D. advisor card says a date: ' + phd.row);
+  await s.shotElement('phd-milestones', '#milestones');
+  await loadExampleRecord(s, 'phd', { ...rest, milestones: { advisorIdentified: milestones.advisorIdentified } });
+  const dateOnly = await read();
+  same('Ph.D., an older record with the date and no name', [dateOnly.box, dateOnly.pill, dateOnly.row.includes('No advisor entered yet'), dateOnly.asksForTheName], [false, 'Not met', true, true]);
+  // The line about dates comes with the first date box: the exam's, here.
+  await loadExampleRecord(s, 'phd', { ...rest, milestones: { ...milestones, candidacyPassed: '2026-10-01' } });
+  const later = await read();
+  same('Ph.D., with the exam dated', [later.box, later.dates > 0, later.hint], [false, true, 1]);
+  await loadExampleRecord(s, 'mscse');
+  const ms = await read();
+  same('MSCSE', [ms.box, ms.dates > 0, ms.hint, /your first semester/.test(ms.note ?? ''), ms.pill], [true, true, 1, true, 'Met']);
+  await s.shotElement('mscse-milestones', '#milestones');
+  if (problems.length > 0) throw new Error('the advisor’s date is the MSCSE tab’s only: ' + problems.join('; '));
+  console.log('  the advisor’s date: a box with its deadline on the MSCSE tab, none on the Ph.D. tab, where an older record’s date alone asks for the name');
+  const DATE = '[data-key="milestone.advisorIdentified"]';
+  const dateBefore = await s.evalJs(`document.querySelector('${DATE}').value`);
+  const futureDate = `${new Date().getFullYear() + 2}-01-15`;
+  const dateState = () => s.evalJs(`JSON.stringify((() => { const d = document.querySelector('${DATE}'); const line = document.getElementById('after-today-advisorIdentified'); return { max: d.getAttribute('max') ?? '', value: d.value, invalid: d.getAttribute('aria-invalid'), described: d.getAttribute('aria-describedby') ?? '', line: line ? line.textContent : null, stored: JSON.parse(localStorage.getItem('cse-degree-audit/v1/student') || '{}').milestones?.advisorIdentified ?? null }; })())`);
+  await s.evalJs(`(() => { const d = document.querySelector('${DATE}'); d.value = '${futureDate}'; d.dispatchEvent(new Event('change')); })()`);
+  await s.settle();
+  const future = JSON.parse(await dateState());
+  console.log('  advisor date after today:', JSON.stringify(future));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(future.max) || future.max >= futureDate) throw new Error('outside simulation mode a milestone date box must stop at today: ' + JSON.stringify(future));
+  if (future.value !== futureDate || future.stored !== futureDate) throw new Error('a date after today is still kept (DGS 2026-09-13): ' + JSON.stringify(future));
+  if (future.invalid !== 'true' || !future.described.split(' ').includes('after-today-advisorIdentified') || !/^Advisor identified on \((?:CSE )?§2\.3\) is dated after today — the page counts it as done\. Enter it once it has happened, or use Simulate a future semester to plan it\.$/.test(future.line ?? '')) throw new Error('a date after today must get its line, tied to the box: ' + JSON.stringify(future));
+  await s.shotElement('milestone-after-today', '#milestones');
+  await s.evalJs(`(() => { const d = document.querySelector('${DATE}'); d.value = ${JSON.stringify(dateBefore)}; d.dispatchEvent(new Event('change')); })()`);
+  await s.settle();
+  const dated = JSON.parse(await dateState());
+  if (dated.value !== dateBefore || dated.invalid !== null || dated.line !== null) throw new Error('the line goes with the date: ' + JSON.stringify(dated));
+  console.log('  a milestone date after today: the box stops at today, the date is kept under an error-style line, gone once the date is back');
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl);
+}
+
 /** The MSCSE Grad Admin card's inactive reason names the ADGS (red-team
  * RT-144, 2026-12-10): a tooltip and a toast are outside the render root the
  * tab's DGS→ADGS rewrite covers, and this one said "transfer credit the DGS
@@ -2128,6 +2198,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await checkHalfCharacterReviewRequest(s, baseUrl);
   await checkTwoAdvisorsStep(s, baseUrl);
   await checkMscseExamples(s, baseUrl);
+  await checkAdvisorDate(s, baseUrl);
   await checkFarEarlyEntryYear(s, baseUrl);
   await checkCourseTableFits(s, baseUrl);
   await checkUnreadableSetAside(s, baseUrl);
@@ -2725,28 +2796,6 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   if (!back.floating || back.folded) throw new Error('unfolded again, Next steps shows its list: ' + JSON.stringify(back));
   console.log('  Next steps floats above the warnings at any scroll position; folded, it stays folded through a re-render');
 
-  // A milestone date after today (blue-team review 2026-10-17, U12): outside
-  // simulation mode the box stops at today (`max`), and a stored later date —
-  // loaded from a file, or typed past the picker — gets an error-style line
-  // under the box, the date kept (DGS 2026-09-13: the student's word, with a
-  // warning). Checked on the advisor date, the one box every record shows.
-  const DATE = '[data-key="milestone.advisorIdentified"]';
-  const dateBefore = await s.evalJs(`document.querySelector('${DATE}').value`);
-  const futureDate = `${new Date().getFullYear() + 2}-01-15`;
-  const dateState = () => s.evalJs(`JSON.stringify((() => { const d = document.querySelector('${DATE}'); const line = document.getElementById('after-today-advisorIdentified'); return { max: d.getAttribute('max') ?? '', value: d.value, invalid: d.getAttribute('aria-invalid'), described: d.getAttribute('aria-describedby') ?? '', line: line ? line.textContent : null, stored: JSON.parse(localStorage.getItem('cse-degree-audit/v1/student') || '{}').milestones?.advisorIdentified ?? null }; })())`);
-  await s.evalJs(`(() => { const d = document.querySelector('${DATE}'); d.value = '${futureDate}'; d.dispatchEvent(new Event('change')); })()`);
-  await s.settle();
-  const future = JSON.parse(await dateState());
-  console.log('  advisor date after today:', JSON.stringify(future));
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(future.max) || future.max >= futureDate) throw new Error('outside simulation mode a milestone date box must stop at today: ' + JSON.stringify(future));
-  if (future.value !== futureDate || future.stored !== futureDate) throw new Error('a date after today is still kept (DGS 2026-09-13): ' + JSON.stringify(future));
-  if (future.invalid !== 'true' || !future.described.split(' ').includes('after-today-advisorIdentified') || !/^Advisor identified on \((?:CSE )?§2\.3\) is dated after today — the page counts it as done\. Enter it once it has happened, or use Simulate a future semester to plan it\.$/.test(future.line ?? '')) throw new Error('a date after today must get its line, tied to the box: ' + JSON.stringify(future));
-  await s.shotElement('milestone-after-today', '#milestones');
-  await s.evalJs(`(() => { const d = document.querySelector('${DATE}'); d.value = ${JSON.stringify(dateBefore)}; d.dispatchEvent(new Event('change')); })()`);
-  await s.settle();
-  const dated = JSON.parse(await dateState());
-  if (dated.value !== dateBefore || dated.invalid !== null || dated.line !== null) throw new Error('the line goes with the date: ' + JSON.stringify(dated));
-  console.log('  a milestone date after today: the box stops at today, the date is kept under an error-style line, gone once the date is back');
   await s.evalJs(`[...document.querySelectorAll('table.courses tr')].find(tr => tr.querySelector('.cid')?.textContent === 'CSE 60567').querySelector('button.remove').click()`);
   await s.waitFor(`![...document.querySelectorAll('table.courses .cid')].some(e => e.textContent === 'CSE 60567')`);
   await s.evalJs(`(() => { const cr = document.querySelector('[data-key="course.new.credits"]'); cr.value = '3'; cr.dispatchEvent(new Event('change')); })()`);
@@ -3863,8 +3912,6 @@ async function driveSimulation(s, baseUrl) {
   if (entered.standing !== 'simulated current semester: ' + entered.picked) throw new Error('the Your standing chip must name the simulated semester: ' + JSON.stringify([entered.standing, entered.picked]));
   if (entered.focused !== 'simulation.term') throw new Error('entering must focus the semester picker, not ' + entered.focused);
   if (!/^Simulation mode on: this page is pretending it is /.test(entered.status)) throw new Error('entering must be announced: ' + entered.status);
-  // In the mode a milestone date box has no `max` (U12): a plan is forward-looking (2026-10-09).
-  if (await s.evalJs(`document.querySelector('[data-key="milestone.advisorIdentified"]').hasAttribute('max')`)) throw new Error('in simulation mode a milestone date box must not stop at today');
   if (!entered.term || entered.simCourses !== outside.courses) throw new Error('the simulation key must hold the semester and a copy of the record: ' + JSON.stringify(entered));
   for (const [k, v] of Object.entries(entered.inert)) {
     if (v === 'absent' || v.disabled !== 'true' || !/simulation mode/.test(v.reason)) throw new Error(`${k} must be inactive in the mode (aria-disabled="true") with a reason that names the mode, got ${JSON.stringify(v)}`);

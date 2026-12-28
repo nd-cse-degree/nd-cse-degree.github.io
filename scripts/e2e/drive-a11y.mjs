@@ -69,7 +69,7 @@ export async function driveA11y(s, baseUrl) {
   // false), and a date box then ignores typed digits, a button Enter and a
   // radio group its arrow keys — a state of the harness, not of the page.
   await s.open(baseUrl);
-  await loadExampleRecord(s, 'phd');
+  await loadExampleRecord(s, 'mscse'); // its Milestones card has a date box: the advisor's (none on a new Ph.D. record since 2026-12-28)
   await checkRealTyping(s);
   await checkImpossibleDate(s);
   await checkLongYear(s);
@@ -407,11 +407,11 @@ async function ringedButtonsStandOut(s) {
  * lived. Invented record. */
 async function checkOpeningNotes(s, baseUrl) {
   const KEY = 'cse-degree-audit/v1/student';
-  const record = exampleRecord('phd');
+  const record = exampleRecord('mscse');
   record.courses[0].credits = 44;
-  // Two dates the page reads — the advisor's box is always there — and one it
-  // stopped reading on 2026-12-19 (the defense's), which has no box and is
-  // dropped without a word.
+  // Two dates the MSCSE tab reads — the advisor's box is always there (the
+  // Ph.D. tab has none since 2026-12-28) — and one the page stopped reading on
+  // 2026-12-19 (the defense's), which has no box and is dropped without a word.
   record.milestones = { ...record.milestones, msCandidacyApplied: '2029-02-31', advisorIdentified: '0002-03-09', defensePassed: '2029-02-31' };
   const first = record.courses[0].courseId;
   await s.open(baseUrl);
@@ -443,10 +443,10 @@ async function checkOpeningNotes(s, baseUrl) {
   const seen = await read();
   const credits = new RegExp('^' + first.replace(/ /g, '\\s') + ': The credits for one course must be between 0 and 15 \u2014 44 was not loaded');
   const application = 'Master\u2019s candidacy application submitted: \u201c2029-02-31\u201d in the file is not a date (YYYY-MM-DD), so it was not loaded \u2014 enter it again under Milestones.';
-  const qualifier = 'Advisor identified: \u201c0002-03-09\u201d in the file is not a date (YYYY-MM-DD), so it was not loaded \u2014 enter it again under Milestones.';
-  const listsAll = (lines) => Array.isArray(lines) && lines.length === 3 && credits.test(lines[0]) && lines.includes(application) && lines.includes(qualifier) && !lines.some((l) => /defense/i.test(l));
+  const advisor = 'Advisor identified: \u201c0002-03-09\u201d in the file is not a date (YYYY-MM-DD), so it was not loaded \u2014 enter it again under Milestones.';
+  const listsAll = (lines) => Array.isArray(lines) && lines.length === 3 && credits.test(lines[0]) && lines.includes(application) && lines.includes(advisor) && !lines.some((l) => /defense/i.test(l));
   if (!listsAll(seen.lines) || !seen.inMain) throw new Error('what opening the page had to say is listed in one note in <main> once the notice closes (RT-180): ' + JSON.stringify(seen));
-  if (!seen.box || seen.box.invalid !== 'true' || seen.box.message !== qualifier) throw new Error('a stored milestone date refused at load is marked at its box (RT-180): ' + JSON.stringify(seen.box));
+  if (!seen.box || seen.box.invalid !== 'true' || seen.box.message !== advisor) throw new Error('a stored milestone date refused at load is marked at its box (RT-180): ' + JSON.stringify(seen.box));
   // A change re-renders the page: the note stays until dismissed.
   await s.evalJs(`(() => { const i = document.querySelector('[data-key="milestone.advisorName"]'); i.value = 'Prof. Changed'; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await s.settle(300);
@@ -1019,7 +1019,7 @@ async function checkImpossibleDate(s) {
   const refusedOnLeaving = (seen) => separators && seen.bad && seen.line === null;
   const chromium = !process.env.E2E_BROWSER || process.env.E2E_BROWSER === 'chrome' || process.env.E2E_BROWSER === 'opera';
   const nd = (courseId, credits, season, year, grade) => ({ courseId, credits, term: { season, year }, grade, origin: 'nd' });
-  await loadExampleRecord(s, 'phd', { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2025 }, bachelorsAwarded: { season: 'spring', year: 2025 }, priorMs: 'none', background: { bachelors: 'elsewhere', graduate: 'none' }, probationLetterDeadline: '2028-02-29', milestones: { advisorIdentified: '2026-05-31', advisorTtt: 'yes' }, attestations: {}, courses: [nd('CSE 60641', 3, 'fall', 2025, 'A'), nd('CSE 63801', 1, 'fall', 2025, 'S'), nd('CSE 60321', 3, 'spring', 2026, 'A-'), nd('CSE 63802', 1, 'spring', 2026, 'S')] });
+  await loadExampleRecord(s, 'mscse', { schemaVersion: 1, program: 'mscse', msOption: 'project', entryTerm: { season: 'fall', year: 2025 }, bachelorsAwarded: { season: 'spring', year: 2025 }, priorMs: 'none', background: { bachelors: 'elsewhere', graduate: 'none' }, probationLetterDeadline: '2028-02-29', milestones: { advisorIdentified: '2026-05-31', advisorTtt: 'yes' }, attestations: {}, courses: [nd('CSE 60641', 3, 'fall', 2025, 'A'), nd('CSE 63801', 1, 'fall', 2025, 'S'), nd('CSE 60321', 3, 'spring', 2026, 'A-'), nd('CSE 63802', 1, 'spring', 2026, 'S')] });
   await s.evalJs(`window.__dateErrors = []; window.addEventListener('error', (e) => window.__dateErrors.push(String(e.message)))`);
   const BOX = '[data-key="milestone.advisorIdentified"]';
   const state = (sel, field) => s.evalJs(`JSON.stringify((() => {
@@ -1109,11 +1109,13 @@ async function checkLongYear(s) {
   const separators = process.env.E2E_BROWSER === 'webkit' || process.env.E2E_BROWSER === 'safari';
   const chromium = !process.env.E2E_BROWSER || process.env.E2E_BROWSER === 'chrome' || process.env.E2E_BROWSER === 'opera';
   const nd = (courseId, title, season, year, grade) => ({ courseId, title, credits: 3, term: { season, year }, grade, origin: 'nd' });
-  await loadExampleRecord(s, 'phd', { schemaVersion: 1, program: 'phd', entryTerm: { season: 'fall', year: 2025 }, bachelorsAwarded: { season: 'spring', year: 2025 }, priorMs: 'none', background: { bachelors: 'elsewhere', graduate: 'none' }, gpa: 3.8, milestones: { advisorName: 'Prof. Invented', advisorTtt: 'yes' }, attestations: {}, courses: [nd('CSE 60641', 'Graduate Operating Systems', 'fall', 2025, 'A'), nd('CSE 60111', 'Complexity and Algorithms', 'fall', 2025, 'A-'), nd('CSE 60321', 'Advanced Computer Architecture', 'spring', 2026, 'A'), nd('CSE 60535', 'Computer Vision', 'spring', 2026, 'B+'), nd('CSE 60770', 'Secure Software Engineering', 'fall', 2026, 'IP')] });
+  await loadExampleRecord(s, 'mscse', { schemaVersion: 1, program: 'mscse', msOption: 'project', entryTerm: { season: 'fall', year: 2025 }, bachelorsAwarded: { season: 'spring', year: 2025 }, priorMs: 'none', background: { bachelors: 'elsewhere', graduate: 'none' }, gpa: 3.8, milestones: { advisorName: 'Prof. Invented', advisorTtt: 'yes' }, attestations: {}, courses: [nd('CSE 60641', 'Graduate Operating Systems', 'fall', 2025, 'A'), nd('CSE 60111', 'Complexity and Algorithms', 'fall', 2025, 'A-'), nd('CSE 60321', 'Advanced Computer Architecture', 'spring', 2026, 'A'), nd('CSE 60535', 'Computer Vision', 'spring', 2026, 'B+'), nd('CSE 60770', 'Secure Software Engineering', 'fall', 2026, 'IP')] });
   await s.evalJs(`document.querySelector('[data-key="tools.simulate"]').click()`);
   await s.waitFor(`document.querySelector('.simulation-banner')`);
   await s.settle();
   const BOX = '[data-key="milestone.advisorIdentified"]';
+  // In the mode a milestone date box has no `max` (U12): a plan is forward-looking (2026-10-09).
+  if (await s.evalJs(`document.querySelector('${BOX}').hasAttribute('max')`)) throw new Error('in simulation mode a milestone date box must not stop at today');
   await s.evalJs(`(() => { const b = document.querySelector('${BOX}'); b.scrollIntoView({ block: 'center' }); b.focus(); })()`);
   await key(s, 'ArrowRight', 'ArrowRight', 39);
   await key(s, 'ArrowRight', 'ArrowRight', 39);
@@ -1446,13 +1448,11 @@ async function checkNextStepAfterAnswers(s) {
   const wasTicked = await s.evalJs(`document.querySelector('${TICK}').checked`);
   if (wasTicked) await s.evalJs(`document.querySelector('${TICK}').click()`);
   await s.settle();
-  // No advisor on record: neither the date nor the name (either identifies one).
-  const DATE = '[data-key="milestone.advisorIdentified"]';
-  const date = await s.evalJs(`document.querySelector('${DATE}').value`);
-  for (const sel of [DATE, '[data-key="milestone.advisorName"]']) {
-    await s.evalJs(`(() => { const d = document.querySelector('${sel}'); d.focus(); d.value = ''; d.dispatchEvent(new Event('change')); })()`);
-    await s.settle();
-  }
+  // No advisor on record: the name emptied. The date this record still holds
+  // identifies nobody on the Ph.D. tab, and has no box there (DGS 2026-12-28).
+  if (!(await storedRecord(s))?.milestones?.advisorIdentified || (await s.evalJs(`!!document.querySelector('[data-key="milestone.advisorIdentified"]')`))) throw new Error('the example Ph.D. record holds an advisor date, and its page has no box for one');
+  await s.evalJs(`(() => { const d = document.querySelector('[data-key="milestone.advisorName"]'); d.focus(); d.value = ''; d.dispatchEvent(new Event('change')); })()`);
+  await s.settle();
   // Emptying the name finishes nothing (red-team RT-138): the tenure question
   // it drops was withdrawn, so focus stays in the box and nothing is ringed.
   const emptied = JSON.parse(await s.evalJs(`JSON.stringify({ focus: document.activeElement?.dataset?.key ?? null, rings: document.querySelectorAll('.next-step-ring').length })`));
@@ -1468,8 +1468,6 @@ async function checkNextStepAfterAnswers(s) {
   console.log('  the tick given, the next step:', JSON.stringify(wrapped));
   if (wrapped.focused !== 'ext.import.bachelors' || wrapped.note !== 'Next step: import your Previous Undergraduate Transcript (highlighted).') throw new Error('with nothing after the tick, the first step still open is next: ' + JSON.stringify(wrapped));
   if (!wasTicked) await s.evalJs(`document.querySelector('${TICK}').click()`);
-  await s.settle();
-  await s.evalJs(`(() => { const d = document.querySelector('${DATE}'); d.value = '${date}'; d.dispatchEvent(new Event('change')); })()`);
   await s.settle();
   console.log('  a field answer that finishes a step: the next one is ringed, focused and said; with nothing after it, the first still open');
 }

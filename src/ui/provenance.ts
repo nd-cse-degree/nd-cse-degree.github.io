@@ -8,7 +8,7 @@
 // A row saved before these labels existed (2026-10-11) carries no source; it
 // says so rather than guessing — except a Notre Dame import, which has always
 // been marked (`fromNdTranscript`).
-import type { CourseEntry, ImportedField, Student } from '../engine/types.ts';
+import { milestoneIsRead, type CourseEntry, type ImportedField, type Milestones, type Student } from '../engine/types.ts';
 
 const SLOT_WORD = { bachelors: 'bachelor’s', masters: 'master’s', phd: 'Ph.D.' } as const;
 /** Each imported field in words, for "changed by me (grade)" here and the
@@ -66,9 +66,9 @@ export function courseSources(student: Student): string | undefined {
   return parts.length > 0 ? parts.join('; ') : undefined;
 }
 
-/** Any milestone date, or any approval the student ticked. */
+/** Any milestone date the page reads, or any approval the student ticked. */
 export function hasOwnStatements(student: Student): boolean {
   const m = student.milestones as Record<string, unknown>;
-  const dated = Object.entries(m).some(([k, v]) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && k !== 'advisorName' && k !== 'advisorName2');
+  const dated = Object.entries(m).some(([k, v]) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && k !== 'advisorName' && k !== 'advisorName2' && milestoneIsRead(student.program, k as keyof Milestones));
   return dated || student.courses.some((c) => c.dgsApproved === true) || student.attestations.transferRecorded === true;
 }
