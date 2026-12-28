@@ -221,11 +221,12 @@ describe('Continue is kept for the visit, never on the record', () => {
   });
 });
 
-// On the Grad Admin's card too (DGS 2026-12-27): without every transcript the
+// On the two request cards too (DGS 2026-12-27): without every transcript the
 // page does not know all the coursework, so a request may lack courses, or its
 // button stay inactive.
-describe('the Grad Admin’s card says what a missing transcript means for its requests', () => {
-  const lacks = (s: Student): string | undefined => requestsLackLine(transcriptsState(s));
+describe('each request card says what a missing transcript means for its requests', () => {
+  const lacks = (s: Student): string | undefined => requestsLackLine(transcriptsState(s), 'gradadmin');
+  const reviewLacks = (s: Student, answersDecide = false): string | undefined => requestsLackLine(transcriptsState(s), 'review', answersDecide);
   it('names what is missing, one or two', () => {
     const two: Student = { ...bothElsewhere, courses: [ndCourse('CSE 60641')] };
     assert.equal(lacks(two), 'Not imported yet: Previous Undergraduate Transcript and Previous Master’s Transcript. Until they are in, this page does not see all your coursework, so a request may be incomplete or its button inactive.');
@@ -237,8 +238,17 @@ describe('the Grad Admin’s card says what a missing transcript means for its r
     assert.equal(lacks(open), 'Your earlier degrees are not answered yet. Until then, this page does not see all your coursework, so a request may be incomplete or its button inactive.');
     assert.match(lacks({ ...open, courses: [] })!, /^Not imported yet: Current ND Unofficial Ph\.D\. Transcript\. Your earlier degrees are not answered yet\. Until then, /);
   });
+  it('the review request’s card says the same of its one request', () => {
+    const two: Student = { ...bothElsewhere, courses: [ndCourse('CSE 60641')] };
+    assert.equal(reviewLacks(two), lacks(two)!.replace('so a request', 'so this request'));
+    assert.match(reviewLacks(two)!, / so this request may be incomplete or its button inactive\.$/);
+  });
+  it('…and, with courses on it that the earlier degrees decide about, that it may list too much', () => {
+    const open: Student = { ...phdStudent(), background: undefined, courses: [ndCourse('CSE 60641')] };
+    assert.equal(reviewLacks(open, true), 'Your earlier degrees are not answered yet. Until then, this page does not see all your coursework, so this request may be incomplete or list courses that need no review.');
+  });
   it('nothing once every one is in, or the rest skipped', () => {
     const all: Student = { ...bothElsewhere, courses: [ndCourse('CSE 60641'), imported('bachelors'), imported('masters')] };
-    assert.equal(lacks(all), undefined);
+    assert.deepEqual([lacks(all), reviewLacks(all)], [undefined, undefined]);
   });
 });

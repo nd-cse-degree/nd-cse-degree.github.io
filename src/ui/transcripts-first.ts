@@ -7,7 +7,7 @@
 // press the Transcripts card's own, so a file is read, previewed and added in
 // one place, with that card's rules.
 import { el } from './dom.ts';
-import { continueLabel, continueNote, listHeading, missingCount, notImportedLine, requestsLackLine, skippedLine, type TranscriptsState, type WantedTranscript } from './missing-transcripts.ts';
+import { continueLabel, continueNote, listHeading, missingCount, notImportedLine, requestsLackLine, skippedLine, type RequestCard, type TranscriptsState, type WantedTranscript } from './missing-transcripts.ts';
 import { plural } from './words.ts';
 
 export interface ListActions {
@@ -96,8 +96,9 @@ export function notImportedNote(state: TranscriptsState, key: string, importThem
   );
 }
 
-/** On the Grad Admin's card: what that means for the requests. */
-export function requestsLackNote(state: TranscriptsState, key: string, importThem: () => void): HTMLElement | null {
-  const line = requestsLackLine(state);
+/** On a request card: what that means for its request. */
+export function requestsLackNote(state: TranscriptsState, card: RequestCard, answersDecide: boolean, importThem: () => void): HTMLElement | null {
+  const line = requestsLackLine(state, card, answersDecide);
+  const key = `${card}.notImported`;
   return line === undefined ? null : el('div', { class: 'not-imported', role: 'note', 'data-key': key }, missingBox(state, line, key, importThem));
 }

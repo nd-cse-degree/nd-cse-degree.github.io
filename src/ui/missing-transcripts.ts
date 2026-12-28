@@ -8,7 +8,7 @@
 //
 // This module says which transcripts are wanted and how each stands; it draws
 // nothing. The list (transcripts-first.ts), the line on the results, the bar of
-// a phone, the Grad Admin's card, the advisor summary and the next step
+// a phone, the two request cards, the advisor summary and the next step
 // (next-step.ts) all read it, so they cannot disagree.
 import { isNotreDameInstitution } from '../data/external.ts';
 import type { CourseEntry, Student } from '../engine/types.ts';
@@ -188,11 +188,18 @@ export function skippedLine(state: TranscriptsState): string | undefined {
   return state.skipped.length > 0 ? `Skipped: ${andList(state.skipped.map((t) => t.label))}.` : undefined;
 }
 
-/** On the Grad Admin's card, while something is missing (DGS 2026-12-27, in
- * Korean: the app does not know all the coursework then, so a request may be
- * incomplete or disabled). The buttons work as they did: this says why one may
- * be inactive, or what an email may lack. */
-export function requestsLackLine(state: TranscriptsState): string | undefined {
+/** The card a warning stands on: the review request's, which has one request, or
+ * the Grad Admin's, which has several. */
+export type RequestCard = 'review' | 'gradadmin';
+
+/** On a request card, while something is missing (DGS 2026-12-27, in Korean: the
+ * app does not know all the coursework then, so a request may be incomplete or
+ * disabled — asked for the Grad Admin's card, then for the review request's).
+ * The buttons work as they did: this says why one may be inactive, or what an
+ * email may lack. `answersDecide`: the review request already lists courses the
+ * earlier degrees decide about, and those are not answered (UI review,
+ * 2026-10-08) — it may list too much as well. */
+export function requestsLackLine(state: TranscriptsState, card: RequestCard, answersDecide = false): string | undefined {
   const { missing, earlierOpen } = state;
   if (missing.length === 0 && !earlierOpen) return undefined;
   const facts = [
@@ -200,7 +207,7 @@ export function requestsLackLine(state: TranscriptsState): string | undefined {
     ...(earlierOpen ? ['Your earlier degrees are not answered yet.'] : []),
   ].join(' ');
   const until = earlierOpen ? 'Until then' : `Until ${missing.length === 1 ? 'it is' : 'they are'} in`;
-  return `${facts} ${until}, this page does not see all your coursework, so a request may be incomplete or its button inactive.`;
+  return `${facts} ${until}, this page does not see all your coursework, so ${card === 'review' ? 'this' : 'a'} request may be incomplete or ${answersDecide ? 'list courses that need no review' : 'its button inactive'}.`;
 }
 
 /** The advisor summary's account of both, after where the courses came from. */

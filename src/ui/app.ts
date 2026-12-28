@@ -1585,8 +1585,8 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
     },
   };
 
-  /** From the line on the results: the first missing transcript's row, ringed
-   * as a next step is. */
+  /** From the line on the results or on a request card: the first missing
+   * transcript's row, ringed as a next step is. */
   const toFirstMissing = (): void => {
     const [first] = waitingFor(transcriptsState(student));
     const target = first === undefined ? undefined : targetOf(document, first, stepsShown, student.program);
@@ -1598,7 +1598,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   /** What the two request cards (request-cards.ts) read, built per call —
    * the record as it is now, never captured. */
   function requestCardArgs(): RequestCardArgs {
-    return { student, toast, inSimulation: simulation !== undefined, simulationChip, transcriptsNote: () => requestsLackNote(transcriptsState(student), 'gradadmin.notImported', toFirstMissing), openRequest: (button) => void openRequest(button) };
+    return { student, toast, inSimulation: simulation !== undefined, simulationChip, transcriptsNote: (card, answersDecide = false) => requestsLackNote(transcriptsState(student), card, answersDecide, toFirstMissing), openRequest: (button) => void openRequest(button) };
   }
 
   /** A request's button: its email's builder and the copy window do not come

@@ -3231,7 +3231,7 @@ DECISIONS 2026-12-22 (four rows) says what was decided; this is how it is built.
 - **While a wanted transcript is missing, the list of them stands where the results would.**
   `src/ui/missing-transcripts.ts` (DOM-free) is the one answer to which transcripts a record waits for:
   `transcriptsState(student)` gives `wanted`, `missing`, `skipped` and `earlierOpen`. The list, the line on the
-  results, the phone's bar, the first of the Next steps, the Grad Admin's card, the advisor summary and
+  results, the phone's bar, the first of the Next steps, the two request cards, the advisor summary and
   next-step.ts all read it. Never
   work out “is a transcript missing” anywhere else.
 - **Wanted:** the Notre Dame transcript always; the Previous rows the answers put on the page
@@ -3249,8 +3249,10 @@ DECISIONS 2026-12-22 (four rows) says what was decided; this is how it is built.
   `transcriptsFirstSummary` in the phone's top block. The report is still computed; only its drawing waits.
   `resultsWait` holds the reason while the list stands: `printButton` and `advisorSummaryButton` are inactive
   with it, and the links that go to a result card (`.req-link`) go to `#report`. Anything new that shows or
-  sends results asks `resultsWait` too. Not touched: the review request and the Grad Admin's requests; the Grad
-  Admin's card says what they may lack (`requestsLackNote`, RequestCardArgs `transcriptsNote`), and stops none.
+  sends results asks `resultsWait` too. Not touched: the review request and the Grad Admin's requests; both
+  cards say what they may lack (`requestsLackNote`, RequestCardArgs `transcriptsNote`), and stop none. On the review
+  card that box also says when open earlier-degree answers decide about courses it lists (`answersDecide`); the
+  `review.answer-first` line says it only in simulation mode, where the box does not stand.
 - **The list's Import presses the row's own** (`importKey(id)`), so the preview, the one-at-a-time rule and the
   Add are the card's. While a preview is open both are inactive.
 - **On the results** `notImportedNote` stands right under the score, in the report and in the phone's top block;

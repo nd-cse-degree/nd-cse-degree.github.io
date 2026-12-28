@@ -1296,10 +1296,11 @@ async function checkMissingTranscripts(s, baseUrl) {
   await checkAxe(s, 'self-check page with transcripts missing');
   await s.shot('app-first');
   await checkNightMode(s, 'app-first', 'self-check page with transcripts missing');
-  // The Grad Admin's card says what that means for its requests (DGS 2026-12-27).
-  const onRequests = () => s.evalJs(`document.querySelector('#grad-admin .not-imported')?.textContent ?? null`);
-  const LACKS = 'this page does not see all your coursework, so a request may be incomplete or its button inactive.';
-  same('the Grad Admin’s card', await onRequests(), `⚠ Not imported yet: ${UG} and ${MS}. Until they are in, ${LACKS} Import them`);
+  // Each request card says what that means for its requests (DGS 2026-12-27).
+  const onRequests = () => s.evalJs(`JSON.stringify(['#dgs-review', '#grad-admin'].map((card) => document.querySelector(card + ' .not-imported')?.textContent ?? null))`).then(JSON.parse);
+  const lacks = (facts, button) => ['this request', 'a request'].map((r) => `⚠ ${facts}, this page does not see all your coursework, so ${r} may be incomplete or its button inactive. ${button}`);
+  same('the request cards', await onRequests(), lacks(`Not imported yet: ${UG} and ${MS}. Until they are in`, 'Import them'));
+  await s.shotElement('dgs-review-missing', '#dgs-review');
   await s.shotElement('grad-admin-missing', '#grad-admin');
   await s.evalJs(`document.querySelector('[data-key="tools.print"]').click()`);
   await s.waitFor(`[...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Your results are not shown yet: 2 transcripts missing. Import them, or press “Continue without them for now” first.'))`);
@@ -1316,7 +1317,7 @@ async function checkMissingTranscripts(s, baseUrl) {
   await s.evalJs(`document.querySelector('[data-key="ext.skip.bachelors"]').click()`);
   await s.settle(300);
   const skipped = await read();
-  same('the Grad Admin’s card, with one skipped', await onRequests(), `⚠ Not imported yet: ${MS}. Until it is in, ${LACKS} Import it`);
+  same('the request cards, with one skipped', await onRequests(), lacks(`Not imported yet: ${MS}. Until it is in`, 'Import it'));
   same('a skipped row', [skipped.count, skipped.rows, skipped.go], ['1 of 3 is still missing.', [[ND, added, ''], [UG, 'Skipped', ''], [MS, 'Missing', 'Import']], 'Continue without it for now']);
   // On a phone it is at the top too, on the navy panel, and in the bar.
   await s.setViewport({ width: 390, height: 844, mobile: true, deviceScaleFactor: 2 });
@@ -1374,15 +1375,28 @@ async function checkMissingTranscripts(s, baseUrl) {
   await s.evalJs(`document.querySelector('[data-key="report.notImported.import"]').click()`);
   const led = await nextStepShown(s);
   if (led.focused !== 'ext.import.masters' || led.note !== `Next step: import your ${MS} (highlighted).`) throw new Error('“Import it” leads to the row: ' + JSON.stringify(led));
-  await s.evalJs(`document.querySelector('[data-key="gradadmin.notImported.import"]').click()`);
-  const ledFromRequests = await nextStepShown(s);
-  if (ledFromRequests.focused !== 'ext.import.masters') throw new Error('“Import it” on the Grad Admin’s card leads to the row too: ' + JSON.stringify(ledFromRequests));
-  // Nothing missing — no graduate degree before, and the undergraduate one skipped: no warning on the card.
+  for (const card of ['review', 'gradadmin']) {
+    await s.evalJs(`document.activeElement?.blur(); document.querySelector('[data-key="${card}.notImported.import"]').click()`);
+    const ledFromCard = await nextStepShown(s);
+    if (ledFromCard.focused !== 'ext.import.masters') throw new Error(`“Import it” on a request card (${card}) leads to the row too: ` + JSON.stringify(ledFromCard));
+  }
+  // Nothing missing — no graduate degree before, and the undergraduate one skipped: no warning on either card.
   await loadExampleRecord(s, 'phd', { ...record, background: { bachelors: 'elsewhere', graduate: 'none' } });
-  same('the Grad Admin’s card, one missing', await onRequests(), `⚠ Not imported yet: ${UG}. Until it is in, ${LACKS} Import it`);
+  same('the request cards, one missing', await onRequests(), lacks(`Not imported yet: ${UG}. Until it is in`, 'Import it'));
   await s.evalJs(`document.querySelector('[data-key="ext.skip.bachelors"]').click()`);
   await s.settle(300);
-  same('the Grad Admin’s card once nothing is missing', await onRequests(), null);
+  same('the request cards once nothing is missing', await onRequests(), [null, null]);
+  // A file whose earlier degrees are not answered, with a course from elsewhere
+  // on the review request: one warning there, which says the answers decide
+  // about such courses too (UI review, 2026-10-08).
+  const elsewhere = { courseId: 'HBR 5200', title: 'Principles of Harbors', credits: 3, term: { season: 'fall', year: 2023 }, grade: 'A', origin: 'transfer', institution: 'Invented State University' };
+  await loadExampleRecord(s, 'phd', { ...record, background: undefined, bachelorsAwarded: { season: 'spring', year: 2021 }, courses: [...record.courses, elsewhere] });
+  const [forReview, forGradAdmin] = lacks('Your earlier degrees are not answered yet. Until then', 'Answer');
+  same('the request cards, the earlier degrees not answered', await onRequests(), [forReview.replace('its button inactive', 'list courses that need no review'), forGradAdmin]);
+  same('…the review card says it once', await s.evalJs(`document.querySelectorAll('#dgs-review .not-imported, #dgs-review .hint.warn').length`), 1);
+  await s.evalJs(`document.querySelector('[data-key="review.notImported.import"]').click()`);
+  const asked = await nextStepShown(s);
+  if (asked.focused !== 'earlier.answer') throw new Error('“Answer” on the review card leads to the question: ' + JSON.stringify(asked));
   // A new record: what there is to do, in the report's place; on a phone the
   // Transcripts card comes first, with no list above it (blue-team B1).
   await s.evalJs(`localStorage.clear()`);

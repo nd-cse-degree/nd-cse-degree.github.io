@@ -15,6 +15,7 @@ import type { AuditReport, Student } from '../engine/types.ts';
 import { GRAD_ADMIN, deciderContact, mailto } from './contacts.ts';
 import { el, inactiveButton, simulationSendNote } from './dom.ts';
 import { formatYmdLong } from './handbook.ts';
+import type { RequestCard } from './missing-transcripts.ts';
 import { qualifierCourseComponents, reviewCardLine, reviewNotes, type GradAdminRequestKind, type RequestButton, type RequestItems } from './request-items.ts';
 import { NEXT_LABEL, plural, unofficialTranscriptSlots } from './words.ts';
 
@@ -26,9 +27,9 @@ export interface RequestCardArgs {
   toast: (msg: string) => void;
   inSimulation: boolean;
   simulationChip: () => HTMLElement | null;
-  /** The Grad Admin's card, while a transcript is missing: what the requests
-   * may lack (null when every one is in). */
-  transcriptsNote: () => HTMLElement | null;
+  /** On either card, while a transcript is missing: what its request may lack
+   * (null when every one is in; missing-transcripts.ts `requestsLackLine`). */
+  transcriptsNote: (card: RequestCard, answersDecide?: boolean) => HTMLElement | null;
   /** Opens a request's email in the copy window (app.ts): builds it from what
    * the page shows, or says why it cannot. */
   openRequest: (button: RequestButton) => void;
@@ -66,6 +67,9 @@ export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsRe
   const decider = deciderContact(student.program);
   const where = (p: PendingDgsReview): string =>
     p.kind === 'nd' ? 'Notre Dame' : p.kind === 'priorNd' ? 'Notre Dame, before entry' : (p.course.entry.institution ?? 'other university');
+  // Earlier coursework waits on the earlier-degrees answer (UI review,
+  // 2026-10-08): said first; the request itself stays (DGS 2026-09-03).
+  const answersDecide = student.background === undefined && pending.some((p) => p.kind !== 'nd');
   // One line per course: its number and its title (DGS 2026-12-07), where it
   // was taken and why it waits; "— no title entered" on a Notre Dame course
   // with no title to show (U14) — request-items.ts `reviewCardLine`.
@@ -77,11 +81,14 @@ export function askDgsCard(args: RequestCardArgs, pending: readonly PendingDgsRe
     'div',
     { class: `card dgs-review${idle ? ' is-idle' : ''}`, id: 'dgs-review' },
     el('h2', {}, `Ask the ${deciderTitle(student.program)} to review `, el('span', { class: 'chip-note' }, what), simulationChip()), // the mode repeated on the card (D9; in every mode since the review fix of 2026-10-09)
-    // Earlier coursework waits on the earlier-degrees answer (UI review,
-    // 2026-10-08): said first; the request itself stays (DGS 2026-09-03).
-    student.background === undefined && pending.some((p) => p.kind !== 'nd')
-      ? el('p', { class: 'hint warn', 'data-key': 'review.answer-first' }, 'Answer the ', el('a', { href: '#earlier-degrees' }, 'earlier-degrees questions in the Transcripts card'), ' first — the answers can change which of these courses need review.')
-      : '',
+    // While a transcript is missing, what the request may lack — and, in the
+    // same box, that an open answer decides about courses it lists (DGS
+    // 2026-12-27). A plan imports and sends nothing: only the second, as a line.
+    !simulation
+      ? args.transcriptsNote('review', answersDecide)
+      : answersDecide
+        ? el('p', { class: 'hint warn', 'data-key': 'review.answer-first' }, 'Answer the ', el('a', { href: '#earlier-degrees' }, 'earlier-degrees questions in the Transcripts card'), ' first — the answers can change which of these courses need review.')
+        : null,
     // In simulation mode (D7) the two instruction paragraphs — the email
     // app, the address, the attach reminder, the process — become one
     // sentence: nothing is sent from a plan. The course list stays.
@@ -344,7 +351,7 @@ export function askGradAdminCard(args: RequestCardArgs, items: RequestItems, rep
     'section',
     { class: 'card grad-admin-request', id: 'grad-admin' },
     el('h2', {}, 'Ask the Grad Admin ', el('span', { class: 'chip-note' }, n === 0 ? 'nothing to request yet' : `${plural(n, 'request')} ready`), simulationChip()), // the mode repeated on the card (D9; in every mode since the review fix of 2026-10-09)
-    simulation ? null : args.transcriptsNote(), // nothing is sent, or imported, in the mode
+    simulation ? null : args.transcriptsNote('gradadmin'), // nothing is sent, or imported, in the mode
     // Two people, two jobs (DGS 2026-09-06), in a new student's words since
     // 2026-12-19: who the Grad Admin is, what a button does, and that the
     // page cannot see the Notre Dame record — the reason for one button per
