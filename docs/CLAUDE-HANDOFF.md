@@ -409,11 +409,15 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   an INSTALLABLE on-edit trigger, owned by the DGS's account. The `decided_on` columns are protected for
   the DGS alone, and a simple `onEdit` runs as the editor, so never rename it back to `onEdit`. It stamps
   every tab whose header has `decided_on`; `REAL_ROW` says which rows are real per tab. Since 2026-12-28 the
-  editor stands in the VALUE (“12/28/2026 11:05:12 by tjung”; DGS: “Don't put it in the note.”), as a NetID, never
-  an address, because the whole sheet is published and the repo is public; no page or email may show it. The
+  editor stands in the VALUE (“12/28/2026 11:05:12 by netid@nd.edu”; DGS: “Don't put it in the note.”), as the
+  whole address: the DGS chose it over the NetID, told that the published sheet and this public repo then show who
+  edits. Still, no page or email may show it. The
   cells are plain text (“@”), and the script sets that format before it writes, or Sheets would read a date back
   out of a value typed by hand. A change you make through the Sheets API is not stamped: write the value
-  yourself, in the same form, with the NetID of the person who asked. Courses'
+  yourself, in the same form, with the address of the person who asked. Two traps when many rows are changed at
+  once: `Utilities.formatDate` drops the fraction of a second that the sheet rounds up, and `setNumberFormat`,
+  `clearNote` and the API's `repeatCell` skip the rows a filter hides (Courses hides `active` = no), while
+  `setValues`, `findReplace` and `updateCells` write them. Read every cell back. Courses'
   real rows mirror src/data/parse.ts `COURSE_ID_RE` and its case and space folding — keep the two in
   step. tests/decided-on-script.test.ts runs the file in node:vm against a stand-in sheet that turns a
   text that looks like a date into one, as Google does.

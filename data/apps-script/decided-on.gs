@@ -3,7 +3,7 @@
  * CSE-Degree-Checking-Rules: in every tab with a `decided_on` column — Courses,
  * NonCSECourses and ExternalCourses today — that column is filled in
  * automatically with when anything in its row was last written, and by whom:
- * "12/28/2026 11:05:12 by tjung".
+ * "12/28/2026 11:05:12 by netid@nd.edu".
  *  - When: DGS 2026-12-05, for ExternalCourses ("make 'decided_on' updated
  *    automatically by the last time anything was written to that row"), as date
  *    and time, in the spreadsheet's time zone (Eastern). Courses has the column
@@ -11,10 +11,10 @@
  *    departments, since it was made (2026-12-26).
  *  - Who: DGS 2026-12-08 ("In addition to the change date/time, can you also
  *    log who made the change?"). It was a note on the cell until 2026-12-28
- *    (DGS: "Don't put it in the note. Put it in the value."). A value is
- *    public, as a note was not: the whole sheet is published to the web, and
- *    the app's public GitHub repository copies these tabs. So it is the NetID,
- *    the part of the address before the @, never the whole address.
+ *    (DGS: "Don't put it in the note. Put it in the value.", and as the whole
+ *    address, not the NetID alone). A value is public, as a note was not: the
+ *    whole sheet is published to the web, and the app's public GitHub
+ *    repository copies these tabs, so anyone can read who edited a row.
  *  - The cell is text, not a date, so sorting by this column does not put the
  *    rows in order of time.
  *  - Not a record: every editor of the sheet can change this bound script
@@ -48,7 +48,7 @@
  * WHAT IT DOES, on an edit a person makes in such a tab (typing, pasting, a
  * dropdown, deleting):
  *  - each row the edit touched that is a real row of the tab gets the date and
- *    time now and their NetID in decided_on.
+ *    time now and their address in decided_on.
  *    A real row in ExternalCourses has its university and course_id filled;
  *    in Courses and NonCSECourses, a course_id the app reads as one
  *    ("CSE 60641", "MATH 60210"); in any other tab, its first column filled;
@@ -160,9 +160,9 @@ function write(target, texts) {
   target.clearNote();
 }
 
-/** The NetID of the person who made the edit: the part before the @ of the
- * address Google gives to a trigger the DGS installed. Google gives it for an
- * account of the sheet owner's own Workspace (nd.edu), and none for anyone else. */
+/** The address of the person who made the edit, which Google gives to a trigger
+ * the DGS installed for an account of the sheet owner's own Workspace (nd.edu),
+ * and for no one else. */
 function editorOf(e) {
   var email = '';
   try {
@@ -170,5 +170,5 @@ function editorOf(e) {
   } catch (err) {
     email = '';
   }
-  return email !== '' ? email.split('@')[0] : 'an editor outside nd.edu';
+  return email !== '' ? email : 'an editor outside nd.edu';
 }

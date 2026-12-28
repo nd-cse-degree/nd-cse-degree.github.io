@@ -1,9 +1,9 @@
 university,course_id,course_title,satisfies_core_area,transferable_PhD,transferable_MSCSE,is_cse override,nd_credits,notes,decided_on
-PURDUE UNIVERSITY,CS 50300,Operating Systems,os,yes,adgs_approval,FALSE,,semester system,9/1/2026 10:15:00 by netid
-TSINGHUA UNIVERSITY,30240233,Operating Systems,os,yes,adgs_approval,FALSE,2.5,4 local credits ≈ 2.5 ND credits (pro-rata),9/1/2026 10:15:00 by netid
-UNIVERSITE DE MONTREAL,IFT-2125,Introduction à l'algorithmique,algorithms,,,FALSE,,core confirmed; transferability under review,9/1/2026 10:15:00 by netid
-PURDUE UNIVERSITY,CS 59000,Special Topics,,no,no,FALSE,,seminar-style topics course — not transferable,9/1/2026 10:15:00 by netid
-PURDUE UNIVERSITY,CS 47300,Web Information Search and Management,none,no,no,FALSE,,decided: no core area — `none` stops the review request asking (2026-09-06),2026-09-06
+PURDUE UNIVERSITY,CS 50300,Operating Systems,os,yes,adgs_approval,FALSE,,semester system,9/1/2026 10:15:00 by netid@nd.edu
+TSINGHUA UNIVERSITY,30240233,Operating Systems,os,yes,adgs_approval,FALSE,2.5,4 local credits ≈ 2.5 ND credits (pro-rata),9/1/2026 10:15:00 by netid@nd.edu
+UNIVERSITE DE MONTREAL,IFT-2125,Introduction à l'algorithmique,algorithms,,,FALSE,,core confirmed; transferability under review,9/1/2026 10:15:00 by netid@nd.edu
+PURDUE UNIVERSITY,CS 59000,Special Topics,,no,no,FALSE,,seminar-style topics course — not transferable,9/1/2026 10:15:00 by netid@nd.edu
+PURDUE UNIVERSITY,CS 47300,Web Information Search and Management,none,no,no,FALSE,,decided: no core area — `none` stops the review request asking (2026-09-06),9/6/2026 10:15:00 by netid@nd.edu
 "Every row is a DGS decision about a course at another university. Enter the university in capital English exactly as its transcripts print it — the review-request emails contain paste-ready rows. The app treats anything not listed as ""not yet reviewed"".",,,,,,,,,
-UNIVERSITY OF SOUTHERN CALIFORNIA,CSCI 570,Analysis of Algorithms,algorithms,yes,adgs_approval,FALSE,,the university's credit system is in the Universities tab,2026-09-08
-PURDUE UNIVERSITY,STAT 51200,Applied Regression Analysis,none,dgs_approval,adgs_approval,FALSE,,outside the usual CSE ground — transfers when the student shows it serves their dissertation,2026-09-08
+UNIVERSITY OF SOUTHERN CALIFORNIA,CSCI 570,Analysis of Algorithms,algorithms,yes,adgs_approval,FALSE,,the university's credit system is in the Universities tab,9/8/2026 10:15:00 by netid@nd.edu
+PURDUE UNIVERSITY,STAT 51200,Applied Regression Analysis,none,dgs_approval,adgs_approval,FALSE,,outside the usual CSE ground — transfers when the student shows it serves their dissertation,9/8/2026 10:15:00 by netid@nd.edu

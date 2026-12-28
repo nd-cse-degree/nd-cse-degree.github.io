@@ -90,33 +90,33 @@ describe('decided-on.gs, the sheet’s own script (DGS 2026-12-05, 2026-12-08, 2
   it('ExternalCourses: an edited ruling gets the date and time now and who changed it, in the value', () => {
     const s = sheetOf('ExternalCourses', [EXTERNAL_HEAD, ['Example State University', 'CS 501', 'Algorithms', 'algorithms', 'yes', 'yes'], ['Lakeside College', 'MA 201', 'Calculus']]);
     edit(s, 2, 4);
-    assert.equal(s.values[1]![9], `${NOW_SHOWN} by editor`);
+    assert.equal(s.values[1]![9], `${NOW_SHOWN} by editor@nd.edu`);
     assert.equal(s.formats[1]![9], '@', 'plain text, so Sheets never reads it back as a date');
     assert.equal(s.notes[1]![9], '', 'nothing goes in a note (DGS 2026-12-28)');
     assert.equal(s.values[2]![9], '', 'a row the edit did not touch keeps its cell');
   });
-  it('names the editor by NetID: the value is public, so no address goes in it', () => {
+  it('names the editor by the whole address, as Google gives it (DGS 2026-12-28)', () => {
     const s = sheetOf('Courses', [COURSES_HEAD, ['CSE 60641', 'Graduate Operating Systems']]);
     edit(s, 2, 2, 'someone.else@nd.edu');
-    assert.equal(s.values[1]![6], `${NOW_SHOWN} by someone.else`);
+    assert.equal(s.values[1]![6], `${NOW_SHOWN} by someone.else@nd.edu`);
   });
   it('a row stamped before 2026-12-28 loses its note at its next edit', () => {
     const s = sheetOf('Courses', [COURSES_HEAD, ['CSE 60641', 'Graduate Operating Systems', '', '', '', '', new Date('2026-12-08T14:00:00Z')]]);
     s.notes[1]![6] = 'Last changed by someone@nd.edu';
     edit(s, 2, 2);
-    assert.equal(s.values[1]![6], `${NOW_SHOWN} by editor`);
+    assert.equal(s.values[1]![6], `${NOW_SHOWN} by editor@nd.edu`);
     assert.equal(s.notes[1]![6], '');
   });
   it('Courses: a row whose course_id the app reads as one is stamped, written in any case or spacing', () => {
     const s = sheetOf('Courses', [COURSES_HEAD, ['CSE 60641', 'Graduate Operating Systems', 'regular', 'yes', 'yes'], ['cse  40243', 'Compilers', 'regular', 'yes', 'yes']]);
     edit(s, 2, 5, 'editor@nd.edu', 2, 1);
-    assert.equal(s.values[1]![6], `${NOW_SHOWN} by editor`);
-    assert.equal(s.values[2]![6], `${NOW_SHOWN} by editor`);
+    assert.equal(s.values[1]![6], `${NOW_SHOWN} by editor@nd.edu`);
+    assert.equal(s.values[2]![6], `${NOW_SHOWN} by editor@nd.edu`);
   });
   it('NonCSECourses, the tab of the other departments (DGS 2026-12-26): stamped as Courses is, its note lines left alone', () => {
     const s = sheetOf('NonCSECourses', [COURSES_HEAD, ['MATH 60210', 'Basic Algebra', 'regular', 'yes', 'yes'], ['Rows below are drafts, not yet decided']]);
     edit(s, 2, 4, 'editor@nd.edu', 2, 1);
-    assert.equal(s.values[1]![6], `${NOW_SHOWN} by editor`);
+    assert.equal(s.values[1]![6], `${NOW_SHOWN} by editor@nd.edu`);
     assert.equal(s.values[2]![6], '');
   });
   it('a note line is left alone — a date would make the app read it as a broken row', () => {
@@ -128,20 +128,20 @@ describe('decided-on.gs, the sheet’s own script (DGS 2026-12-05, 2026-12-08, 2
     assert.equal(x.values[1]![9], '', 'a university with no course_id is a note line');
   });
   it('a row the edit emptied loses its date', () => {
-    const s = sheetOf('Courses', [COURSES_HEAD, ['', '', '', '', '', '', '12/1/2026 9:00:00 by someone']]);
+    const s = sheetOf('Courses', [COURSES_HEAD, ['', '', '', '', '', '', '12/1/2026 9:00:00 by someone@nd.edu']]);
     edit(s, 2, 1, 'editor@nd.edu', 1, 6);
     assert.equal(s.values[1]![6], '');
   });
   it('an emptied ExternalCourses row loses its date too, though its unticked box stays', () => {
-    const s = sheetOf('ExternalCourses', [EXTERNAL_HEAD, ['', '', '', '', '', '', false, '', '', '12/1/2026 9:00:00 by someone']]);
+    const s = sheetOf('ExternalCourses', [EXTERNAL_HEAD, ['', '', '', '', '', '', false, '', '', '12/1/2026 9:00:00 by someone@nd.edu']]);
     edit(s, 2, 1, 'editor@nd.edu', 1, 3);
     assert.equal(s.values[1]![9], '');
   });
   it('a date typed into decided_on by itself stays, and says who typed it, unless it names someone already', () => {
     const row = (decidedOn: Cell): Cell[] => ['Example State University', 'CS 501', 'Algorithms', '', '', '', false, '', '', decidedOn];
-    const s = sheetOf('ExternalCourses', [EXTERNAL_HEAD, row('11/30/2026'), row(new Date('2026-11-30T15:00:00Z')), row('11/30/2026 by colleague'), row('')]);
+    const s = sheetOf('ExternalCourses', [EXTERNAL_HEAD, row('11/30/2026'), row(new Date('2026-11-30T15:00:00Z')), row('11/30/2026 by colleague@nd.edu'), row('')]);
     edit(s, 2, 10, 'dgs@nd.edu', 4, 1);
-    assert.deepEqual(s.values.slice(1).map((r) => r[9]), ['11/30/2026 by dgs', '11/30/2026 10:00:00 by dgs', '11/30/2026 by colleague', '']);
+    assert.deepEqual(s.values.slice(1).map((r) => r[9]), ['11/30/2026 by dgs@nd.edu', '11/30/2026 10:00:00 by dgs@nd.edu', '11/30/2026 by colleague@nd.edu', '']);
   });
   it('an editor Google does not name — an account outside nd.edu — is said to be one', () => {
     const s = sheetOf('Courses', [COURSES_HEAD, ['CSE 60641', 'Graduate Operating Systems']]);
@@ -162,7 +162,7 @@ describe('decided-on.gs, the sheet’s own script (DGS 2026-12-05, 2026-12-08, 2
   it('a tab with its own decided_on and no rule of its own needs its first column filled', () => {
     const s = sheetOf('Universities', [['university', 'credit_system', 'decided_on'], ['Example State University', 'quarter'], ['', 'semester']]);
     edit(s, 2, 2, 'editor@nd.edu', 2, 1);
-    assert.equal(s.values[1]![2], `${NOW_SHOWN} by editor`);
+    assert.equal(s.values[1]![2], `${NOW_SHOWN} by editor@nd.edu`);
     assert.equal(s.values[2]![2], '');
   });
   it('the app reads a row the same whatever its decided_on says', () => {
@@ -171,7 +171,7 @@ describe('decided-on.gs, the sheet’s own script (DGS 2026-12-05, 2026-12-08, 2
       const [head, ...rows] = parseCsv(csv) as [string[], ...string[][]];
       const [col, id] = [head.indexOf('decided_on'), head.indexOf('course_id')];
       assert.ok(col !== -1 && id !== -1);
-      return serializeCsv([head, ...rows.map((r) => r.map((c, j) => (j === col && r[id] !== '' ? `${NOW_SHOWN} by editor` : c)))]);
+      return serializeCsv([head, ...rows.map((r) => r.map((c, j) => (j === col && r[id] !== '' ? `${NOW_SHOWN} by editor@nd.edu` : c)))]);
     };
     const meta = { source: 'snapshot', syncedAt: '2026-12-28T00:00:00Z' } as const;
     const plain = rulesFromCsvTexts(texts, meta);

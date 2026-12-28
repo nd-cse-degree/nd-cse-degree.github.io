@@ -281,22 +281,21 @@ optional, so clearing that URL turns the external rulings off without breaking a
 2026-12-11 the two tests that read the snapshot's tab skip it when it is absent, so the sync's
 `npm test` passes too; red-team RT-244).
 
-**The sheet's script** (DGS 2026-12-05; rewritten 2026-12-08). Every tab with a `decided_on` column — ExternalCourses,
-since 2026-12-08 Courses, and since 2026-12-26 NonCSECourses — has it filled in automatically with the date and time anything in its row was
-last written. The cell is shown as `M/d/yyyy H:mm:ss`, a format the script sets on each cell it stamps, and a
-note on it names who wrote it: “Last changed by …@nd.edu” (DGS 2026-12-08). It is a note, not a column,
-because the whole sheet is published to the web and this public repository copies these tabs;
-Google leaves notes out of published CSVs. The script is `data/apps-script/decided-on.gs`, bound to the sheet.
+**The sheet's script** (DGS 2026-12-05; rewritten 2026-12-08 and 2026-12-28). Every tab with a `decided_on`
+column — ExternalCourses, since 2026-12-08 Courses, and since 2026-12-26 NonCSECourses — has it filled in
+automatically with when anything in its row was last written, and by whom: `12/28/2026 11:05:12 by netid@nd.edu`.
+Until 2026-12-28 the name was a note on the cell, which Google leaves out of published CSVs; the DGS moved it into
+the value, as the whole address. The value is public: the whole sheet is published to the web and this repository
+copies these tabs, so anyone can read who edited a row. The cell is plain text, so sorting by the column does not
+put the rows in order of time. The script is `data/apps-script/decided-on.gs`, bound to the sheet.
 Every editor of the sheet can change that bound script (Extensions > Apps Script), and the DGS's trigger then
-runs their version as the DGS — so `decided_on` and its note are a convenience, and *File > Version history* is
+runs their version as the DGS — so `decided_on` is a convenience, and *File > Version history* is
 the record (red-team RT-221). The DGS chose on 2026-12-11 to keep it bound to the sheet on these terms
 rather than move it into the DGS's own Drive (DECISIONS 2026-12-11).
 
 Its source says what it stamps: a ruling in ExternalCourses, a row whose `course_id` the app reads as a course
-id in Courses and NonCSECourses, the first column filled in any other tab. Note lines are left alone. (The
-installed copy need not be pasted again for NonCSECourses: a tab it does not name is stamped when its first
-column is filled, and that is `course_id`. Only a note line in that tab would get a date, until the current
-file is pasted in.) To (re)install it, the DGS:
+id in Courses and NonCSECourses, the first column filled in any other tab. Note lines are left alone. A newer
+version of the file needs only step 1 below. To (re)install it, the DGS:
 
 1. Opens the sheet, chooses Extensions > Apps Script, replaces the editor's contents with that file and clicks
    Save.
@@ -308,29 +307,31 @@ It must be a trigger the DGS installs, not the simple `onEdit` it was until 2026
 are protected so that only the DGS may change them (DGS 2026-12-08). A simple trigger runs as the person
 editing, so for anyone else its write was refused and the date stayed as it was. An installed trigger runs as
 the DGS who installed it, and it is the kind Google tells who made the edit. Google names the editor only for
-nd.edu accounts; the note says so for anyone else.
+nd.edu accounts; for anyone else the value reads “by an editor outside nd.edu”.
 
 Checked for other editors on 2026-12-08 (DGS: “Make sure other accounts' updates will change the ‘Last revised’
 column”). Google runs an installed on-edit trigger for anyone's edit, as the account that installed it (Apps Script
 `Session.getEffectiveUser`), so the protection does not stop it. Google names the editor when they belong to the
 installer's own Workspace (`Session.getActiveUser`), and every account that can edit the sheet is an nd.edu one.
 The sheet also has no link editing, and should keep none: a signed-out editor's edit is reported to reach a trigger
-under the installer's own address, so its note would name the DGS. Because the protection lets no one else
+under the installer's own address, so the value would name the DGS. Because the protection lets no one else
 write `decided_on`, Google refuses the whole of someone else's edit that includes that column, such as clearing
 or pasting over whole rows. Editing the other cells works and dates the row. The review request's paste-ready rows fill
 the first three columns only. Signed in as another editor, Extensions > Apps Script opens the code the
-trigger runs, and they can change it (red-team RT-221) — expected, and the reason the note is not a
+trigger runs, and they can change it (red-team RT-221) — expected, and the reason `decided_on` is not a
 record.
 
 The trigger belongs to the DGS's account: a new DGS installs it again under their own account, and adds
 themselves to the columns' protection. It sees only edits people make in the sheet — never changes made through
-the Sheets API (Claude's included) or by another script, nor whole rows inserted or deleted. It finds its columns
-by header name, so renaming `decided_on` stops the dating in that tab until the script is told the new name. The app never reads `decided_on` or its notes, so the script failing or missing changes nothing
+the Sheets API (Claude's included) or by another script, nor whole rows inserted or deleted. Whoever changes a row
+through the API writes its `decided_on` too, in the same form, with the address of the person who asked. It finds its columns
+by header name, so renaming `decided_on` stops the dating in that tab until the script is told the new name. The app never reads `decided_on`, so the script failing or missing changes nothing
 a student sees; its Executions page lists every run. The date and time are in the spreadsheet's time zone (File
 > Settings): Eastern since 2026-12-05 (DGS; it was Pacific, which dated an edit made between midnight and 3 AM
 Eastern the day before). tests/decided-on-script.test.ts runs the file against a stand-in for a sheet. Claude pasted
 and saved it in the DGS's Chrome on 2026-12-08. The trigger was added the same evening, after the DGS authorized it; it is owned by
-his account. Its first stamp, from a same-value test edit, carried its note.
+his account. Its first stamp, from a same-value test edit, carried its note. The version of 2026-12-28 was installed and
+tested the same way, and the 371 dated rows of the three tabs were changed to the new form that day, their times as they were.
 
 The optional Parameters row `rules_effective_date` (`2026-09-01` format) replaces the automatic
 "The course rules here were last updated on <date>" half of the dated line on both pages with

@@ -117,7 +117,7 @@ app skip that row and report it.
 | `active` | `yes` / `no` | `no` hides a retired course from the student's picker but keeps it recognized for students who took it. |
 | `rules_effective_term` | e.g. `Fall 2026` | First term this row applies. See A3. |
 | `dgs_reviewed` | `yes` / `no` | `yes` shows the row as **Confirmed** on the public course-rules page; anything else shows **Pending**. The audit engine ignores it — an unreviewed `yes` in `counts_toward_*` still counts. |
-| `decided_on` | when, by whom | Filled in by the sheet's own script whenever anything in the row is written: the date, the time and the NetID of who wrote it, `12/28/2026 11:05:12 by tjung`; leave it alone. The app never reads it and no page shows it, but like every cell of this sheet it can be read by anyone who has the published link (A8). |
+| `decided_on` | when, by whom | Filled in by the sheet's own script whenever anything in the row is written: the date, the time and the address of who wrote it, `12/28/2026 11:05:12 by netid@nd.edu`; leave it alone. The app never reads it and no page shows it, but like every cell of this sheet it can be read by anyone who has the published link (A8). |
 
 `offered_now` and `offered_next` (`yes` / `no` / blank) say whether a course is on the schedule
 this semester and next; the course-rules page turns them into two cards at the top of the page.
