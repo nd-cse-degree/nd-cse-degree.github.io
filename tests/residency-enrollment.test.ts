@@ -226,7 +226,7 @@ describe('a registered semester counts toward residence once it begins (red-team
     // (The application itself is no longer sent to the Grad Admin through the
     // app, before or after — DGS 2026-12-19.)
     const ga = gradAdminAll(r, s, rules, { todayIso: '2026-12-10', entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 3.6 });
-    assert.equal([...ga.actions, ...ga.lines].some((a) => /Doctoral Candidacy/i.test(a)), false, JSON.stringify(ga.actions));
+    assert.equal([ga.text, ...ga.lines].some((a) => /Doctoral Candidacy/i.test(a)), false, JSON.stringify(ga.lines));
   });
 
   it('once the semester begins it counts; the admission’s line reads the same as before', () => {
@@ -239,7 +239,7 @@ describe('a registered semester counts toward residence once it begins (red-team
     assert.equal(row(r, 'phd.candidacyAdmission').detail, row(audit(s, rules, '2026-12-10'), 'phd.candidacyAdmission').detail);
     assert.doesNotMatch(row(r, 'phd.candidacyAdmission').detail, /Every condition is met|apply now/);
     const ga = gradAdminAll(r, s, rules, { todayIso: '2027-01-15', entryTerm: 'Fall 2025', priorStudy: 'None', gpa: 3.6 });
-    assert.equal([...ga.actions, ...ga.lines].some((a) => /Doctoral Candidacy/i.test(a)), false, JSON.stringify(ga.actions));
+    assert.equal([ga.text, ...ga.lines].some((a) => /Doctoral Candidacy/i.test(a)), false, JSON.stringify(ga.lines));
   });
 
   it('a full-time tick on a semester not begun waits for it in the same way', () => {

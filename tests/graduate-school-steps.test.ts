@@ -89,12 +89,11 @@ describe('the Application for Admission to Master’s Degree Candidacy (Academic
     // …and the master's request's alone (one request per errand, DGS 2026-12-19).
     assert.deepEqual(items.ready, { transfer: false, qualifier: false, masters: true });
     assert.ok(items.lines.masters.some((l) => l.startsWith('Application for Admission to Master’s Degree Candidacy')));
-    assert.ok(items.actions.masters.some((a) => a.startsWith('Initiate my Application for Admission to Master’s Degree Candidacy')));
     // The 30 credits are DGS Handbook §3.21.1's, the application Academic Code
     // §6.1.6's — the code sets the GPA and the thesis, no credit count (policy
     // review round 4, P4-text-2; DGS 2026-10-12).
-    const action = items.actions.masters.find((a) => a.startsWith('Initiate my Application for Admission to Master’s Degree Candidacy'))!;
-    assert.match(action, /^Initiate my Application for Admission to Master’s Degree Candidacy \(Academic Code §6\.1\.6\) — the self-check shows a 3\.0 GPA and 30 credits, counting this semester’s \(DGS Handbook §3\.21\.1\)/);
+    const line = items.lines.masters.find((l) => l.startsWith('Application for Admission to Master’s Degree Candidacy'))!;
+    assert.match(line, /^Application for Admission to Master’s Degree Candidacy \(Academic Code §6\.1\.6\) — the self-check shows a 3\.0 GPA and 30 credits, counting this semester’s \(DGS Handbook §3\.21\.1\)/);
     const steps = nextSteps({ report, student: s, review: { unlisted: 0, caseByCase: 0 }, requests: { transfer: 0, qualifier: false, masters: items.ready.masters } });
     // The step names the request that asks for it, and points at its button.
     const step = steps.find((st) => st.key === 'ms-candidacy')!;
@@ -135,14 +134,15 @@ describe('the Application for Admission to Master’s Degree Candidacy (Academic
     // DGS review" (§3.1) — met goes straight to the Grad Admin.
     assert.match(row(s, 'phd.msAlongTheWay')!.detail, /This self-check is the DGS’s review of the award \(§3\.1\), so with every requirement met the Grad Admin processes it with no further DGS step: send the MSCSE along the way request \(§4\.5\)/);
     const { text, items } = gradAdminAll(audit(s, rules, '2026-10-04'), s, rules, { todayIso: '2026-10-04', entryTerm: 'Fall 2024', priorStudy: 'None', gpa: 3.6 });
-    // The request prints it without handbook sections (DGS 2026-10-28); the item keeps them.
-    assert.match(text, /\n\d\. Process the MSCSE along the way — the self-check, which is the DGS’s review of the award, shows its requirements met\.\n/);
-    assert.ok(items.actions.masters.includes('Process the MSCSE along the way — the self-check, which is the DGS’s review of the award (§3.1), shows its requirements met (§4.5).'), JSON.stringify(items.actions));
+    // The request says so beside the award's own row, without handbook sections
+    // (DGS 2026-10-28; its numbered action said it until 2026-12-28); the
+    // card's line keeps them.
+    assert.match(text, /\n\[MET\] MSCSE awarded along the way\n    Evidence: [^\n]+\n    The degree self-check is the DGS’s review of this award\.\n/);
+    assert.ok(items.lines.masters.includes('MSCSE along the way — the self-check, which is the DGS’s review of the award (§3.1), shows its requirements met (§4.5)'), JSON.stringify(items.lines));
     // The award's own request, in a new student's words (DGS 2026-12-19).
     const along = gradAdminAll(audit(s, rules, '2026-10-04'), s, rules, { todayIso: '2026-10-04', entryTerm: 'Fall 2024', priorStudy: 'None', gpa: 3.6 }).requests.masters!;
     assert.match(along.subject, /^MSCSE along the way \(degree self-check\) — /);
-    assert.match(along.text, /\nI would like to receive the MSCSE that Ph\.D\. students can be awarded along the way, and I am asking you to process it\.\n/);
-    assert.match(along.text, /\n\d\. Initiate my Application for Admission to Master’s Degree Candidacy /);
+    assert.match(along.text, /\nI would like to receive the MSCSE that Ph\.D\. students can be awarded along the way, and I am asking you to start my Application for Admission to Master’s Degree Candidacy and process the award\.\n/);
     const r = row(s, 'shared.msCandidacy')!;
     assert.equal(r.status, 'unmet');
     assert.match(r.title, /MSCSE along the way/);

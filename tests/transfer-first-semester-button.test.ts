@@ -78,7 +78,8 @@ describe('the credit transfer button waits for the first semester (DGS 2026-12-2
     assert.equal(all.items.firstSemester, undefined);
     assert.equal(all.items.ready.transfer, true);
     assert.ok(all.requests.transfer !== undefined, 'the credit transfer request is built');
-    assert.match(all.requests.transfer.text, /Submit the Transfer of Credits request to the Graduate School for CS 50300 Operating Systems /);
+    assert.match(all.requests.transfer.text, /\nI am asking you to start the transfer of 3 credits from the course listed below to my Notre Dame record, /);
+    assert.match(all.requests.transfer.text, /\tCS 50300\tOperating Systems\t3\t3\t/);
     assert.equal(all.items.count, GRAD_COUNT(all.items.ready));
     assert.ok(step !== undefined && step.waiting !== true);
     assert.equal(step.text, 'Send the credit transfer request (1 course) — the Grad Admin submits it to the Graduate School.');

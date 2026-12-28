@@ -2,7 +2,7 @@
 // separate them into several buttons. It's not always possible from the
 // transcript to infer whether credit has been transferred or the qualifier
 // completion has been recorded"). Over every scenario: each request that is
-// ready is its own email — its own subject and actions, nothing of another
+// ready is its own email — its own subject and ask, nothing of another
 // errand — written so that a new student can see what is asked, why of this
 // reader and what happens next (DGS: "Make it easy for a new PhD student who
 // knows nothing about the degree requirements to understand why they are
@@ -27,6 +27,7 @@ import { priorStudyLabel, programHistory } from '../src/ui/program-history.ts';
 import { buildCombinedReviewRequest, reviewRequestCourses } from '../src/ui/review-request.ts';
 import { editablePart, gradAdminAll } from './helpers/grad-admin.ts';
 import { allScenarios, buildRules, loadScenario, type ScenarioFile } from './helpers.ts';
+import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
 
 /** A scenario's requests, with the options the page passes. */
 const built = (sc: ScenarioFile) => {
@@ -46,6 +47,15 @@ const NOT_ITS_ERRAND: Record<GradAdminRequestKind, RegExp> = {
   qualifier: /Transfer of Credits|credit transfer|MSCSE along the way|Master’s Degree Candidacy/i,
   masters: /Transfer of Credits|credit transfer|qualif/i,
 };
+/** The rows of a transfer request's tables of credit still to transfer, cell
+ * by cell: university, course, title, credits, ND credits, grade, term, source.
+ * (The credit ticked as recorded has a table of its own: "… THE GRADUATE SCHOOL
+ * APPROVED — ON MY RECORD, AS I TICKED".) */
+const submittedRows = (text: string): string[][] =>
+  text
+    .split('\n\n')
+    .filter((block) => /^TRANSFER CREDIT (?:TO SUBMIT TO|— WAS THE REQUEST SENT TO) [^\n]+\nUniversity\tCourse\t/.test(block))
+    .flatMap((block) => block.split('\n').slice(2).map((line) => line.split('\t')));
 const scenarios = allScenarios();
 
 describe('one request per errand, over every scenario (DGS 2026-12-19)', () => {
@@ -66,8 +76,8 @@ describe('one request per errand, over every scenario (DGS 2026-12-19)', () => {
         const top = editablePart(r.text);
         // The skeleton: the reminder to the student (DGS 2026-12-27), the
         // student line, what is asked — one sentence, no why or what happens
-        // next (DGS 2026-12-26) — what is attached, the numbered actions, the
-        // sign-off.
+        // next (DGS 2026-12-26) — what is attached, the sign-off. No list of
+        // actions (DGS 2026-12-28: "Grad Admin knows what to do anyway").
         assert.ok(top.startsWith(`${ATTACH_REMINDER}\n\nSubject: ${r.subject}\n\nDear Grad Admin,\n\n${STUDENT_LINE}\n\nI `), `${r.kind}: ${top.slice(0, 500)}`);
         const paragraphs = top.split('\n\n').slice(1);
         assert.match(paragraphs[3] ?? '', /^I (?:am asking you to|would like to) [^\n]+\.$/, r.kind);
@@ -75,10 +85,19 @@ describe('one request per errand, over every scenario (DGS 2026-12-19)', () => {
         // Every transcript with every request, the current Notre Dame one included.
         assert.ok((paragraphs[4] ?? '').startsWith(ALL_TRANSCRIPTS_ATTACHED), `${r.kind}: ${paragraphs[4]}`);
         assert.ok(r.html.includes(`<p><strong>${ALL_TRANSCRIPTS_ATTACHED.replace(/&/g, '&amp;')}`), `${r.kind}: the transcripts line in bold`);
-        // Its own actions, numbered from 1, and no other errand's.
-        const actions = (/\nACTION REQUESTED\n((?:\d+\. [^\n]+\n)+)\nThank you!\n\n$/.exec(top)?.[1] ?? '').trimEnd().split('\n');
-        assert.equal(actions.length, all.items.actions[r.kind].length, `${r.kind}: ${JSON.stringify(actions)}`);
-        actions.forEach((a, i) => assert.ok(a.startsWith(`${i + 1}. `), a));
+        assert.deepEqual(paragraphs.slice(5), ['Thank you!', ''], `${r.kind}: the sign-off follows what is attached`);
+        assert.doesNotMatch(r.text, /ACTION REQUESTED|^\d+\. /im, r.kind);
+        assert.doesNotMatch(r.html, /Action requested|<ol/i, r.kind);
+        // The credits it asks to transfer are its own table's, added up (DGS
+        // 2026-12-28: "just state how many credits are requested to be
+        // transferred").
+        if (r.kind === 'transfer') {
+          const asked = Number(/ transfer (?:of )?(\d+(?:\.\d+)?) (?:Notre Dame )?credits? from the courses? listed below /.exec(paragraphs[3] ?? '')?.[1]);
+          const cells = submittedRows(r.text).map((row) => Number(/^\d+(?:\.\d+)?/.exec(row[4] ?? '')?.[0]));
+          assert.ok(cells.length > 0 && cells.every((n) => n > 0), JSON.stringify(cells));
+          assert.ok(Math.abs(asked - cells.reduce((sum, n) => sum + n, 0)) <= 0.005 * cells.length + 1e-9, `${paragraphs[3]} — the table: ${cells.join(' + ')}`);
+          assert.equal(/ from the course listed below /.test(paragraphs[3] ?? ''), cells.length === 1, paragraphs[3] ?? '');
+        }
         assert.doesNotMatch(top, NOT_ITS_ERRAND[r.kind], r.kind);
         // Not processed through the app: the doctoral candidacy application,
         // the defense, the dissertation (a course title below the line may say "dissertation").
@@ -100,6 +119,44 @@ describe('one request per errand, over every scenario (DGS 2026-12-19)', () => {
   it('the scenarios cover each request, and records with more than one', () => {
     for (const k of GRAD_ADMIN_REQUEST_KINDS) assert.ok(seen[k] > 0, `${k}: ${seen[k]}`);
     assert.ok(several > 0);
+  });
+});
+
+// DGS 2026-12-28: "Instead, just state how many credits are requested to be
+// transferred. Include that in 'I am asking you to start the transfer of the
+// courses listed below to my Notre Dame record, so that they count toward my
+// Ph.D.' this sentence."
+describe('the credit transfer request states its credits in its one sentence', () => {
+  const ask = (all: ReturnType<typeof built>['all']): string => /\n\n(I am asking you to [^\n]+)\n\nAttached: /.exec(all.requests.transfer!.text)?.[1] ?? '';
+  const askOf = (name: string): string => ask(built(loadScenario(name)).all);
+  it('several courses, their credits added up; one course', () => {
+    assert.equal(askOf('phd-along-the-way-noncse-transfers'), 'I am asking you to start the transfer of 9 credits from the courses listed below to my Notre Dame record, so that they count toward my Ph.D.');
+    assert.equal(askOf('phd-transfer-awaits-graduate-school'), 'I am asking you to start the transfer of 3 credits from the course listed below to my Notre Dame record, so that they count toward my Ph.D.');
+    assert.equal(askOf('mscse-regular-credits-met-if-graduate-school-approves'), 'I am asking you to start the transfer of 6 credits from the courses listed below to my Notre Dame record, so that they count toward my MSCSE.');
+  });
+  it('a course a cap cuts gives the part that transfers, not all its credits', () => {
+    // 3 + 3 + 4 + 4 + 1 of 4: the non-CSE nine admits one credit of the last.
+    assert.match(askOf('phd-transfer-card-names-ticked-and-partial'), / the transfer of 15 credits from the courses listed below /);
+  });
+  it('credits converted to Notre Dame’s are the Notre Dame credits, and say so', () => {
+    // 1.98 + 2.64 + 2.64 + 1.74 of quarter hours; 3 + 3 of two half units.
+    assert.match(askOf('mscse-quarter-transfers-add-up-to-thirty'), / the transfer of 9 Notre Dame credits from the courses listed below /);
+    assert.match(askOf('phd-masters-credit-factor-grade-scale'), / the transfer of 6 Notre Dame credits from the courses listed below /);
+  });
+  it('a course already ticked as recorded is not counted again', () => {
+    const { all } = built(loadScenario('phd-transfer-ticked-before-a-later-course'));
+    assert.deepEqual(all.items.transfers.map((t) => [t.credits, t.recorded === true]), [[4, false], [4, true]]);
+    assert.match(ask(all), / the transfer of 4 credits from the course listed below /);
+  });
+  it('one credit reads in the singular', () => {
+    const rules = buildRules({ external: [{ university: 'PURDUE UNIVERSITY', course_id: 'CS 59100', course_title: 'Systems Seminar', transferable_PhD: 'yes', transferable_MSCSE: 'yes', is_cse: 'yes', credit_system: 'semester' }] });
+    const student = phdStudent({
+      entryTerm: { season: 'fall', year: 2024 }, priorMs: 'completed', bachelorsAwarded: { season: 'spring', year: 2021 },
+      background: { bachelors: 'elsewhere', graduate: 'elsewhere', samePlace: false, finished: true },
+      courses: [transferCourse('CS 59100', 'Systems Seminar', { credits: 1, term: { season: 'fall', year: 2022 }, degreeLevel: 'masters', institution: 'Purdue University' }), ndCourse('CSE 60641', { term: { season: 'fall', year: 2024 } })],
+    });
+    const all = gradAdminAll(audit(student, rules, '2025-03-01'), student, rules, { todayIso: '2025-03-01', entryTerm: 'Fall 2024', priorStudy: 'x' });
+    assert.equal(ask(all), 'I am asking you to start the transfer of 1 credit from the course listed below to my Notre Dame record, so that it counts toward my Ph.D.');
   });
 });
 
@@ -132,7 +189,7 @@ describe('the doctoral candidacy application is not sent through the app', () =>
     for (const sc of scenarios) {
       const { report, all } = built(sc);
       assert.equal('candidacyApplicationDue' in all.items, false, sc.name);
-      assert.ok(![...all.actions, ...all.lines].some((t) => /Doctoral Candidacy/i.test(t)), sc.name);
+      assert.ok(!all.lines.some((t) => /Doctoral Candidacy/i.test(t)), sc.name);
       assert.ok(!actionItems(report).gradAdmin.some((t) => /Doctoral Candidacy/i.test(t)), `${sc.name}: ${JSON.stringify(actionItems(report).gradAdmin)}`);
     }
   });

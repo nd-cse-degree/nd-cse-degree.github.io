@@ -39,7 +39,6 @@ describe('a request to the Grad Admin, for an errand only (DGS 2026-10-15, 2026-
     assert.equal(items.count, 0);
     assert.deepEqual(items.ready, NOTHING);
     assert.deepEqual(items.lines, NO_LINES);
-    assert.deepEqual(items.actions, NO_LINES);
     assert.deepEqual(requests, {}, 'no email is built for the record alone');
     assert.equal(text, '');
     const steps = nextSteps({ report: audit(s, rules, today), student: s, review: { unlisted: 0, caseByCase: 0 }, requests: { transfer: 0, qualifier: items.ready.qualifier, masters: items.ready.masters } });
@@ -56,7 +55,7 @@ describe('a request to the Grad Admin, for an errand only (DGS 2026-10-15, 2026-
       const { items, requests } = build(s);
       assert.equal(items.count, 0, program);
       assert.deepEqual(items.ready, NOTHING, program);
-      assert.deepEqual(items.actions, NO_LINES, program);
+      assert.deepEqual(items.lines, NO_LINES, program);
       assert.deepEqual(requests, {}, program);
     }
   });
@@ -77,7 +76,7 @@ describe('a request to the Grad Admin, for an errand only (DGS 2026-10-15, 2026-
     // component (dated here): the page does not check it since 2026-12-19, so
     // the request never speaks for the whole examination ("Record the
     // completion of my qualifying examination" until then).
-    assert.match(text, /\n1\. Record the completion of my qualifier’s course components — the courses are listed below\.\n/);
+    assert.match(text, /\nI am asking you to record that I have completed the course components of the Ph\.D\. qualifying examination\.\n/);
     assert.match(text, /I am asking you to record that I have completed the course components of the Ph\.D\. qualifying examination\./);
     assert.doesNotMatch(text, /Why I am writing to you|What happens next/); // the ask alone (DGS 2026-12-26)
     assert.doesNotMatch(text, /completion of my qualifying examination|research component: passed|2027-01-11/);

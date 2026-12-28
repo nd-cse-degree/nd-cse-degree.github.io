@@ -104,15 +104,15 @@ describe('the three emails carry the warning', () => {
 
   it('credit transfer request: after the "Attached:" line, in text and HTML', () => {
     const built = gradAdminAll(report, student, rules, opts).requests.transfer!;
-    // Its own line after "Attached: …", above the actions (the opening's
+    // Its own line after "Attached: …", above the sign-off (the opening's
     // paragraphs since 2026-12-19; a bullet from 2026-10-28 until then), its
     // "(§5.2)" dropped with every handbook section. Every transcript is
     // attached, the current Notre Dame one included (DGS 2026-12-19).
     const attached = 'Attached: all my transcripts (PDF); the official transcripts go directly from each university’s registrar to the Graduate School.';
     const line = note.replace(/ \(§5\.2\)\.$/, '.');
     assert.notEqual(line, note, 'the note ends with its section');
-    assert.ok(built.text.includes(`\n${attached}\n${line}\n\nACTION REQUESTED\n`), built.text.slice(0, 1600));
-    assert.ok(bareHtml(built.html).includes(`<p><strong>${attached}</strong></p><p><strong>${line}</strong></p><table><tr><td><strong>Action requested</strong>`), 'HTML carries the note, bold, after the Attached line');
+    assert.ok(built.text.includes(`\n${attached}\n${line}\n\nThank you!\n`), built.text.slice(0, 1600));
+    assert.ok(bareHtml(built.html).includes(`<p><strong>${attached}</strong></p><p><strong>${line}</strong></p><p>Thank you!</p>`), 'HTML carries the note, bold, after the Attached line');
   });
   it('Grad Admin request: the transfer from the unofficial copy is marked (DGS 2026-10-16)', () => {
     const built = gradAdminAll(report, student, rules, opts);

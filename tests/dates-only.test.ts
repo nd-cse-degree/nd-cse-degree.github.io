@@ -185,6 +185,10 @@ describe('nothing is asked or said because of a date line', () => {
   // Admin who files the application. It adds no item and takes none away.
   const LIMIT_PASSED = / — the MSCSE’s time limit(?: \(§3\.3\))? passed at the start of (?:Fall|Spring|Summer) \d{4} \(approximate\); an extension is the Graduate School’s to grant/g;
   const withoutLimitClause = (text: string) => text.replace(LIMIT_PASSED, '');
+  // In the request itself it is a line of its own, after what is attached
+  // (2026-12-28; beside the numbered action until then).
+  const LIMIT_NOTE = /\nNote: the MSCSE’s time limit passed at the start of (?:Fall|Spring|Summer) \d{4} \(approximate\); an extension is the Graduate School’s to grant\.(?=\n)/g;
+  const withoutLimitNote = (text: string) => text.replace(LIMIT_NOTE, '');
 
   it('no to-do for the student, the advisor, the DGS or the Grad Admin', () => {
     let named = 0;
@@ -220,7 +224,7 @@ describe('nothing is asked or said because of a date line', () => {
       const ga = gradAdminAll(report, sc.student, rules, opts);
       const bare = gradAdminAll(without(report), sc.student, rules, opts);
       assert.deepEqual(ga.items.ready, bare.items.ready, sc.name);
-      assert.equal(withoutLimitClause(ga.text), bare.text, sc.name);
+      assert.equal(withoutLimitNote(ga.text), bare.text, sc.name);
       for (const r of lines(report)) {
         if (r.dueLine) assert.ok(!ga.text.includes(r.dueLine.label), `${sc.name}: ${r.id}’s date is in a request`);
         assert.ok(!ga.text.includes(`] ${r.title}\n`), `${sc.name}: ${r.id} is a row of a request`);

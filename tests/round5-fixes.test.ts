@@ -235,9 +235,12 @@ describe('11: a course the §5.2 cap counts in part', () => {
     const rows = allTables(report, s, r).courses;
     assert.equal(rows.find((c) => c.courseId === 'CS 50300')?.credits, '4');
     assert.equal(rows.find((c) => c.courseId === 'CS 58000')?.credits, '2 of 4 (the rest over the 6-credit transfer cap)');
-    // The action says the part and why (DGS 2026-10-28).
-    const actions = gradAdminAll(report, s, r, { todayIso: '2025-03-01', entryTerm: 'Fall 2024', priorStudy: 'x' }).items.actions.transfer;
-    assert.ok(actions.some((a) => a.includes('CS 58000') && a.includes('— transfer 2 of its 4 credits (the rest over the 6-credit transfer cap);')), JSON.stringify(actions));
+    // The request says the part and why in its table (DGS 2026-10-28), and the
+    // part is what its sentence adds up (DGS 2026-12-28); so does the card.
+    const { text, items } = gradAdminAll(report, s, r, { todayIso: '2025-03-01', entryTerm: 'Fall 2024', priorStudy: 'x' });
+    assert.match(text, /\nI am asking you to start the transfer of 6 credits from the courses listed below to my Notre Dame record, /);
+    assert.match(text, /\nPurdue University\tCS 58000\tAlgorithms\t4\t2 \(the rest over the 6-credit transfer cap\)\t/);
+    assert.ok(items.lines.transfer.some((l) => l.includes('CS 58000') && l.includes('— transfer 2 of its 4 credits (the rest over the 6-credit transfer cap),')), JSON.stringify(items.lines));
   });
   // Verification, transfer-1: a cap other than §5.2's that cuts the course is
   // the one the table names, and the request does not call it over §5.2's.
@@ -272,11 +275,11 @@ describe('11: a course the §5.2 cap counts in part', () => {
     const ma = req.items.transfers.find((t) => t.courseId === 'MA 52000');
     assert.equal(ma?.cappedCredits, 1);
     assert.match(ma?.cutBy ?? '', /^over the 3-credit non-CSE cap \(§3\.2\)$/);
-    const action = req.items.actions.transfer.find((a) => a.includes('MA 52000')) ?? '';
     // The credits to transfer said outright (DGS 2026-10-28: "explicitly state
-    // how many credits need to be transferred"); the cap that cut the rest is
+    // how many credits need to be transferred") — in one sentence since
+    // 2026-12-28, the two courses' together; the cap that cut the rest is
     // named in the course table, without its section in the request.
-    assert.match(action, /^Submit the Transfer of Credits request to the Graduate School for MA 52000 Analysis \(Purdue University, Spring 2023\) — transfer 1 of its 3 credits \(the rest over the 3-credit non-CSE cap\); recommended by the DGS in the course rules \(§5\.2\)\.$/);
+    assert.match(req.text, /\nI am asking you to start the transfer of 3 credits from the courses listed below to my Notre Dame record, so that they count toward my MSCSE\.\n/);
     assert.match(req.text, /\nPurdue University\tMA 52000\tAnalysis\t3\t1 \(the rest over the 3-credit non-CSE cap\)\tA\tSpring 2023\t/, 'ND credits: the 1 to transfer, and why');
     // (The course table's own cell is `cell` above: the credit transfer
     // request carries the transfer table, not the courses counted — 2026-12-19.)

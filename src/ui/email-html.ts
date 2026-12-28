@@ -59,8 +59,10 @@ export function studentLineHtml(): string {
 }
 /** The copy dialog's first step, shared by the three emails. */
 export const FILL_IN_STEP = 'Fill in your name, netID and NDID on the "Student:" line.';
-/** The heading of the numbered list of what THIS reader must do — the same
- * skeleton in all three emails (DGS 2026-09-28). */
+/** The heading of the list of what THIS reader must do (DGS 2026-09-28), in the
+ * review request to the DGS and the summary for the advisor. The Grad Admin's
+ * requests have no such list (DGS 2026-12-28: "Grad Admin knows what to do
+ * anyway"). */
 export const ACTION_HEADING = 'Action requested';
 
 /** The first line of every message to the DGS or the Grad Admin, and the one

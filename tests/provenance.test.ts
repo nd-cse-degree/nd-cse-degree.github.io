@@ -124,7 +124,7 @@ describe('the emails', () => {
     // milestone dates "for the record" since 2026-12-19. The exam has no row
     // of its own in a request: it is a date the page shows and does not check
     // (DGS 2026-12-19). No handbook section beside it (DGS 2026-10-28).
-    assert.match(ga.text, /\n\[MET\] MSCSE awarded along the way\n    Evidence: Oral Candidacy Exam \(OCE\) passed 2023-11-15, as I entered it\. Earned at Notre Dame: 24 credits of regular courses and 21 credits of research\.\n/);
+    assert.match(ga.text, /\n\[MET\] MSCSE awarded along the way\n    Evidence: Oral Candidacy Exam \(OCE\) passed 2023-11-15, as I entered it\. Earned at Notre Dame: 24 credits of regular courses and 21 credits of research\.\n    The degree self-check is the DGS’s review of this award\.\n/);
     assert.doesNotMatch(ga.text, /\n\[[A-Z ]+\] (?:Oral Candidacy Exam \(OCE\)|OCE)\b/);
     assert.doesNotMatch(ga.text, /Record the milestone|MILESTONE DATES, FOR THE RECORD/);
   });
@@ -134,7 +134,8 @@ describe('the emails', () => {
     // The one major event on this record (DGS 2026-10-15): its milestones are dated, its applications made.
     assert.equal(ga.items.count, 1);
     assert.deepEqual(ga.items.ready, { transfer: false, qualifier: false, masters: true });
-    assert.deepEqual(ga.items.actions.masters.map((a) => a.slice(0, 40)), ['Process the MSCSE along the way — the se']);
+    assert.deepEqual(ga.items.lines.masters.map((l) => l.slice(0, 22)), ['MSCSE along the way — ']);
+    assert.match(ga.text, /\nI would like to receive the MSCSE that Ph\.D\. students can be awarded along the way, and I am asking you to process it\.\n/);
     // The closing names no section (DGS 2026-10-28) and no exception for the
     // award it carries (DGS 2026-11-05: "let all be informational only").
     assert.match(ga.text, /\(alpha version under testing; informational only — every decision rests with the DGS\)\.\n/);

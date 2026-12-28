@@ -32,15 +32,17 @@
 // inactive until `firstSemesterComplete` (allocate.ts) — §5.2's "A request for
 // credit transfer is considered only after a student has completed one
 // semester in a Notre Dame graduate degree program" — and says when it opens.
-// Each email opens with what is asked, in one sentence — no why or what
-// happens next: the Grad Admin knows the process (DGS 2026-12-26, superseding
-// the three-paragraph opening of 2026-12-19) — and carries below the line
-// only the evidence for its own errand (DGS 2026-12-19, superseding the full
-// standing of 2026-09-28); the advisor summary keeps the whole standing. Like
-// the review request, the student's own words stay above a marker line and
-// what is below it is not to be modified. Never the word "audit" (the page is
-// a self-check).
-import { formatCredits } from '../engine/credits.ts';
+// Each email says what is asked in one sentence and no more: no why or what
+// happens next (DGS 2026-12-26, superseding the three-paragraph opening of
+// 2026-12-19), and no numbered "Action requested" list (DGS 2026-12-28: "Grad
+// Admin knows what to do anyway"; it stood in every request from 2026-09-28).
+// The credit transfer's sentence says how many credits. Each carries below the
+// line only the evidence for its own errand (DGS 2026-12-19, superseding the
+// full standing of 2026-09-28); the advisor summary keeps the whole standing.
+// Like the review request, the student's own words stay above a marker line
+// and what is below it is not to be modified. Never the word "audit" (the page
+// is a self-check).
+import { creditsPhrase, exactCredits, formatCredits } from '../engine/credits.ts';
 import type { Rules } from '../data/types.ts';
 import { classify, type ClassifiedCourse } from '../engine/allocate.ts';
 import { lumpCoverOf } from '../engine/nd-lump.ts';
@@ -49,7 +51,7 @@ import type { AuditReport, CourseEntry, Milestones, RequirementResult, Student }
 import { shortenAfterFirst } from './first-mention.ts';
 import { decisionWording } from '../engine/decider.ts';
 import { gpaText } from '../engine/requirements/shared.ts';
-import { ACTION_HEADING, ALL_TRANSCRIPTS_ATTACHED, ATTACH_REMINDER, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, attachReminderHtml, esc, fullerTitle, htmlCallout, htmlDataTable, htmlHeading, htmlMessage, htmlRequirementBlock, htmlSmallPrint, programShort, studentLineHtml, textRequirementBlock, unofficialTranscriptNote, type StandingColor, upperHeading } from './email-html.ts';
+import { ALL_TRANSCRIPTS_ATTACHED, ATTACH_REMINDER, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, attachReminderHtml, esc, fullerTitle, htmlDataTable, htmlHeading, htmlMessage, htmlRequirementBlock, htmlSmallPrint, programShort, studentLineHtml, textRequirementBlock, unofficialTranscriptNote, type StandingColor, upperHeading } from './email-html.ts';
 import type { ProgramHistory } from './program-history.ts';
 import { SOFTWARE_NAME } from './brand.ts';
 import { formatYmdLong } from './handbook.ts';
@@ -60,8 +62,8 @@ import { compareTerm } from '../engine/term.ts';
 import { courseSources, hasOwnStatements, sourceOf } from './provenance.ts';
 import { withoutCitations } from './citations.ts';
 import { ndPostingOf } from '../engine/nd-posting.ts';
-import { courseName, courseNameWithTitle } from '../data/external.ts';
-import { capFor, partClause, partReason, recommendedBy, requestItems, transferAmount, type GradAdminRequestKind, type ProcessingTransfer, type RequestItems } from './request-items.ts';
+import { courseName } from '../data/external.ts';
+import { capFor, partReason, requestItems, type GradAdminRequestKind, type ProcessingTransfer, type RequestItems } from './request-items.ts';
 
 export { selfCheckFileName } from './state.ts';
 // What the page reads at every render (`requestItems`, the kinds, the advisor's transfer list) is in request-items.ts (2026-12-24).
@@ -121,8 +123,6 @@ export interface CountedCourse {
 
 /** What a request's email prints beside what the page reads (request-items.ts). */
 export interface ProcessingItems extends RequestItems {
-  /** Each request's numbered "Action requested" list (DGS 2026-09-28). */
-  actions: Record<GradAdminRequestKind, string[]>;
   /** The requirement rows a request shows as its evidence (DGS 2026-12-19:
    * "Only its own evidence"): the qualifier and its parts with the nine
    * Notre Dame credits; the rows the master's degree rests on. The transfer
@@ -296,8 +296,19 @@ function countedCourses(standing: StandingTable[], report: AuditReport, student:
   return [...out.values()].sort((a, b) => compareTerm(termOf.get(keyOf(a))!, termOf.get(keyOf(b))!) || a.courseId.localeCompare(b.courseId));
 }
 
+/** How many credits the transfer request asks for in all, said in its one
+ * sentence (DGS 2026-12-28: "just state how many credits are requested to be
+ * transferred"): the sum of its table's "ND credits" column — the part that
+ * transfers of a course a cap cut, the Notre Dame credits of one whose own
+ * were converted. */
+function creditsToTransfer(transfers: readonly ProcessingTransfer[]): { phrase: string; single: boolean } {
+  const total = creditsPhrase(exactCredits(transfers.reduce((sum, t) => sum + (t.cappedCredits ?? t.ndCredits ?? t.credits), 0)));
+  const converted = transfers.some((t) => t.ndCredits !== undefined && t.ndCredits !== t.credits);
+  return { phrase: converted ? total.replace(' ', ' Notre Dame ') : total, single: total === '1 credit' };
+}
+
 /** What the page reads of the requests, and what only their emails print: the
- * numbered actions, the rows each rests on, the courses those count.
+ * rows each rests on, the courses those count.
  * `classified` and `todayIso` as in `requestItems`. */
 export function processingItems(report: AuditReport, student: Student, rules: Rules, classified?: readonly ClassifiedCourse[], todayIso?: string): ProcessingItems {
   classified ??= classify(student, rules, undefined, lumpCoverOf(report)).classified;
@@ -324,31 +335,7 @@ export function processingItems(report: AuditReport, student: Student, rules: Ru
   // is every course the credit rows count.
   const mastersCourseRows = report.program === 'phd' ? ['phd.credits.total', 'phd.credits.regular'] : ['ms.credits.total', 'ms.credits.regular', 'ms.credits.project'];
   const courses: Record<GradAdminRequestKind, CountedCourse[]> = { transfer: [], qualifier: qualifierTables?.courses ?? [], masters: mastersReady ? tables(mastersCourseRows).courses : [] };
-  // The numbered actions (DGS 2026-09-28): one per thing the request asks for.
-  // The DGS RECOMMENDS a transfer; the Graduate School approves it (Academic
-  // Code §4.6 criterion 5; DGS Handbook §10.3.11, the Transfer of Credits
-  // eForm) — policy review 2026-10-04, P1-page-text-ui-3; DGS: "Apply the
-  // suggested fix". So the Grad Admin is asked to submit the request.
-  const closedWindow = report.transferRequestWindowClosed; // asked instead of submitted then (request-items.ts, P3-import-4 (b))
-  const toProcess = items.transfers.filter((t) => t.recorded !== true); // as requestItems lists them
-  const actions: Record<GradAdminRequestKind, string[]> = {
-    transfer: toProcess.map(
-      (t) =>
-        `${closedWindow !== undefined ? 'Check whether the Transfer of Credits request was sent before ' + termLabel(closedWindow) + ', the semester I plan to graduate in, for' : 'Submit the Transfer of Credits request to the Graduate School for'} ${courseNameWithTitle(t)} (${t.institution ?? 'another university'}, ${t.termText}) — transfer ${transferAmount(t)}${partClause(t, report.transferCap)}; ${recommendedBy(t)} (§5.2).`,
-    ),
-    // Always the course components (DGS 2026-12-19): the page does not check
-    // the research component, so it never asks to record "the qualifying
-    // examination" as a whole (it did until then, once the research row was met).
-    qualifier: qualifierFormDue ? ['Record the completion of my qualifier’s course components — the courses are listed below (§4.4).'] : [],
-    masters: [
-      ...(msAlongTheWay ? ['Process the MSCSE along the way — the self-check, which is the DGS’s review of the award (§3.1), shows its requirements met (§4.5).'] : []),
-      // The 30 credits are DGS Handbook §3.21.1's, the application Academic Code
-      // §6.1.6's (P4-mscse-2, with P4-text-2's citation); a passed time limit is
-      // named beside it (option (b), DGS 2026-10-11).
-      ...(msCandidacyDue ? [`Initiate my Application for Admission to Master’s Degree Candidacy (Academic Code §6.1.6) — the self-check shows a 3.0 GPA and 30 credits, counting this semester’s (DGS Handbook §3.21.1)${msLimitPassedClause(report)}.`] : []),
-    ],
-  };
-  return { ...items, actions, evidence, courses };
+  return { ...items, evidence, courses };
 }
 
 /** The requirement rows with these ids as a request prints them, in the order
@@ -466,7 +453,7 @@ export function gradAdminRequests(
     `Checked with the ${SOFTWARE_NAME} tool on ${asOf}`,
   ].map(bare);
 
-  type Section = { heading: string; /** One of the qualifier's components (htmlRequirementBlock `part`). */ part?: boolean; badge?: { word: string; color: StandingColor }; deadline?: StandingTable['deadline']; columns?: string[]; table?: string[][]; lines?: string[]; plain?: string[] };
+  type Section = { heading: string; /** The requirement's id, on a row of the evidence. */ id?: string; /** One of the qualifier's components (htmlRequirementBlock `part`). */ part?: boolean; badge?: { word: string; color: StandingColor }; deadline?: StandingTable['deadline']; columns?: string[]; table?: string[][]; lines?: string[]; plain?: string[] };
 
   // ---- plain text ----
   // Plain text has no colour: the badge is a [WORD] tag before the heading,
@@ -492,33 +479,30 @@ export function gradAdminRequests(
   // The advisor summary's look (DGS 2026-09-28: the same style in both; the
   // app's of 2026-12-22 since 2026-12-23): email-html.ts draws both.
   const htmlTable = (columns: string[], rows: string[][]): string => htmlDataTable(columns, rows.map((r) => r.map(bare)));
-  const htmlList = (tag: 'ol' | 'ul', items: string[]): string => `<${tag} style="margin:8px 0 0;padding-left:24px">${items.map((i) => `<li style="margin:3px 0">${esc(bare(i))}</li>`).join('')}</${tag}>`;
+  const htmlList = (items: string[]): string => `<ul style="margin:8px 0 0;padding-left:24px">${items.map((i) => `<li style="margin:3px 0">${esc(bare(i))}</li>`).join('')}</ul>`;
   const htmlSection = (s: Section): string =>
     (s.badge
       ? htmlRequirementBlock({ word: s.badge.word, color: s.badge.color, title: split(s.heading).title, section: '', lines: s.plain?.map(bare), deadline: s.deadline ? { text: s.deadline.text, alert: s.deadline.alert } : undefined, part: s.part, inner: s.table && s.columns ? htmlTable(s.columns, s.table) : undefined })
       : htmlHeading(bare(s.heading)) + (s.table && s.columns ? htmlTable(s.columns, s.table) : '')) +
-    (s.lines ? htmlList('ul', s.lines) : '');
+    (s.lines ? htmlList(s.lines) : '');
 
   // One skeleton for the three (DGS 2026-09-28: the same in every email): the
   // student line, what is asked (DGS 2026-12-26: one sentence; the Grad Admin
-  // knows the process) — what is attached, the numbered actions,
-  // the sign-off; the evidence and the record's facts below the line. The
-  // reminder to the student comes before all of it (DGS 2026-12-27).
+  // knows the process), what is attached, the sign-off; the evidence and the
+  // record's facts below the line. The reminder to the student comes before
+  // all of it (DGS 2026-12-27). No "Action requested" list (DGS 2026-12-28).
   // "Oral Candidacy Exam (OCE)" once per flavour, then "OCE" (2026-09-06 evening).
   const assemble = (kind: GradAdminRequestKind, subject: string, opening: GradAdminOpening, notes: readonly string[], sections: Section[]): BuiltGradAdminRequest => {
-    const actions = items.actions[kind];
     const ask = bare(opening.ask);
     const said = notes.map(bare);
     const all: Section[] = [...sections, { heading: 'About this record', lines: about }];
     const text =
-      `${ATTACH_REMINDER}\n\nSubject: ${subject}\n\nDear Grad Admin,\n\n${STUDENT_LINE}\n\n${ask}\n\n${said.map((n) => `${n}\n`).join('')}\n` +
-      `${ACTION_HEADING.toUpperCase()}\n${actions.map((a, i) => `${i + 1}. ${bare(a)}`).join('\n')}\n\nThank you!\n\n` +
+      `${ATTACH_REMINDER}\n\nSubject: ${subject}\n\nDear Grad Admin,\n\n${STUDENT_LINE}\n\n${ask}\n\n${said.map((n) => `${n}\n`).join('')}\nThank you!\n\n` +
       `${EDITABLE_MARKER}\n${MARKER_DIVIDER}\n${DO_NOT_MODIFY_MARKER}\n\n` +
       all.map(textSection).join('') +
       `${closing}\n${opts.stamp ? `${opts.stamp}\n` : ''}`;
     const html = htmlMessage(
       `${attachReminderHtml()}<p>Subject: ${esc(subject)}</p><p>Dear Grad Admin,</p>${studentLineHtml()}<p>${esc(ask)}</p>${said.map((n) => `<p><strong>${esc(n)}</strong></p>`).join('')}` +
-        htmlCallout(ACTION_HEADING, htmlList('ol', actions)) +
         `<p>Thank you!</p><p><strong>${esc(EDITABLE_MARKER)}</strong></p><hr><p><strong>${esc(DO_NOT_MODIFY_MARKER)}</strong></p>` +
         all.map(htmlSection).join('') +
         htmlSmallPrint([esc(closing), ...(opts.stamp ? [esc(opts.stamp)] : [])]),
@@ -540,7 +524,7 @@ export function gradAdminRequests(
           },
         ]
       : []),
-    ...items.evidence[kind].map((t) => ({ heading: t.heading, part: t.id.startsWith('phd.qualifier.'), badge: { word: t.word, color: t.color }, deadline: t.deadline, plain: t.lines, ...(t.rows.length > 0 ? { columns: t.columns, table: t.rows } : {}) })),
+    ...items.evidence[kind].map((t) => ({ heading: t.heading, id: t.id, part: t.id.startsWith('phd.qualifier.'), badge: { word: t.word, color: t.color }, deadline: t.deadline, plain: t.lines, ...(t.rows.length > 0 ? { columns: t.columns, table: t.rows } : {}) })),
   ];
 
   const requests: GradAdminRequests['requests'] = {};
@@ -553,13 +537,15 @@ export function gradAdminRequests(
     // request asks whether it was sent in time (policy review round 4,
     // P4-transfer-1; DGS 2026-10-12).
     const closed = report.transferRequestWindowClosed;
+    const credits = creditsToTransfer(toSubmit);
+    const from = `from the ${one ? 'course' : 'courses'} listed below`;
     const opening: GradAdminOpening =
       closed !== undefined
         ? {
-            ask: `I am asking you to check whether my credit transfer request for the ${one ? 'course' : 'courses'} listed below reached the Graduate School before ${termLabel(closed)}, the semester I plan to graduate in.`,
+            ask: `I am asking you to check whether my request to transfer ${credits.phrase} ${from} reached the Graduate School before ${termLabel(closed)}, the semester I plan to graduate in.`,
           }
         : {
-            ask: `I am asking you to start the transfer of the ${one ? 'course' : 'courses'} listed below to my Notre Dame record, so that ${one ? 'it counts' : 'they count'} ${towardDegree}`,
+            ask: `I am asking you to start the transfer of ${credits.phrase} ${from} to my Notre Dame record, so that ${credits.single ? 'it counts' : 'they count'} ${towardDegree}`,
           };
     // The official transcript goes from the registrar straight to the Graduate
     // School (DGS 2026-10-04, P1-page-text-ui-5); the attached PDFs are copies.
@@ -641,11 +627,13 @@ export function gradAdminRequests(
   // ---------- 3. the master's degree (§3.1, §4.5; Academic Code §6.1.6) ----------
   if (items.ready.masters) {
     const phd = report.program === 'phd';
-    // What is asked is said once, in the opening and the numbered actions
-    // (P3-cse-3-2, DGS 2026-10-07: the self-check is §3.1's DGS review of the
-    // award); below the line are the rows it rests on and the courses counted.
+    // What is asked is said once, in the opening; below the line are the rows
+    // it rests on and the courses counted. The award's own row says whose
+    // decision it is (P3-cse-3-2, DGS 2026-10-07: "This app's checking is
+    // equivalent to the DGS review" of §3.1, so the Grad Admin processes it
+    // with no further DGS step) — the numbered list said it until 2026-12-28.
     const sections: Section[] = [];
-    sections.push(...evidenceSections('masters', 'Courses counted so far'));
+    sections.push(...evidenceSections('masters', 'Courses counted so far').map((x) => (phd && x.id === 'phd.msAlongTheWay' ? { ...x, plain: [...(x.plain ?? []), 'The degree self-check is the DGS’s review of this award.'] } : x)));
     // The Graduate School's last condition in the student's own words, on the
     // MSCSE's request once every requirement is met or the semester is named
     // (Academic Code §3.7; DGS Handbook §3.23.1 — policy review 2026-10-03,
@@ -671,14 +659,19 @@ export function gradAdminRequests(
         ],
       });
     }
+    // A Ph.D. student's award needs the master's candidacy application too
+    // (DGS Handbook §3.21.1): named while it is still to submit.
     const opening: GradAdminOpening = phd
       ? {
-          ask: 'I would like to receive the MSCSE that Ph.D. students can be awarded along the way, and I am asking you to process it.',
+          ask: `I would like to receive the MSCSE that Ph.D. students can be awarded along the way, and I am asking you to ${items.msCandidacyDue ? 'start my Application for Admission to Master’s Degree Candidacy and process the award' : 'process it'}.`,
         }
       : {
           ask: `I am asking you to start my Application for Admission to Master’s Degree Candidacy${g !== undefined ? ` — I plan to graduate in ${termLabel(g.term)}` : ''}.`,
         };
-    requests.masters = assemble('masters', `${phd ? 'MSCSE along the way' : 'Master’s candidacy application'} (degree self-check) — ${history}`, opening, [`${ALL_TRANSCRIPTS_ATTACHED}.`], sections);
+    // The MSCSE's time limit, once passed, is the one fact the Grad Admin
+    // needs beside the application (P4-mscse-2, DGS 2026-10-11: option (b)).
+    const limit = items.msCandidacyDue ? msLimitPassedClause(report).replace(/^ — /, '') : '';
+    requests.masters = assemble('masters', `${phd ? 'MSCSE along the way' : 'Master’s candidacy application'} (degree self-check) — ${history}`, opening, [`${ALL_TRANSCRIPTS_ATTACHED}.`, ...(limit ? [`Note: ${limit}.`] : [])], sections);
   }
 
   const voiced = (lines: string[]): string[] => lines.map((l) => decisionWording(p, l));

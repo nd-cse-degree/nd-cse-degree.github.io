@@ -4,9 +4,9 @@
 // transferred or the qualifier completion has been recorded"): the credit
 // transfer, the recording of the qualifier's completion and the master's
 // degree — each its own email with a plain-language opening (what I am
-// asking, why I am writing to you, what happens next), its numbered actions,
-// the editable / do-not-modify markers, its own evidence below the line and
-// the DGS in cc. Until then ONE "processing request" carried all of it with
+// asking — one sentence since 2026-12-26, with no list of actions after it
+// since 2026-12-28), the editable / do-not-modify markers, its own evidence
+// below the line and the DGS in cc. Until then ONE "processing request" carried all of it with
 // every requirement's standing (DGS 2026-09-06, 2026-09-28, 2026-10-15); the
 // tables' own cells are still checked here, through the same table builder.
 import assert from 'node:assert/strict';
@@ -90,7 +90,7 @@ describe('processingItems', () => {
     const after = processingItems(audit(attested, rules, opts.todayIso), attested, rules);
     assert.deepEqual(after.transfers.map((t) => `${t.courseId}:${t.state}`), ['STAT 51200:approved']);
     assert.equal(after.ready.transfer, true);
-    assert.match(build(attested).requests.transfer!.text, /\n1\. Submit the Transfer of Credits request to the Graduate School for STAT 51200 Applied Regression Analysis /);
+    assert.match(build(attested).requests.transfer!.text, /\nTRANSFER CREDIT TO SUBMIT TO THE GRADUATE SCHOOL — [^\n]*FOR MY CASE[^\n]*\nUniversity\t[^\n]+\nPurdue University\tSTAT 51200\tApplied Regression Analysis\t3\t3\t/);
   });
 
   it('the pre-approved transfer and the qualifier’s completion are one request each; unruled and denied courses never appear; a milestone date opens nothing', () => {
@@ -120,11 +120,6 @@ describe('processingItems', () => {
       qualifier: ['The qualifier’s course components are complete — core knowledge, specialization and nine credits of regular courses at Notre Dame (§4.4)'],
       masters: [],
     });
-    assert.deepEqual(items.actions, {
-      transfer: ['Submit the Transfer of Credits request to the Graduate School for CS 50300 Operating Systems (Purdue University, Fall 2024) — transfer 3 credits; recommended by the DGS in the course rules (§5.2).'],
-      qualifier: ['Record the completion of my qualifier’s course components — the courses are listed below (§4.4).'],
-      masters: [],
-    });
     // Each request's own evidence (DGS 2026-12-19): the qualifier's rows in
     // the order printed; the transfer's evidence is its own tables. The
     // research component is a date line, and a date line is never evidence.
@@ -149,7 +144,6 @@ describe('processingItems', () => {
     assert.deepEqual(after.items.ready, { transfer: false, qualifier: true, masters: false });
     assert.equal(after.items.count, 1, 'the qualifier alone');
     assert.deepEqual(after.items.lines.transfer, []);
-    assert.deepEqual(after.items.actions.transfer, []);
     assert.equal(after.requests.transfer, undefined);
     assert.doesNotMatch(after.text, /CS 50300|transfer credit/i);
     // A requirement as a request prints it — the table builder's own cells.
@@ -238,12 +232,9 @@ describe('gradAdminRequests', () => {
         '',
         'Student: [your name, netID and NDID]',
         '',
-        'I am asking you to start the transfer of the course listed below to my Notre Dame record, so that it counts toward my Ph.D.',
+        'I am asking you to start the transfer of 3 credits from the course listed below to my Notre Dame record, so that they count toward my Ph.D.',
         '',
         'Attached: all my transcripts (PDF); the official transcripts go directly from each university’s registrar to the Graduate School.',
-        '',
-        'ACTION REQUESTED',
-        '1. Submit the Transfer of Credits request to the Graduate School for CS 50300 Operating Systems (Purdue University, Fall 2024) — transfer 3 credits; recommended by the DGS in the course rules.',
         '',
         'Thank you!',
         '',
@@ -296,9 +287,6 @@ describe('gradAdminRequests', () => {
         'I am asking you to record that I have completed the course components of the Ph.D. qualifying examination.',
         '',
         'Attached: all my transcripts (PDF).',
-        '',
-        'ACTION REQUESTED',
-        '1. Record the completion of my qualifier’s course components — the courses are listed below.',
         '',
         'Thank you!',
         '',
@@ -358,8 +346,10 @@ describe('gradAdminRequests', () => {
     // ---- What holds of every request.
     for (const r of built.list) {
       assert.match(r.text, new RegExp(`^\\[BEFORE YOU SEND: [^\\n]+\\]\\n\\nSubject: ${r.subject.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\n\\nDear Grad Admin,\\n\\nStudent: \\[your name, netID and NDID\\]\\n\\nI am asking you to `), r.kind);
-      // The same skeleton as the other emails (DGS 2026-09-28): the numbered actions above the sign-off, then the markers.
-      assert.match(r.text, /\n\nACTION REQUESTED\n1\. [^\n]+\n\nThank you!\n\n\(You may edit anything above this line\)\n-{10,}\n\(DO NOT MODIFY ANYTHING BELOW THIS LINE\)\n\n/, r.kind);
+      // What is attached, the sign-off, then the markers: no list of actions
+      // (DGS 2026-12-28; it stood here from 2026-09-28).
+      assert.doesNotMatch(r.text, /action requested/i, r.kind);
+      assert.match(r.text, /\n\nAttached: [^\n]+\n\nThank you!\n\n\(You may edit anything above this line\)\n-{10,}\n\(DO NOT MODIFY ANYTHING BELOW THIS LINE\)\n\n/, r.kind);
       assert.match(r.text, /\n\nI (?:am asking you to|would like to) [^\n]+\.\n\nAttached: all my transcripts \(PDF\)[.;]/, r.kind);
       // No handbook section anywhere in a request (DGS 2026-10-28), in either flavour.
       assert.doesNotMatch(r.text, /§/, r.kind);
@@ -374,10 +364,10 @@ describe('gradAdminRequests', () => {
       assert.match(html, /<p>About this record<\/p><ul><li>Program: Ph\.D\., entered Fall 2026<\/li><li>Prior study: completed prior M\.S\. or Ph\.D\.<\/li><li>GPA: 3\.50<\/li><li>Courses: 11 with no recorded source \(entered before October 11, 2026\)<\/li><li>Milestone dates and ticked approvals: my own entries<\/li><li>Checked with the CSE Graduate Degree Simulation tool on May 1, 2029<\/li><\/ul>/, r.kind);
     }
     // HTML: the opening as three paragraphs with their labels in bold, the
-    // transcripts line in bold (DGS 2026-10-28; "all my transcripts" since 2026-12-19), the actions a numbered list.
+    // transcripts line in bold (DGS 2026-10-28; "all my transcripts" since 2026-12-19), then the sign-off.
     has(
       bareHtml(transfer.html),
-      '<p>I am asking you to start the transfer of the course listed below to my Notre Dame record, so that it counts toward my Ph.D.</p><p><strong>Attached: all my transcripts (PDF); the official transcripts go directly from each university’s registrar to the Graduate School.</strong></p><table><tr><td><strong>Action requested</strong><ol><li>Submit the Transfer of Credits request to the Graduate School for CS 50300 Operating Systems (Purdue University, Fall 2024) — transfer 3 credits; recommended by the DGS in the course rules.</li></ol></td></tr></table><p>Thank you!</p>',
+      '<p>I am asking you to start the transfer of 3 credits from the course listed below to my Notre Dame record, so that they count toward my Ph.D.</p><p><strong>Attached: all my transcripts (PDF); the official transcripts go directly from each university’s registrar to the Graduate School.</strong></p><p>Thank you!</p>',
     );
     has(bareHtml(transfer.html), '<p>Transfer credit to submit to the Graduate School — recommended by the DGS in the course rules</p><table><tr><th>University</th><th>Course</th><th>Title</th><th>Credits</th><th>ND credits</th><th>Grade</th><th>Term</th><th>Source</th></tr><tr><td>Purdue University</td><td>CS 50300</td><td>Operating Systems</td><td>3</td><td>3</td><td>A</td><td>Fall 2024</td>');
     has(bareHtml(qualifier.html), '<p>Courses that complete the qualifier’s course components</p><table><tr><th>Course</th><th>Title</th><th>Credits</th><th>Grade</th><th>Term</th><th>Where</th><th>Counts toward</th><th>Source</th></tr>');
@@ -399,7 +389,6 @@ describe('gradAdminRequests', () => {
     assert.equal(built.items.count, 0, 'a met GPA row is no request');
     assert.deepEqual(built.items.ready, { transfer: false, qualifier: false, masters: false });
     assert.deepEqual(built.items.lines, { transfer: [], qualifier: [], masters: [] });
-    assert.deepEqual(built.items.actions, { transfer: [], qualifier: [], masters: [] }, 'nothing to ask the Grad Admin to do');
     assert.deepEqual(built.requests, {});
     assert.equal(built.text, '');
     // The row itself still reads as the page shows it.
@@ -419,11 +408,14 @@ describe('the master’s candidacy item past the MSCSE’s time limit (policy re
     const report = audit(sc.student, r, sc.today);
     const req = gradAdminAll(report, sc.student, r, { ...opts, todayIso: sc.today });
     assert.deepEqual(req.items.ready, { transfer: false, qualifier: false, masters: true });
-    // The item (the page card's) keeps its sections; the request prints it
-    // without them (DGS 2026-10-28: "No need to refer to handbook sections").
-    assert.deepEqual(req.items.actions.masters, ['Initiate my Application for Admission to Master’s Degree Candidacy (Academic Code §6.1.6) — the self-check shows a 3.0 GPA and 30 credits, counting this semester’s (DGS Handbook §3.21.1) — the MSCSE’s time limit (§3.3) passed at the start of Fall 2026 (approximate); an extension is the Graduate School’s to grant.']);
+    // The item (the page card's) keeps its sections; the request names the
+    // passed limit without them (DGS 2026-10-28: "No need to refer to handbook
+    // sections"), on its own line after what is attached — the numbered
+    // actions held it until 2026-12-28.
+    assert.deepEqual(req.items.lines.masters, ['Application for Admission to Master’s Degree Candidacy (Academic Code §6.1.6) — the self-check shows a 3.0 GPA and 30 credits, counting this semester’s (DGS Handbook §3.21.1) — the MSCSE’s time limit (§3.3) passed at the start of Fall 2026 (approximate); an extension is the Graduate School’s to grant']);
     const text = req.requests.masters!.text;
-    assert.match(text, /\n1\. Initiate my Application for Admission to Master’s Degree Candidacy — the self-check shows a 3\.0 GPA and 30 credits, counting this semester’s — the MSCSE’s time limit passed at the start of Fall 2026 \(approximate\); an extension is the Graduate School’s to grant\.\n/);
+    has(text, '\nAttached: all my transcripts (PDF).\nNote: the MSCSE’s time limit passed at the start of Fall 2026 (approximate); an extension is the Graduate School’s to grant.\n\nThank you!\n');
+    has(bareHtml(req.requests.masters!.html), '<p><strong>Note: the MSCSE’s time limit passed at the start of Fall 2026 (approximate); an extension is the Graduate School’s to grant.</strong></p><p>Thank you!</p>');
     // The opening is the ask alone (DGS 2026-12-26: the Grad Admin knows the process).
     has(text, '\nI am asking you to start my Application for Admission to Master’s Degree Candidacy.\n\nAttached: all my transcripts');
     assert.doesNotMatch(text, /§/);
@@ -439,8 +431,8 @@ describe('the master’s candidacy item past the MSCSE’s time limit (policy re
     assert.equal(items.msCandidacyDue, true);
     const text = requests.masters!.text;
     assert.equal(requests.masters!.subject, 'Master’s candidacy application (degree self-check) — M.S. in CSE, entered Fall 2026');
-    assert.match(text, /\n1\. Initiate my Application for Admission to Master’s Degree Candidacy — the self-check shows a 3\.0 GPA and 30 credits, counting this semester’s\.\n/);
-    assert.doesNotMatch(text, /time limit passed/);
+    assert.match(text, /\nI am asking you to start my Application for Admission to Master’s Degree Candidacy[^\n]*\.\n\nAttached: all my transcripts \(PDF\)\.\n\nThank you!\n/);
+    assert.doesNotMatch(text, /time limit passed|\nNote: /);
     // Its own evidence: the GPA and the 30 credits it rests on, over the courses counted.
     assert.match(text, /\nCOURSES COUNTED SO FAR\nCourse\tTitle\tCredits\tGrade\tTerm\tWhere\tCounts toward\tSource\n/);
     assert.match(text, /\n\[MET\] Cumulative GPA of at least 3\.0\n    Evidence: cumulative GPA \d\.\d\d\.\n/);

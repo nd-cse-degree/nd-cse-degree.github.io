@@ -112,7 +112,7 @@ export interface ProcessingTransfer {
 
 /** What the page reads of the three requests at every render: the card, Next
  * steps, the counts, the transfer tick. What only the emails print — the
- * actions, the evidence and its courses — is added when one is built
+ * evidence and its courses — is added when one is built
  * (grad-admin-request.ts ProcessingItems). */
 export interface RequestItems {
   transfers: ProcessingTransfer[];
@@ -203,8 +203,8 @@ export function advisorTransferList(items: Pick<RequestItems, 'transfers' | 'tra
 /** How many credits of a course to transfer, said outright (DGS 2026-10-28:
  * "explicitly state how many credits need to be transferred"): "4 credits",
  * "1 of its 4 credits", "3.3 Notre Dame credits (5 on the transcript)". The
- * cap that cut the rest is named under "Courses counted so far". */
-export function transferAmount(t: ProcessingTransfer): string {
+ * cap that cut the rest is named beside it (partClause). */
+function transferAmount(t: ProcessingTransfer): string {
   const whole = t.ndCredits ?? t.credits;
   const n = t.cappedCredits ?? whole;
   const converted = t.ndCredits !== undefined && t.ndCredits !== t.credits;
@@ -214,11 +214,11 @@ export function transferAmount(t: ProcessingTransfer): string {
 
 /** Who recommended the transfer — the tick is the student's own statement (DGS
  * 2026-10-11, item 6). */
-export function recommendedBy(t: ProcessingTransfer): string {
+function recommendedBy(t: ProcessingTransfer): string {
   return t.state === 'approved' ? 'recommended by the DGS for my case, as I ticked' : 'recommended by the DGS in the course rules';
 }
 /** A part, with why the rest does not transfer (DGS 2026-10-28). */
-export function partClause(t: ProcessingTransfer, transferCap: number | undefined): string {
+function partClause(t: ProcessingTransfer, transferCap: number | undefined): string {
   const reason = partReason(t, transferCap);
   return reason ? ` (${reason})` : '';
 }

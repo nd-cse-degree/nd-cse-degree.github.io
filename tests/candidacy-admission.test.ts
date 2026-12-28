@@ -490,7 +490,7 @@ describe('every condition for admission to doctoral candidacy', () => {
     const built = gradAdminAll(report, s, rules, { todayIso: today, entryTerm: 'Fall 2026', priorStudy: 'None', gpa: 3.6 });
     assert.doesNotMatch(built.text, /Doctoral Candidacy/i);
     assert.doesNotMatch(built.text, /§/); // no handbook sections in a request (DGS 2026-10-28)
-    assert.ok(![...built.actions, ...built.lines].some((l) => /Doctoral Candidacy/i.test(l)), JSON.stringify(built.lines));
+    assert.ok(!built.lines.some((l) => /Doctoral Candidacy/i.test(l)), JSON.stringify(built.lines));
   });
 });
 

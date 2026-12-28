@@ -19,8 +19,7 @@ export interface GradAdminAll extends GradAdminRequests {
   subject: string;
   text: string;
   html: string;
-  /** Every request's numbered actions, and the card's lines, in button order. */
-  actions: string[];
+  /** The card's lines, in button order. */
   lines: string[];
 }
 
@@ -33,7 +32,6 @@ export function gradAdminAll(report: AuditReport, student: Student, rules: Rules
     subject: list.map((r) => r.subject).join('\n'),
     text: list.map((r) => r.text).join('\n'),
     html: list.map((r) => r.html).join(''),
-    actions: GRAD_ADMIN_REQUEST_KINDS.flatMap((k) => built.items.actions[k]),
     lines: GRAD_ADMIN_REQUEST_KINDS.flatMap((k) => built.items.lines[k]),
   };
 }

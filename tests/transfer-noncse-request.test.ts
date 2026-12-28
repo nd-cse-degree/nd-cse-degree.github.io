@@ -89,19 +89,21 @@ describe('transfer credit past the non-CSE nine is not transferred (DGS 2026-10-
       ['CSYE 7905', 4],
     ]);
     assert.equal(submitted.reduce((sum, [, c]) => sum + (c as number), 0), 17);
-    const info = items.actions.transfer.find((a) => a.includes('INFO 6904')) ?? '';
+    const info = items.lines.transfer.find((l) => l.includes('INFO 6904')) ?? '';
     // The credits to transfer said outright (DGS 2026-10-28: "explicitly state
     // how many credits need to be transferred"); the cap that cut the rest is
     // named in the course table.
     // A part says why the rest does not transfer (DGS 2026-10-28).
-    assert.match(info, /\(Northeastern University, Spring 2025\) — transfer 1 of its 4 credits \(the rest over the 9-credit non-CSE cap\); recommended by the DGS in the course rules \(§5\.2\)\.$/);
-    // Every action says its credits — the 17, not the full 24.
-    assert.deepEqual(items.actions.transfer.map((a) => / — transfer (\d+)(?: of its \d+)? credits?(?: \([^)]*\))?; /.exec(a)?.[1]), ['4', '4', '1', '4', '4']);
+    assert.match(info, /^INFO 6904 \(Northeastern University\) — transfer 1 of its 4 credits \(the rest over the 9-credit non-CSE cap\), recommended by the DGS in the course rules, to be submitted to the Graduate School \(§5\.2\)$/);
+    // Every line of the card says its credits — the 17, not the full 24.
+    assert.deepEqual(items.lines.transfer.slice(0, 5).map((l) => / — transfer (\d+)(?: of its \d+)? credits?(?: \([^)]*\))?, /.exec(l)?.[1]), ['4', '4', '1', '4', '4']);
     // The ND credits cell: the number, and for a part the same short reason.
     const { text } = gradAdminAll(openReport, student, rules, { todayIso: OPEN, entryTerm: 'Fall 2026', priorStudy: 'x' });
     assert.match(text, /\tINFO 6904\tINFO 6904\t4\t1 \(the rest over the 9-credit non-CSE cap\)\tA\t/);
     assert.match(text, /\tINFO 5901\tINFO 5901\t4\t4\tA\t/);
-    assert.ok(!items.actions.transfer.some((a) => a.includes('TELE 5908')));
+    // …and the email's one sentence says the 17 (DGS 2026-12-28: "just state
+    // how many credits are requested to be transferred").
+    assert.match(text, /\nI am asking you to start the transfer of 17 credits from the courses listed below to my Notre Dame record, so that they count toward my Ph\.D\.\n/);
     assert.deepEqual(items.transfersOverCap.map((t) => [t.courseId, t.cutBy]), [['TELE 5908', 'over the 9-credit non-CSE cap (§4.2)']]);
   });
 

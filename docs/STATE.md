@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-28
 
+2026-12-28, afternoon (DGS: “In the grad admin request email, remove ‘Action requested’ card. Grad Admin knows what to do anyway.”) — **The three emails to the Grad Admin have no list of actions**: one sentence of what is asked, what is attached, the sign-off, and the evidence below the line. The credit transfer's sentence states how many credits, added up from its table (W-CL1238–1241). The DGS's and the advisor's emails keep their lists. No verdict changed. DECISIONS 2026-12-28 (no “Action requested” in the Grad Admin's emails).
+
 2026-12-28, afternoon (DGS: “let's not show ‘Your coursework:’. Just show the rest.”) — **The results card has no sentence about the courses**: the ring, the headline and the credit bars only, on the page, on a phone and in Print. Each course's own line still says whether it counts and why. No verdict changed. DECISIONS 2026-12-28 (no sentence about the courses beside the score).
 
 2026-12-28, early afternoon (DGS: “clarify that students must have 24 credits of regular courses and 6 credits of research taken at Notre Dame”) — **The MSCSE along the way card says what it needs**: while the award is open, “Must be taken at Notre Dame: 24 credits of regular courses and 6 credits of research.” stands on the card, right above what is earned so far, in the same words (W-CL1235–1237). Both numbers are the sheet's. No verdict changed. DECISIONS 2026-12-28 (the MSCSE along the way card).

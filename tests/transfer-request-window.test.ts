@@ -41,7 +41,8 @@ describe('the §5.2 request window, by the semester you graduate in (P3-import-4
     assert.deepEqual(r.transferRequestWindowClosed, { season: 'fall', year: 2026 });
     assert.match(lineOf(student(), '2026-10-05'), /^counts toward regular courses/, 'still counted');
     const { text } = gradAdminAll(r, student(), rules, { todayIso: '2026-10-05', entryTerm: 'Fall 2025', priorStudy: 'Completed prior M.S. or Ph.D.', gpa: 3.6 });
-    assert.match(text, /\d\. Check whether the Transfer of Credits request was sent before Fall 2026, the semester I plan to graduate in, for COMPSCI 589 Machine Learning/);
+    assert.match(text, /\nI am asking you to check whether my request to transfer 3 credits from the course listed below reached the Graduate School before Fall 2026, the semester I plan to graduate in\.\n/);
+    assert.match(text, /\nUniversity of Massachusetts Amherst\tCOMPSCI 589\tMachine Learning\t3\t3\t/);
   });
   it('recorded, as ticked: nothing to say', () => {
     const s = student({ attestations: { transferRecorded: true } });
@@ -77,10 +78,10 @@ describe('the advisor email and the request heading, by the same window (P4-tran
     assert.doesNotMatch(text, /Transfer credit to submit to the Graduate School/i);
     // No handbook sections in the request (DGS 2026-10-28).
     assert.match(text, /\nTransfer credit — was the request sent to the Graduate School before Fall 2026, the semester I plan to graduate in\? — recommended by the (A)?DGS in the course rules\n/i);
-    // …and the action says how many credits (DGS 2026-10-28).
-    assert.match(text, /\n1\. Check whether the Transfer of Credits request was sent before Fall 2026, the semester I plan to graduate in, for COMPSCI 589 Machine Learning \(University of Massachusetts Amherst, Fall 2024\) — transfer 3 credits; recommended by the (A)?DGS in the course rules\.\n/);
-    // The request's opening asks the same question, alone (DGS 2026-12-26).
-    assert.match(text, /\nI am asking you to check whether my credit transfer request for the course listed below reached the Graduate School before Fall 2026, the semester I plan to graduate in\.\n\nAttached: /);
+    // The request's opening asks the same question, alone (DGS 2026-12-26),
+    // and says how many credits (DGS 2026-12-28; the numbered action did from
+    // 2026-10-28).
+    assert.match(text, /\nI am asking you to check whether my request to transfer 3 credits from the course listed below reached the Graduate School before Fall 2026, the semester I plan to graduate in\.\n\nAttached: /);
     // The card's line keeps its section.
     assert.ok(items.lines.transfer.some((l) => /^COMPSCI 589 \(University of Massachusetts Amherst\) — transfer 3 credits, recommended by the (A)?DGS in the course rules — was the request sent before Fall 2026, the semester I plan to graduate in\? \(§5\.2\)$/.test(l)), JSON.stringify(items.lines));
   });
