@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-28
 
+2026-12-28 — **Separate award dates and course markers on external transcripts.** When a degree header has its own date cell, the reader uses that cell. An unreadable award date leaves course levels open to the normal import workflow. A letter-shaped delivery marker is recognized when the key supplies its meaning. Synthetic scenarios cover both cases.
+
 2026-12-28, afternoon (DGS: “Let's get rid of this for PhD tab. It's important for MS, but not for PhD.”) — **The Ph.D. tab no longer asks when the advisor was identified**, and no longer reads a date an older record holds: the advisor's name and the tenure question decide the row. A Ph.D. record with only the date now reads “No advisor entered yet” and asks for the name (eight pinned rows, Cannot evaluate → Not met). The MSCSE tab keeps the box and its deadline. The sheet's Changelog has a row for it. Looked at on the live page with invented records on both tabs, on a computer and at a phone's width. DECISIONS 2026-12-28 (no advisor date on the Ph.D. tab).
 
 2026-12-28, afternoon (DGS: “In the grad admin request email, remove ‘Action requested’ card. Grad Admin knows what to do anyway.”) — **The three emails to the Grad Admin have no list of actions**: one sentence of what is asked, what is attached, the sign-off, and the evidence below the line. The credit transfer's sentence states how many credits, added up from its table (W-CL1238–1241). The DGS's and the advisor's emails keep their lists. No verdict changed. All three copied from the live page with an invented record. DECISIONS 2026-12-28 (no “Action requested” in the Grad Admin's emails).
@@ -1588,7 +1590,7 @@ What a session found online for the Universities tab of the rules sheet and did 
 | Central South University | course_numbers | No stated rule tells undergraduate numbers from graduate ones. |
 | College SWJTU-Leeds joint School | course_numbers | A Leeds module goes by its first digit (the row of UNIVERSITY OF LEEDS); SWJTU's own courses have no stated rule. |
 | SHANGHAITECH UNIVERSITY | course_numbers | Only one of its schools states a rule. Its grades are ordinary letters. |
-| BRAC UNIVERSITY | course_numbers | None found, and its site refuses automated reading. Its grades are ordinary letters; the marks behind them have changed over the years. |
+| BRAC UNIVERSITY | graduate course numbers | A university-wide graduate range is unavailable. The [graduate CSE program](https://cse.bracu.ac.bd/postgraduate/program) lists courses for that program. |
 | BANGLADESH UNIVERSITY OF ENGINEERING AND TECHNOLOGY, DHAKA | course_numbers | Undergraduate courses have three digits and graduate ones are seen with four, but no document says so. Its grades are ordinary letters. |
 | VIETNAM NATIONAL UNIVERSITY — HO CHI MINH CITY — VIETNAM, Jawaharlal Nehru Technological University Hyderabad, ANNA UNIVERSITY, CHENNAI, Universidade Federal do Pará, STATE UNIVERSITY OF CAMPINAS | course_numbers | No rule found that separates the two levels. |
 | STATE UNIVERSITY OF CAMPINAS | grade_scale | Undergraduate marks run from 0 to 10. U.S. tables for them disagree, and none is the university's own. An “A” on such a transcript only means that the course was passed on attendance, and the import would take it for the letter: check it by hand. |

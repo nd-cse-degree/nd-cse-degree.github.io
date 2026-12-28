@@ -580,6 +580,10 @@ function readLegend(lines: string[]): LegendHints {
     for (const m of l.matchAll(/(?:^|[\s.,;(\d])([#$])\s*[=:]\s*(?:(?:lectured|taught|delivered|given)\s+in\s+\p{L}+|(?:distance|online|remote)\s+(?:learning|education|teaching))/giu)) {
       if (!(hints.courseMarks ?? '').includes(m[1]!)) hints.courseMarks = (hints.courseMarks ?? '') + m[1]!;
     }
+    // The key can also show a letter-shaped distance-learning mark.
+    // A stand-alone S still uses the ordinary grade mapping.
+    if (/(?:^|[\s.,;(])S\s*[=:]\s*(?:distance|online|remote)\s+(?:learning|education|teaching)\b/i.test(l) &&
+        !(hints.courseMarks ?? '').includes('S')) hints.courseMarks = (hints.courseMarks ?? '') + 'S';
     // A letter, a star and what it stands for ("Q*   <a grade replaced>",
     // "T*   <transfer credit>") — never on a course row.
     if (!/^[A-Z]{2,10}\s+\d{2,5}\b/.test(l)) {
@@ -4690,7 +4694,12 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
       // record, when none of these dated it — closingBachelorsDate.)
       if (conferredHere) {
         bachelorsConferred = true;
-        bachelorsConferredOn = dateAfterLabel(flat, dayFirstDocument) ?? looseDateOnLine(flat);
+        // A separate award-date column can follow an enrollment date and a
+        // degree name. If the date cell is unreadable, the earlier date
+        // belongs to a different column.
+        const awardCell = /(?:^|\s{2,})date\s+conferred\b/i.exec(flat);
+        const conferralText = awardCell ? flat.slice(awardCell.index) : flat;
+        bachelorsConferredOn = dateAfterLabel(conferralText, dayFirstDocument) ?? looseDateOnLine(conferralText);
       }
       for (let k = 1; k <= 6 && bachelorsConferredOn === undefined; k++) {
         const later = lines[lineIndex + k];

@@ -16,6 +16,11 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
 
 ## Non-obvious engineering decisions (and why — don't undo these casually)
 
+- **Dates in separate award cells** (2026-12-28). If a degree header prints a separate award-date
+  label, read from that label onwards. An earlier date in a different cell cannot determine the
+  course level. A distance-learning marker shaped like a letter is recognized only when the key
+  defines it. The reader still accepts the same letter as a stand-alone grade.
+
 - **Scanned subjects and wrapped part numbers** (2026-12-28). Keep the original symbol boxes
   for `reviewSubject` in `ocr-table-review.ts`. The other rows establish column positions only.
   The browser and benchmark use the same `cropOptions`. A weak parenthesized part beside a rank

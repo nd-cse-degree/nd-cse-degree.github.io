@@ -32,6 +32,17 @@ describe('a course mark the key gives before a grade (DGS 2026-12-25)', () => {
     assert.equal(find(r, 'AST 101000')?.row, 'AST 101000 | Rock Mechanics | 3 | A- | fall 2030');
     assert.equal(find(r, 'AST 102000')?.row, 'AST 102000 | Map Reading | 2 | B+ | fall 2030');
   });
+  it('reads a letter-shaped distance-learning marker when the key defines it', () => {
+    const record = [
+      SCHOOL, 'Official academic transcript', HEADER, FALL,
+      'AST 104000   Sediment Mapping   3   SA-',
+      'AST 105000   Coastal Landforms   2   S',
+    ];
+    assert.equal(ocr(record).courses[0]?.grade, undefined);
+    const read = ocr([...record, 'Key: S = online education.']);
+    assert.equal(read.courses[0]?.grade, 'A-');
+    assert.equal(read.courses[1]?.grade, 'S');
+  });
   it('without the key, a grade behind a mark is not read as one', () => {
     const r = text(lines(false, 'AST 101000   Rock Mechanics   3   #A-', 'AST 103000   Coastal Forms   2   A'));
     assert.notEqual(find(r, 'AST 101000')?.row.split(' | ')[3], 'A-');
