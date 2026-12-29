@@ -1,6 +1,9 @@
 # Where things stand (kept current by every session — read after CLAUDE.md and docs/CLAUDE-HANDOFF.md)
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
+
+2026-12-29, morning (DGS: “Deleted”) — **The old repository is deleted and created again with only the moved page**, the last step of the move of 2026-12-21. `tjungND/ND-CSE-Degree-Requirement-Progress-Simulation` now has one commit: the page of `old-address/` and `LICENSE.md`. It is archived, and https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/ serves the page again, each file the same as in `old-address/`. The four commits listed in `tests/no-pre-purge-history.test.ts` can no longer be opened there: GitHub's page answers 404 and its API 422. No change to the app.
+- **Left for the DGS:** tell GitHub Support that both clean-up requests can be closed.
 
 2026-12-28, evening (DGS: “expand this to three categories and show which course satisfy which category, just like the core knowledge”) — **The email that asks the Grad Admin to record the qualifier has a line per specialization group, with its course**, in place of one line that named up to five courses and no group (W-CL1242). A student who covers four or five groups gets the three completed first. The card, the advisor's summary and every verdict are as before. DECISIONS 2026-12-28 (the qualifier email names the specialization groups).
 
@@ -318,7 +321,7 @@ Last updated: 2026-12-28
 - **Tests:** tests/old-address.test.ts (new) and the browser driver `scripts/e2e/drive-old-address.mjs` (new: two servers, so the browser keeps the two addresses' storage apart), in Chrome, Safari's engine and Firefox.
 - **Wording:** W-CL1036–W-CL1046 (the old address and the note) and W-CL1047–W-CL1051 (the department's main page and short links) in docs/WORDING-REVIEW.md.
 - **Switched on 2026-12-21, 23:32–23:41 Eastern.** The new repository got `main` at `6c59e3e`, and every file of the live site was the same as a local build of it; a sheet sync started by hand ran green. The old repository's `f039e17` put the page of `old-address/` in the app's place, without a gap, and the repository was archived. Checked on the live addresses: a record (invented) saved by the old app came back unchanged on the new page through the file (Chrome); the main page, both short links and the old links arrive in Chrome, Safari's engine and Firefox. A browser that opened the old page in the ten minutes before the switch shows it until its copy expires, as after any deploy.
-- **Left for the DGS:** (1) wherever the old link was posted (the department's WordPress pages: 2026-12-22, above); (2) any other clone of the repository: `git remote set-url origin https://github.com/nd-cse-degree/nd-cse-degree.github.io.git`; (3) a second owner of the organization; (4) from 2026-12-28 on, deleting the old repository, which Claude then creates again with only the page of `old-address/`; (5) who may change `nd-cse/nd-cse.github.io`, which decides where the short links lead.
+- **Left for the DGS:** (1) wherever the old link was posted (the department's WordPress pages: 2026-12-22, above); (2) any other clone of the repository: `git remote set-url origin https://github.com/nd-cse-degree/nd-cse-degree.github.io.git`; (3) a second owner of the organization; (4) deleting the old repository, which Claude then creates again with only the page of `old-address/` (done 2026-12-29, above); (5) who may change `nd-cse/nd-cse.github.io`, which decides where the short links lead.
 
 2026-12-20 — **Checking converted grades.** The preview and saved record retain a raised
 resit sign while the university table reads the number. Scanned titles lose a stray space
