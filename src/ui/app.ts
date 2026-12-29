@@ -49,6 +49,7 @@ import {
 } from './simulation.ts';
 import { checkedWithLine, resultStamp, savedStamp } from './stamp.ts';
 import { sourcesLine } from './provenance.ts';
+import { addLeftOut, dropLeftOut, leftOutNote, leftOutOf } from './left-out.ts';
 import { formatYmdLong } from './handbook.ts';
 import { planNotes } from './plan-notes.ts';
 import { requirementProblemHref } from './report-problem.ts';
@@ -2748,6 +2749,9 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
           : el('p', { class: 'empty' }, student.program === 'phd' ? 'No core-area-relevant courses on this transcript.' : 'No courses from this transcript can count toward the MSCSE.'),
       ]),
     );
+    // What the student left out of a transcript, which the emails name (DGS 2026-12-29).
+    const leftOut = simulation ? undefined : leftOutNote(student);
+    if (leftOut !== undefined) card.append(el('p', { class: 'hint', 'data-key': 'coursework.leftout' }, leftOut));
     // The way into simulation mode, where a student planning courses is
     // looking (D8; DGS 2026-10-09: "make something to let students see and
     // know they can enter the simulation mode") — outside the mode only.
@@ -3521,16 +3525,25 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
             for (const [row, until] of heldRows) if (until <= now) heldRows.delete(row);
             courseOrder = mergeOrder(courseOrder, student.courses, new Set(heldRows.keys()));
             heldRows.set(removed, Infinity); // until its Undo is gone: the toast holds while hovered or focused (RT-139)
+            // A transcript's row leaves a note, which the emails name (DGS
+            // 2026-12-29, left-out.ts) — not a plan's.
+            const note = simulation ? undefined : leftOutOf(removed);
             // A removal, and its Undo, finish no step (next-step.ts).
-            update((s) => void s.courses.splice(index, 1), { quiet: true });
-            toastWithAction(`${courseName(removed)} removed.`, 'Undo', () => {
+            update((s) => {
+              s.courses.splice(index, 1);
+              if (note) addLeftOut(s, [note]);
+            }, { quiet: true });
+            toastWithAction(`${courseName(removed)} removed.${note ? ' Your request emails will say so.' : ''}`, 'Undo', () => {
               // Back among the rows still on the record, in their order; focus
               // on its own Remove button, wherever it lands.
               courseOrder = mergeOrder(courseOrder, student.courses, new Set(heldRows.keys()));
               heldRows.delete(removed);
               const at = undoPosition(courseOrder, student.courses, removed);
               setFocusAfterRender(`course.${at}.remove`);
-              update((s) => void s.courses.splice(Math.min(at, s.courses.length), 0, removed), { quiet: true });
+              update((s) => {
+                s.courses.splice(Math.min(at, s.courses.length), 0, removed);
+                if (note) dropLeftOut(s, note);
+              }, { quiet: true });
             }, { onDismiss: () => void heldRows.delete(removed) });
           },
         },

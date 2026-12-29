@@ -15,10 +15,11 @@ import { deciderTitle } from '../engine/decider.ts';
 import { normalizeUniversity } from '../data/external.ts';
 import { compareTerm, termBefore, termIndex } from '../engine/term.ts';
 import type { Rules } from '../data/types.ts';
-import type { CourseEntry, Program, Student, Term } from '../engine/types.ts';
+import type { CourseEntry, LeftOutCourse, Program, Student, Term } from '../engine/types.ts';
 import { asksOneTranscript, describeBackground, isFourPlusOne, mastersAtBachelors, openBackgroundDialog, priorSlotsFor, priorSlotsForDraft } from './background.ts';
 import { earlierDegreesState, forgetReadings, restoreEarlierDegrees, restorePriorMs } from './background-read.ts';
 import { blockRowBack } from './nd-posted.ts';
+import { addLeftOut, forgetLeftOut } from './left-out.ts';
 import { BROWSER_TOO_OLD_FOR_PDFS, PASSWORD_PROTECTED_PDF, READ_BUT_NOT_SHOWN, browserTooOldForPdfs, isPasswordProtected } from './pdf-support.ts';
 import { APP_UPDATED_MESSAGE, appWasReplaced } from './app-updated.ts';
 import { EARLIER_DEGREES_FIRST_NOTE, el, inactiveButton, SIMULATION_IMPORT_NOTE } from './dom.ts';
@@ -429,8 +430,10 @@ function slotRow(slot: { level: DegreeLevel; label: string }, args: ExternalCard
     // A course that also carried the Notre Dame record's acceptance
     // stays on the record as that transcript's block row (P3-import-1 (c)).
     const restored = removed.map(({ c }) => blockRowBack(c)).filter((c): c is CourseEntry => c !== undefined);
+    let leftOut: LeftOutCourse[] = []; // what the student had left out of it
     update((s) => {
       s.courses = [...s.courses.filter((c) => !isIt(c)), ...restored];
+      leftOut = forgetLeftOut(s, slot.level, t.university);
       // The estimate goes with the transcript that set it (red-team RT-127;
       // DGS 2026-12-11, question 15: option 1).
       const estimate = bachelorsEstimateAfterRemove(s);
@@ -460,6 +463,7 @@ function slotRow(slot: { level: DegreeLevel; label: string }, args: ExternalCard
         update((s) => {
           s.courses = s.courses.filter((c) => !restored.includes(c));
           for (const { c, i } of removed) s.courses.splice(Math.min(i, s.courses.length), 0, c);
+          addLeftOut(s, leftOut);
           restorePriorMs(s, priorBefore); // not over an answer given since (red-team RT-128)
           restoreEarlierDegrees(s, priorBefore.earlier); // what Remove forgot (coverage review, 2026-10-08)
           if (estimateLeft !== undefined && sameEstimate(s, estimateLeft)) {

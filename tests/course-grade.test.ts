@@ -19,7 +19,7 @@ describe('a grade set in the course table', () => {
     setGrade(c, 'A-');
     assert.equal(c.grade, 'A-');
     assert.equal(c.gradeRead, 'IP');
-    assert.deepEqual(sourceOf(c), { kind: 'changed', text: 'imported from my Notre Dame transcript, then changed by me (grade)' });
+    assert.deepEqual(sourceOf(c), { kind: 'changed', text: 'imported from my Notre Dame transcript, then changed by me (grade)', short: 'imported, then changed by me (grade)' });
     setGrade(c, 'B+');
     assert.equal(c.gradeRead, 'IP', 'the transcript’s grade, not the student’s last one');
     setGrade(c, 'IP');

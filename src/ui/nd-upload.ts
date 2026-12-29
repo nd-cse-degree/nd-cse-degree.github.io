@@ -28,6 +28,7 @@ import type { CourseEntry, NdTransferLump, Student, Term, TermGpa } from '../eng
 import type { DegreeAwarded, EntryTermInference, ParsedCourse, TranscriptTerm } from '../transcript/parse.ts';
 import { readBackgroundFromNdTerms } from './background-from-transcript.ts';
 import { mergeReading, type ReadingResult } from './background-read.ts';
+import { addLeftOut, forgetLeftOut, leftOutCourses, leftOutOf, leftOutSaid } from './left-out.ts';
 import { el, longRun } from './dom.ts';
 import { endRead, readIsCurrent } from './reads-in-flight.ts';
 import { plural } from './words.ts';
@@ -635,6 +636,12 @@ export function ndTranscriptPreviewBlock(args: NdUploadArgs): HTMLElement {
   return box;
 }
 
+/** The rows the student unticked (DGS 2026-12-29; left-out.ts) — not the ones
+ * that started unticked, nor a course already entered: the page left those out. */
+export function untickedByStudent(tp: Pick<NdPreview, 'courses' | 'selected' | 'duplicate' | 'startUnticked'>): ParsedCourse[] {
+  return tp.courses.filter((_, i) => !tp.selected[i] && !tp.duplicate[i] && tp.startUnticked?.[i] === false);
+}
+
 /** The preview's Add: file the ticked rows on the record, apply what the
  * transcript read for the standing card (entry term, bachelor's award, prior
  * degrees, the MSCSE box, the GPA), close the preview and say what was done. */
@@ -651,8 +658,31 @@ function applyNdPreview(tp: NdPreview, args: NdUploadArgs): void {
   // DGS 2026-10-09: option (b)): remove, then add — one Undo. A hand-corrected
   // row from the earlier import is replaced too; Undo restores it.
   let replaced: NdImportSnapshot | undefined;
+  const unticked = untickedByStudent(tp);
+  let leftOut = 0;
+  const entryOf = (c: ParsedCourse): CourseEntry => ({
+    courseId: c.courseId,
+    title: c.title,
+    credits: c.credits,
+    term: c.term,
+    grade: c.grade,
+    origin: c.origin,
+    institution: c.institution,
+    registeredLevel: c.level,
+    // A transfer-block row is credit the record shows as accepted, dated by
+    // the term it was posted (P3-import-1, Option 1; DGS 2026-10-05); on
+    // the undergraduate record it is bachelor's coursework (b).
+    ...(c.origin === 'transfer' ? { ndPosted: postingOf(c), ...(c.level === 'undergraduate' ? { degreeLevel: 'bachelors' as const } : {}) } : {}),
+    // A course the transcript shows in non-degree status (DGS 2026-12-09).
+    ...(c.origin === 'nd' && c.nonDegree === true ? { ndNonDegreeStatus: true as const } : {}),
+    fromNdTranscript: true, // so "Remove" can take back exactly these rows
+    // Where it came from (DGS 2026-10-11, item 6). The preview's rows cannot
+    // be edited, so nothing here is ever "changed by the student".
+    ...(args.todayIso ? { imported: { transcript: 'nd' as const, on: args.todayIso, app: APP_BUILD.commit } } : {}),
+  });
   args.update((s) => {
     if (s.courses.some((c) => c.fromNdTranscript === true)) replaced = takeNdImport(s);
+    else forgetLeftOut(s, 'nd'); // every row of the earlier import was taken off one by one
     if (tp.useEntryTerm && tp.entryTerm) {
       s.entryTerm = { ...tp.entryTerm.term };
       s.entryTermInferred = { how: tp.entryTerm.how, alternative: tp.entryTerm.alternative };
@@ -678,28 +708,10 @@ function applyNdPreview(tp: NdPreview, args: NdUploadArgs): void {
     for (const c of picked) {
       // Ticked by hand though another transcript brought it: still one course (c).
       if (c.origin === 'transfer' && twins.has(c)) continue;
-      const entryCourse: CourseEntry = {
-        courseId: c.courseId,
-        title: c.title,
-        credits: c.credits,
-        term: c.term,
-        grade: c.grade,
-        origin: c.origin,
-        institution: c.institution,
-        registeredLevel: c.level,
-        // A transfer-block row is credit the record shows as accepted, dated by
-        // the term it was posted (P3-import-1, Option 1; DGS 2026-10-05); on
-        // the undergraduate record it is bachelor's coursework (b).
-        ...(c.origin === 'transfer' ? { ndPosted: postingOf(c), ...(c.level === 'undergraduate' ? { degreeLevel: 'bachelors' as const } : {}) } : {}),
-        // A course the transcript shows in non-degree status (DGS 2026-12-09).
-        ...(c.origin === 'nd' && c.nonDegree === true ? { ndNonDegreeStatus: true as const } : {}),
-        fromNdTranscript: true, // so "Remove" can take back exactly these rows
-        // Where it came from (DGS 2026-10-11, item 6). The preview's rows cannot
-        // be edited, so nothing here is ever "changed by the student".
-        ...(args.todayIso ? { imported: { transcript: 'nd' as const, on: args.todayIso, app: APP_BUILD.commit } } : {}),
-      };
-      s.courses.push(entryCourse);
+      s.courses.push(entryOf(c));
     }
+    addLeftOut(s, unticked.map((c) => leftOutOf(entryOf(c))!));
+    leftOut = leftOutCourses(s).filter((r) => r.transcript === 'nd').length;
     // (c): a block row whose course another transcript already brought is not
     // added twice — that row carries the Notre Dame record's acceptance
     // instead (condition 2), ticked or not, since it is a fact about it.
@@ -773,7 +785,7 @@ function applyNdPreview(tp: NdPreview, args: NdUploadArgs): void {
   if (appliedEntry) read.push(`your first semester (${termLabel(appliedEntry)})`);
   if (bachelorsSet) read.push(`your bachelor’s semester (${termLabel(bachelorsSet)})`);
   const message =
-    `Added ${plural(picked.length, 'course')} from the transcript${priorAdded > 0 ? ` (${priorAdded} from before you entered)` : ''}.` +
+    `Added ${plural(picked.length, 'course')} from the transcript${priorAdded > 0 ? ` (${priorAdded} from before you entered)` : ''}.${leftOutSaid(leftOut)}` +
       (read.length > 0 ? ` ${read.length === 1 ? 'One thing was' : 'Two things were'} read from your transcript — ${read.join(' and ')} — please confirm ${read.length === 1 ? 'it' : 'them'} under Your standing.` : '') +
       (priorSet === 'completed'
         ? ' Prior graduate study was set to “Completed prior M.S. or Ph.D.” from the degree awarded on your transcript.'

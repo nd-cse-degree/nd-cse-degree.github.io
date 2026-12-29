@@ -23,8 +23,8 @@ export function requestGradeCell(c: Pick<ClassifiedCourse, 'entry' | 'scaleGrade
 }
 
 /** `cell`, and that the student changed the grade after the import, with what the
- * transcript reads (course-grade.ts) — for the review request, which has no column for a
- * course's source as the credit transfer request has (review 2026-12-22). */
+ * transcript reads (course-grade.ts; review 2026-12-22) — for the review request, whose
+ * Source column (DGS 2026-12-29) says only that the grade was changed. */
 export function changedGrade(c: Pick<CourseEntry, 'grade' | 'gradeRead' | 'changedOnImport'>, cell: string): string {
   if (cell !== c.grade || c.changedOnImport?.includes('grade') !== true) return cell;
   const read = c.gradeRead === 'IP' ? 'In progress' : c.gradeRead;

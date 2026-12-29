@@ -7,7 +7,7 @@ import { courseName, isNotreDameInstitution } from '../data/external.ts';
 import { formatDateLong } from '../data/rules-date.ts';
 import { GRADES } from '../engine/grades.ts';
 import { COURSE_CREDITS_RANGE, GPA_RANGE, PRINTED_CREDITS_RANGE, SEMESTER_COUNT_RANGE, inRange, isUsableYear, rangeRefusal } from '../engine/ranges.ts';
-import { IMPORTED_FIELDS, milestoneIsRead, type CourseEntry, type Milestones, type Program, type Season, type Student, type Term } from '../engine/types.ts';
+import { IMPORTED_FIELDS, milestoneIsRead, type CourseEntry, type Grade, type ImportedField, type LeftOutCourse, type Milestones, type Program, type Season, type Student, type Term } from '../engine/types.ts';
 import { plural } from './words.ts';
 import type { ContinuedWithout } from './missing-transcripts.ts'; // a type: that module reads the record, this one keeps it
 import { asksAlsoElsewhere, refileEarlyStartCourses, settleAnsweredPriorMs } from './prior-nd.ts';
@@ -183,6 +183,36 @@ function validSkippedSteps(v: unknown): Student['skippedSteps'] {
   if (!Array.isArray(v)) return undefined;
   const ids = [...new Set(v.filter((x): x is string => typeof x === 'string' && /^[a-z][a-z.:-]{0,40}$/.test(x)))].slice(0, 40);
   return ids.length > 0 ? ids : undefined;
+}
+
+/** The courses the student left out (DGS 2026-12-29). A note with no transcript
+ * or no course is dropped, and so is any part of one that is malformed: nothing
+ * counts by it. */
+function validLeftOut(v: unknown): Student['leftOut'] {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.flatMap((raw): LeftOutCourse[] => {
+    const r = raw as Record<string, unknown> | null;
+    if (r === null || typeof r !== 'object') return [];
+    const text = (k: string): string | undefined => (typeof r[k] === 'string' && r[k].trim() !== '' ? r[k].trim() : undefined);
+    const [courseId, title, institution, mark, term] = [text('courseId'), text('title'), text('institution'), text('mark'), r['term']];
+    if (courseId === undefined || !['nd', 'bachelors', 'masters', 'phd'].includes(r['transcript'] as string)) return [];
+    const changed = Array.isArray(r['changed']) ? IMPORTED_FIELDS.filter((f: ImportedField) => (r['changed'] as unknown[]).includes(f)) : [];
+    return [
+      {
+        transcript: r['transcript'] as LeftOutCourse['transcript'],
+        ...(institution !== undefined ? { institution } : {}),
+        courseId,
+        ...(title !== undefined ? { title } : {}),
+        // Another university prints more credits than Notre Dame gives one course (RT-310).
+        ...(inRange(r['credits'], r['transcript'] === 'nd' ? COURSE_CREDITS_RANGE : PRINTED_CREDITS_RANGE) ? { credits: r['credits'] as number } : {}),
+        ...(validTerm(term) ? { term: { season: term.season, year: term.year } } : {}),
+        ...((GRADES as readonly unknown[]).includes(r['grade']) ? { grade: r['grade'] as Grade } : {}),
+        ...(mark !== undefined ? { mark } : {}),
+        ...(changed.length > 0 ? { changed } : {}),
+      },
+    ];
+  });
+  return out.length > 0 ? out : undefined;
 }
 
 function validNdMasters(v: unknown): Student['ndMasters'] {
@@ -683,6 +713,7 @@ export function validateStudent(data: unknown, refusals: Refusal[] = [], cleanup
     backgroundRead: validBackgroundRead(raw['backgroundRead']),
     backgroundReadFrom: validBackgroundReadFrom(raw['backgroundReadFrom']),
     skippedSteps: validSkippedSteps(raw['skippedSteps']),
+    leftOut: validLeftOut(raw['leftOut']),
     ndMasters: validNdMasters(raw['ndMasters']),
     ...(typeof raw['integratedBsMs'] === 'boolean' ? { integratedBsMs: raw['integratedBsMs'] as boolean } : {}),
     ...(typeof raw['integratedBsMs'] === 'boolean' && raw['integratedBsMsInferred'] && typeof (raw['integratedBsMsInferred'] as Record<string, unknown>)['how'] === 'string'

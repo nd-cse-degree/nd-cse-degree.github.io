@@ -172,6 +172,26 @@ export interface CourseEntry {
   typedByStudent?: true;
 }
 
+/** A course an imported transcript lists and the student left out of the record
+ * (DGS 2026-12-29; src/ui/left-out.ts): what the transcript says of it, as far
+ * as it was read. */
+export interface LeftOutCourse {
+  /** The import it came from, as in `CourseEntry.imported`. */
+  transcript: 'nd' | 'bachelors' | 'masters' | 'phd';
+  /** The university, for a transcript that is not Notre Dame's. */
+  institution?: string;
+  courseId: string;
+  title?: string;
+  credits?: number;
+  term?: Term;
+  grade?: Grade;
+  /** The mark as printed, when it was given no letter. */
+  mark?: string;
+  /** What the student had changed on the row before taking it off, where the
+   * transcript's own value is not known: the note then says so. */
+  changed?: ImportedField[];
+}
+
 /** A field of an imported row the student can correct in the preview. */
 export type ImportedField = 'course' | 'title' | 'credits' | 'term' | 'grade' | 'level';
 export const IMPORTED_FIELDS: readonly ImportedField[] = ['course', 'title', 'credits', 'term', 'grade', 'level'];
@@ -492,6 +512,11 @@ export interface Student {
    * (`import:bachelors`). A skipped step is never highlighted again; its
    * Import stays. The engine never reads this field. UI only. */
   skippedSteps?: string[];
+  /** Courses of an imported transcript that the student took off the list, or
+   * unticked before it was added (DGS 2026-12-29: the requests name them). Only
+   * the student's own act, and only while that transcript is on the record
+   * (src/ui/left-out.ts). The engine never reads this field. */
+  leftOut?: LeftOutCourse[];
   priorMs:'none' | 'unfinished' | 'completed'; // §5.2 transfer caps
   /** True while priorMs holds a value INFERRED from an uploaded transcript
    * (2026-09-03) rather than chosen by the student — cleared when they touch

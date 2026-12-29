@@ -2011,6 +2011,7 @@ export async function driveTranscript(s, baseUrl, pdfs) {
     await checkZeroCreditRows(s, baseUrl, pdfs);
     await checkEntryTermOffer(s, baseUrl, pdfs);
     await checkUndoKeepsAnswer(s, baseUrl, pdfs);
+    await checkLeftOut(s, baseUrl, pdfs);
     await checkPreviewFocus(s, baseUrl, pdfs);
     await checkListUntilAllIn(s, baseUrl, pdfs);
   }
@@ -2210,6 +2211,108 @@ async function checkUndoKeepsAnswer(s, baseUrl, pdfs) {
   const courses = undone.courses.filter((c) => c.institution === 'Purdue University').length;
   console.log('  Remove, the answer changed to “not finished”, Undo:', JSON.stringify({ courses, priorMs: undone.priorMs, finished: undone.background?.finished }));
   if (courses !== 3 || undone.background?.finished !== false || undone.priorMs !== 'unfinished') throw new Error('the Undo puts the courses back and leaves Prior graduate study to the newer answer (red-team RT-128): ' + JSON.stringify({ courses, priorMs: undone.priorMs, background: undone.background }));
+}
+
+/** A course of an imported transcript that the student leaves out is named in the
+ * emails (DGS 2026-12-29: "Mark them"): unticked in either preview, or taken off the
+ * list. Its Undo, the transcript's Remove and Import again take the note with them,
+ * and a row removed in simulation mode is a plan, not a note. Invented transcripts. */
+async function checkLeftOut(s, baseUrl, pdfs) {
+  const STUDENT = `(() => { const r = JSON.parse(localStorage.getItem('cse-degree-audit/v1/student') ?? '{}'); return r.student ?? r; })()`;
+  const LINE = `document.querySelector('[data-key="coursework.leftout"]')?.textContent ?? null`;
+  const noted = async () => JSON.parse(await s.evalJs(`JSON.stringify((${STUDENT}.leftOut ?? []).map((r) => r.courseId))`));
+  const line = () => s.evalJs(LINE);
+  const toast = () => s.evalJs(`[...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' | ')`);
+  const same = (what, got, want) => {
+    if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`courses the student left out: ${what}\n   got ${JSON.stringify(got)}\n  want ${JSON.stringify(want)}`);
+  };
+  const undo = async (says) => {
+    await s.evalJs(`[...document.querySelectorAll('.toast.has-action')].find((t) => t.textContent.includes(${JSON.stringify(says)})).querySelector('.toast-action').click()`);
+    await s.settle(300);
+  };
+  const rowOf = (id) => s.evalJs(`${STUDENT}.courses.findIndex((c) => c.courseId === ${JSON.stringify(id)})`);
+  const remove = async (id) => {
+    await s.evalJs(`document.querySelector('[data-key="course.${await rowOf(id)}.remove"]').click()`);
+    await s.settle(300);
+  };
+
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl, '.transcript-upload');
+  // The Notre Dame preview: the first ticked row, unticked.
+  const addNd = async (untick) => {
+    await s.setFileInput('.transcript-upload input[type=file]', pdfs.nd);
+    await s.waitFor(`document.querySelector('[data-key="preview.add"]')`, 30000);
+    const id = untick
+      ? await s.evalJs(`(() => { const box = [...document.querySelectorAll('[data-key^="preview.row."]')].find((b) => b.checked); const id = box.getAttribute('aria-label').replace(/^Add (.*) \\(.*$/, '$1'); box.click(); return id; })()`)
+      : null;
+    await s.evalJs(`document.querySelector('[data-key="preview.add"]').click()`);
+    await s.waitFor(`document.querySelector('[data-key="import.nd.remove"]')`);
+    await s.settle(300);
+    return id;
+  };
+  const nd = await addNd(true);
+  if (!/ You left out 1 course; your request emails will say so\./.test(await toast())) throw new Error('the message after Add says what was left out: ' + (await toast()));
+  same('unticked in the Notre Dame preview — not the rows the page left out', await noted(), [nd]);
+  // Another university's: the last ticked row.
+  await s.setFileInput('.external-file-masters', pdfs.external);
+  await s.waitFor(`document.querySelector('[data-key="ext.preview.add"]')`, 30000);
+  const other = await s.evalJs(`(() => { const box = [...document.querySelectorAll('[data-key^="ext.row."][data-key$=".include"]')].filter((b) => b.checked).at(-1); const id = box.getAttribute('aria-label').replace(/^Add /, ''); box.click(); return id; })()`);
+  await s.evalJs(`document.querySelector('[data-key="ext.preview.add"]').click()`);
+  await s.waitFor(`document.querySelector('[data-key="ext.remove.masters"]')`, 10000);
+  await s.settle(300);
+  if (!/ You left out 1 course; your request emails will say so\./.test(await toast())) throw new Error('the message after Add says what was left out: ' + (await toast()));
+  same('unticked in another university’s preview', await noted(), [nd, other]);
+
+  // Taken off the list: noted, and the Undo takes the note back.
+  const listed = await s.evalJs(`${STUDENT}.courses.find((c) => c.institution === 'Purdue University').courseId`);
+  await remove(listed);
+  same('taken off the list', await noted(), [nd, other, listed]);
+  if (!(await toast()).includes(`${listed} removed. Your request emails will say so.`)) throw new Error('the message after ✕: ' + (await toast()));
+  await undo(`${listed} removed.`);
+  same('its Undo', await noted(), [nd, other]);
+  await remove(listed);
+  const said = await line();
+  if (!new RegExp(`^Left out by you: ${nd} \\([^)]+\\), ${other} \\([^)]+\\), ${listed} \\([^)]+\\)\\. Your request emails say so\\. To put one back, import its transcript again\\.$`).test(said ?? '')) throw new Error('the line under the course list: ' + said);
+  await s.evalJs(`document.querySelector('[data-key="coursework.leftout"]').scrollIntoView({ block: 'center' })`);
+  await s.shot('left-out-line');
+
+  // The DGS's request, below its line: each transcript's own sentence, and every course's source.
+  await recordCopies(s);
+  await s.evalJs(`document.querySelector('[data-key="review.copy"]').click()`);
+  await s.waitFor(`document.querySelector('dialog.copy-check[open]')`);
+  const { text, html } = await copiedMessage(s);
+  await s.evalJs(`document.querySelector('dialog.copy-check').close()`);
+  const below = text.slice(text.indexOf('(DO NOT MODIFY ANYTHING BELOW THIS LINE)'));
+  const sentences = below.split('\n').filter((l) => l.startsWith('Read from my '));
+  if (sentences.length !== 2 || !sentences[0].startsWith(`Read from my Notre Dame transcript but left out by me: ${nd} `) || !(sentences[1].startsWith('Read from my master’s transcript (Purdue University) but left out by me: ') && sentences[1].includes(`${other} `) && sentences[1].includes(`; ${listed} `)))
+    throw new Error('the request names what was left out, a sentence per transcript: ' + JSON.stringify(sentences));
+  if (!/\n {3}Source: imported\n/.test(below) || (html !== '' && !html.includes('<th>Source</th></tr>'))) throw new Error('every course of the request has its source: ' + below.slice(0, 900));
+
+  // Import again without the untick, and its Undo; then the other transcript's Remove, and its Undo.
+  await addNd(false);
+  same('the Notre Dame transcript imported again', await noted(), [other, listed]);
+  await undo('Added ');
+  same('…and undone', await noted(), [other, listed, nd]);
+  await s.evalJs(`(() => { window.confirm = () => true; document.querySelector('[data-key="ext.remove.masters"]').click(); })()`);
+  await s.waitFor(`!document.querySelector('[data-key="ext.remove.masters"]')`);
+  await s.settle(300);
+  same('the master’s transcript removed', await noted(), [nd]);
+  await undo('Previous Master’s Transcript course');
+  await s.waitFor(`!!document.querySelector('[data-key="ext.remove.masters"]')`);
+  same('…and undone', await noted(), [nd, other, listed]);
+
+  // Simulation mode: a course taken off a plan is not noted, and the line is the record's.
+  await s.evalJs(`document.querySelector('[data-key="tools.simulate"]').click()`);
+  await s.waitFor(`document.querySelector('.simulation-banner')`);
+  await s.settle(300);
+  await s.evalJs(`[...document.querySelectorAll('[data-key^="course."][data-key$=".remove"]')][0].click()`);
+  await s.settle(300);
+  const plan = JSON.parse(await s.evalJs(`JSON.stringify({ line: ${LINE}, toast: [...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' | '), left: (JSON.parse(localStorage.getItem('cse-degree-audit/v1/simulation') ?? '{}').student?.leftOut ?? []).length })`));
+  if (plan.line !== null || !/ removed\./.test(plan.toast) || / removed\. Your request emails/.test(plan.toast)) throw new Error('simulation mode notes nothing: ' + JSON.stringify(plan));
+  same('the record, from simulation mode', await noted(), [nd, other, listed]);
+  console.log(`  courses the student left out (${nd} and ${other} unticked, ${listed} taken off): named on the page and in the DGS's request; Undo, Import again and Remove take the note with them; none from simulation mode`);
+  await s.evalJs(`localStorage.clear()`);
+  await s.open(baseUrl, '.transcript-upload');
 }
 
 // The Notre Dame preview's entry-term line on a record whose term the student

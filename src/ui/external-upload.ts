@@ -38,7 +38,8 @@ import { BACHELORS_YEAR_RANGE, COURSE_CREDITS_RANGE, LAST_YEAR, PRINTED_CREDITS_
 import { compareTerm, seasonName, termBefore, termIndex, termLabel, termOfDate, termShort } from '../engine/term.ts'; // seasonName and compareTerm: the engine's own, since W9 (2026-10-22) — this file had copies
 import { SEASONS } from './state.ts';
 import { FIELD_WORD } from './provenance.ts'; // the one field-word map (W9)
-import type { CourseEntry, Grade, ImportedField, Program, Season, Student, Term } from '../engine/types.ts';
+import { addLeftOut, forgetLeftOut, leftOutCourses, leftOutSaid } from './left-out.ts';
+import type { CourseEntry, Grade, ImportedField, LeftOutCourse, Program, Season, Student, Term } from '../engine/types.ts';
 import type { ExternalCourseCandidate, ExternalParseResult } from '../transcript/external.ts';
 import type { LevelSource } from '../transcript/level-prefill.ts';
 import { fillByYears } from './four-plus-one.ts';
@@ -641,7 +642,7 @@ function isRelevantRow(university: string, rules: Rules, r: PreviewRow, program:
 
 /** An undergraduate row that cannot matter: unticked and locked in the
  * preview, and never added. */
-function isBlockedRow(p: ExternalPreview, rules: Rules, r: PreviewRow, program: Program): boolean {
+function isBlockedRow(p: Pick<ExternalPreview, 'university'>, rules: Rules, r: PreviewRow, program: Program): boolean {
   return r.level === 'undergraduate' && !isRelevantRow(p.university, rules, r, program);
 }
 
@@ -957,6 +958,33 @@ export function courseEntryOf(r: PreviewRow, p: Pick<ExternalPreview, 'slot' | '
         // rather than "your transcript says …" for a system picked by hand.
         { creditSystem: p.creditSystem, ...(p.creditSystem !== p.creditSystemRead ? { creditSystemChosen: true as const } : {}) }
       : {}),
+  };
+}
+
+/** A row of the transcript the STUDENT leaves out (DGS 2026-12-29, left-out.ts):
+ * unticked by them, or turned by their own change into one the page leaves out —
+ * "Taken as" set to undergraduate on the row, its number or title retyped. Never
+ * a row the page set aside (`irrelevant`): as it was read, or once the student
+ * typed the semester of their bachelor's award or the university's name. Nor an
+ * answer the page had to ask for. In doubt, not noted. */
+export function leftOutByStudent(p: Pick<ExternalPreview, 'university'>, rules: Rules, r: PreviewRow, program: Program): boolean {
+  if (r.read === undefined || r.include || r.irrelevant === true) return false;
+  if (!isBlockedRow(p, rules, r, program)) return true;
+  if (r.levelSource === 'student') return r.read.level === 'graduate' && r.read.levelOpen !== true;
+  return !isBlockedRow(p, rules, { ...r, courseId: r.read.course, title: r.read.title }, program);
+}
+/** …as it is noted: what the reader read, not what the student made of it. */
+export function leftOutNoteOf(r: PreviewRow, slot: DegreeLevel, university: string): LeftOutCourse {
+  const was = r.read!;
+  const grade = r.gradeFromScale ? r.grade : was.grade;
+  return {
+    transcript: slot,
+    institution: university,
+    courseId: canonicalCourseId(was.course.trim() === '' ? NO_COURSE_NUMBER_ID : was.course),
+    ...(was.title.trim() !== '' ? { title: was.title.trim() } : {}),
+    ...(was.credits !== undefined ? { credits: was.credits } : {}),
+    ...(was.year !== undefined && was.seasonUnread !== true ? { term: { season: was.season, year: was.year } } : {}),
+    ...(grade !== '' ? { grade } : r.rawGrade ? { mark: r.rawGrade } : {}),
   };
 }
 
@@ -2254,8 +2282,11 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
     // 2026-12-08); the record as it was, for the toast's Undo.
     const recordBefore = replacedByImport(student.courses, p.slot, university).length > 0 ? structuredClone(student) : undefined;
     let replacedCount = 0;
+    const unticked = p.rows.filter((r) => leftOutByStudent(p, rules, r, student.program));
+    let leftOut = 0;
     update((s) => {
       const replaced = replacedByImport(s.courses, p.slot, university);
+      forgetLeftOut(s, p.slot, university); // an earlier import's of this transcript
       // The new rows take the earlier ones' place, so the transcript keeps
       // its line in the row; else they go at the end, as always.
       let insertAt = -1;
@@ -2289,6 +2320,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
         else s.courses.push(row);
         added.push(row);
       }
+      addLeftOut(s, unticked.map((r) => leftOutNoteOf(r, p.slot, university)));
       // The same course already on the record as the Notre Dame
       // transcript's accepted transfer credit: one course, this row,
       // carrying that acceptance (P3-import-1 (c), 2026-10-05) — the attempt
@@ -2400,6 +2432,8 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
       // Read from the record once every row is filed, as the emails
       // read it (verification, transfer-3).
       unfinishedLabel = unfinishedPriorLabel(s);
+      const key = normalizeUniversity(university);
+      leftOut = leftOutCourses(s).filter((r) => r.transcript === p.slot && normalizeUniversity(r.institution ?? '') === key).length;
     });
     const matched = ready.filter((r) => findExternalRule(rules.external, university, r.courseId, r.title)).length;
     const undergraduateRows = ready.length - graduateRows;
@@ -2417,6 +2451,7 @@ function previewBlock(args: ExternalCardArgs): HTMLElement {
           : '') +
         (merged > 0 ? `; ${merged === 1 ? '1 of them was' : `${merged} of them were`} already on your Notre Dame transcript as accepted transfer credit, so each is kept as one course` : '') +
         '.' +
+        leftOutSaid(leftOut) +
         (priorAutoSet === 'completed'
           ? ' Prior graduate study was set to “Completed prior M.S. or Ph.D.” from the conferral line on your transcript — if that’s wrong, change it in the earlier-degrees questions in the Transcripts card.'
           : priorAutoSet === 'unfinished'

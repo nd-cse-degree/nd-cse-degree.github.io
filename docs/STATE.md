@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-29
 
+2026-12-29, midday (DGS: “Mark them”) — **The emails mark what a student typed, changed or left out.** The request to the DGS gives each course's source, as the Grad Admin's requests have since 2026-10-11, and lists a typed course apart from a transcript's. A course that an imported transcript lists and the student unticked or removed is noted on the record (`Student.leftOut`, src/ui/left-out.ts) and named in every email and in Print; the page tells the student so, in the message and in a line under the course list. Only the student's own act is noted, never a row the page set aside. W-CL1243–W-CL1247. No rule and no result changed. DECISIONS 2026-12-29 (typed, changed and left-out courses are marked in every email).
+
 2026-12-29, later that morning (DGS: “No change. Keep the current way.”) — **How a request is sent stays as it is**: the page copies the message, and the student pastes it, attaches the transcripts and sends. The DGS had asked for ways to make it one click; four ideas were compared and none was taken. DECISIONS 2026-12-29 (how a request is sent stays as it is). No change to the app.
 
 2026-12-29, morning (DGS: “Deleted”) — **The old repository is deleted and created again with only the moved page**, the last step of the move of 2026-12-21. `tjungND/ND-CSE-Degree-Requirement-Progress-Simulation` now has one commit: the page of `old-address/` and `LICENSE.md`. It is archived, and https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/ serves the page again, each file the same as in `old-address/`. The four commits listed in `tests/no-pre-purge-history.test.ts` can no longer be opened there: GitHub's page answers 404 and its API 422. No change to the app.

@@ -18,6 +18,7 @@ import { termLabel } from '../engine/term.ts';
 import { ACTION_HEADING, ALL_TRANSCRIPTS_ATTACHED, ATTACH_REMINDER, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, attachReminderHtml, esc, fullerTitle, studentLineHtml } from './email-html.ts';
 import { firstPerson, withoutPageForm } from './email-why.ts';
 import { shortenAfterFirst, withVerbatim } from './first-mention.ts';
+import { sourceOf } from './provenance.ts';
 import { changedGrade, requestGradeCell } from './transfer-grade.ts';
 
 /** One unreviewed course, pre-rendered for the review request (the caller
@@ -33,6 +34,11 @@ interface ReviewRequestCourse {
   ndCredits?: number;
   grade: string;
   termText: string;
+  /** Where the row came from: "imported", "typed by me", "imported, then
+   * changed by me (credits)" (provenance.ts `short`; DGS 2026-12-29: the marks
+   * the Grad Admin's requests have had since 2026-10-11). Optional for older
+   * callers: then the cell is empty. */
+  source?: string;
   slotLabel?: string;
   /** The credit system the student's record carries for this course —
    * quarter or trimester, read from the transcript or chosen in the preview;
@@ -229,6 +235,7 @@ export function reviewRequestCourses(
     // one set in the course table after the import: the DGS decides by it.
     grade: changedGrade(p.course.entry, requestGradeCell(p.course)),
     termText: termLabel(p.course.entry.term),
+    source: sourceOf(p.course.entry).short,
     reason: p.reason,
     unlisted: p.unlisted,
     ask: p.ask,
@@ -243,7 +250,9 @@ export function reviewRequestCourses(
           return {
             ...request(p),
             institution: p.course.entry.institution,
-            slotLabel: slotLabel(p),
+            // A typed course is on the list, not on that transcript as far as
+            // the page knows (DGS 2026-12-29): "Entered by hand — …".
+            slotLabel: p.course.entry.typedByStudent === true ? undefined : slotLabel(p),
             ...(system === 'quarter' || system === 'trimester'
               ? { creditSystem: system, ...(p.course.entry.creditSystemChosen ? { creditSystemChosen: true as const } : {}) }
               : {}),
@@ -346,6 +355,11 @@ export function buildCombinedReviewRequest(opts: {
   /** "Checked with: …" (src/ui/stamp.ts; DGS 2026-10-11, item 8): the
    * request's last line. Optional for older callers. */
   stamp?: string;
+  /** The record's own account of itself (provenance.ts sourcesSentences; DGS
+   * 2026-12-29): how many courses were imported, changed and typed, which ones
+   * the student left out, and whose the dates and ticks are. A line each under
+   * the prior study. Optional for older callers. */
+  sources?: readonly string[];
 }): { text: string; html: string; subject: string; verbatim: string[] } {
   // The student is writing to the DGS: the page's reason in the first person,
   // with the page's steps cut — "check that term under Your standing", "say so
@@ -368,6 +382,7 @@ export function buildCombinedReviewRequest(opts: {
     c.termText,
     askOf(c).decide.join('; '),
     voiced(c.reason),
+    c.source ?? '',
   ];
   // One row per course for the sheet; every attempt still shown in the details.
   const ndRows = oncePerCourse(opts.nd, (c) => normalizeCourseId(c.courseId));
@@ -473,7 +488,7 @@ export function buildCombinedReviewRequest(opts: {
     ],
     // Below the marker line (DGS 2026-12-26). (No second full stop after a
     // label that ends in one — "…or Ph.D.".)
-    record: [`Prior graduate study: ${opts.priorStudy}${opts.priorStudy.endsWith('.') ? '' : '.'}`],
+    record: [`Prior graduate study: ${opts.priorStudy}${opts.priorStudy.endsWith('.') ? '' : '.'}`, ...(opts.sources ?? [])],
     actions: [
       ...(sheetAsked ? [{ heading: 'A. Decide in the course rules — no reply needed.', items: [] }] : []),
       ...(replyItems.length > 0 ? [{ heading: 'B. Decide for my record — please reply:', items: replyItems }] : []),
@@ -497,7 +512,7 @@ export function buildCombinedReviewRequest(opts: {
       },
     ],
     detailsTitle: 'Course details:',
-    detailHeaders: ['Course', 'Title', 'Credits', 'Grade', 'Term', 'Please decide', 'Why'],
+    detailHeaders: ['Course', 'Title', 'Credits', 'Grade', 'Term', 'Please decide', 'Why', 'Source'],
     detailGroups: groups,
   });
 }

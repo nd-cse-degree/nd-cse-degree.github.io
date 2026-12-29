@@ -3558,6 +3558,18 @@ click asks for says so when it cannot load.
   with no along-the-way exception (DGS 2026-11-05; `betaNotice` / `ALONG_THE_WAY_NOTICE` of 2026-10-11 are gone
   — the strip, its Details, the footer, the advisor summary and the processing request's closing read alike);
   BETA_NOTICE itself is the DGS's wording — never edit it.
+  The review request has a Source column too since 2026-12-29 (`sourceOf(...).short`: its tables' headings name
+  the transcript), and `sourcesSentences` below its line.
+- **Left-out courses** (DGS 2026-12-29, “Mark them”): `Student.leftOut` (`LeftOutCourse[]`, UI only; state.ts
+  `validLeftOut`), src/ui/left-out.ts, worded by provenance.ts `leftOutLines`. A note accuses a student, so it is
+  made only for the student's own act: app.ts's ✕ (`leftOutOf`), nd-upload.ts `untickedByStudent` (not
+  `startUnticked`, not `duplicate`) and external-upload.ts `leftOutByStudent` (not a row the page set aside —
+  `irrelevant` — whatever set it aside: the reading, `relevelByAward`, `refillTakenAs`; not an answer to an open
+  “Taken as”). **A new way to take a course off the record must add its note, and its Undo drop it**
+  (`addLeftOut` / `dropLeftOut`); whatever removes or replaces a whole transcript calls `forgetLeftOut` and gives
+  the notes back in its Undo (nd-row.ts's snapshot, external-rows.ts). A new way for the PAGE to untick a preview
+  row must set `irrelevant`, or the row reads as the student's. `leftOutCourses` hides a note whose course is on
+  the list again as the transcript has it. Simulation mode notes nothing.
 - **Plan notes** (2026-10-11, item 19): `src/ui/plan-notes.ts` `planNotes(c, rules, realTerm)` — Notre Dame
   courses in a semester after the REAL current one, only in simulation mode (app.ts course cell,
   `.plan-note`). `offered_next` goes through schedule-terms.ts `sheetSemester` + `rowSchedule` so it

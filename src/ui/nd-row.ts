@@ -11,13 +11,14 @@
 // says why, and is the same for the other universities' rows). A preview exists
 // only after that load.
 import type { Rules } from '../data/types.ts';
-import type { CourseEntry, Student, Term } from '../engine/types.ts';
+import type { CourseEntry, LeftOutCourse, Student, Term } from '../engine/types.ts';
 import { earlierDegreesState, forgetReadings, restoreEarlierDegrees, restorePriorMs } from './background-read.ts';
 import { el, inactiveButton, SIMULATION_IMPORT_NOTE } from './dom.ts';
 import { abandonReads, busyNote, endRead, readIsCurrent, startRead } from './reads-in-flight.ts';
 import { plural } from './words.ts';
 import { ndRowLabel, ndTranscriptSkippable } from './external-rows.ts';
 import { stripNdPostings } from './nd-posted.ts';
+import { addLeftOut, forgetLeftOut } from './left-out.ts';
 import { BROWSER_TOO_OLD_FOR_PDFS, PASSWORD_PROTECTED_PDF, READ_BUT_NOT_SHOWN, browserTooOldForPdfs, isPasswordProtected } from './pdf-support.ts';
 import { APP_UPDATED_MESSAGE, appWasReplaced } from './app-updated.ts';
 import type { RefusedValues } from './refusals.ts';
@@ -108,6 +109,8 @@ export interface NdImportSnapshot {
     ndTransferLumps: Student['ndTransferLumps'];
   };
   unmarked: ReturnType<typeof stripNdPostings>;
+  /** What the student had left out of it (left-out.ts). */
+  leftOut: LeftOutCourse[];
 }
 export function takeNdImport(s: Student): NdImportSnapshot {
   const removed = s.courses.map((c, i) => ({ c, i })).filter(({ c }) => c.fromNdTranscript === true);
@@ -142,7 +145,7 @@ export function takeNdImport(s: Student): NdImportSnapshot {
   // What it read into a draft answer goes with it (review of Option 1,
   // 2026-10-08): a replacement is read afresh.
   forgetReadings(s, 'nd');
-  return { removed, before, unmarked };
+  return { removed, before, unmarked, leftOut: forgetLeftOut(s, 'nd') };
 }
 /** Undo: the earlier import back as it was; `standing` too for a replacement. */
 export function putBackNdImport(s: Student, snap: NdImportSnapshot, standing = false): void {
@@ -151,6 +154,8 @@ export function putBackNdImport(s: Student, snap: NdImportSnapshot, standing = f
     const row = s.courses[index];
     if (row && row.origin === 'transfer') row.ndPosted = posting;
   }
+  forgetLeftOut(s, 'nd'); // a replacement's own, for the earlier import's
+  addLeftOut(s, snap.leftOut);
   s.gpa = snap.before.gpa;
   s.gpaSource = snap.before.gpaSource;
   s.termGpas = snap.before.termGpas;

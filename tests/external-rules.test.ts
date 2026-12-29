@@ -212,8 +212,8 @@ describe('the combined review request (one email for everything, 2026-09-03)', (
     assert.ok(html.includes('<tr><td>MATH 60610</td><td>Real Analysis I</td></tr>'));
     assert.ok(html.includes('<tr><td>Purdue University</td><td>CS 50300</td><td>Operating Systems</td></tr>'));
     assert.ok(html.includes('<p><strong>Notre Dame:</strong></p><table'));
-    assert.ok(html.includes('<tr><th>Course</th><th>Title</th><th>Credits</th><th>Grade</th><th>Term</th><th>Please decide</th><th>Why</th></tr>'));
-    assert.ok(html.includes('<tr><td>CSE 40567</td><td></td><td>3</td><td>B</td><td>Fall 2026</td><td></td><td>needs advisor + DGS approval per the course rules</td></tr>'));
+    assert.ok(html.includes('<tr><th>Course</th><th>Title</th><th>Credits</th><th>Grade</th><th>Term</th><th>Please decide</th><th>Why</th><th>Source</th></tr>'));
+    assert.ok(html.includes('<tr><td>CSE 40567</td><td></td><td>3</td><td>B</td><td>Fall 2026</td><td></td><td>needs advisor + DGS approval per the course rules</td><td></td></tr>'), 'a caller that gives no source has an empty cell');
     assert.ok(html.includes('Data &amp; &quot;Structures&quot; &lt;II&gt;'), 'titles are HTML-escaped');
     assert.ok(!html.includes('<II>'), 'no raw markup leaks from titles');
   });

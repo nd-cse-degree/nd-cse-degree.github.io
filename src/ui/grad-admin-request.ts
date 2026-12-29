@@ -60,7 +60,7 @@ import { allRequirementsMet } from './next-steps.ts';
 import { deadlineAlert, standingColor, statusWord } from './report.ts';
 import { firstPerson, msLimitPassedClause, whyFor } from './email-why.ts'; // not advisor-summary.ts, which loads at its button's click (2026-10-26)
 import { compareTerm } from '../engine/term.ts';
-import { courseSources, hasOwnStatements, sourceOf } from './provenance.ts';
+import { courseSources, hasOwnStatements, leftOutLines, sourceOf } from './provenance.ts';
 import { withoutCitations } from './citations.ts';
 import { ndPostingOf } from '../engine/nd-posting.ts';
 import { courseName } from '../data/external.ts';
@@ -467,6 +467,7 @@ export function gradAdminRequests(
     // The first semester, no grade yet: no GPA exists (DGS 2026-10-14).
     `GPA: ${report.noGpaYet ? 'none yet' : opts.gpa !== undefined ? gpaText(opts.gpa) : 'not entered yet'}`,
     ...(sources !== undefined ? [`Courses: ${sources}`] : []),
+    ...leftOutLines(student), // what is on a transcript and not on this record (DGS 2026-12-29)
     ...(hasOwnStatements(student) ? ['Milestone dates and ticked approvals: my own entries'] : []),
     `Checked with the ${SOFTWARE_NAME} tool on ${asOf}`,
   ].map(bare);

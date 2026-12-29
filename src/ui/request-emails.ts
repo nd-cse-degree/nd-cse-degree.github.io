@@ -24,6 +24,7 @@ import { FILL_IN_STEP, OFFICIAL_TRANSCRIPT_STEP, attachAllTranscriptsStep, unoff
 import { DEGREE_SLOTS } from './external-rows.ts';
 import { gradAdminRequests } from './grad-admin-request.ts';
 import { priorStudyLabel, programHistory } from './program-history.ts';
+import { sourcesSentences } from './provenance.ts';
 import { reviewNotes, type GradAdminRequestKind, type RequestButton } from './request-items.ts';
 import { buildCombinedReviewRequest, reviewRequestCourses } from './review-request.ts'; // the DGS review request's builder — its own small module since W3 (2026-10-22), no longer the transcript parser's tail
 import { type ResultStamp, checkedWithLine } from './stamp.ts';
@@ -59,7 +60,7 @@ function reviewMessage(button: RequestButton, { student, rules, report, pending,
   const slotOf = (p: PendingDgsReview): string | undefined =>
     p.course.entry.degreeLevel ? (DEGREE_SLOTS.find((sl) => sl.level === p.course.entry.degreeLevel)?.label ?? p.course.entry.degreeLevel) : undefined;
   const { nd: ndReq, external: extReq } = reviewRequestCourses(pending, slotOf);
-  const built = buildCombinedReviewRequest({ priorStudy: priorStudyLabel(student), nd: ndReq, external: extReq, notes, history: programHistory(student), unofficial: unofficialTranscriptNote(student.courses, 'review'), decider: deciderTitle(student.program), stamp: checkedWithLine(stamp), universityRow: (u) => (universityCreditSystem(rules.universityCreditSystems, u) !== undefined || universityCreditFactor(rules.universities, u) !== undefined ? 'set' : rules.universities.some((r) => r.universityKey === normalizeUniversity(u)) ? 'blank' : 'absent'), asksCourseNumbers: (u) => asksCourseNumbers(student, rules, u) });
+  const built = buildCombinedReviewRequest({ priorStudy: priorStudyLabel(student), sources: sourcesSentences(student), nd: ndReq, external: extReq, notes, history: programHistory(student), unofficial: unofficialTranscriptNote(student.courses, 'review'), decider: deciderTitle(student.program), stamp: checkedWithLine(stamp), universityRow: (u) => (universityCreditSystem(rules.universityCreditSystems, u) !== undefined || universityCreditFactor(rules.universities, u) !== undefined ? 'set' : rules.universities.some((r) => r.universityKey === normalizeUniversity(u)) ? 'blank' : 'absent'), asksCourseNumbers: (u) => asksCourseNumbers(student, rules, u) });
   return {
     what: button.what,
     // Step 1's short name for an unusable address (red-team RT-193).
