@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-29
 
+2026-12-29, later that morning (DGS: “No change. Keep the current way.”) — **How a request is sent stays as it is**: the page copies the message, and the student pastes it, attaches the transcripts and sends. The DGS had asked for ways to make it one click; four ideas were compared and none was taken. DECISIONS 2026-12-29 (how a request is sent stays as it is). No change to the app.
+
 2026-12-29, morning (DGS: “Deleted”) — **The old repository is deleted and created again with only the moved page**, the last step of the move of 2026-12-21. `tjungND/ND-CSE-Degree-Requirement-Progress-Simulation` now has one commit: the page of `old-address/` and `LICENSE.md`. It is archived, and https://tjungnd.github.io/ND-CSE-Degree-Requirement-Progress-Simulation/ serves the page again, each file the same as in `old-address/`. The four commits listed in `tests/no-pre-purge-history.test.ts` can no longer be opened there: GitHub's page answers 404 and its API 422. No change to the app.
 - **Left for the DGS:** tell GitHub Support that both clean-up requests can be closed.
 
