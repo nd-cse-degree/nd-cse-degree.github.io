@@ -128,7 +128,10 @@ describe('processingItems', () => {
       'phd.qualifier.core.os:Met',
       'phd.qualifier.core.algorithms:Met',
       'phd.qualifier.core.architecture:Met',
-      'phd.qualifier.categories:Met',
+      // The specialization by group, as the core knowledge by area (DGS 2026-12-28).
+      'phd.qualifier.categories.alg:Met',
+      'phd.qualifier.categories.arch:Met',
+      'phd.qualifier.categories.sys:Met',
       'phd.credits.nd:Met',
     ]);
     assert.deepEqual(items.evidence.transfer, []);
@@ -302,8 +305,8 @@ describe('gradAdminRequests', () => {
         '',
         'COURSES THAT COMPLETE THE QUALIFIER’S COURSE COMPONENTS',
         'Course\tTitle\tCredits\tGrade\tTerm\tWhere\tCounts toward\tSource',
-        'CSE 60111\tComplexity and Algorithms\t3\tA\tFall 2026\tNotre Dame\t9 regular credits at ND; Core: Alg; Specialization (3 groups)\tsource not recorded (entered before October 11, 2026)',
-        'CSE 60641\tGraduate Operating Systems\t3\tA\tFall 2026\tNotre Dame\t9 regular credits at ND; Core: OS; Specialization (3 groups)\tsource not recorded (entered before October 11, 2026)',
+        'CSE 60111\tComplexity and Algorithms\t3\tA\tFall 2026\tNotre Dame\t9 regular credits at ND; Core: Alg; Specialization: Alg\tsource not recorded (entered before October 11, 2026)',
+        'CSE 60641\tGraduate Operating Systems\t3\tA\tFall 2026\tNotre Dame\t9 regular credits at ND; Core: OS; Specialization: Sys/Soft\tsource not recorded (entered before October 11, 2026)',
         '',
       ].join('\n'),
     );
@@ -328,8 +331,16 @@ describe('gradAdminRequests', () => {
         '[MET] Core knowledge: Computer Architecture',
         '    Evidence: CSE 60321 (in the course table above).',
         '',
-        '[MET] Three specialization courses from three distinct groups, each B or higher',
-        '    Evidence: CSE 60111, CSE 60641, CSE 60321, CSE 60427, CSE 60535 (in the course table above).',
+        // A line per group with its course (DGS 2026-12-28); this record covers
+        // five groups, and the three completed first are listed.
+        '[MET] Specialization: Algorithms',
+        '    Evidence: CSE 60111 (in the course table above).',
+        '',
+        '[MET] Specialization: Architecture',
+        '    Evidence: CSE 60321 (in the course table above).',
+        '',
+        '[MET] Specialization: Systems and Software',
+        '    Evidence: CSE 60641 (in the course table above).',
         '',
         '[MET] At least 9 credits of regular courses taken at Notre Dame',
         '    Evidence: CSE 60111, CSE 60641, CSE 60321, CSE 60427, CSE 60535, CSE 60762, CSE 60770, CSE 60876 (in the course table above).',

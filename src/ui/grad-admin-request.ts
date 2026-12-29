@@ -53,6 +53,7 @@ import { decisionWording } from '../engine/decider.ts';
 import { gpaText } from '../engine/requirements/shared.ts';
 import { ALL_TRANSCRIPTS_ATTACHED, ATTACH_REMINDER, DO_NOT_MODIFY_MARKER, EDITABLE_MARKER, MARKER_DIVIDER, STUDENT_LINE, attachReminderHtml, esc, fullerTitle, htmlDataTable, htmlHeading, htmlMessage, htmlRequirementBlock, htmlSmallPrint, programShort, studentLineHtml, textRequirementBlock, unofficialTranscriptNote, type StandingColor, upperHeading } from './email-html.ts';
 import type { ProgramHistory } from './program-history.ts';
+import { shortName } from '../engine/short-names.ts';
 import { SOFTWARE_NAME } from './brand.ts';
 import { formatYmdLong } from './handbook.ts';
 import { allRequirementsMet } from './next-steps.ts';
@@ -231,8 +232,20 @@ function standingTable(r: RequirementResult, student: Student, countedEntries?: 
   return { ...table, id: r.id, rows, word: statusWord(r), color: standingColor(r), ...(deadline ? { deadline } : {}), lines, courseIds, courseEntries: courseIds.length > 0 ? (tableEntries ?? []) : [] };
 }
 
-/** The one course table: every course a standing row counts, with the rows
- * it feeds (their short titles and §). */
+/** The specialization as a line per group it is met with, each with its
+ * course, as the core knowledge has a line per area (DGS 2026-12-28: "expand
+ * this to three categories and show which course satisfy which category, just
+ * like the core knowledge"). Which groups, and which course in each, is the
+ * engine's (`groupsMet`). Any other row is itself. */
+function linesOf(r: RequirementResult, rules: Rules): RequirementResult[] {
+  return (
+    r.groupsMet?.map(({ group, courseIds }) => {
+      const name = rules.categoryGroups.find((g) => g.code === group)?.name ?? group;
+      return { ...r, id: `${r.id}.${group}`, title: `Specialization: ${name}`, shortTitle: `Specialization: ${shortName(name)}`, satisfiedBy: courseIds };
+    }) ?? [r]
+  );
+}
+
 /** The credits a row prints: what the self-check counts — the hours on the
  * Notre Dame record, or the §5.2 pro-rata conversion — with the transcript's
  * own figure in brackets when they differ; and "—" for the grade of credit on
@@ -261,11 +274,14 @@ function gradeCell(c: CourseEntry): string {
   return c.grade === 'IP' && ndPostingOf(c) !== undefined ? '—' : c.grade;
 }
 
-function countedCourses(standing: StandingTable[], report: AuditReport, student: Student, classifiedOf: (c: CourseEntry) => ClassifiedCourse | undefined = () => undefined): CountedCourse[] {
-  const byId = new Map(report.requirements.map((r) => [`${r.title} (${r.citation.section})`, r]));
+/** The one course table: every course a standing row counts, with the rows
+ * it feeds (their short titles and §). `requirements`: the report's, a line
+ * per group for the specialization (`linesOf`). */
+function countedCourses(standing: StandingTable[], requirements: readonly RequirementResult[], report: AuditReport, student: Student, classifiedOf: (c: CourseEntry) => ClassifiedCourse | undefined = () => undefined): CountedCourse[] {
+  const byId = new Map(requirements.map((r) => [`${r.title} (${r.citation.section})`, r]));
   const out = new Map<string, CountedCourse>();
   // In the report's order, so "Counts toward" reads the way the page does.
-  const ordered = [...standing].sort((a, b) => report.requirements.findIndex((r) => `${r.title} (${r.citation.section})` === a.heading) - report.requirements.findIndex((r) => `${r.title} (${r.citation.section})` === b.heading));
+  const ordered = [...standing].sort((a, b) => requirements.findIndex((r) => `${r.title} (${r.citation.section})` === a.heading) - requirements.findIndex((r) => `${r.title} (${r.citation.section})` === b.heading));
   // One row per registration (2026-10-11): a course taken in two semesters is two rows.
   const termOf = new Map<string, CourseEntry['term']>();
   for (const t of ordered) {
@@ -368,10 +384,11 @@ export function requirementTables(
   const countedEntries = (id: string): CourseEntry[] => countedById.get(id) ?? [];
   const rows = ids.flatMap((id) => {
     const r = byId.get(id);
-    return r === undefined || r.status === 'not_applicable' ? [] : [standingTable(r, student, countedEntries)];
+    return r === undefined || r.status === 'not_applicable' ? [] : linesOf(r, rules).map((x) => standingTable(x, student, countedEntries));
   });
   const classifiedByEntry = new Map(classified.map((c) => [c.entry, c]));
-  return { rows, courses: rows.length > 0 ? countedCourses(rows, report, student, (c) => classifiedByEntry.get(c)) : [] };
+  const requirements = report.requirements.flatMap((r) => linesOf(r, rules));
+  return { rows, courses: rows.length > 0 ? countedCourses(rows, requirements, report, student, (c) => classifiedByEntry.get(c)) : [] };
 }
 
 export interface GradAdminRequestOptions {

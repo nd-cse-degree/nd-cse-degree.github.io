@@ -1622,9 +1622,10 @@ function categoriesRow(ctx: Ctx): RequirementResult {
   let completedIn: Term | undefined;
   // The matching the row prints: a flexible course's group as the reader sees it.
   let shown = def.assignment;
+  let groupsMet: { group: string; courseIds: string[] }[] | undefined;
   if (def.distinctCount >= groupsReq && qualifying.length >= coursesReq) {
     status = 'met';
-    const byTerm = [...qualifying].sort((a, b) => compareTerm(termOfCand.get(a)!, termOfCand.get(b)!));
+    const byTerm = [...qualifying].sort((a, b) => compareTerm(termOfCand.get(a)!, termOfCand.get(b)!) || a.courseId.localeCompare(b.courseId));
     for (const q of byTerm) {
       const t = termOfCand.get(q)!;
       const upTo = qualifying.filter((x) => compareTerm(termOfCand.get(x)!, t) <= 0);
@@ -1643,6 +1644,20 @@ function categoriesRow(ctx: Ctx): RequirementResult {
     const entries = [...def.assignment.entries()];
     add({ lead, items: entries.map(assignmentLine(false)) }, { lead, items: entries.map(assignmentLine(true)) });
     setAsideNotes(def.assignment, qualifying);
+    // What it is met with, group by group, for the request that has the Grad
+    // Admin record it (DGS 2026-12-28: "expand this to three categories and
+    // show which course satisfy which category"). The card lists every group
+    // covered; this, as many as are asked for: the courses completed first,
+    // each in the group the card counts it for — and the next ones too where
+    // the sheet asks for more courses than groups.
+    const first = byTerm.filter((c) => def.assignment.has(c.courseId)).slice(0, groupsReq);
+    const used = [...first, ...byTerm.filter((c) => !first.includes(c))].slice(0, Math.max(groupsReq, coursesReq));
+    const listed = new Set(first.map((c) => def.assignment.get(c.courseId)!));
+    const groupOf = (c: GroupCandidate): string => def.assignment.get(c.courseId) ?? c.groups.find((g) => listed.has(g)) ?? c.groups[0]!;
+    groupsMet = allGroups.flatMap((group) => {
+      const courseIds = used.filter((c) => groupOf(c) === group).map((c) => c.courseId);
+      return courseIds.length > 0 ? [{ group, courseIds }] : [];
+    });
   } else {
     // Which course fills which group — and which course in progress may fill
     // which (DGS 2026-10-02: "show which courses satisfy which categories, and
@@ -1820,6 +1835,7 @@ function categoriesRow(ctx: Ctx): RequirementResult {
     // `groupChoices`), so a course still being taken is placed too.
     ...(flexible.size > 0 ? { groupAssignments: Object.fromEntries([...combined.bestAssignment].filter(([id]) => flexible.has(id))) } : {}),
     ...(flexible.size > 0 ? { placedIn: Object.fromEntries([...shown].filter(([id]) => flexible.has(id))) } : {}),
+    ...(status === 'met' && groupsMet !== undefined ? { groupsMet } : {}),
     ...(assignedDone.length > 0 ? { satisfiedBy: assignedDone } : {}),
     ...(assignedPending.length > 0 ? { pendingBy: assignedPending } : {}),
     ...(status === 'in_progress' && completing.length > 0 ? { completingCourses: completing } : {}),

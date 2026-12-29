@@ -918,6 +918,12 @@ export interface RequirementResult {
    * courseId → group code — the student's pick unless another covers more groups. The
    * card's “Why?” (course-why.ts) lists the course there. */
   placedIn?: Record<string, string>;
+  /** §4.4.2 only, once the courses meet it (DGS 2026-12-28): the groups it is
+   * met with and the course in each — as many as the sheet asks for, the ones
+   * completed first where the student's courses cover more, in the Categories
+   * tab's order. The request that has the Grad Admin record the qualifier
+   * prints a line for each. */
+  groupsMet?: { group: string; courseIds: string[] }[];
   /** §4.4.2 only (DGS request 2026-09-08). A course the sheet marks `any` can
    * satisfy ANY specialization group, so the student chooses — and the useful
    * choice depends on what their other courses already cover. Course id → the

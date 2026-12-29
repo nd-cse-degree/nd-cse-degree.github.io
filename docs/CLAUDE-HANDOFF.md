@@ -2926,6 +2926,12 @@ note in this file still describes it. DECISIONS 2026-12-19 has the six rows.
   card's own, or the email's table). The transfer's sentence states the total
   (`creditsToTransfer`: the sum of the table's ND credits); the award's row says the self-check is
   the DGS's review; a passed MSCSE time limit is a “Note: …” line after what is attached.
+  **The specialization is a line per group** (DGS 2026-12-28), as the core knowledge is per area. The
+  engine says which (`RequirementResult.groupsMet`: once the courses meet §4.4.2, as many groups as the
+  sheet asks for, the courses completed first), and `linesOf` makes rows `phd.qualifier.categories.<group>`
+  of it for this email alone — the page, the score and the advisor summary read the one row.
+  `placedIn` is something else: the flexible courses only, over all the groups covered (course-why.ts).
+  tests/specialization-by-group.test.ts.
 - **The card** (request-cards.ts `askGradAdminCard(args, items, report)`): one `.ga-request` block
   per kind with `data-request`, its button `data-key="gradadmin.<kind>"`, the request's lines, and
   either “What happens next: …” (ready) or the reason it is inactive (`.ga-idle`, also the tooltip

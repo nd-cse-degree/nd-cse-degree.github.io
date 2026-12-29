@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-28
 
+2026-12-28, evening (DGS: “expand this to three categories and show which course satisfy which category, just like the core knowledge”) — **The email that asks the Grad Admin to record the qualifier has a line per specialization group, with its course**, in place of one line that named up to five courses and no group (W-CL1242). A student who covers four or five groups gets the three completed first. The card, the advisor's summary and every verdict are as before. DECISIONS 2026-12-28 (the qualifier email names the specialization groups).
+
 2026-12-28, evening (DGS: “fix the unread grades … A+ is read as ‘At’”) — **A scan's garbled grade cells and a passed-over semester heading are read again** (`gradeCellTask` in `ocr-reread.ts`, the new `ocr-gaps.ts`). On the record reported, all grades and semesters now match its pages in Chrome; a code and some titles still misread, so it stays unverified in the folder's log. DECISIONS 2026-12-28 (a scan with unread grades and semesters).
 
 2026-12-28 — **Separate award dates and course markers on external transcripts.** When a degree header has its own date cell, the reader uses that cell. An unreadable award date leaves course levels open to the normal import workflow. A letter-shaped delivery marker is recognized when the key supplies its meaning. Synthetic scenarios cover both cases.

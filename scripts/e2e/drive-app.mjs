@@ -3082,7 +3082,13 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   // course components only since 2026-12-19 (it read In progress with its
   // deadline highlighted until then, the research component still open) —
   // and no line of the request names the research component's date.
-  if (!/\nCOURSES THAT COMPLETE THE QUALIFIER’S COURSE COMPONENTS\nCourse\tTitle\tCredits\tGrade\tTerm\tWhere\tCounts toward\tSource\n/.test(gaText) || !/\n\[MET\] Qualifying examination — course components\n    Evidence: 2 of 2 parts done\.\n/.test(gaText) || !/\n\[MET\] Three specialization courses from three distinct groups, each B or higher\n/.test(gaText) || !/\nABOUT THIS RECORD\n- Program: Ph\.D\., entered Fall \d{4}\n/.test(gaText)) throw new Error('the qualifier request carries its own evidence, tagged: ' + gaText.slice(gaText.indexOf('(DO NOT MODIFY'), gaText.indexOf('(DO NOT MODIFY') + 900));
+  if (!/\nCOURSES THAT COMPLETE THE QUALIFIER’S COURSE COMPONENTS\nCourse\tTitle\tCredits\tGrade\tTerm\tWhere\tCounts toward\tSource\n/.test(gaText) || !/\n\[MET\] Qualifying examination — course components\n    Evidence: 2 of 2 parts done\.\n/.test(gaText) || !/\nABOUT THIS RECORD\n- Program: Ph\.D\., entered Fall \d{4}\n/.test(gaText)) throw new Error('the qualifier request carries its own evidence, tagged: ' + gaText.slice(gaText.indexOf('(DO NOT MODIFY'), gaText.indexOf('(DO NOT MODIFY') + 900));
+  // The specialization a line per group with its course, as the core knowledge
+  // per area (DGS 2026-12-28), in both flavours of the copy.
+  const partsOf = (name) => [...gaText.matchAll(new RegExp(`\\n\\[MET\\] ${name}: ([^\\n]+)\\n    Evidence: (CSE \\d{5}) \\(in the course table above\\)\\.\\n`, 'g'))].map((m) => `${m[1]} — ${m[2]}`);
+  const byGroup = partsOf('Specialization');
+  if (partsOf('Core knowledge').length !== 3 || byGroup.length !== 3 || new Set(byGroup).size !== 3 || /distinct groups/.test(gaText)) throw new Error('the qualifier request lists the three core areas and the three specialization groups, each with its course: ' + JSON.stringify({ core: partsOf('Core knowledge'), byGroup }));
+  console.log('  the qualifier request, group by group:', byGroup.join('; '));
   if (/MY STANDING, REQUIREMENT BY REQUIREMENT|MILESTONE DATES, FOR THE RECORD|Dissertation defense|Doctoral Candidacy|Transfer of Credits|Cumulative GPA of at least|DEADLINE|Dates to keep in mind|Oral Candidacy|18 months/i.test(gaText)) throw new Error('the qualifier request carries nothing of another errand, nor the whole standing, nor a date the page only shows: ' + (gaText.match(/MY STANDING[^\n]*|MILESTONE DATES[^\n]*|Dissertation defense[^\n]*|Doctoral Candidacy[^\n]*|Transfer of Credits[^\n]*|Cumulative GPA[^\n]*|[^\n]*DEADLINE[^\n]*|[^\n]*Dates to keep in mind[^\n]*|[^\n]*Oral Candidacy[^\n]*|[^\n]*18 months[^\n]*/i) ?? [''])[0]);
   await s.shot('grad-admin-dialog');
   await s.shotElement('grad-admin-dialog-steps', 'dialog.copy-check ol.copy-steps');
