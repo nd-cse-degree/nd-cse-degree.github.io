@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
 import sheetUrls from '../data/sheet-urls.json' with { type: 'json' };
-import { HEAD_START_KEY, HEAD_START_MARK, headStartScript, SHEET_FETCH_INIT, takeHeadStart, type HeadStarted } from '../src/data/head-start.ts';
+import { HEAD_START_KEY, HEAD_START_MARK, headStartScript, SHEET_FETCH_INIT, SITE_FETCH_INIT, SITE_KEY, SNAPSHOT_META_PATH, takeHeadStart, type HeadStarted } from '../src/data/head-start.ts';
 import { fetchCsvOnce, TAB_LABELS, type LoadProgress } from '../src/data/load.ts';
 import { SHEET_TABS } from '../src/data/types.ts';
 
@@ -16,17 +16,22 @@ const CSV = 'course_id,title\r\nCSE 60641,Graduate Operating Systems\r\n';
 const realFetch = globalThis.fetch;
 const g = globalThis as Record<string, unknown>;
 
-/** Run the <head> lines with a stub window whose fetch records each call. */
-function runHeadLines(urls: Record<string, unknown>): { calls: { url: string; init: RequestInit }[]; started: Record<string, HeadStarted> | undefined } {
+/** Run the <head> lines with a stub window whose fetch records each call: the tabs', and
+ * apart from them the one to the page's own server. */
+function runHeadLines(
+  urls: Record<string, unknown>,
+  answer: (url: string) => Promise<Response> = () => new Promise<Response>(() => {}),
+): { calls: { url: string; init: RequestInit }[]; site: { url: string; init: RequestInit }[]; started: Record<string, HeadStarted> | undefined } {
   const calls: { url: string; init: RequestInit }[] = [];
   const win: Record<string, unknown> = {
     fetch: (url: string, init: RequestInit) => {
       calls.push({ url, init });
-      return new Promise<Response>(() => {});
+      return answer(url);
     },
   };
   new Function('window', headStartScript(urls))(win);
-  return { calls, started: win[HEAD_START_KEY] as Record<string, HeadStarted> | undefined };
+  const own = (c: { url: string }) => c.url === SNAPSHOT_META_PATH;
+  return { calls: calls.filter((c) => !own(c)), site: calls.filter(own), started: win[HEAD_START_KEY] as Record<string, HeadStarted> | undefined };
 }
 
 describe('the rules start downloading from the page’s <head> (src/data/head-start.ts)', () => {
@@ -45,7 +50,23 @@ describe('the rules start downloading from the page’s <head> (src/data/head-st
       assert.ok(c.init.signal instanceof AbortSignal, 'each request can be stopped by the loader');
     }
     assert.ok(!calls.some((c) => c.url === sheetUrls.sheet_edit_url), 'the edit link is not a tab');
-    assert.deepEqual(Object.keys(started ?? {}), SHEET_TABS.filter((t) => want.includes((sheetUrls as Record<string, string>)[t]!)));
+    assert.deepEqual(Object.keys(started ?? {}), [...SHEET_TABS.filter((t) => want.includes((sheetUrls as Record<string, string>)[t]!)), SITE_KEY]);
+  });
+
+  it('they ask the page’s own server once, for the date and the rules’ date together, and note when the answer came (2026-12-29)', async () => {
+    const before = Date.now();
+    const { site, started } = runHeadLines(sheetUrls, async (url) => {
+      if (url !== SNAPSHOT_META_PATH) throw new TypeError('Failed to fetch');
+      return new Response('{}');
+    });
+    assert.equal(site.length, 1);
+    assert.equal(site[0]!.init.cache, SITE_FETCH_INIT.cache);
+    assert.equal(site[0]!.init.credentials, SITE_FETCH_INIT.credentials);
+    assert.ok(site[0]!.init.signal instanceof AbortSignal);
+    await new Promise((resolve) => setTimeout(resolve, 0)); // a rejected tab request surfaces nowhere: this test would fail
+    const at = started![SITE_KEY]!.at;
+    assert.ok(typeof at === 'number' && at >= before && at <= Date.now(), String(at));
+    assert.equal(started!.courses!.at, undefined);
   });
 
   it('a tab not published yet (an empty link) is skipped, as the loader skips it; nothing but https links is asked for', () => {

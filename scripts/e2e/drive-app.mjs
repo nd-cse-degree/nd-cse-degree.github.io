@@ -167,13 +167,14 @@ async function checkNewDay(s, baseUrl) {
 
 // Today's date from this device's clock is said for as long as the page shows
 // (red-team RT-024, 2026-12-10), as the course-rules page already did: the
-// page's own HEAD request is answered with no Date header, as by a server that
-// sends none. Chrome's DevTools only (an init script); the banner is the one
-// the course-rules page draws in every engine.
+// page's own server's one answer (data/snapshot-meta.json, src/data/clock.ts) is
+// passed on with no Date header, as by a server that sends none. Chrome's
+// DevTools only (an init script, which runs before the page's <head> asks); the
+// banner is the one the course-rules page draws in every engine.
 async function checkDeviceClock(s, baseUrl) {
   if (!['chrome', 'opera'].includes((process.env.E2E_BROWSER ?? 'chrome').toLowerCase())) return;
   const { identifier } = await s.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: `(() => { const real = window.fetch.bind(window); window.fetch = (input, init) => (init && init.method === 'HEAD' ? Promise.resolve(new Response(null, { status: 200, headers: { 'Content-Type': 'text/html' } })) : real(input, init)); })();`,
+    source: `(() => { const real = window.fetch.bind(window); window.fetch = (input, init) => (/snapshot-meta\\.json$/.test(String(input)) ? real(input, init).then(async (r) => new Response(await r.text(), { status: r.status, headers: { 'Content-Type': 'application/json' } })) : real(input, init)); })();`,
   });
   try {
     await s.evalJs(`localStorage.clear()`);
@@ -1126,29 +1127,16 @@ async function checkAllMetPhd(s, baseUrl) {
  * three courses from an earlier program recommended for transfer, the
  * qualifier complete, and the MSCSE along the way asked for after the OCE.
  * The page is served that scenario's test rules (the fixture sheet plus its
- * three invented transferable courses) and its day, both through Chrome's
- * Fetch domain in ONE handler — the session's own pageDate and serveSheetTabs
- * each answer every request, so they cannot be on together. Chrome only. */
+ * three invented transferable courses) and its day (serveSheetTabs). Chrome only. */
 async function checkThreeGradAdminRequests(s, baseUrl) {
   if (typeof s.serveSheetTabs !== 'function' || typeof s.pageDate !== 'function') return;
   const scenario = JSON.parse(readFileSync(new URL('../../tests/scenarios/phd-along-the-way-noncse-transfers.json', import.meta.url), 'utf8'));
   const urls = JSON.parse(readFileSync(new URL('../../data/sheet-urls.json', import.meta.url), 'utf8'));
   const gidOf = (tab) => /gid=([0-9]+)/.exec(urls[tab] ?? '')?.[1];
   const tabs = applyPatch(fixtureCsvTexts(), scenario.rules.patch);
-  const bodies = new Map(Object.entries(tabs).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), Buffer.from(csv, 'utf8').toString('base64')]));
-  if (bodies.size !== SHEET_TABS.length) throw new Error('every tab of the test rules must have a published gid: ' + [...bodies.keys()].join(', '));
-  const date = new Date(`${scenario.today}T17:00:00Z`).toUTCString();
-  const off = s.on('Fetch.requestPaused', (p) => {
-    const gid = /[?&]gid=([0-9]+)/.exec(p.request.url)?.[1];
-    const body = gid === undefined ? undefined : bodies.get(gid);
-    const answer = p.request.method === 'HEAD'
-      ? s.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Date', value: date }, { name: 'Cache-Control', value: 'no-store' }], body: '' })
-      : body !== undefined
-        ? s.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/csv; charset=utf-8' }, { name: 'Access-Control-Allow-Origin', value: '*' }, { name: 'Cache-Control', value: 'no-store' }], body })
-        : s.send('Fetch.continueRequest', { requestId: p.requestId });
-    answer.catch(() => {});
-  });
-  await s.send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
+  const byGid = Object.fromEntries(Object.entries(tabs).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), csv]));
+  if (Object.keys(byGid).length !== SHEET_TABS.length) throw new Error('every tab of the test rules must have a published gid: ' + Object.keys(byGid).join(', '));
+  const restore = await s.serveSheetTabs(byGid, `${scenario.today}T17:00:00Z`);
   try {
     await s.evalJs(`localStorage.clear()`);
     await s.open(baseUrl);
@@ -1227,8 +1215,7 @@ async function checkThreeGradAdminRequests(s, baseUrl) {
     await s.setViewport({ width: 1400, height: 1900 });
     console.log('  “already copied” is the largest text of the credit transfer’s, the qualifier’s and the MSCSE’s windows, on a computer and on a phone');
   } finally {
-    off();
-    await s.send('Fetch.disable');
+    await restore();
   }
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);
@@ -1242,27 +1229,17 @@ async function checkThreeGradAdminRequests(s, baseUrl) {
  * recommends for transfer, on that scenario's test rules: on 2026-12-20 the
  * button is inactive and says why and when it opens, the courses are listed,
  * the chip counts nothing and Next steps waits; from 2027-01-01 the button is
- * active. The day and the rules are served through Chrome's Fetch domain, as
- * in checkThreeGradAdminRequests. Chrome only. */
+ * active. The day and the rules are served as in checkThreeGradAdminRequests.
+ * Chrome only. */
 async function checkTransferWaitsForFirstSemester(s, baseUrl) {
   if (typeof s.serveSheetTabs !== 'function' || typeof s.pageDate !== 'function') return;
   const scenario = JSON.parse(readFileSync(new URL('../../tests/scenarios/phd-along-the-way-noncse-transfers.json', import.meta.url), 'utf8'));
   const urls = JSON.parse(readFileSync(new URL('../../data/sheet-urls.json', import.meta.url), 'utf8'));
   const gidOf = (tab) => /gid=([0-9]+)/.exec(urls[tab] ?? '')?.[1];
   const tabs = applyPatch(fixtureCsvTexts(), scenario.rules.patch);
-  const bodies = new Map(Object.entries(tabs).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), Buffer.from(csv, 'utf8').toString('base64')]));
-  if (bodies.size !== SHEET_TABS.length) throw new Error('every tab of the test rules must have a published gid: ' + [...bodies.keys()].join(', '));
-  let date = new Date('2026-12-20T17:00:00Z').toUTCString();
-  const off = s.on('Fetch.requestPaused', (p) => {
-    const gid = /[?&]gid=([0-9]+)/.exec(p.request.url)?.[1];
-    const body = gid === undefined ? undefined : bodies.get(gid);
-    const answer = p.request.method === 'HEAD'
-      ? s.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Date', value: date }, { name: 'Cache-Control', value: 'no-store' }], body: '' })
-      : body !== undefined
-        ? s.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/csv; charset=utf-8' }, { name: 'Access-Control-Allow-Origin', value: '*' }, { name: 'Cache-Control', value: 'no-store' }], body })
-        : s.send('Fetch.continueRequest', { requestId: p.requestId });
-    answer.catch(() => {});
-  });
+  const byGid = Object.fromEntries(Object.entries(tabs).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), csv]));
+  if (Object.keys(byGid).length !== SHEET_TABS.length) throw new Error('every tab of the test rules must have a published gid: ' + Object.keys(byGid).join(', '));
+  let restore;
   const record = {
     schemaVersion: 1,
     program: 'phd',
@@ -1276,7 +1253,7 @@ async function checkTransferWaitsForFirstSemester(s, baseUrl) {
   };
   if (record.courses.length !== 3) throw new Error('the scenario’s three Northeastern courses: ' + JSON.stringify(record.courses.map((c) => c.courseId)));
   const readCard = `JSON.stringify((() => { const c = document.querySelector('.grad-admin-request'); const b = c.querySelector('.ga-request[data-request="transfer"]'); const btn = b.querySelector('.btn'); return { chip: c.querySelector('.chip-note')?.textContent ?? '', ready: b.classList.contains('is-ready'), inactive: btn?.getAttribute('aria-disabled'), title: btn?.getAttribute('title') ?? '', idle: b.querySelector('.ga-idle')?.textContent ?? '', next: b.querySelector('.ga-next')?.textContent ?? '', lines: [...b.querySelectorAll('.review-line')].map((l) => l.textContent), step: [...document.querySelectorAll('.next-steps li')].map((li) => li.textContent).find((t) => t.includes('credit transfer request')) ?? '' }; })())`;
-  await s.send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
+  restore = await s.serveSheetTabs(byGid, '2026-12-20T17:00:00Z');
   try {
     await s.evalJs(`localStorage.clear()`);
     await s.open(baseUrl);
@@ -1296,7 +1273,8 @@ async function checkTransferWaitsForFirstSemester(s, baseUrl) {
     await s.evalJs(`for (const t of document.querySelectorAll('.toast-stack .toast')) t.remove()`);
     await s.shotElement('grad-admin-card-first-semester', '.grad-admin-request');
     // From the day after Fall 2026 ends, as the engine dates it (December 31).
-    date = new Date('2027-01-01T17:00:00Z').toUTCString();
+    await restore();
+    restore = await s.serveSheetTabs(byGid, '2027-01-01T17:00:00Z');
     await s.open(baseUrl);
     await s.waitFor(`document.querySelector('[data-key="gradadmin.transfer"]') && document.querySelector('[data-key="gradadmin.transfer"]').getAttribute('aria-disabled') !== 'true'`);
     const open = JSON.parse(await s.evalJs(readCard));
@@ -1304,8 +1282,7 @@ async function checkTransferWaitsForFirstSemester(s, baseUrl) {
     if (!open.ready || open.inactive !== null || open.idle !== '' || !open.next.startsWith('What happens next: the Grad Admin submits the Transfer of Credits request') || open.chip !== '1 request ready' || !open.step.startsWith('Send the credit transfer request (3 courses) — the Grad Admin submits it to the Graduate School')) throw new Error('from the day after the first semester the credit transfer button is active: ' + JSON.stringify(open));
     console.log('  the credit transfer button waits for the first semester, says when it opens, and opens then');
   } finally {
-    off();
-    await s.send('Fetch.disable');
+    await restore();
   }
   await s.evalJs(`localStorage.clear()`);
   await s.open(baseUrl);
@@ -1855,6 +1832,69 @@ async function checkOneTabRefused(s, baseUrl) {
   await s.open(baseUrl);
 }
 
+/** The loading card is in each page's own HTML (2026-12-29, src/ui/loading-card.ts), so a slow
+ * connection shows it while the script is still on its way: in the device's typefaces, its bar
+ * empty, its head saying what the band at the top of the page will. Without JavaScript the page's
+ * own text stands instead. In every engine the card is read from the file and put into the page;
+ * Chrome and Opera also open each page with its scripts blocked, through DevTools. */
+async function checkFirstCard(s, baseUrl) {
+  const read = `((card) => {
+    const shown = (e) => !!e && e.getClientRects().length > 0;
+    const face = (q) => getComputedStyle(card.querySelector(q)).fontFamily.split(',')[0].replace(/["']/g, '');
+    return {
+      shown: shown(card), first: card.classList.contains('first'), steps: card.querySelectorAll('.steps li').length,
+      tool: shown(card.querySelector('.card-tool')) ? card.querySelector('.card-tool').textContent : '',
+      faces: [face('.load-head strong'), face('.steps li'), face('.eyebrow-dept')].join(', '), bar: card.querySelector('.load-bar i').getBoundingClientRect().width,
+    };
+  })`;
+  const right = (c, tool) => c.shown && c.first && c.steps === 9 && c.tool === tool && c.bar === 0 && c.faces === 'Lora Wait, Libre Franklin Wait, Libre Franklin Wait';
+  const inPage = JSON.parse(
+    await s.evalJs(`fetch(location.pathname).then((r) => r.text()).then((html) => {
+      const root = document.documentElement;
+      const card = document.importNode(new DOMParser().parseFromString(html, 'text/html').querySelector('.load-card'), true);
+      document.body.append(card);
+      const out = { ...${read}(card), head: card.querySelector('.eyebrow').textContent, band: document.querySelector('.masthead .eyebrow').textContent };
+      const theme = root.getAttribute('data-theme');
+      root.removeAttribute('data-theme');
+      out.withoutScript = getComputedStyle(card).display;
+      root.setAttribute('data-theme', theme);
+      card.remove();
+      return JSON.stringify(out);
+    })`),
+  );
+  if (!right(inPage, 'Graduate Degree Simulation') || inPage.head !== inPage.band || inPage.withoutScript !== 'none') throw new Error('the loading card as the page’s HTML holds it: ' + JSON.stringify(inPage));
+  const devTools = !process.env.E2E_BROWSER || process.env.E2E_BROWSER === 'chrome' || process.env.E2E_BROWSER === 'opera';
+  if (devTools) {
+    const leave = async (path) => {
+      await s.evalJs(`window.__e2eLeft = true`);
+      await s.send('Page.navigate', { url: new URL(path, baseUrl).href });
+      await s.waitFor(`!window.__e2eLeft && document.readyState === 'complete' && document.querySelector('.load-card')`);
+    };
+    await s.send('Network.enable');
+    await s.send('Network.setBlockedURLs', { urls: ['*/assets/*.js'] });
+    try {
+      for (const [path, tool] of [['', 'Graduate Degree Simulation'], ['courses.html', 'Graduate Course Rules'], ['courses-non-cse.html', 'Graduate Course Rules'], ['courses-non-nd.html', 'Graduate Course Rules'], ['request-check.html', 'Request Check'], ['?embed=1', '']]) {
+        await leave(path);
+        const c = JSON.parse(await s.evalJs(`JSON.stringify(${read}(document.querySelector('.load-card')))`));
+        if (!right(c, tool)) throw new Error(`${path || 'index.html'} with its script still on the way shows the loading card: ` + JSON.stringify(c));
+        if (!path) await s.shot('first-card');
+      }
+    } finally {
+      await s.send('Network.setBlockedURLs', { urls: [] });
+    }
+    await s.send('Emulation.setScriptExecutionDisabled', { value: true });
+    try {
+      await leave('');
+      const text = await s.evalJs(`document.body.innerText`);
+      if (/Loading the current course rules/.test(text) || !/This tool needs JavaScript/.test(text)) throw new Error('without JavaScript the page shows its own text and no loading card: ' + text.slice(0, 200));
+    } finally {
+      await s.send('Emulation.setScriptExecutionDisabled', { value: false });
+    }
+    await s.open(baseUrl);
+  }
+  console.log(`  the loading card stands in the page's own HTML, in the device's typefaces${devTools ? '; five pages and a frame show it with their scripts held back, and none of it shows without JavaScript' : ''}`);
+}
+
 /** The saved copy chosen, on the MSCSE tab (red-team RT-039, RT-140, RT-171,
  * 2026-12-11): the banner names the day the loading card's button named (Notre
  * Dame's, not the UTC day), and the MSCSE tab's DGS→ADGS rewrite leaves the
@@ -2181,6 +2221,7 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   await checkRequestWithoutConnection(s, baseUrl);
   await checkTabsNotLoaded(s, baseUrl);
   await checkOneTabRefused(s, baseUrl);
+  await checkFirstCard(s, baseUrl);
   await checkSavedCopyOnMscse(s, baseUrl);
   await checkStorageRefused(s, baseUrl);
   await checkResetClearsSimulation(s, baseUrl);
@@ -5262,7 +5303,7 @@ async function checkScheduleRowPerCard(s, baseUrl) {
  * course with several rule versions says which one is on screen: the card's
  * semester, not today's (red-team RT-197, 2026-12-11). Checked on 15 January
  * 2027, when the live sheet's schedule still has its Fall 2026 card while today
- * is Spring 2027 — the page's date set through its clock's HEAD (Chrome only).
+ * is Spring 2027 — the page's date set through its clock's answer (Chrome only).
  * Every course in a schedule card whose hover note counts rule versions is read;
  * with none on the sheet that day, the check says so and passes. */
 async function checkScheduleVersionNote(s, baseUrl) {
@@ -6458,8 +6499,9 @@ async function driveWordPressSnippet(s, baseUrl) {
 }
 
 /** Every request a load of either page starts goes to the page's own host or to
- * Google's sheet hosts, is a GET or a HEAD, and carries no body — what the W-P1
- * sentence promises (red-team RT-215, 2026-12-11). Chrome only: the Network domain. */
+ * Google's sheet hosts, is a GET, and carries no body — what the W-P1 sentence
+ * promises (red-team RT-215, 2026-12-11) — and the page asks its own server for the
+ * date and the rules' date together, once (2026-12-29). Chrome only: the Network domain. */
 async function checkRequestHosts(s, baseUrl) {
   if (typeof s.on !== 'function') return;
   const page = new URL(baseUrl).host;
@@ -6483,8 +6525,10 @@ async function checkRequestHosts(s, baseUrl) {
     await s.send('Network.disable');
   }
   const allowed = (h) => h === page || h === 'docs.google.com' || h.endsWith('.googleusercontent.com');
-  const bad = seen.filter((r) => !allowed(r.host) || !['GET', 'HEAD'].includes(r.method) || r.body);
+  const bad = seen.filter((r) => !allowed(r.host) || r.method !== 'GET' || r.body);
   if (bad.length) throw new Error('a page load made a request W-P1 does not cover (red-team RT-215): ' + JSON.stringify(bad));
+  const asked = seen.filter((r) => r.at.endsWith('/data/snapshot-meta.json')).length;
+  if (asked !== Object.keys(counts).length) throw new Error(`each page asks its own server for the date once: ${asked} requests for ${Object.keys(counts).length} pages`);
   const google = seen.filter((r) => r.host !== page).length;
-  console.log(`  every request a load starts is a GET or HEAD with no body, to this site or Google's sheet hosts (index.html ${counts['index.html']}, courses.html ${counts['courses.html']}; ${google} to Google)`);
+  console.log(`  every request a load starts is a GET with no body, to this site or Google's sheet hosts, its own server asked for the date once (index.html ${counts['index.html']}, courses.html ${counts['courses.html']}; ${google} to Google)`);
 }

@@ -142,28 +142,16 @@ export async function openSession(debugPort, outDir) {
     mobile: false,
   });
 
-  /** Set the page's date: answer the page clock's same-origin HEAD (src/data/clock.ts)
-   * with this instant as its Date header, until the returned function is called.
-   * Every other request goes through untouched. Chrome only. */
-  const pageDate = async (instant) => {
-    const date = new Date(instant).toUTCString();
-    const off = on('Fetch.requestPaused', (p) => {
-      const answer = p.request.method === 'HEAD'
-        ? send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Date', value: date }, { name: 'Cache-Control', value: 'no-store' }], body: '' })
-        : send('Fetch.continueRequest', { requestId: p.requestId });
-      answer.catch(() => {});
-    });
-    await send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
-    return async () => {
-      off();
-      await send('Fetch.disable');
-    };
-  };
+  /** Set the page's date: the page's clock is the Date header its own server's one
+   * answer carries, data/snapshot-meta.json (src/data/clock.ts), so that answer gets
+   * this instant's, until the returned function is called. Its text, and every other
+   * request, go through untouched. Chrome only. */
+  const pageDate = (instant) => serveSheetTabs({}, instant);
 
   /** Serve the page these texts as the rules sheet's tabs — `byGid` maps a tab's
    * published-CSV gid to its CSV — until the returned function is called: a
    * sheet the live one is not, offline too (red-team Q16, 2026-12-11). With an
-   * `instant`, on that day too, as pageDate does it: one handler for both, since
+   * `instant`, on that day too, as pageDate says: one handler for both, since
    * each answers every request. Every other request goes through untouched.
    * Chrome only. */
   const serveSheetTabs = async (byGid, instant) => {
@@ -172,8 +160,9 @@ export async function openSession(debugPort, outDir) {
     const off = on('Fetch.requestPaused', (p) => {
       const gid = /[?&]gid=([0-9]+)/.exec(p.request.url)?.[1];
       const body = gid === undefined ? undefined : bodies.get(gid);
-      const answer = date !== undefined && p.request.method === 'HEAD'
-        ? send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Date', value: date }, { name: 'Cache-Control', value: 'no-store' }], body: '' })
+      // Only the clock's file pauses a second time, when its answer is in (the patterns below).
+      const answer = p.responseStatusCode !== undefined
+        ? send('Fetch.continueResponse', { requestId: p.requestId, responseCode: p.responseStatusCode, responseHeaders: [...(p.responseHeaders ?? []).filter((h) => h.name.toLowerCase() !== 'date'), { name: 'Date', value: date }] })
         : body !== undefined
           ? send('Fetch.fulfillRequest', {
               requestId: p.requestId,
@@ -188,7 +177,7 @@ export async function openSession(debugPort, outDir) {
           : send('Fetch.continueRequest', { requestId: p.requestId });
       answer.catch(() => {});
     });
-    await send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
+    await send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }, ...(date === undefined ? [] : [{ urlPattern: '*/data/snapshot-meta.json', requestStage: 'Response' }])] });
     return async () => {
       off();
       await send('Fetch.disable');

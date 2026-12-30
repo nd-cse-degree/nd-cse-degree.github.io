@@ -44,8 +44,10 @@ describe('the page’s typefaces', () => {
   });
 
   it('fall back to faces every device has, Georgia for the headings (the University’s own alternative)', () => {
-    assert.match(css, /--font: 'Libre Franklin', 'Libre Franklin Wait', -apple-system, [^;]*sans-serif;/);
-    assert.match(css, /--serif: Lora, 'Lora Wait', Georgia, [^;]*serif;/);
+    assert.match(css, /--font-wait: 'Libre Franklin Wait', -apple-system, [^;]*sans-serif;/);
+    assert.match(css, /--serif-wait: 'Lora Wait', Georgia, [^;]*serif;/);
+    assert.match(css, /--font: 'Libre Franklin', var\(--font-wait\);/);
+    assert.match(css, /--serif: Lora, var\(--serif-wait\);/);
   });
 
   it('are stood in for by the device’s own faces only, drawn as wide, so the lines keep their breaks', () => {

@@ -826,9 +826,10 @@ a second engine or a bigger model must clear with you first.
   and in the footer (FERPA: no education records are transmitted or stored anywhere). What the
   page does contact is the W-P1 sentence the DGS approved on 2026-09-18: it loads from GitHub and
   reads the course rules from Google Sheets, so those two services see that someone opened the
-  page, never what is entered. A load starts eight requests of its own: the sheet's six tabs to
-  Google, and a HEAD for the date plus `data/snapshot-meta.json` to the page's own host; later
-  actions add only same-origin loads (red-team RT-215, 2026-12-11).
+  page, never what is entered. A load starts seven requests of its own: the sheet's six tabs to
+  Google, and `data/snapshot-meta.json` to the page's own host, whose answer also gives the date
+  (one request since 2026-12-29, two before); later actions add only same-origin loads (red-team
+  RT-215, 2026-12-11).
 - The engine (`src/engine/`) is pure: every requirement function has the handbook sentence
   quoted above it, and `audit(student, rules, today)` takes "today" as an argument. If code and
   handbook disagree, the handbook wins — fix the code.

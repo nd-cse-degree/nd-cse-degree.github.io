@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { defineConfig, transformWithEsbuild, type Plugin } from 'vite';
 import { HEAD_START_MARK, headStartScript } from './src/data/head-start.ts';
+import { LOADING_CARD_MARK, loadingCardHtml } from './src/ui/loading-card.ts';
 import { inlineScripts, withPolicy, withoutPolicy } from './scripts/csp.ts';
 import { snapshotMetaOf } from './src/data/snapshot-meta.ts';
 import { APP_BUILD_META, buildMetaText } from './src/ui/build-info.ts';
@@ -64,11 +65,15 @@ function rulesSnapshotFiles(): Plugin {
   };
 }
 
+/** The published tabs' links, read anew for every page: a new one reaches the pages with
+ * the next deploy, and the dev server at the next reload. */
+const sheetUrls = (): Record<string, unknown> => JSON.parse(readFileSync(new URL('data/sheet-urls.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+
 /** The rules start downloading while the script does (2026-10-26;
- * src/data/head-start.ts explains): a few lines at the top of each page's
- * <head>, written from data/sheet-urls.json at every build and on the dev
- * server, so a new tab link reaches them with the next deploy like everything
- * else. */
+ * src/data/head-start.ts explains), and with them the page's one request to its
+ * own server (2026-12-29): a few lines at the top of each page's <head>, written
+ * from data/sheet-urls.json at every build and on the dev server, so a new tab
+ * link reaches them with the next deploy like everything else. */
 function rulesHeadStart(): Plugin {
   return {
     name: 'rules-head-start',
@@ -76,8 +81,21 @@ function rulesHeadStart(): Plugin {
     // adds, since a script below a stylesheet waits for it to download.
     transformIndexHtml(html, ctx) {
       if (!html.includes(HEAD_START_MARK)) throw new Error(`${ctx.filename}: the line ${HEAD_START_MARK} is missing from <head> — the rules would start downloading late (vite.config.ts rulesHeadStart)`);
-      const sheetUrls = JSON.parse(readFileSync(new URL('data/sheet-urls.json', import.meta.url), 'utf8')) as Record<string, unknown>;
-      return html.replace(HEAD_START_MARK, `<script>\n${headStartScript(sheetUrls).replace(/^/gm, '      ')}\n    </script>`);
+      return html.replace(HEAD_START_MARK, `<script>\n${headStartScript(sheetUrls()).replace(/^/gm, '      ')}\n    </script>`);
+    },
+  };
+}
+
+/** The loading card in each page's own HTML, so that it shows before the script has
+ * arrived (2026-12-29; src/ui/loading-card.ts explains). The page's HTML says where, and
+ * the name to put on it. */
+function firstCard(): Plugin {
+  return {
+    name: 'loading-card',
+    transformIndexHtml(html, ctx) {
+      const [mark, tool] = LOADING_CARD_MARK.exec(html) ?? [];
+      if (mark === undefined || tool === undefined) throw new Error(`${ctx.filename}: the line <!-- loading-card: the page's name --> is missing from <div id="app"> — the page's script takes that card over (vite.config.ts firstCard)`);
+      return html.replace(mark, () => loadingCardHtml(tool, sheetUrls()));
     },
   };
 }
@@ -156,7 +174,7 @@ const OPTIONAL_CHAINING = { 'optional-chain': true };
 // Tests do NOT run through vite — see the note in package.json.
 export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [rulesSnapshotFiles(), rulesHeadStart(), appBuildStamp(), compactPages(), contentSecurityPolicy()],
+  plugins: [rulesSnapshotFiles(), rulesHeadStart(), firstCard(), appBuildStamp(), compactPages(), contentSecurityPolicy()],
   // pdf.js as Mozilla minified it: the same version and exports, 2 KB smaller
   // than our own minifying makes of its readable file, which the code names.
   resolve: { alias: { 'pdfjs-dist/legacy/build/pdf.mjs': 'pdfjs-dist/legacy/build/pdf.min.mjs' } },

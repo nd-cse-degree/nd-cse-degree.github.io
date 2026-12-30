@@ -62,7 +62,7 @@ export function startCourseRules(lists: Lists): void {
   startHeightBroadcast();
   // The loading card (src/ui/loading.ts) shows progress and, on failure, suggests
   // reloading; it resolves with the live rules or the saved copy the student chose.
-  loadRulesWithCard(app, new Date().toISOString(), 'Graduate Course Rules').then(({ rules, today }) => showLists(app, rules, today));
+  loadRulesWithCard(app, new Date().toISOString()).then(({ rules, today }) => showLists(app, rules, today));
 }
 
 /** The page while its address names no degree: the question, in the lists' place (DGS

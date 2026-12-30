@@ -64,8 +64,12 @@
   </head>
   <body>
     <div id="app">
-      <!-- Without JavaScript this file is an empty box (review R-25, 2026-09-18);
-           the renderer clears #app before it draws, so this costs nothing. -->
+      <!-- The loading card, there before the script: the build writes it (vite.config.ts
+           firstCard, src/ui/loading-card.ts). -->
+      <!-- loading-card: Graduate Degree Simulation -->
+      <!-- Without JavaScript the card is not shown and this file would be an empty box
+           (review R-25, 2026-09-18); the renderer clears #app before it draws, so this
+           costs nothing. -->
       <noscript>
         <h1>CSE Graduate Degree Simulation</h1>
         <p>

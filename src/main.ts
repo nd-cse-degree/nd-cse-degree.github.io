@@ -3,7 +3,6 @@
 // in src/data/; this file only wires them to the page.
 import './style-base.css'; // the sheet both pages share (W4, 2026-10-22)
 import './style-app.css'; // this page's own rules — after the shared sheet, so its rules win ties
-import { TOOL_NAME } from './ui/brand.ts';
 import { loadRulesWithCard } from './ui/loading.ts';
 import { startApp } from './ui/app.ts';
 import { startTheme } from './ui/theme.ts';
@@ -29,7 +28,7 @@ if (app) {
   trackInteractions();
   // The loading card (src/ui/loading.ts) shows progress and, on failure, suggests
   // reloading; it resolves with the live rules or the saved copy the student chose.
-  loadRulesWithCard(app, new Date().toISOString(), TOOL_NAME).then(({ rules, today }) => {
+  loadRulesWithCard(app, new Date().toISOString()).then(({ rules, today }) => {
     app.textContent = '';
     try {
       startApp(app, rules, today);

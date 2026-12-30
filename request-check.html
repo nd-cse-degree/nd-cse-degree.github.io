@@ -64,7 +64,10 @@
   </head>
   <body>
     <div id="app">
-      <!-- Without JavaScript the page is an empty box (as on courses.html); the renderer clears this. -->
+      <!-- The loading card, there before the script: the build writes it (vite.config.ts
+           firstCard, src/ui/loading-card.ts). -->
+      <!-- loading-card: Request Check -->
+      <!-- Without JavaScript the card is not shown and the page would be an empty box (as on courses.html); the renderer clears this. -->
       <noscript>
         <h1>Request Check</h1>
         <p><strong>This page needs JavaScript.</strong> It reads the files you choose in your own browser and sends them nowhere, so with scripts turned off it can do nothing.</p>

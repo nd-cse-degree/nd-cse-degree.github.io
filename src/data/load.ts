@@ -18,7 +18,7 @@ import sheetUrls from '../../data/sheet-urls.json' with { type: 'json' }; // the
 import { rulesFromCsvTexts, type CsvTexts } from './assemble.ts';
 import { ndDateOnly } from './rules-date.ts';
 import { dateLiveRules, readRulesSnapshot, readSnapshotMeta, type SnapshotMeta } from './snapshot-meta.ts';
-import { SHEET_FETCH_INIT, takeHeadStart } from './head-start.ts';
+import { SHEET_FETCH_INIT, SITE_FETCH_INIT, SITE_KEY, SNAPSHOT_META_PATH, takeHeadStart, type HeadStarted } from './head-start.ts';
 import { OPTIONAL_TABS, type OptionalTab, type Rules } from './types.ts';
 
 /** Google's publish-to-web endpoint answers a tab in well under a second most
@@ -45,9 +45,6 @@ const MAX_ATTEMPTS = ATTEMPT_TIMEOUTS_MS.length;
  * simultaneous requests) — six since the NonCSECourses tab (2026-12-26).
  * Lower it here if Google ever changes that. */
 export const FETCH_CONCURRENCY = 6;
-/** What the loading card calls the upper bound ("usually a few seconds, up to
- * about 30"): the three attempts end to end, plus the pauses between them. */
-export const LOAD_BUDGET_MS = 30_000;
 
 export type TabName = keyof CsvTexts;
 /** The tabs in words a student understands ("the course list", not "Courses"). */
@@ -66,14 +63,14 @@ const SHEET_URLS = sheetUrls as { courses: string; parameters: string; categorie
 /** Is the ExternalCourses tab published and configured? Until the DGS creates
  * the tab and pastes its published-CSV URL into data/sheet-urls.json, the app
  * runs without it and every external course shows as "not yet reviewed". */
-export const EXTERNAL_TAB_CONFIGURED: boolean = typeof SHEET_URLS.external === 'string' && SHEET_URLS.external !== '';
+const EXTERNAL_TAB_CONFIGURED: boolean = typeof SHEET_URLS.external === 'string' && SHEET_URLS.external !== '';
 /** Is the Universities tab (DGS 2026-10-10: each university's credit system)
  * published and configured? Optional like ExternalCourses: without it the old
  * per-course credit_system cells are read (assemble.ts). */
-export const UNIVERSITIES_TAB_CONFIGURED: boolean = typeof SHEET_URLS.universities === 'string' && SHEET_URLS.universities !== '';
+const UNIVERSITIES_TAB_CONFIGURED: boolean = typeof SHEET_URLS.universities === 'string' && SHEET_URLS.universities !== '';
 /** Is the NonCSECourses tab (DGS 2026-12-26) published and configured? Without it, the courses
  * of Notre Dame's other departments are read from the Courses tab, as before it existed. */
-export const NONCSE_TAB_CONFIGURED: boolean = typeof SHEET_URLS.noncse === 'string' && SHEET_URLS.noncse !== '';
+const NONCSE_TAB_CONFIGURED: boolean = typeof SHEET_URLS.noncse === 'string' && SHEET_URLS.noncse !== '';
 const isOptional = (tab: TabName): tab is OptionalTab => (OPTIONAL_TABS as readonly TabName[]).includes(tab);
 
 /** What the loader reports while it works (drives the loading card). */
@@ -108,14 +105,13 @@ export class RulesLoadError extends Error {
   }
 }
 
-/** Where the build (vite.config.ts) puts the two snapshot files, relative to
- * the page: fixed names outside the hashed chunk graph. */
-export const SNAPSHOT_META_PATH = 'data/snapshot-meta.json';
+/** Where the build (vite.config.ts) puts the saved copy of the rules, relative
+ * to the page: a fixed name outside the hashed chunk graph, like its small
+ * companion data/snapshot-meta.json (SNAPSHOT_META_PATH, src/data/head-start.ts). */
 export const SNAPSHOT_PATH = 'data/snapshot.json';
 
 /** A path beside the page, resolved against the page's own address — right
- * under a GitHub Pages project path, on a plain host and inside an iframe
- * (the same way src/data/clock.ts asks this site's server for the time). In
+ * under a GitHub Pages project path, on a plain host and inside an iframe. In
  * node (the tests stub `fetch`) the bare path. */
 function sameOriginUrl(path: string): string {
   return typeof document !== 'undefined' ? new URL(path, document.baseURI).href : path;
@@ -136,21 +132,68 @@ async function fetchSameOriginJson(path: string, timeoutMs: number): Promise<unk
   }
 }
 
-let metaPromise: Promise<SnapshotMeta | undefined> | undefined;
+/** What this page's own server answered, both halves of it. */
+export interface SiteAnswer {
+  /** The answer's `Date` header, for the clock (src/data/clock.ts); null when
+   * the host sends none. Read whatever the answer was: a server that does not
+   * have the file knows the time all the same. */
+  date: string | null;
+  /** The device's clock when the answer came. */
+  atDeviceMs: number;
+  /** The file, data/snapshot-meta.json; undefined when it cannot be read. */
+  meta: SnapshotMeta | undefined;
+}
+
+/** How long the file may take, from the first call. */
+const SITE_TIMEOUT_MS = 8_000;
+let sitePromise: Promise<SiteAnswer> | undefined;
+
+/** Ask this page's own server, once per page: the clock and the rules' date
+ * share the one answer. The page's <head> has usually asked already
+ * (src/data/head-start.ts); if that request failed, it is made again, as the
+ * tabs' are. Rejects when the server does not answer. */
+export function siteAnswer(): Promise<SiteAnswer> {
+  sitePromise ??= askSite();
+  return sitePromise;
+}
+function askSite(): Promise<SiteAnswer> {
+  const early = takeHeadStart(SITE_KEY, SNAPSHOT_META_PATH);
+  let controller = early?.controller;
+  let late = false;
+  const timer = setTimeout(() => {
+    late = true;
+    controller?.abort();
+  }, SITE_TIMEOUT_MS);
+  const read = async (asked: Promise<Response>, from?: HeadStarted): Promise<SiteAnswer> => {
+    const res = await asked;
+    const atDeviceMs = from?.at ?? Date.now();
+    return { date: res.headers.get('date'), atDeviceMs, meta: res.ok ? readSnapshotMeta(await res.json().catch(() => undefined)) : undefined };
+  };
+  const ask = (): Promise<SiteAnswer> => {
+    controller = new AbortController();
+    return read(fetch(sameOriginUrl(SNAPSHOT_META_PATH), { ...SITE_FETCH_INIT, signal: controller.signal }));
+  };
+  const answer = early
+    ? read(early.promise, early).catch((e: unknown) => {
+        if (late) throw e;
+        return ask();
+      })
+    : ask();
+  return answer.finally(() => clearTimeout(timer));
+}
 
 /** The saved copy's date and per-tab fingerprints (data/snapshot-meta.json),
- * fetched once per page — started by loadLiveRules beside the tabs, shared by
- * the loading card's button. Undefined when it cannot be read: the pages then
- * cannot say when the rules last changed (the masthead's "those in effect for
- * <term>" line) and the diagnostics panel says why; nothing else is lost. */
+ * asked for beside the tabs and shared by the loading card's button. Undefined
+ * when it cannot be read: the pages then cannot say when the rules last changed
+ * (the masthead's "those in effect for <term>" line) and the diagnostics panel
+ * says why; nothing else is lost. */
 export function snapshotMeta(): Promise<SnapshotMeta | undefined> {
-  metaPromise ??= fetchSameOriginJson(SNAPSHOT_META_PATH, 8_000).then(readSnapshotMeta, () => undefined);
-  return metaPromise;
+  return siteAnswer().then((a) => a.meta, () => undefined);
 }
 /** For the tests only, which load the rules several times in one process: a
  * page asks once. */
-export function forgetSnapshotMeta(): void {
-  metaPromise = undefined;
+export function forgetSiteAnswer(): void {
+  sitePromise = undefined;
 }
 
 /** The day the saved copy was made (YYYY-MM-DD) as the calendar reads at

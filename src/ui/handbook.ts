@@ -62,7 +62,9 @@ export const RULES_ACCURACY_NOTICE =
 // Since then the Universities tab (2026-10-10) and data/snapshot-meta.json
 // (2026-10-22) were added: seven requests started by the page's scripts per
 // load, five to Google and two to this site. W-P1 counts none of them, so it
-// stays true (red-team RT-215, 2026-12-11).
+// stays true (red-team RT-215, 2026-12-11). Now seven again: the NonCSECourses
+// tab (2026-12-26) makes six to Google, and since 2026-12-29 this site is asked
+// once, the date coming with data/snapshot-meta.json (src/data/head-start.ts).
 //
 // PRIVACY_LINE, the approved sentence — a comment since 2026-10-22 (blue-team
 // review 2026-10-17, W10: no file imported the constant; page-frame.ts's

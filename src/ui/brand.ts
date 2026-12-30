@@ -48,7 +48,8 @@ export function brandLockup({ linked }: { linked: boolean }): HTMLElement {
 }
 
 /** The navy head of a card shown before the page itself. None in a frame: the
- * host page carries the department's name there. */
+ * host page carries the department's name there. The loading card has the same
+ * one, written as HTML (src/ui/loading-card.ts). */
 export function cardBrand(tool: string): HTMLElement | null {
   return isEmbedded() ? null : el('div', { class: 'card-brand' }, brandLockup({ linked: false }), el('p', { class: 'card-tool' }, tool));
 }

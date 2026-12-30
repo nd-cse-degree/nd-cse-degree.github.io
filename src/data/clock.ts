@@ -14,17 +14,17 @@
 // CLAUDE.md allows same-origin loads of the app's own assets while forbidding
 // runtime calls to anyone else. So the page keeps its printed promise that the
 // services it contacts never see what the student enters (W-P1, 2026-09-18):
-// this request goes to the host the page was served from, carries no student
-// data, and the only thing read from the answer is what time it is. Like
-// data/snapshot-meta.json it goes to the page's own host; the sheet's five
-// tabs are a load's only requests to anyone else (Google). The page's privacy
-// wording names the services, not a number of requests (red-team RT-215,
+// the request goes to the host the page was served from and carries no student
+// data. It is the page's one request to that host for data: the small file with
+// the saved copy's date (src/data/load.ts `siteAnswer`), whose answer says what
+// time it is as well — a HEAD of the page itself did that until 2026-12-29. The
+// sheet's tabs are a load's only requests to anyone else (Google). The page's
+// privacy wording names the services, not a number of requests (red-team RT-215,
 // 2026-12-11). When it fails — offline, a
 // file:// copy, a host that strips the header — the device clock is used and
 // the loading card says so, because a stated guess beats a silent one.
 //
-// Everything here is pure except `serverInstant`, whose fetch is injectable so
-// the tests never touch the network.
+// Everything here is pure: the request is the loader's.
 
 /** St. Joseph County, Indiana — Eastern time, with US daylight saving. */
 export const ND_TIME_ZONE = 'America/Indiana/Indianapolis';
@@ -71,49 +71,47 @@ export function zoneSupported(timeZone: string = ND_TIME_ZONE): boolean {
   }
 }
 
-/** The server's clock, from the `Date` header of a same-origin response.
+/** What the clock reads of the page's own server's answer (src/data/load.ts
+ * `siteAnswer`): its `Date` header, and the device's clock when it came. */
+export interface ServerTime {
+  date: string | null;
+  atDeviceMs: number;
+}
+
+/** The server's clock, from the `Date` header of its answer.
  * Only the Date header: GitHub Pages' CDN stamps Date when it hands the answer
- * out, cached or not, and serves the HEAD from cache whatever `no-store` says,
+ * out, cached or not, and answers from its cache whatever `no-store` says,
  * with `Age` = seconds since the edge fetched the file — adding Age, as an
  * RFC cache that keeps the origin's Date would need, ran the clock up to ten
- * minutes fast (measured 2026-12-10: 7 min 42 s; red-team RT-223). Behind a
- * cache that does keep the origin's Date, the clock would lag by at most that
- * cache's lifetime instead.
- * Resolves undefined on any failure — the caller falls back to the device. */
-export async function serverInstant(
-  url: string,
-  fetchImpl: typeof fetch = fetch,
-  timeoutMs = 2000,
-): Promise<Date | undefined> {
-  const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
-  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
+ * minutes fast (measured 2026-12-10: 7 min 42 s; red-team RT-223; the same for
+ * data/snapshot-meta.json, measured 2026-12-29). Behind a cache that does keep
+ * the origin's Date, the clock would lag by at most that cache's lifetime
+ * instead.
+ * Resolves undefined on any failure, and after `timeoutMs` without an answer
+ * (which goes on: the rules' date still wants it) — the caller falls back to
+ * the device. */
+export async function serverInstant(answer: Promise<ServerTime>, timeoutMs = 2000): Promise<{ instant: Date; atDeviceMs: number } | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), timeoutMs);
+  });
   try {
-    const res = await fetchImpl(url, { method: 'HEAD', cache: 'no-store', signal: controller?.signal });
-    const header = res.headers.get('date');
-    if (header === null) return undefined;
-    const sent = Date.parse(header);
-    if (!Number.isFinite(sent)) return undefined;
-    return new Date(sent);
+    const got = await Promise.race([answer, late]);
+    const sent = Date.parse(got?.date ?? '');
+    return got && Number.isFinite(sent) ? { instant: new Date(sent), atDeviceMs: got.atDeviceMs } : undefined;
   } catch {
     return undefined;
   } finally {
-    if (timer !== undefined) clearTimeout(timer);
+    clearTimeout(timer);
   }
 }
 
 /** The date to run the whole self-check against: the server's instant when it
  * can be had, the device's otherwise, both read in Notre Dame's zone. */
-export async function notreDameNow(opts: {
-  url: string;
-  fetchImpl?: typeof fetch;
-  deviceNow?: Date;
-  timeoutMs?: number;
-  /** The device clock, read when the server answers (tests inject one). */
-  nowMs?: () => number;
-}): Promise<NotreDameNow> {
+export async function notreDameNow(answer: Promise<ServerTime>, opts: { deviceNow?: Date; timeoutMs?: number } = {}): Promise<NotreDameNow> {
   const device = opts.deviceNow ?? new Date();
-  const fromServer = await serverInstant(opts.url, opts.fetchImpl ?? fetch, opts.timeoutMs);
-  return fromServer ? describe(fromServer, 'server', (opts.nowMs ?? Date.now)()) : describe(device, 'device', device.getTime());
+  const fromServer = await serverInstant(answer, opts.timeoutMs);
+  return fromServer ? describe(fromServer.instant, 'server', fromServer.atDeviceMs) : describe(device, 'device', device.getTime());
 }
 
 /** Has Notre Dame's calendar moved past the date the page settled on? A tab

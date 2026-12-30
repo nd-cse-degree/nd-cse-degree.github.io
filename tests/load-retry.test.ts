@@ -7,7 +7,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
 import type { CsvTexts } from '../src/data/assemble.ts';
-import { fetchCsv, fetchCsvOnce, forgetSnapshotMeta, loadLiveRules, RulesLoadError, SNAPSHOT_META_PATH, worthRetrying, type LoadProgress } from '../src/data/load.ts';
+import { notreDameNow } from '../src/data/clock.ts';
+import { HEAD_START_KEY, SITE_KEY, SNAPSHOT_META_PATH } from '../src/data/head-start.ts';
+import { fetchCsv, fetchCsvOnce, forgetSiteAnswer, loadLiveRules, RulesLoadError, siteAnswer, snapshotMeta, snapshotSavedOn, worthRetrying, type LoadProgress } from '../src/data/load.ts';
 import { snapshotMetaOf } from '../src/data/snapshot-meta.ts';
 import { tabsNotLoadedNotice } from '../src/ui/sheet-warnings.ts';
 import { resultStamp, stampLine } from '../src/ui/stamp.ts';
@@ -147,7 +149,7 @@ function savedCopy(): { syncedAt: string; csv: CsvTexts & Record<string, string 
 describe('the Universities tab alone fails (P4-data-4)', () => {
   afterEach(() => {
     globalThis.fetch = realFetch;
-    forgetSnapshotMeta(); // a page asks for the meta once; each test here is its own page
+    forgetSiteAnswer(); // a page asks for the meta once; each test here is its own page
   });
   it('the warning says credits count as printed', async () => {
     const urls = (await import('../data/sheet-urls.json', { with: { type: 'json' } })).default as Record<string, string>;
@@ -179,7 +181,7 @@ describe('the Universities tab alone fails (P4-data-4)', () => {
 describe('an optional tab that fails is said to the student (RT-074)', () => {
   afterEach(() => {
     globalThis.fetch = realFetch;
-    forgetSnapshotMeta();
+    forgetSiteAnswer();
   });
   const load = async (failing: string[]) => {
     const urls = (await import('../data/sheet-urls.json', { with: { type: 'json' } })).default as Record<string, string>;
@@ -247,6 +249,90 @@ describe('an optional tab that fails is said to the student (RT-074)', () => {
   });
 });
 
+// The page's own server is asked once (2026-12-29, DGS: "perform code optimization to make the
+// app, sites, etc. more lightweight"): one answer says what time it is, in its Date header, and
+// when the rules last changed, in its text. Until then the clock sent a HEAD of its own, and
+// neither request began before the script ran.
+describe('the page asks its own server once', () => {
+  const g = globalThis as Record<string, unknown>;
+  const snap = savedCopy();
+  const meta = JSON.stringify(snapshotMetaOf({ syncedAt: snap.syncedAt, csv: snap.csv }));
+  const answer = (status = 200) => new Response(status === 200 ? meta : 'Not found', { status, headers: { date: 'Fri, 01 Jan 2027 04:53:00 GMT', age: '540' } });
+  let asked: { url: string; init: RequestInit | undefined }[] = [];
+  /** Answers from `script`, one entry per request; the last repeats. */
+  const site = (...script: (() => Promise<Response>)[]): void => {
+    asked = [];
+    globalThis.fetch = ((url: string, init?: RequestInit) => {
+      asked.push({ url, init });
+      return script[Math.min(asked.length, script.length) - 1]!();
+    }) as typeof fetch;
+  };
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    delete g[HEAD_START_KEY];
+    forgetSiteAnswer();
+  });
+
+  it('the clock, the rules’ date and the button for the saved copy share one request, never one the browser kept', async () => {
+    site(async () => answer());
+    const [now, date, day] = await Promise.all([notreDameNow(siteAnswer()), snapshotMeta(), snapshotSavedOn()]);
+    assert.deepEqual([now.source, now.iso], ['server', '2026-12-31'], 'the Date header, whatever Age says (RT-223)');
+    assert.equal(date?.syncedAt, snap.syncedAt);
+    assert.match(day ?? '', /^\d{4}-\d\d-\d\d$/);
+    assert.equal(asked.length, 1);
+    assert.equal(asked[0]!.url, SNAPSHOT_META_PATH);
+    assert.equal(asked[0]!.init?.method, undefined, 'a GET');
+    assert.equal(asked[0]!.init?.cache, 'no-store', 'an answer kept from an earlier visit says what time it was then');
+    assert.equal(asked[0]!.init?.credentials, 'omit');
+  });
+
+  it('the request the page’s <head> made is taken over: no other, and the device’s clock as it was at the answer', async () => {
+    site(async () => answer());
+    g[HEAD_START_KEY] = { [SITE_KEY]: { url: SNAPSHOT_META_PATH, promise: Promise.resolve(answer()), controller: new AbortController(), at: 987_654 } };
+    const now = await notreDameNow(siteAnswer());
+    assert.deepEqual([now.source, now.atDeviceMs], ['server', 987_654]);
+    assert.equal((await snapshotMeta())?.syncedAt, snap.syncedAt);
+    assert.equal(asked.length, 0);
+  });
+
+  it('a <head> request that failed is made again', async () => {
+    site(async () => answer());
+    const failed = Promise.reject(new TypeError('Failed to fetch'));
+    failed.catch(() => {});
+    g[HEAD_START_KEY] = { [SITE_KEY]: { url: SNAPSHOT_META_PATH, promise: failed, controller: new AbortController() } };
+    assert.equal((await notreDameNow(siteAnswer())).source, 'server');
+    assert.equal((await snapshotMeta())?.syncedAt, snap.syncedAt);
+    assert.equal(asked.length, 1);
+  });
+
+  it('a server without the file, or with one that cannot be read, knows the time all the same', async () => {
+    site(async () => answer(404));
+    assert.equal((await notreDameNow(siteAnswer())).source, 'server');
+    assert.equal(await snapshotMeta(), undefined);
+    forgetSiteAnswer();
+    site(async () => new Response('<html>', { headers: { date: 'Fri, 01 Jan 2027 04:53:00 GMT' } }));
+    assert.equal((await notreDameNow(siteAnswer())).source, 'server');
+    assert.equal(await snapshotMeta(), undefined);
+  });
+
+  it('a server that does not answer: the device’s clock, and no date for the rules', async () => {
+    site(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    assert.equal((await notreDameNow(siteAnswer())).source, 'device');
+    assert.equal(await snapshotMeta(), undefined);
+  });
+
+  it('a clock that stopped waiting does not cost the rules their date', async () => {
+    let send!: (r: Response) => void;
+    site(() => new Promise<Response>((resolve) => (send = resolve)));
+    const date = snapshotMeta();
+    assert.equal((await notreDameNow(siteAnswer(), { timeoutMs: 5 })).source, 'device');
+    send(answer());
+    assert.equal((await date)?.syncedAt, snap.syncedAt);
+  });
+});
+
 // The saved copy's date and fingerprints (data/snapshot-meta.json) are fetched
 // beside the tabs (W1, 2026-10-22). When that one small file cannot be read
 // the page still loads — the rules are simply undated (the masthead then says
@@ -254,7 +340,7 @@ describe('an optional tab that fails is said to the student (RT-074)', () => {
 describe('the saved copy’s meta cannot be read (W1)', () => {
   afterEach(() => {
     globalThis.fetch = realFetch;
-    forgetSnapshotMeta();
+    forgetSiteAnswer();
   });
   it('the rules load undated, with a warning in the diagnostics', async () => {
     const urls = (await import('../data/sheet-urls.json', { with: { type: 'json' } })).default as Record<string, string>;

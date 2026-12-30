@@ -424,5 +424,5 @@ export function startRequestCheck(): void {
   if (!app) return;
   startTheme();
   // The course rules: the universities' grade tables, by which a printed mark is a letter.
-  void loadRulesWithCard(app, new Date().toISOString(), TITLE).then(({ rules }) => show(app, rules));
+  void loadRulesWithCard(app, new Date().toISOString()).then(({ rules }) => show(app, rules));
 }

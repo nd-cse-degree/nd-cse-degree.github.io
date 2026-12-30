@@ -4,25 +4,13 @@
 // ~30-second budget and an elapsed counter. When the load fails the same card
 // explains why and suggests RELOADING first; the copy saved in the app is
 // offered as a second choice and is never shown automatically.
-import { cardBrand } from './brand.ts';
 import { deviceNow, notreDameNow, type NotreDameNow } from '../data/clock.ts';
-import {
-  EXTERNAL_TAB_CONFIGURED, NONCSE_TAB_CONFIGURED, UNIVERSITIES_TAB_CONFIGURED,
-  LOAD_BUDGET_MS,
-  RulesLoadError,
-  TAB_LABELS,
-  loadLiveRules,
-  rulesFromSnapshot,
-  snapshotSavedOn,
-  type LoadProgress,
-  type TabName,
-} from '../data/load.ts';
+import { RulesLoadError, TAB_LABELS, loadLiveRules, rulesFromSnapshot, siteAnswer, snapshotSavedOn, type LoadProgress, type TabName } from '../data/load.ts';
 import type { Rules } from '../data/types.ts';
 import { DGS, mailto } from './contacts.ts';
 import { clear, el } from './dom.ts';
 import { failureAdvice } from './load-advice.ts';
-
-const BUDGET_S = LOAD_BUDGET_MS / 1000;
+import { BUDGET_S, type StepName } from './loading-card.ts';
 
 /** What the loading card establishes before the page renders: the rules, and
  * the date the whole self-check runs against (DGS 2026-09-07). */
@@ -31,39 +19,28 @@ export interface LoadedStart {
   today: NotreDameNow;
 }
 
-/** Render the loading card into `root`, load the rules, and resolve with them
- * and with today's date at Notre Dame: the live rules, or the saved copy if the
- * student chooses it after a failure.
+/** Take over the loading card in `root` (the page's own HTML holds it,
+ * src/ui/loading-card.ts), load the rules, and resolve with them and with
+ * today's date at Notre Dame: the live rules, or the saved copy if the student
+ * chooses it after a failure.
  * The caller clears `root` and renders the page when this resolves. */
-export function loadRulesWithCard(root: HTMLElement, nowIso: string, tool: string): Promise<LoadedStart> {
+export function loadRulesWithCard(root: HTMLElement, nowIso: string): Promise<LoadedStart> {
   return new Promise((resolve) => {
-    const spinner = () => el('span', { class: 'spin', 'aria-hidden': 'true' });
-    const title = el('strong', {}, 'Loading the current course rules');
-    // The budget ("up to about 30 s") is printed once, on the elapsed line under
-    // the bar, not here as well (trim review 2026-09-18, P-92).
-    const subtitle = el('div', { class: 'load-sub' }, 'from the DGS’s Google Spreadsheet — usually a few seconds; a slow answer is asked for again');
-    const headSpin = spinner();
+    const card = root.querySelector<HTMLElement>('.load-card')!;
+    const part = (selector: string, of: HTMLElement = card): HTMLElement => of.querySelector<HTMLElement>(selector)!;
+    card.classList.remove('first'); // the script is here: the web typefaces may download now (style-base.css)
+    const title = part('.load-head strong');
+    const subtitle = part('.load-sub');
+    const headSpin = part('.load-head .spin');
+    const bar = part('.load-bar');
+    const barFill = part('i', bar);
+    const elapsedNum = part('.elapsed span');
 
-    type Step = { li: HTMLLIElement; dot: HTMLSpanElement; detail: HTMLSpanElement };
-    const makeStep = (label: string): Step => {
-      const dot = el('span', { class: 'dot' });
-      const detail = el('span', { class: 'detail' });
-      return { li: el('li', {}, dot, label, ' ', detail), dot, detail };
-    };
-    const tabSteps: Partial<Record<TabName, Step>> = {
-      courses: makeStep('Reading the course list'),
-      ...(NONCSE_TAB_CONFIGURED ? { noncse: makeStep('Reading the non-CSE course list') } : {}),
-      parameters: makeStep('Reading the parameters'),
-      categories: makeStep('Reading the categories'),
-      ...(EXTERNAL_TAB_CONFIGURED ? { external: makeStep('Reading the course rules') } : {}),
-      ...(UNIVERSITIES_TAB_CONFIGURED ? { universities: makeStep('Reading the university list') } : {}),
-    };
-    const steps = {
-      clock: makeStep('Checking today’s date at Notre Dame'),
-      connect: makeStep('Connecting to the spreadsheet'),
-      ...tabSteps,
-      check: makeStep('Checking when the rules were last updated'),
-    } as { clock: Step; connect: Step; check: Step } & Partial<Record<TabName, Step>>;
+    type Step = { li: HTMLElement; dot: HTMLElement; detail: HTMLElement };
+    const found: Partial<Record<StepName, Step>> = {};
+    for (const li of card.querySelectorAll<HTMLElement>('[data-step]')) found[li.dataset.step as StepName] = { li, dot: part('.dot', li), detail: part('.detail', li) };
+    const { clock, connect, check, ...tabSteps } = found as { clock: Step; connect: Step; check: Step } & Partial<Record<TabName, Step>>;
+    const steps = { clock, connect, check };
     const setStep = (s: Step, state: 'pending' | 'active' | 'done' | 'failed', detail?: string) => {
       s.li.className = state;
       clear(s.dot);
@@ -73,41 +50,13 @@ export function loadRulesWithCard(root: HTMLElement, nowIso: string, tool: strin
       if (detail !== undefined) s.detail.textContent = detail;
     };
 
-    // The card is one polite live region, and a 100 ms timer rewrites the
-    // elapsed counter and the bar inside it (blue-team review 2026-10-17,
-    // U22): role="status" implies aria-atomic="true", so every tick
-    // re-announced the WHOLE card and drowned the step ticks the region is
-    // for. The counter and the bar are hidden from assistive technology (the
-    // visual tick stays) and the card announces only the line that changed.
-    // The card stays the region: one created or filled later is often not
-    // announced at all.
-    const barFill = el('i');
-    const bar = el('div', { class: 'bar load-bar', 'aria-hidden': 'true' }, barFill);
-    const elapsedNum = el('span', {}, '0.0');
-    const elapsed = el('div', { class: 'elapsed', 'aria-hidden': 'true' }, elapsedNum, ` s elapsed · up to about ${BUDGET_S} s`);
-    const card = el(
-      'div',
-      { class: 'load-card', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'false' },
-      // The department and the page's own name, as the opening dialog that follows
-      // has them (DGS 2026-12-22): the loading and the first question are one screen.
-      cardBrand(tool),
-      el('div', { class: 'load-head' }, headSpin, el('div', {}, title, subtitle)),
-      el('ol', { class: 'steps' }, ...Object.values(steps).map((s) => s.li)),
-      bar,
-      elapsed,
-    );
-    clear(root);
-    root.append(card);
-    setStep(steps.connect, 'active');
-
     // The date the whole self-check runs against (DGS 2026-09-07). Read from
     // the server this page was served by — same origin, no student data, no
     // third party — and shown in Notre Dame's own time zone, so a student
     // abroad or with a wrong device clock still gets Notre Dame's calendar.
     // The device clock is the fallback, and the card says when it was used.
     let today: NotreDameNow = deviceNow();
-    setStep(steps.clock, 'active');
-    const clockReady = notreDameNow({ url: window.location.href })
+    const clockReady = notreDameNow(siteAnswer())
       .then((t) => {
         today = t;
       })

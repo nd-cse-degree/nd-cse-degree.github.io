@@ -12,7 +12,11 @@
 // while the browser is still downloading the script, and the loader
 // (src/data/load.ts `requestOnce`) takes each one over instead of asking again.
 //
-// The SAME requests to the same host as before, only earlier: the page's
+// Since 2026-12-29 the page's one request to its OWN server starts here too:
+// the small file with the saved copy's date, whose answer also says what time
+// it is (SNAPSHOT_META_PATH below).
+//
+// The SAME requests to the same hosts as before, only earlier: the page's
 // promise (W-P1, 2026-09-18) that the services it contacts never see what the
 // student enters is unchanged. A head request is taken once — by the first
 // request of the first attempt for its tab; a hedge, a retry and "Try again"
@@ -36,11 +40,28 @@ export const HEAD_START_KEY = '__cseRulesHeadStart';
  * cookies; `no-cache` revalidates rather than trusting a stale copy. */
 export const SHEET_FETCH_INIT = { credentials: 'omit', cache: 'no-cache' } as const satisfies RequestInit;
 
+/** The page's one request to its own server, relative to the page: the saved
+ * copy's date and fingerprints (vite.config.ts writes the file;
+ * src/data/snapshot-meta.ts). The loader reads two things from the answer
+ * (src/data/load.ts `siteAnswer`): the file, and today's date from the
+ * answer's `Date` header (src/data/clock.ts). Until 2026-12-29 those were two
+ * requests, the second a HEAD of the page itself, and both began only once the
+ * script ran: one more round trip, on a slow phone connection a sixth of a
+ * second, before any page could show. */
+export const SNAPSHOT_META_PATH = 'data/snapshot-meta.json';
+/** The name of its entry, beside the tabs' own. */
+export const SITE_KEY = 'site';
+/** Its options. `no-store`, where the tabs revalidate: an answer the browser
+ * kept from an earlier visit says what time it was then. */
+export const SITE_FETCH_INIT = { credentials: 'omit', cache: 'no-store' } as const satisfies RequestInit;
+
 /** One request the <head> lines started. */
 export interface HeadStarted {
   url: string;
   promise: Promise<Response>;
   controller?: AbortController;
+  /** The device's clock when it was answered (Date.now()), once it is. */
+  at?: number;
 }
 
 /** The <head> lines for the tab URLs in data/sheet-urls.json (an empty or
@@ -63,21 +84,25 @@ export function headStartScript(sheetUrls: Readonly<Record<string, unknown>>): s
     '    if (typeof w.fetch !== "function") return;',
     `    var urls = ${JSON.stringify(wanted)};`,
     '    var started = {};',
-    '    for (var tab in urls) {',
+    '    function start(key, url, init) {',
     '      var c = typeof AbortController === "function" ? new AbortController() : undefined;',
-    `      var p = w.fetch(urls[tab], { credentials: ${JSON.stringify(SHEET_FETCH_INIT.credentials)}, cache: ${JSON.stringify(SHEET_FETCH_INIT.cache)}, signal: c ? c.signal : undefined });`,
-    '      p.catch(function () {});',
-    '      started[tab] = { url: urls[tab], promise: p, controller: c };',
+    '      init.signal = c ? c.signal : undefined;',
+    '      var entry = { url: url, promise: w.fetch(url, init), controller: c };',
+    '      entry.promise.then(function () { entry.at = Date.now(); }, function () {});',
+    '      started[key] = entry;',
     '    }',
+    `    for (var tab in urls) start(tab, urls[tab], ${JSON.stringify(SHEET_FETCH_INIT)});`,
+    `    start(${JSON.stringify(SITE_KEY)}, ${JSON.stringify(SNAPSHOT_META_PATH)}, ${JSON.stringify(SITE_FETCH_INIT)});`,
     `    w[${JSON.stringify(HEAD_START_KEY)}] = started;`,
     '  })(window);',
     '} catch (e) {}',
   ].join('\n');
 }
 
-/** Take over the request the <head> lines started for this tab, if there is
- * one for this very URL — once: the entry is removed, so the next request for
- * the tab (a hedge, a retry, "Try again") is a fresh one. */
+/** Take over the request the <head> lines started for this tab (or for the
+ * page's own file, SITE_KEY), if there is one for this very URL — once: the
+ * entry is removed, so the next request for the tab (a hedge, a retry, "Try
+ * again") is a fresh one. */
 export function takeHeadStart(tab: string, url: string): HeadStarted | undefined {
   const started = (globalThis as Record<string, unknown>)[HEAD_START_KEY] as Record<string, HeadStarted | undefined> | undefined;
   const entry = started?.[tab];

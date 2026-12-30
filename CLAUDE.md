@@ -104,7 +104,8 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
   `Date.now()` ("today" is an argument so tests are deterministic). One function per
   requirement with its handbook sentence quoted above it; stable requirement ids in `audit.ts`.
 - `src/data/` — published-CSV fetch → parse → validate → typed `Rules` (the fetch starts in each
-  page's `<head>` while the script downloads — `src/data/head-start.ts`, 2026-10-26). Validation reports bad
+  page's `<head>` while the script downloads — `src/data/head-start.ts`, 2026-10-26; the page's HTML also
+  holds the loading card, `src/ui/loading-card.ts`, 2026-12-29). Validation reports bad
   rows in plain English (the person who broke it is a DGS editing a spreadsheet). On fetch
   failure: THROW a typed `RulesLoadError` — the loading card (`src/ui/loading.ts`) then suggests
   reloading first and offers `data/snapshot.json` (raw CSV text) as a student-chosen fallback,

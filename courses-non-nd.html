@@ -62,11 +62,15 @@
   </head>
   <body>
     <div id="app">
-      <!-- The whole page is built in the browser, so without JavaScript this
-           file is an empty box: no heading, no contact, nothing to say why
-           (review R-25, 2026-09-18). The renderer clears #app before it draws,
-           so this costs the working page nothing. Plain HTML on purpose — it
-           has to read correctly with no stylesheet either. -->
+      <!-- The loading card, there before the script: the build writes it (vite.config.ts
+           firstCard, src/ui/loading-card.ts). -->
+      <!-- loading-card: Graduate Course Rules -->
+      <!-- The whole page is built in the browser, so without JavaScript, when the
+           card is not shown, this file would be an empty box: no heading, no
+           contact, nothing to say why (review R-25, 2026-09-18). The renderer
+           clears #app before it draws, so this costs the working page nothing.
+           Plain HTML on purpose — it has to read correctly with no stylesheet
+           either. -->
       <noscript>
         <h1>Non-ND courses</h1>
         <p>
