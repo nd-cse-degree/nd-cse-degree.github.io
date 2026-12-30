@@ -2358,6 +2358,20 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
   // core_area included — no core area (red-team RT-257, 2026-12-10;
   // DECISIONS 2026-09-05, 2026-09-13): only an unlisted one is suggested.
   const listedNd = isNotreDameInstitution(c.institution) && rule !== undefined;
+  // What an earlier Notre Dame course IS — its Courses row's reading, or, for a
+  // course the tab does not list, the level floors. Read once, before any of the
+  // branches below, so none can leave the floors out: the last of them (§5.2
+  // credit from an earlier Notre Dame graduate program) read a listed course
+  // only until 2026-12-29, so an unlisted EE 40453 of that program waited for
+  // the DGS as possible credit, or counted on an ExternalCourses `yes` (DGS:
+  // "For 40xxx courses, only those from CSE department may count towards MSCSE";
+  // §3.2 and §4.2 admit credit from outside CSE only "at the 60000 level or
+  // higher").
+  const ndShape = !isNotreDameInstitution(c.institution)
+    ? undefined
+    : rule !== undefined
+      ? priorNdShape(c.courseId, rule, program, c.dgsApproved === true)
+      : unlistedPriorNdShape(c.courseId, levelOf(c, rule), program);
   const suggested = (external === undefined || external.satisfiesCoreArea === undefined) && ndCoreArea === undefined && !listedNd ? coreTitleSuggestion(c.title) : undefined;
   // §4.4.1 core knowledge and §4.4.2 specialization are the Ph.D.
   // qualifying examination's, and the MSCSE has no qualifier at all — so
@@ -2426,7 +2440,7 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
     waiting: string,
   ): ClassifiedCourse => {
     const unlisted = rule === undefined ? { unknown: true as const } : {};
-    const shape = rule ? priorNdShape(c.courseId, rule, program, c.dgsApproved === true) : unlistedPriorNdShape(c.courseId, levelOf(c, rule), program);
+    const shape = ndShape;
     if (shape && 'ineligibleReason' in shape) return { ...extBase, ...unlisted, ...facts, ineligibleReason: `${shape.ineligibleReason}${coreNote}` };
     const pool = shape?.pool ?? 'regular';
     const caps = [...allowance, ...(shape?.caps ?? [])];
@@ -2574,7 +2588,11 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
             : `${credit}; not relevant to the core knowledge requirement (§4.4.1)`,
     };
   }
-  if (posting !== undefined) return classifyPosted(env, c, extBase, posting, coreNote);
+  if (posting !== undefined) {
+    // A block row that names Notre Dame itself keeps Notre Dame's floors too.
+    if (ndShape && 'ineligibleReason' in ndShape) return { ...extBase, ...(rule === undefined ? { unknown: true as const } : {}), ineligibleReason: `${ndShape.ineligibleReason}${coreNote}` };
+    return classifyPosted(env, c, extBase, posting, coreNote);
+  }
   // A NOTRE DAME course from before the entry term that the transcript shows
   // in NON-DEGREE STATUS (DGS 2026-12-09: "Yes, non-degree" — such a course
   // "counts as non-degree coursework, whenever it was taken"). Academic Code
@@ -2649,9 +2667,11 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
     };
   }
   if (program === 'phd' && isNotreDameInstitution(c.institution) && student.ndMasters !== undefined) {
-    const shape = rule ? priorNdShape(c.courseId, rule, program, c.dgsApproved === true) : unlistedPriorNdShape(c.courseId, levelOf(c, rule), program);
+    const shape = ndShape;
     const isProject = (shape !== undefined && !('ineligibleReason' in shape) && shape.pool === 'project') || rule?.courseType === 'project' || isMsProjectCourse(c.courseId);
-    if (shape && 'ineligibleReason' in shape && !isProject) {
+    // A thesis or project row's `no` is about taking it in the Ph.D. (below); a
+    // level floor is not, so a course under 60000 is refused whatever its type.
+    if (shape && 'ineligibleReason' in shape && !(isProject && !(levelOf(c, rule) < 6))) {
       return { ...extBase, ...(rule === undefined ? { unknown: true as const } : {}), notTransferCredit: true, ndMastersCredit: true, ineligibleReason: `${shape.ineligibleReason}${coreNote}` };
     }
     const shapeCaps = shape !== undefined && !('ineligibleReason' in shape) ? shape.caps : [];
@@ -2804,8 +2824,8 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
   // An earlier Notre Dame course keeps its own Courses-tab verdict on top
   // of §5.2's (2026-09-09): the §5.2 cap says how MUCH may transfer, the
   // sheet row says what the course IS — regular, project, research — and
-  // §4.2's level rules still apply to it.
-  const shape = isNotreDameInstitution(c.institution) && rule ? priorNdShape(c.courseId, rule, program, c.dgsApproved === true) : undefined;
+  // §4.2's level rules still apply to it, listed or not (ndShape, above).
+  const shape = ndShape;
   // A master's project or thesis does not transfer into EITHER degree (DGS
   // 2026-09-11: "Master's project is not a regular course. It cannot be
   // transferred, so it should not count toward PhD." — and §3.2's own
@@ -2834,7 +2854,7 @@ function classifyTransfer(env: ClassifyEnv, c: CourseEntry, rule: RuleCourse | u
   }
   const projectNote = isProject ? '; a master’s project or thesis is not a regular course, so it counts toward the total credits only (§4.2)' : '';
   if (shape && 'ineligibleReason' in shape) {
-    return { ...extBase, transferable, ineligibleReason: `${shape.ineligibleReason}${coreNote}` };
+    return { ...extBase, ...(rule === undefined ? { unknown: true as const } : {}), transferable, ineligibleReason: `${shape.ineligibleReason}${coreNote}` };
   }
   // The student's "transfer approved" checkbox settles a course the DGS
   // has actually looked at — one with an ExternalCourses ruling, or a
