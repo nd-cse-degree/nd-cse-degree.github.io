@@ -183,7 +183,8 @@ export function readEmailFile(bytes: Uint8Array, asked?: RegExp): EmailFile | un
       .filter((l) => l.type === type)
       .map((l) => l.words)
       .join('\n');
-  const headers = (asked && texts.find((l) => asked.test(l.words))?.email) ?? outer;
+  // In HTML a mail program may have put a tag or a fixed space between two of the words.
+  const headers = (asked && texts.find((l) => asked.test(l.words.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#(?:160|xa0);/gi, ' ')))?.email) ?? outer;
   const html = said('text/html');
   const shownInside = (l: Leaf): boolean => l.type.startsWith('image/') && l.id !== undefined && html.includes(`cid:${l.id}`);
   return {

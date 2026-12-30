@@ -156,6 +156,11 @@ describe('an email file is taken apart', () => {
       // The text looked for is the outer email's own: an older email attached to a request.
       assert.equal(readEmailFile(bytes(carrying(whole(), way)), /Please see this/)!.subject, 'Fwd');
     }
+    // Also when a mail program wrote the words looked for in its own way.
+    for (const [as, way] of [['<b>R&eacute;sum&eacute;</b> in&nbsp;short', 'a fixed space'], ['R&eacute;sum&eacute; <span>in</span> <b>short</b>', 'tags between']] as const) {
+      const file = `From: student@example.edu\r\nSubject: Mine\r\nMIME-Version: 1.0\r\nContent-Type: text/html\r\n\r\n<p>${as}</p>`;
+      assert.equal(readEmailFile(bytes(carrying(file, ['message/rfc822', '8bit'])), /in\s+short/)!.subject, 'Mine', way);
+    }
     // Named like an email, and none: a file like any other.
     assert.deepEqual(readEmailFile(bytes(carrying('milk, bread', ['application/octet-stream', 'base64'])))!.attachments.map((a) => a.name), ['Course review.eml']);
   });
