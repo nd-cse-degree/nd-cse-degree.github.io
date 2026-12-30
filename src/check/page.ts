@@ -324,7 +324,7 @@ function show(app: HTMLElement, rules: Rules): void {
       files.map(async (f) => {
         const bytes = await f.arrayBuffer().then((b) => new Uint8Array(b), () => new Uint8Array());
         const pdf = isPdf(bytes);
-        return { name: f.name, bytes, pdf, email: pdf ? undefined : readEmailFile(bytes) };
+        return { name: f.name, bytes, pdf, email: pdf ? undefined : readEmailFile(bytes, MARKER_LINE) };
       }),
     );
     if (mine !== run) return;

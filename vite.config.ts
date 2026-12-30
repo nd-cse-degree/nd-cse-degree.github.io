@@ -195,7 +195,7 @@ export default defineConfig(({ mode }) => ({
     // the second half of `npm run build`: in one pass the code it shares with the students'
     // pages was cut into more files, and the app's first download grew by four of them.
     ...(mode === 'request-check'
-      ? { emptyOutDir: false, rollupOptions: { input: { 'request-check': 'request-check.html' } } }
+      ? { emptyOutDir: false, rollupOptions: { input: { 'request-check': 'check.html' } } }
       : { rollupOptions: { input: { index: 'index.html', courses: 'courses.html', 'courses-non-cse': 'courses-non-cse.html', 'courses-non-nd': 'courses-non-nd.html' } } }),
   },
 }));

@@ -1873,7 +1873,7 @@ async function checkFirstCard(s, baseUrl) {
     await s.send('Network.enable');
     await s.send('Network.setBlockedURLs', { urls: ['*/assets/*.js'] });
     try {
-      for (const [path, tool] of [['', 'Graduate Degree Simulation'], ['courses.html', 'Graduate Course Rules'], ['courses-non-cse.html', 'Graduate Course Rules'], ['courses-non-nd.html', 'Graduate Course Rules'], ['request-check.html', 'Request Check'], ['?embed=1', '']]) {
+      for (const [path, tool] of [['', 'Graduate Degree Simulation'], ['courses.html', 'Graduate Course Rules'], ['courses-non-cse.html', 'Graduate Course Rules'], ['courses-non-nd.html', 'Graduate Course Rules'], ['check.html', 'Request Check'], ['?embed=1', '']]) {
         await leave(path);
         const c = JSON.parse(await s.evalJs(`JSON.stringify(${read}(document.querySelector('.load-card')))`));
         if (!right(c, tool)) throw new Error(`${path || 'index.html'} with its script still on the way shows the loading card: ` + JSON.stringify(c));

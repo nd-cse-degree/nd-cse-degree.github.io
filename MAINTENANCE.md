@@ -368,12 +368,13 @@ last edit (see "Sync" below).
   course pages 165 / 55 (835 / 253 and 208 / 67 before that round). What comes with a page and what
   later is a table in docs/CLAUDE-HANDOFF.md, “What loads when”.
 - **Two builds in one command** (2026-12-29): `npm run build` runs Vite twice. The second pass
-  (`--mode request-check` in `vite.config.ts`) adds `request-check.html` and its files to the same
+  (`--mode request-check` in `vite.config.ts`) adds `check.html` and its files to the same
   `dist/`. In one pass the code that page shares with the students' pages was cut into more files,
   and the app's first download grew. Never run `vite build` alone: the page would be missing.
-- **The request check** (`request-check.html`, `src/check/`, DGS 2026-12-29; how to use it: README,
-  “Check a request email”). It reads the emails in the words the app writes them. After a change to a
-  request email, `tests/request-check.test.ts` fails if the page can no longer read it: teach
+- **The request check** (`check.html`, `src/check/`, DGS 2026-12-29; how to use it: README,
+  “Check a request email”; `public/request-check.html` only sends its first address on). It reads the
+  emails in the words the app writes them. After a change to a request email,
+  `tests/request-check.test.ts` fails if the page can no longer read it: teach
   `src/check/read-request.ts` the new words **and keep the old ones**, since emails sent before the
   change are still checked. Never change how the check code is computed (`src/ui/check-code.ts`,
   `canonicalText`): every email sent before would look changed. If someone reports a false “changed”,

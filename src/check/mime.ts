@@ -1,4 +1,5 @@
-// An email file (.eml: Gmail's More → Download message) taken apart into its
+// An email file (.eml: Gmail's More → Download message, Mimestream's View → Raw Source and
+// File → Save, or an email forwarded as an attachment) taken apart into its
 // message and its attachments, in the browser. Only what the check page needs:
 // the parts of a message (RFC 2045/2046), their transfer encodings, their character
 // sets, and names written in other alphabets (RFC 2047, RFC 2231). Nothing here
@@ -119,7 +120,17 @@ function parameter(header: string | undefined, name: string): string | undefined
   return charset !== undefined ? decodeText(bytesOf(joined), charset) : decodeHeader(joined);
 }
 
+/** An email file's text, without what may stand before its first line. */
+const emailText = (bytes: Uint8Array): string => byteString(bytes).replace(/^\u00EF\u00BB\u00BF/, '').replace(/^\s+/, '').replace(/^From [^\r\n]*\r?\n/, '');
+/** The headers of an email file; undefined when the text is no email. */
+function emailHeaders(raw: string): Headers | undefined {
+  const headers = headersOf(raw.slice(0, /\r?\n\r?\n/.exec(raw)?.index ?? 0));
+  return ['from', 'subject', 'mime-version', 'received', 'message-id'].some((h) => headers.has(h)) && (headers.has('content-type') || headers.has('from')) ? headers : undefined;
+}
+
 interface Leaf {
+  /** The headers of the email it stands in: another one, inside an email forwarded as a file. */
+  email: Headers;
   type: string;
   name: string | undefined;
   attached: boolean;
@@ -130,14 +141,16 @@ interface Leaf {
 }
 
 /** A part's own leaves, in reading order. Of the versions of one text
- * (multipart/alternative) all are kept: the caller prefers the HTML. */
-function leavesOf(raw: string, depth: number): Leaf[] {
+ * (multipart/alternative) all are kept: the caller prefers the HTML. `inside` is the email
+ * the part stands in; none for an email itself. */
+function leavesOf(raw: string, depth: number, inside?: Headers): Leaf[] {
   const gap = /\r?\n\r?\n/.exec(raw);
   // A part may start with its empty line at once: no headers at all.
   const headless = /^\r?\n/.exec(raw);
   const head = headless ? '' : raw.slice(0, gap?.index ?? raw.length);
   const body = headless ? raw.slice(headless[0].length) : gap ? raw.slice(gap.index + gap[0].length) : '';
   const headers = headersOf(head);
+  const email = inside ?? headers;
   const kind = headers.get('content-type');
   const type = (kind ?? 'text/plain').split(';')[0]!.trim().toLowerCase();
   const boundary = parameter(kind, 'boundary');
@@ -145,28 +158,32 @@ function leavesOf(raw: string, depth: number): Leaf[] {
   if (type.startsWith('multipart/') && boundary !== undefined) {
     const line = new RegExp(`(?:^|\\r?\\n)--${boundary.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(--)?[ \\t]*(?=\\r?\\n|$)`, 'g');
     const cuts = [...body.matchAll(line)];
-    return cuts.flatMap((cut, i) => (cut[1] !== undefined ? [] : leavesOf(body.slice(cut.index + cut[0].length, cuts[i + 1]?.index ?? body.length).replace(/^\r?\n/, ''), depth + 1)));
+    return cuts.flatMap((cut, i) => (cut[1] !== undefined ? [] : leavesOf(body.slice(cut.index + cut[0].length, cuts[i + 1]?.index ?? body.length).replace(/^\r?\n/, ''), depth + 1, email)));
   }
   const how = (headers.get('content-transfer-encoding') ?? '').trim().toLowerCase();
   const bytes = how === 'base64' ? fromBase64(body) : how === 'quoted-printable' ? fromQuotedPrintable(body) : bytesOf(body);
-  // An email forwarded as a file: what is inside it.
-  if (type === 'message/rfc822') return leavesOf(byteString(bytes), depth + 1);
   const disposition = headers.get('content-disposition');
   const name = parameter(disposition, 'filename') ?? parameter(kind, 'name');
-  return [{ type, name, attached: /^\s*attachment/i.test(disposition ?? '') || (name !== undefined && !type.startsWith('text/')), id: /<([^>]+)>/.exec(headers.get('content-id') ?? '')?.[1], charset: parameter(kind, 'charset'), bytes }];
+  // An email forwarded as a file: what is inside it. Some mail programs send it as a plain file.
+  if (type === 'message/rfc822' || (/\.eml$/i.test(name ?? '') && emailHeaders(emailText(bytes)))) return leavesOf(emailText(bytes), depth + 1);
+  return [{ email, type, name, attached: /^\s*attachment/i.test(disposition ?? '') || (name !== undefined && !type.startsWith('text/')), id: /<([^>]+)>/.exec(headers.get('content-id') ?? '')?.[1], charset: parameter(kind, 'charset'), bytes }];
 }
 
-/** The email in a file, or undefined when the file is no email. */
-export function readEmailFile(bytes: Uint8Array): EmailFile | undefined {
-  const raw = byteString(bytes).replace(/^\u00EF\u00BB\u00BF/, '').replace(/^\s+/, '').replace(/^From [^\r\n]*\r?\n/, '');
-  const headers = headersOf(raw.slice(0, /\r?\n\r?\n/.exec(raw)?.index ?? 0));
-  if (!['from', 'subject', 'mime-version', 'received', 'message-id'].some((h) => headers.has(h)) || !(headers.has('content-type') || headers.has('from'))) return undefined;
+/** The email in a file, or undefined when the file is no email. `asked` is found in the
+ * message the reader is after: when that one was forwarded as a file, the subject, the
+ * sender and the date are its own, not those of the email that carries it. */
+export function readEmailFile(bytes: Uint8Array, asked?: RegExp): EmailFile | undefined {
+  const raw = emailText(bytes);
+  const outer = emailHeaders(raw);
+  if (!outer) return undefined;
   const leaves = leavesOf(raw, 0);
+  const texts = leaves.filter((l) => /^text\/(?:html|plain)$/.test(l.type) && !l.attached).map((l) => ({ ...l, words: decodeText(l.bytes, l.charset) }));
   const said = (type: string): string =>
-    leaves
-      .filter((l) => l.type === type && !l.attached)
-      .map((l) => decodeText(l.bytes, l.charset))
+    texts
+      .filter((l) => l.type === type)
+      .map((l) => l.words)
       .join('\n');
+  const headers = (asked && texts.find((l) => asked.test(l.words))?.email) ?? outer;
   const html = said('text/html');
   const shownInside = (l: Leaf): boolean => l.type.startsWith('image/') && l.id !== undefined && html.includes(`cid:${l.id}`);
   return {

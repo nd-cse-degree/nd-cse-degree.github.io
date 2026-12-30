@@ -2969,8 +2969,8 @@ note in this file still describes it. DECISIONS 2026-12-19 has the six rows.
 
 ## The request check (DGS 2026-12-29) — the page for whoever receives a request
 
-`request-check.html` answers one question for the DGS, the ADGS and the Grad Admin: does this email say
-what its transcripts say? The marks of 2026-12-29 (typed, changed, left out) are kept in the student's own
+`check.html` (`request-check.html` on its first night: `public/request-check.html` sends that address on)
+answers one question for the DGS, the ADGS and the Grad Admin: does this email say what its transcripts say? The marks of 2026-12-29 (typed, changed, left out) are kept in the student's own
 browser; this page does not rely on them. DECISIONS 2026-12-29 (a page that checks a request email);
 README, “Check a request email”, is the reader's guide.
 
@@ -2979,13 +2979,15 @@ README, “Check a request email”, is the reader's guide.
   the record's account of itself, GPA and program start below the marker → `read-transcript.ts` reads each
   PDF with the import's own readers → `compare.ts` (pure) → `page.ts` draws it. Only `email-text.ts` and
   `page.ts` need a DOM.
-- **The check code** (`src/ui/check-code.ts`, W-CL1260) is FNV-1a over the text between the marker and the
+- **The check code** (`src/ui/check-code.ts`, W-CL1278) is FNV-1a over the text between the marker and the
   code, without spaces and list bullets and with quotes and hyphens made alike: what Outlook, Gmail and Word
   change by themselves (all 264 requests of the scenarios were tried in four such shapes, 2026-12-29). `copyDialog` adds it as the LAST step, after
   `labelCitations`: nothing may touch the words after it. The HTML and the plain copy have a code each,
   because their words differ. The advisor summary has no marker and gets none.
   - **Never change `canonicalText` or the hash**: every email sent before would look changed (a pinned
     code in the test).
+  - The line is the code alone since 2026-12-30 (DGS). In an HTML message the next block, a signature,
+    follows it without a space, so `CODE_LINE` takes eight characters and asks for no end of word.
   - `wordsOf` decodes the signs our builders write by name (`SIGNS`). A new one, say `&rarr;`, must be
     added there, or an untouched email looks changed; the test finds it.
 - **A changed email layout must stay readable, and the old one too.** `HEADINGS`, `listedCourse` and the
@@ -3016,8 +3018,11 @@ README, “Check a request email”, is the reader's guide.
   only its words are used.
 - **Built apart**: the second Vite pass of `npm run build` (`--mode request-check`). In one pass Rollup cut
   the shared code into more files, and the app's first download grew from 4 files to 8.
-- Checks: the unit test above; e2e `drive-check.mjs` in the three browsers. A real Gmail file has not been
-  tried by a session: a request holds student records, and no approved session has been given one.
+- Checks: the unit test above; e2e `drive-check.mjs` in the three browsers. A real request has not been
+  opened by a session: it holds student records. The DGS tried one on 2026-12-30: “it worked”.
+- **An email inside an email** (forwarded as an attachment) is opened whether its part is called
+  `message/rfc822` or a plain file named .eml. `readEmailFile` is told what text to look for, so that the
+  subject, the sender and the date shown are the request's own.
 
 ## What the page checks and what it only dates (DGS 2026-12-19) — the date lines
 

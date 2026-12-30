@@ -827,11 +827,13 @@ Admin's when they hold something. The three requests to the Grad Admin have the 
 
 ## Check a request email — for whoever receives one (DGS 2026-12-29)
 
-**https://nd-cse-degree.github.io/request-check.html** compares a student's request email with the
+**https://nd-cse-degree.github.io/check.html** compares a student's request email with the
 transcripts attached to it. It is for the DGS, the ADGS and the Grad Admin. No page links to it, so
 bookmark it.
 
-1. In Gmail, open the student's email and choose **⋮ More → Download message**.
+1. In Gmail, open the student's email and choose **⋮ More → Download message**. In Mimestream, choose
+   **View → Raw Source** (⌥⌘U), then **File → Save** (⌘S). Any other way to an .eml file will do, such
+   as forwarding the email as an attachment.
 2. Drop the downloaded file on the page. The page reads the email and the PDFs inside it. If it
    finds no PDF there, drop the transcripts too.
 3. When you are done, delete the downloaded file: it holds a student's records.

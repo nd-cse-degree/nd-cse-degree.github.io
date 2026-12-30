@@ -16,7 +16,7 @@ const steps = (html: string): string[] => [...html.matchAll(/data-step="([a-z]+)
 describe('the loading card in the page’s own HTML', () => {
   it('every page says where it goes, inside #app, and the name on it is the page’s own', () => {
     const names: Record<string, string> = {};
-    for (const page of ['index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html', 'request-check.html']) {
+    for (const page of ['index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html', 'check.html']) {
       const html = read(page);
       assert.equal(html.split('<!-- loading-card: ').length, 2, `${page}: once`);
       const found = LOADING_CARD_MARK.exec(html)!;
@@ -25,7 +25,7 @@ describe('the loading card in the page’s own HTML', () => {
     }
     assert.equal(names['index.html'], TOOL_NAME);
     for (const page of ['courses.html', 'courses-non-cse.html', 'courses-non-nd.html']) assert.ok(read('src/ui/course-frame.ts').includes(`titleLine('${names[page]}',`), page);
-    assert.ok(read('src/check/page.ts').includes(`const TITLE = '${names['request-check.html']}';`));
+    assert.ok(read('src/check/page.ts').includes(`const TITLE = '${names['check.html']}';`));
   });
 
   it('has a step for the date, the connection, each published tab and the last check, the first two under way', () => {

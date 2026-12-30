@@ -1,4 +1,4 @@
-// E2E: the check of a request email (DGS 2026-12-29: "Build it"; request-check.html).
+// E2E: the check of a request email (DGS 2026-12-29: "Build it"; check.html).
 //
 // The true round trip, in each engine: the app imports invented transcripts and its own
 // button copies the request; an email file holding that message and those PDFs is opened
@@ -61,6 +61,16 @@ export function writeEmail(name, { subject = 'Course review request', text, html
   return path;
 }
 
+/** That email forwarded as an attachment: an email of the reader's own, which carries it as a file. */
+function writeForwarded(name, path) {
+  const head = ['MIME-Version: 1.0', 'Date: Wed, 30 Dec 2026 08:00:00 -0500', 'Subject: Fwd: Course review request', 'From: Invented Director <dgs@example.edu>', 'To: dgs@example.edu', 'Content-Type: multipart/mixed; boundary="fwd-0001"'];
+  const own = ['Content-Type: text/html; charset="UTF-8"', '', '<div>Forwarded</div>'];
+  const file = ['Content-Type: message/rfc822; name="Course review request.eml"', 'Content-Disposition: attachment; filename="Course review request.eml"', 'Content-Transfer-Encoding: base64', '', readFileSync(path).toString('base64').replace(/.{76}/g, '$&\r\n')];
+  const out = runFile(name);
+  writeFileSync(out, [...head, '', '--fwd-0001', ...own, '--fwd-0001', ...file, '--fwd-0001--', ''].join('\r\n'), 'latin1');
+  return out;
+}
+
 /** What the page says of the open email. */
 const reading = async (s) =>
   JSON.parse(
@@ -121,14 +131,14 @@ async function importBoth(s, baseUrl, pdfs, nd = pdfs.nd) {
 const same = (what, got, want) => {
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`request check, ${what}:\n   got ${JSON.stringify(got)}\n  want ${JSON.stringify(want)}`);
 };
-const openCheck = async (s, baseUrl) => s.open(new URL('request-check.html', baseUrl).href, '.check-drop');
+const openCheck = async (s, baseUrl) => s.open(new URL('check.html', baseUrl).href, '.check-drop');
 
 /** The review request of an honest record, and of one whose grade and credits were
  * changed behind the app's back. */
 export async function copyBoth(s, baseUrl, pdfs) {
   await importBoth(s, baseUrl, pdfs);
   const honest = await copyRequest(s);
-  if (!/\nCheck code: [0-9a-f]{8} \(shows whether this part was changed\)\n$/.test(honest.text)) throw new Error('a request ends with its check code: ' + honest.text.slice(-300));
+  if (!/\nCheck code: [0-9a-f]{8}\n$/.test(honest.text)) throw new Error('a request ends with its check code: ' + honest.text.slice(-300));
   // A grade and a credit changed in the browser's own storage, where no mark is left.
   await s.evalJs(`(() => {
     const box = JSON.parse(localStorage.getItem('${RECORD}'));
@@ -159,6 +169,13 @@ async function checkRoundTrip(s, baseUrl, pdfs, { honest, secret }) {
   // Whose email it is, and when it was sent, in the reader's own time.
   same('whose email it is', good.email, `Course review request Invented Student <student@example.edu> ${new Date('2026-12-29T09:30:00-05:00').toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' }).replace(/\s+/g, ' ')}`);
   await s.shot('request-check-same');
+
+  // The same email forwarded as an attachment: the same answer, and the student's email, not the reader's.
+  same('an email forwarded as an attachment', await check(s, writeForwarded('forwarded.eml', runFile('honest.eml'))), good);
+  // Requests copied on December 29 and 30, 2026 say more after the code (writeEmail puts a signature right behind it).
+  const longer = honest.html.replace(/(Check code: [0-9a-f]{8})/, '$1 (shows whether this part was changed)');
+  if (longer === honest.html) throw new Error('the message has its check code');
+  same('the last line of the first two days', await check(s, writeEmail('longer-line.eml', { ...honest, html: longer, files: both })), good);
 
   const changed = await check(s, writeEmail('secret.eml', { ...secret, files: both }));
   console.log('  a grade and a credit changed without a mark:', JSON.stringify(changed.look));
@@ -295,7 +312,9 @@ async function checkScan(s, baseUrl, pdfs, { honest }) {
 /** Its looks: a computer, a phone, enlarged, at night; and by keyboard and screen reader. */
 async function checkLooks(s, baseUrl, pdfs, { secret }) {
   await s.setViewport({ width: 1400, height: 1900 });
-  await openCheck(s, baseUrl);
+  // By its first address, which sends the browser on (check.html since DGS 2026-12-30).
+  await s.open(new URL('request-check.html', baseUrl).href, '.check-drop');
+  same('its first address', await s.evalJs(`location.pathname.split('/').pop()`), 'check.html');
   await s.shot('request-check-start');
   await checkAxe(s, 'request check (nothing open)');
   await check(s, writeEmail('looks.eml', { ...secret, files: [pdfs.nd, pdfs.external, pdfs.outline] }));

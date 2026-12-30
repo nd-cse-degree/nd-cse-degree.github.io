@@ -1,7 +1,7 @@
 // The check code at the end of every request email (DGS 2026-12-29: the check page
 // "read[s] my email to check whether the 'Do not modify below' contents are intact").
 // Eight characters computed from what stands between the DO-NOT-MODIFY line and the
-// code itself; the check page (request-check.html) computes them again from the email
+// code itself; the check page (check.html) computes them again from the email
 // that arrived. Any word, number or name changed there gives other characters.
 //
 // The two copies of a message — plain text and HTML — say the same in different
@@ -37,10 +37,12 @@ export function canonicalText(text: string): string {
 /** The code of a message's protected part. */
 export const checkCodeOf = (protectedText: string): string => fnv1aHex(canonicalText(protectedText));
 
-/** What the line says (W-CL1260). The check page finds the code by its first two words. */
-const LABEL = 'Check code:';
-const codeLine = (code: string): string => `${LABEL} ${code} (shows whether this part was changed)`;
-export const CODE_LINE = /Check\s*code:\s*([0-9a-f]{8})\b/;
+/** What the line says (W-CL1278). The check page finds the code by its first two words. */
+const codeLine = (code: string): string => `Check code: ${code}`;
+/** The code in a received message: the first eight characters, whatever follows them. In an
+ * HTML message that can be the signature's first word, with nothing in between; in the
+ * requests copied on December 29 and 30, 2026 it is “(shows whether this part was changed)”. */
+export const CODE_LINE = /Check\s*code:\s*([0-9a-f]{8})/;
 
 /** The signs the emails' builders write by name. One that is missing here would make
  * an untouched email look changed: tests/request-check.test.ts reads every request the

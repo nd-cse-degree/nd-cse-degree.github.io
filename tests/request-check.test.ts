@@ -1,8 +1,9 @@
 // The request check (DGS 2026-12-29: "Build it"): the code at the end of a request
-// email, and the page that compares the email with its transcripts (request-check.html,
+// email, and the page that compares the email with its transcripts (check.html,
 // src/check/). A browser reads an email's HTML, so that part is in
 // scripts/e2e/drive-check.mjs; everything here is invented.
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { audit } from '../src/engine/audit.ts';
 import { classify } from '../src/engine/allocate.ts';
@@ -140,10 +141,23 @@ describe('an email file is taken apart', () => {
     assert.doesNotThrow(() => readPlainMessage(`${'x'.repeat(76)}\n`.repeat(20_000), MARKER_LINE));
   });
 
-  it('an email forwarded as a file is read like the email itself', () => {
-    const mail = readEmailFile(bytes(`From: admin@example.edu\r\nSubject: Fwd\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=out\r\n\r\n--out\r\nContent-Type: text/plain\r\n\r\nPlease see this.\r\n--out\r\nContent-Type: message/rfc822\r\nContent-Disposition: attachment; filename="request.eml"\r\n\r\n${whole()}\r\n--out--\r\n`))!;
-    assert.ok(mail.html.includes('Résumé'));
-    assert.deepEqual(mail.attachments.map((a) => a.name), ['nd.pdf', 'Université transcript.pdf']);
+  /** An email that carries `file` as an attachment, as the four ways to call it go. */
+  const carrying = (file: string, [type, encoding]: readonly [string, 'base64' | '8bit']): string =>
+    `From: admin@example.edu\r\nDate: Wed, 30 Dec 2026 08:00:00 -0500\r\nSubject: Fwd\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=out\r\n\r\n--out\r\nContent-Type: text/plain\r\n\r\nPlease see this.\r\n--out\r\nContent-Type: ${type}\r\nContent-Disposition: attachment; filename="Course review.eml"\r\nContent-Transfer-Encoding: ${encoding}\r\n\r\n${encoding === 'base64' ? b64(file) : file}\r\n--out--\r\n`;
+  const WAYS = [['message/rfc822', '8bit'], ['message/rfc822', 'base64'], ['application/octet-stream', 'base64'], ['text/plain', 'base64']] as const;
+
+  it('an email forwarded as an attachment is read like the email itself, whatever type its file is given', () => {
+    for (const way of WAYS) {
+      const mail = readEmailFile(bytes(carrying(whole(), way)), /The plain copy/)!;
+      assert.ok(mail.html.includes('Résumé'), way.join());
+      assert.deepEqual(mail.attachments.map((a) => a.name), ['nd.pdf', 'Université transcript.pdf'], way.join());
+      // Whose email it is: the student's, not the one who forwarded it.
+      assert.deepEqual([mail.subject, mail.from, mail.date], ['Course review — Ph.D.', 'Inventéd Student <student@example.edu>', 'Tue, 29 Dec 2026 09:30:00 -0500'], way.join());
+      // The text looked for is the outer email's own: an older email attached to a request.
+      assert.equal(readEmailFile(bytes(carrying(whole(), way)), /Please see this/)!.subject, 'Fwd');
+    }
+    // Named like an email, and none: a file like any other.
+    assert.deepEqual(readEmailFile(bytes(carrying('milk, bread', ['application/octet-stream', 'base64'])))!.attachments.map((a) => a.name), ['Course review.eml']);
   });
 
   it('another character set, a file cut short, and files that are no email', () => {
@@ -184,7 +198,7 @@ describe('the check code of a request email', () => {
   it('ends both copies of every request, each with its own', () => {
     assert.ok(requests.length > 250);
     for (const r of requests) {
-      assert.match(r.text, /\nCheck code: [0-9a-f]{8} \(shows whether this part was changed\)\n$/, r.name);
+      assert.match(r.text, /\nCheck code: [0-9a-f]{8}\n$/, r.name);
       for (const copy of [r.text, wordsOf(r.html)]) {
         const part = protectedPart(copy)!;
         assert.equal(checkCodeOf(part.text), part.code, r.name);
@@ -214,6 +228,15 @@ describe('the check code of a request email', () => {
     assert.equal(state(`Hello!\n${above.replace('[your name', 'Invented [')}${below}\n--\nInvented Student\n> CSE 60111 A\n`), 'intact');
     // Taken off, or copied before there was one.
     assert.equal(state(mail.replace(/Check code:.*\n/, '')), 'no-code');
+  });
+
+  it('is found whatever follows it: the longer line of its first two days, or a signature with nothing in between', () => {
+    for (const r of requests.slice(0, 40))
+      for (const copy of [r.text.trimEnd(), wordsOf(r.html).trimEnd()])
+        for (const after of ['', ' (shows whether this part was changed)', 'Invented Student', '2026 Dean', '\n--\nInvented Student']) {
+          const part = protectedPart(copy + after)!;
+          assert.equal(checkCodeOf(part.text), part.code, `${r.name}: ${after}`);
+        }
   });
 
   it('is not added to a message without the line, the advisor summary', () => {
@@ -462,5 +485,18 @@ describe('a request is compared with its transcripts', () => {
     assert.deepEqual([elsewhere.courses[0]!.state, elsewhere.gaps.map((g) => g.transcript.file)], ['same', ['nd.pdf']]);
     assert.deepEqual(gaps({ imported: { nd: 2, masters: 1 } }, [nd, { ...other, undergraduateToo: true }]), []);
     assert.deepEqual(gaps({ imported: { nd: 2, masters: 1 } }, [nd, { ...other, approximate: true }]), []);
+  });
+});
+
+describe('the page’s address', () => {
+  it('its first one, request-check.html, still leads to it: a bookmark keeps working', () => {
+    const root = new URL('../', import.meta.url);
+    const first = readFileSync(new URL('public/request-check.html', root), 'utf8');
+    const to = /<meta http-equiv="refresh" content="0; url=([^"]+)" \/>/.exec(first)?.[1];
+    assert.equal(to, 'check.html');
+    assert.ok(first.includes(`<a href="${to}">`)); // for a browser that does not follow by itself
+    assert.ok(existsSync(new URL(to!, root)));
+    assert.match(first, /<meta name="robots" content="noindex" \/>/);
+    assert.doesNotMatch(first, /<script/);
   });
 });
