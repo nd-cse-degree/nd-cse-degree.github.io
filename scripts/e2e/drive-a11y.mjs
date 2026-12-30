@@ -1503,7 +1503,7 @@ async function checkByDegree(s, baseUrl) {
 // 3. No sideways scrolling at a phone (390) or tablet-portrait (820) width.
 // 3b. The page FILLS a wide window (DGS 2026-09-09): it used to stop at
 // 1240 px and centre, leaving a monitor half empty. Both columns grow with it.
-async function checkWide(s, page, readyExpr, width = 2200) {
+export async function checkWide(s, page, readyExpr, width = 2200) {
   await s.setViewport({ width, height: 1200 });
   await s.waitFor(readyExpr);
   await s.settle(250);
@@ -1525,7 +1525,7 @@ async function checkWide(s, page, readyExpr, width = 2200) {
   console.log(`  ${page} fills a ${width} px window (#app ${m.app} px${m.cols.length === 2 ? `, columns ${m.cols.join(' + ')}` : ''})`);
 }
 
-async function checkPhone(s, page, readyExpr, width = 390) {
+export async function checkPhone(s, page, readyExpr, width = 390) {
   const height = width < 600 ? 844 : 1180;
   await s.setViewport({ width, height, mobile: true });
   await s.waitFor(readyExpr);
@@ -2142,7 +2142,7 @@ async function checkEnlargedText(s) {
  * letters and digits compared, case aside. A button showing only a symbol (the
  * course table's ✕) shows no words and is exempt. Closed folds holding such
  * buttons are opened for the count and closed again. */
-async function checkNamesHoldLabels(s, label) {
+export async function checkNamesHoldLabels(s, label) {
   const r = JSON.parse(await s.evalJs(`JSON.stringify((() => {
     const opened = [...document.querySelectorAll('details:not([open])')].filter((d) => d.querySelector('[aria-label]'));
     opened.forEach((d) => { d.open = true; });
@@ -2169,7 +2169,7 @@ async function checkNamesHoldLabels(s, label) {
  * none may be split at a desk width or on a phone. Every fold is opened for the
  * measure and closed again: a closed one may share its line with other text
  * (2026-12-22), and Chrome lays its unseen contents out in that narrow place. */
-async function checkWordsKeptWhole(s, label, page, widths = [1000, 390]) {
+export async function checkWordsKeptWhole(s, label, page, widths = [1000, 390]) {
   const split = `JSON.stringify((() => {
     const out = [];
     const closed = [...document.querySelectorAll('details:not([open])')];

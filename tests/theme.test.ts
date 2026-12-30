@@ -25,7 +25,7 @@ describe('night mode (src/ui/theme.ts)', () => {
   });
 
   it('both pages’ first-paint scripts follow the device in the frame too and mark the frame before the first paint', () => {
-    for (const page of ['index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html']) {
+    for (const page of ['index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html', 'request-check.html']) {
       const html = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
       const head = html.slice(0, html.indexOf('</head>'));
       assert.ok(!head.includes('!e &&'), `${page}: the frame no longer keeps Auto light`);
@@ -77,7 +77,7 @@ describe('night mode (src/ui/theme.ts)', () => {
   });
 
   it('both pages’ first-paint scripts probe forced dark with the same link colour as theme.ts', () => {
-    for (const page of ['index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html']) {
+    for (const page of ['index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html', 'request-check.html']) {
       const html = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
       const head = html.slice(0, html.indexOf('</head>'));
       assert.ok(head.includes(`getComputedStyle(a).color === '${FORCED_DARK_LINK}'`), `${page}: the inline script probes ${FORCED_DARK_LINK}`);
@@ -89,13 +89,13 @@ describe('night mode (src/ui/theme.ts)', () => {
     // The night rule for links matched the probe, so under the dark theme it read
     // gold and Auto flipped the page back to light. All three copies revert it.
     const probe = "a.style.cssText = 'position:absolute;left:-9999px;color-scheme:light;color:revert';";
-    for (const file of ['src/ui/theme.ts', 'index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html', 'scripts/e2e/drive-a11y.mjs']) {
+    for (const file of ['src/ui/theme.ts', 'index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html', 'request-check.html', 'scripts/e2e/drive-a11y.mjs']) {
       assert.ok(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').includes(probe), file);
     }
   });
 
   it('both pages set the theme in <head> with the same storage key, before the first paint', () => {
-    for (const page of ['index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html']) {
+    for (const page of ['index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html', 'request-check.html']) {
       const html = readFileSync(new URL(`../${page}`, import.meta.url), 'utf8');
       const head = html.slice(0, html.indexOf('</head>'));
       assert.ok(head.includes(`localStorage.getItem('${THEME_KEY}')`), `${page}: the inline script reads ${THEME_KEY}`);
@@ -106,7 +106,7 @@ describe('night mode (src/ui/theme.ts)', () => {
   it('every colour in the stylesheets outside :root and print is a token', () => {
     // Three sheets since 2026-10-22 (W4): the shared base and one per page; the
     // transcript previews have their own since 2026-12-24.
-    for (const file of ['style-base.css', 'style-app.css', 'style-preview.css', 'style-courses.css']) {
+    for (const file of ['style-base.css', 'style-app.css', 'style-preview.css', 'style-courses.css', 'style-check.css']) {
       const css = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
       // Strip the token definitions and the @media print blocks (paper stays light).
       let rest = css.replace(/:root\s*\{[^}]*\}/, '').replace(/:root\[data-theme="dark"\]\s*\{[^}]*\}/, '');

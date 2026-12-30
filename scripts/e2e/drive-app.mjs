@@ -5,7 +5,7 @@ import { SHEET_TABS } from '../../src/data/types.ts';
 import { semesterSeq, termLabel, termOfDate } from '../../src/engine/term.ts';
 import { afterTeachingTerm, sameTeachingTerm, teachingTermOf } from '../../src/ui/schedule-terms.ts';
 import { applyPatch, fixtureCsvTexts } from '../../tests/helpers.ts';
-import { STAMP_RE, WITHOUT_KEY, copiedMessage, goOnWithout, recordCopies } from './session-common.mjs';
+import { REQUEST_END_RE, STAMP_RE, WITHOUT_KEY, copiedMessage, goOnWithout, recordCopies } from './session-common.mjs';
 import { exampleRecord, loadExampleRecord, localToday, runFile } from './example-record.mjs';
 import { checkAxe } from './drive-a11y.mjs';
 
@@ -588,7 +588,7 @@ async function checkWrongTypedFiles(s, baseUrl) {
 /** A stand-in for the clipboard, which takes the message or refuses it. A
  * headless Chrome or Firefox refuses its own to a script's click, and the copy
  * window then has other words. */
-const clipboard = (ok) => `(() => {
+export const clipboard = (ok) => `(() => {
   window.__copied = {};
   window.ClipboardItem = class { constructor(d) { this.d = d; } };
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write: async (items) => { if (!${ok}) throw new Error('refused'); for (const t of Object.keys(items[0].d)) window.__copied[t] = await items[0].d[t].text(); }, writeText: async () => { throw new Error('refused'); } } });
@@ -3040,8 +3040,8 @@ export async function driveApp(s, baseUrl, openSessionFor) {
   gaDlg.full = (await copiedMessage(s)).text;
   gaDlg.text = gaDlg.full.slice(0, 400);
   console.log('  Grad Admin dialog:', gaDlg.title, '|', JSON.stringify(gaDlg.to), '|', gaDlg.subject);
-  // What the request was checked with (DGS 2026-10-11, item 8): its last line.
-  if (!new RegExp(`\\nChecked with: ${STAMP_RE.source}\\.\\n?$`).test(gaDlg.full)) throw new Error('the qualifier request must end with its "Checked with" line: ' + JSON.stringify(gaDlg.full.slice(-260)));
+  // What the request was checked with (DGS 2026-10-11, item 8), then its check code.
+  if (!REQUEST_END_RE.test(gaDlg.full)) throw new Error('the qualifier request must end with its "Checked with" line and its check code: ' + JSON.stringify(gaDlg.full.slice(-260)));
   console.log('  qualifier request ends with:', gaDlg.full.trimEnd().split('\n').pop());
   if (!gaDlg.title.startsWith('Qualifier completion request') || !gaDlg.to[0].startsWith('To: Graduate Program Administrator') || !(gaDlg.to[1] ?? '').startsWith('Cc: Director of Graduate Studies') || !/^Subject: Qualifier completion to record \(degree self-check\) — Ph\.D\., entered Fall \d{4}$/.test(gaDlg.subject) || !/^\[BEFORE YOU SEND: attach ALL your transcripts as PDFs [^\n]+\]\n\nSubject: Qualifier completion to record [^\n]+\n\nDear Grad Admin,\n/.test(gaDlg.text)) throw new Error('Grad Admin dialog: ' + JSON.stringify(gaDlg));
   // The steps (DGS 2026-12-19: "In all the popup after clicking the button,

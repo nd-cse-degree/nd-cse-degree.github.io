@@ -1,5 +1,5 @@
 // End-to-end harness: builds if needed, serves dist/ with vite preview, drives
-// a headless browser through the five drivers, and screenshots into .e2e-out/.
+// a headless browser through the six drivers, and screenshots into .e2e-out/.
 //
 //   npm run e2e                      headless Chrome over the DevTools Protocol
 //                                    (needs Chrome/Chromium; CHROME_BIN overrides the binary)
@@ -44,6 +44,7 @@ import { fileURLToPath } from 'node:url';
 import { isConnectionLost, openSession } from './cdp.mjs';
 import { driveA11y } from './drive-a11y.mjs';
 import { driveApp, driveCourses } from './drive-app.mjs';
+import { driveCheck } from './drive-check.mjs';
 import { driveOldAddress } from './drive-old-address.mjs';
 import { driveTranscript } from './drive-transcript.mjs';
 
@@ -163,7 +164,7 @@ function newestMtime(path) {
 // Build when dist/ is missing, when E2E_BUILD=1, or when anything the build
 // reads is newer than the last build — otherwise the run tests a stale page.
 const distIndex = join(root, 'dist', 'index.html');
-const buildInputs = ['src', 'index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html', 'public', join('data', 'snapshot.json')].map((p) => join(root, p)).filter(existsSync);
+const buildInputs = ['src', 'index.html', 'courses.html', 'courses-non-cse.html', 'courses-non-nd.html', 'request-check.html', 'public', join('data', 'snapshot.json')].map((p) => join(root, p)).filter(existsSync);
 const buildReason = !existsSync(distIndex)
   ? 'dist/ missing'
   : process.env.E2E_BUILD === '1'
@@ -333,6 +334,7 @@ try {
     ['course rules list', (s) => driveCourses(s, baseUrl)],
     ['accessibility and phone layout', (s) => driveA11y(s, baseUrl)],
     ['old address', (s) => driveOldAddress(s, baseUrl)], // the page that hands over a record (2026-12-21)
+    ['request check', (s) => driveCheck(s, baseUrl, pdfs)], // a request email against its transcripts (2026-12-29)
   ].filter(([name]) => !only || name.includes(only))) {
     console.log(`\n▶ ${name}`);
     for (let again = false, tries = 1; tries === 1 || again; tries++) {

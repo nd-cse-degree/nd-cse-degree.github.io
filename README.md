@@ -62,6 +62,9 @@ Google Sheet (you edit)  ──publish-to-web CSV──►  static web page (stu
 | Change which courses count, their tags, or a number the **department** sets (the CSE handbook's) | **[Track A](#track-a--updating-the-rules-no-programming)** | Edit access to the Google Sheet. Nothing else — no GitHub, no code. |
 | Change what the app *does* (a new requirement, new handbook structure, UI, transcript parsing, a re-published sheet) — or a number set **above the department**, by the Graduate School ([list](#a5b-numbers-the-sheet-does-not-hold)) | **[Track B](#track-b--changing-the-app-with-claude-code-or-codex)** | Access to this repository, Node.js, and an AI coding agent (Claude Code or Codex). |
 
+To compare a student's request email with the transcripts attached to it, open the
+[request check](#check-a-request-email--for-whoever-receives-one-dgs-2026-12-29); it needs no access to anything.
+
 Both tracks share the [yearly routine](#the-yearly-routine-both-tracks), [embedding the pages
 in a WordPress page](#embedding-these-pages-in-a-wordpress-page), [where things
 live](#where-things-live), the [handoff checklist](#handoff-checklist) and the three properties
@@ -822,6 +825,36 @@ their dates and no status. Last come the to-do lists: the student's, and the DGS
 Admin's when they hold something. The three requests to the Grad Admin have the same look (DGS
 2026-09-28); their words are their own.
 
+## Check a request email — for whoever receives one (DGS 2026-12-29)
+
+**https://nd-cse-degree.github.io/request-check.html** compares a student's request email with the
+transcripts attached to it. It is for the DGS, the ADGS and the Grad Admin. No page links to it, so
+bookmark it.
+
+1. In Gmail, open the student's email and choose **⋮ More → Download message**.
+2. Drop the downloaded file on the page. The page reads the email and the PDFs inside it. If it
+   finds no PDF there, drop the transcripts too.
+3. When you are done, delete the downloaded file: it holds a student's records.
+
+| the page says | what it means |
+|---|---|
+| **“Do not modify” part**: Not changed / Changed after the app copied it | Every request ends with a check code, eight characters computed from what stands below the “do not modify” line. The page computes them again. A changed word, number or name there gives other characters; spaces, line breaks and curly quotes do not. |
+| … Cannot tell | The email carries no code (it was copied before the app added one), or it came as plain text and a mail program rewrote it. The courses are compared all the same. |
+| **Courses**, and the table “Courses to look at” | Each course of the email against its transcript: number, title, credits, grade, semester, university. What the email itself says the student typed or changed is repeated beside it. |
+| **Left out** | The email says how many courses were imported and which the student left out. This line appears when that does not account for a transcript's courses. |
+| **GPA**, **Program start** | Compared where the email states them: the three requests to the Grad Admin. The request to the DGS does not. |
+| **Another course list** | The email holds more courses above or below the “do not modify” part, a second request for example. Only the part between the “do not modify” line and its check code is compared. |
+| **to check by eye** | The page is not sure, or the transcript says less than the email: a scan it may have misread, a mark it does not know, a shortened title, a course that the transcript calls undergraduate, a transcript that is not there, a PDF it could not open, or another program start than the transcript's semesters suggest. |
+
+**It shows where to look; it proves nothing.** It cannot see that a PDF was altered before it was
+sent: the official transcripts, which each university sends to the Graduate School, decide. It can
+misread a transcript, as the app can. The date of the Oral Candidacy Exam, the approvals and the
+advisor are the student's own entries, and no transcript shows them. The code is not a lock either:
+the app's source is public, so someone who studies it could compute a matching one.
+
+The files are read in the browser and forgotten when the page is closed. Nothing is uploaded or
+saved, and a student's record in the same browser is not touched.
+
 ## Simulation mode — what a student sees when planning ahead (DGS 2026-10-09)
 
 "Simulate a future semester" (in the tools row at the top, and at the foot of the Coursework
@@ -878,6 +911,7 @@ and no note changes a requirement.
 `src/engine/` — rule engine, one pure function per requirement with the handbook sentence quoted
 above it · `src/data/` — sheet fetch, parse, validate · `src/ui/` — the pages (`app.ts` the
 degree simulation tool, `courses-page.ts` and `reviewed-courses-page.ts` the three public pages of course rules) ·
+`src/check/` — the request check, for whoever receives a request email ·
 `src/style-*.css` and `src/fonts/` — the look (cse.nd.edu's, December 2026) and its two typefaces · `src/transcript/` —
 in-browser PDF parsing · `tests/scenarios/*.json` — one student case per file, the safety net ·
 `data/sheet-urls.json` — the published-CSV links plus the sheet's own link shown on the pages (edit only if the sheet is re-published or replaced) ·

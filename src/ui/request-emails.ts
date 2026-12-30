@@ -57,8 +57,14 @@ function reviewMessage(button: RequestButton, { student, rules, report, pending,
   const decider = deciderContact(student.program);
   // The two course lists — Courses-tab rows and ExternalCourses rows
   // (review-request.ts reviewRequestCourses — in transcript/external.ts until W3, 2026-10-22; P3-dh-10-2).
+  // Credit from another university that Notre Dame's transcript lists was read from that
+  // transcript; it stood under "Entered by hand" until 2026-12-29.
   const slotOf = (p: PendingDgsReview): string | undefined =>
-    p.course.entry.degreeLevel ? (DEGREE_SLOTS.find((sl) => sl.level === p.course.entry.degreeLevel)?.label ?? p.course.entry.degreeLevel) : undefined;
+    p.course.entry.degreeLevel
+      ? (DEGREE_SLOTS.find((sl) => sl.level === p.course.entry.degreeLevel)?.label ?? p.course.entry.degreeLevel)
+      : p.course.entry.fromNdTranscript === true
+        ? 'Notre Dame Transcript'
+        : undefined;
   const { nd: ndReq, external: extReq } = reviewRequestCourses(pending, slotOf);
   const built = buildCombinedReviewRequest({ priorStudy: priorStudyLabel(student), sources: sourcesSentences(student), nd: ndReq, external: extReq, notes, history: programHistory(student), unofficial: unofficialTranscriptNote(student.courses, 'review'), decider: deciderTitle(student.program), stamp: checkedWithLine(stamp), universityRow: (u) => (universityCreditSystem(rules.universityCreditSystems, u) !== undefined || universityCreditFactor(rules.universities, u) !== undefined ? 'set' : rules.universities.some((r) => r.universityKey === normalizeUniversity(u)) ? 'blank' : 'absent'), asksCourseNumbers: (u) => asksCourseNumbers(student, rules, u) });
   return {

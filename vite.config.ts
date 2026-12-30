@@ -154,7 +154,7 @@ const OPTIONAL_CHAINING = { 'optional-chain': true };
 // inside an <iframe> on cse.nd.edu (CLAUDE.md "Static deployment").
 //
 // Tests do NOT run through vite — see the note in package.json.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [rulesSnapshotFiles(), rulesHeadStart(), appBuildStamp(), compactPages(), contentSecurityPolicy()],
   // pdf.js as Mozilla minified it: the same version and exports, 2 KB smaller
@@ -173,6 +173,11 @@ export default defineConfig({
     // their three lists (DGS 2026-12-22): the first has src/courses.ts, the other two
     // src/courses-reviewed.ts (src/ui/course-rules.ts).
     // All share src/data/ and src/ui/; the lists hold no student data at all.
-    rollupOptions: { input: { index: 'index.html', courses: 'courses.html', 'courses-non-cse': 'courses-non-cse.html', 'courses-non-nd': 'courses-non-nd.html' } },
+    // The check of a request email (DGS 2026-12-29, src/check/) is built in a pass of its own,
+    // the second half of `npm run build`: in one pass the code it shares with the students'
+    // pages was cut into more files, and the app's first download grew by four of them.
+    ...(mode === 'request-check'
+      ? { emptyOutDir: false, rollupOptions: { input: { 'request-check': 'request-check.html' } } }
+      : { rollupOptions: { input: { index: 'index.html', courses: 'courses.html', 'courses-non-cse': 'courses-non-cse.html', 'courses-non-nd': 'courses-non-nd.html' } } }),
   },
-});
+}));

@@ -367,7 +367,19 @@ last edit (see "Sync" below).
   commit message — 2026-12-24: self-check 696 KB / 212 KB gz, courses.html 186 / 61, the other two
   course pages 165 / 55 (835 / 253 and 208 / 67 before that round). What comes with a page and what
   later is a table in docs/CLAUDE-HANDOFF.md, “What loads when”.
-- **Styles are four sheets**: since 2026-10-22 `src/style-base.css` (both pages), `src/style-app.css`
+- **Two builds in one command** (2026-12-29): `npm run build` runs Vite twice. The second pass
+  (`--mode request-check` in `vite.config.ts`) adds `request-check.html` and its files to the same
+  `dist/`. In one pass the code that page shares with the students' pages was cut into more files,
+  and the app's first download grew. Never run `vite build` alone: the page would be missing.
+- **The request check** (`request-check.html`, `src/check/`, DGS 2026-12-29; how to use it: README,
+  “Check a request email”). It reads the emails in the words the app writes them. After a change to a
+  request email, `tests/request-check.test.ts` fails if the page can no longer read it: teach
+  `src/check/read-request.ts` the new words **and keep the old ones**, since emails sent before the
+  change are still checked. Never change how the check code is computed (`src/ui/check-code.ts`,
+  `canonicalText`): every email sent before would look changed. If someone reports a false “changed”,
+  ask which mail program wrote the email and try the same steps with an invented record; never ask
+  for the student's email in a report.
+- **Styles are five sheets** (four, and `src/style-check.css` of the request check): since 2026-10-22 `src/style-base.css` (both pages), `src/style-app.css`
   (the self-check), `src/style-courses.css` (the course rules); since 2026-12-24 `src/style-preview.css`
   (what a transcript preview alone uses), which loads with the transcript readers once a file is chosen
   and comes last. Put a new rule where its page is; when unsure, in base. The look is cse.nd.edu's since 2026-12-22: how it is put together is in
@@ -426,7 +438,7 @@ last edit (see "Sync" below).
 - **Tests**: `npm test` (one JSON scenario per student case in `tests/scenarios/`
   plus engine/loader/transcript units). `npm run build` type-checks and bundles. Both must pass
   before merging anything; `npm run e2e` additionally drives the built app in headless Chrome
-  (screenshots land in `.e2e-out/`, including the three public pages of course rules) — run
+  (screenshots land in `.e2e-out/`, including the three public pages of course rules and the request check) — run
   it for UI-visible changes. Since 2026-09-05 the e2e run also gates accessibility: axe-core
   (a devDependency used only by the e2e harness) must report zero WCAG 2.x A/AA violations on
   both pages, the opening notice must behave as a modal dialog, keyboard focus must survive a

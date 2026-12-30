@@ -2964,6 +2964,58 @@ note in this file still describes it. DECISIONS 2026-12-19 has the six rows.
   scenario's ready requests (on the saved copy of the live rules, where that scenario has only the
   qualifier ready).
 
+## The request check (DGS 2026-12-29) — the page for whoever receives a request
+
+`request-check.html` answers one question for the DGS, the ADGS and the Grad Admin: does this email say
+what its transcripts say? The marks of 2026-12-29 (typed, changed, left out) are kept in the student's own
+browser; this page does not rely on them. DECISIONS 2026-12-29 (a page that checks a request email);
+README, “Check a request email”, is the reader's guide.
+
+- **The way of an email.** `mime.ts` takes the .eml apart (MIME, no dependency) → `email-text.ts` turns
+  the HTML copy, or else the plain one, into lines and course tables → `read-request.ts` reads the courses,
+  the record's account of itself, GPA and program start below the marker → `read-transcript.ts` reads each
+  PDF with the import's own readers → `compare.ts` (pure) → `page.ts` draws it. Only `email-text.ts` and
+  `page.ts` need a DOM.
+- **The check code** (`src/ui/check-code.ts`, W-CL1260) is FNV-1a over the text between the marker and the
+  code, without spaces and list bullets and with quotes and hyphens made alike: what Outlook, Gmail and Word
+  change by themselves (all 264 requests of the scenarios were tried in four such shapes, 2026-12-29). `copyDialog` adds it as the LAST step, after
+  `labelCitations`: nothing may touch the words after it. The HTML and the plain copy have a code each,
+  because their words differ. The advisor summary has no marker and gets none.
+  - **Never change `canonicalText` or the hash**: every email sent before would look changed (a pinned
+    code in the test).
+  - `wordsOf` decodes the signs our builders write by name (`SIGNS`). A new one, say `&rarr;`, must be
+    added there, or an untouched email looks changed; the test finds it.
+- **A changed email layout must stay readable, and the old one too.** `HEADINGS`, `listedCourse` and the
+  regular expressions of `readRequest` are the emails' words. `tests/request-check.test.ts` reads every
+  request of every scenario; it cannot know the layouts of last year. Add new words beside the old.
+  On 2026-12-29 the requests of nine older versions were read too, each built by its own code from a
+  `git archive` of its commit: all of them since October 28 in HTML, since October 30 in plain text (the
+  plain copy before that drew its columns with “|” and is said to be unread).
+- **It never says “No differences found” over something it did not read**: `unread` (a row without all its
+  cells, a table without its headings) is a finding of its own, and so is a PDF that is locked, broken or a
+  picture (`notRead`; a syllabus, which has text and no courses, is not). That was a real trap: a space dropped at a
+  quoted-printable line end lost a whole table, and the page called the rest fine.
+- **Fair to an honest student.** What only a scan shows, a missing PDF, the counts, the program start
+  (the app infers it, and asks the student to correct it) and a university's name (read from a logo or a
+  letterhead, then corrected) are “to check by eye”, never wrong. A campus and its system's bare name are
+  one university (`MULTI_CAMPUS_SYSTEMS`: the app had the student choose). Credit that Notre Dame's transcript lists too, a second copy of a transcript, a 4+1
+  and rows from before the record kept a source (2026-10-11) are no gap. What the email itself declares is
+  repeated beside a difference and never hides it.
+- **Nor lenient where nothing contradicts the email** (an independent review, 2026-12-29, found five such
+  silences): by eye, too, are a title shorter than the transcript's, or longer unless the course rules have
+  it so (`RulesTitles`); a course under a master's or Ph.D. transcript that prints it as undergraduate, and a
+  level the student changed; a grade for credit that Notre Dame only posted; a GPA that is the
+  transcript's, rounded; a course list outside the protected part; GPA and start without Notre Dame's transcript.
+- **No result outlives its email.** The last one is taken off before the next file is read, and a file that
+  breaks the reading says so. Loops, not patterns, trim spaces: one long run of them once held the page.
+- **It keeps nothing**: no storage but the shared theme key, no network but the rules sheet (for the
+  universities' grade tables). The email's HTML is parsed by `DOMParser`, which runs and loads nothing, and
+  only its words are used.
+- **Built apart**: the second Vite pass of `npm run build` (`--mode request-check`). In one pass Rollup cut
+  the shared code into more files, and the app's first download grew from 4 files to 8.
+- Checks: the unit test above; e2e `drive-check.mjs` in the three browsers. A real Gmail file has not been
+  tried by a session: a request holds student records, and no approved session has been given one.
+
 ## What the page checks and what it only dates (DGS 2026-12-19) — the date lines
 
 Supersedes, wherever an older note in this file still describes them: the research component's
@@ -3430,6 +3482,7 @@ click asks for says so when it cannot load.
 | Send summary to advisor | `advisor-summary.ts`, `copy-dialog.ts` | app.ts `advisorSummaryButton` | the same toast |
 | Print | `results-page.ts`, `advisor-summary.ts` | app.ts `printResults` | the same toast |
 | a page of course rules is idle (or a tab is pressed first) | the other script: `courses.ts` or `courses-reviewed.ts` | `course-rules.ts` `bring` | the link is followed as a page load |
+| a PDF is dropped on the request check (“Read the scan”: the text recognition too) | pdf.js and its worker, `transcript/parse.ts`, `transcript/external.ts` (`transcript/ocr.ts`) | `check/read-transcript.ts` | the file's own line, “could not be read”, which counts as something to look at |
 
 - **Why while idle and not only at the click.** Some browsers let a page copy only during the click
   itself, and every one refuses about five seconds after it; a click that first has to load the email's

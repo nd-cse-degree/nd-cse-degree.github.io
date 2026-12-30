@@ -33,6 +33,8 @@ function fnv1a(h: number, s: string): number {
   return h;
 }
 const hex8 = (h: number): string => (h >>> 0).toString(16).padStart(8, '0');
+/** Eight characters for any text: the check code of a request email (src/ui/check-code.ts). */
+export const fnv1aHex = (s: string): string => hex8(fnv1a(FNV_OFFSET, s));
 
 export function rulesFingerprint(texts: CsvTexts): string {
   let h = FNV_OFFSET;
@@ -52,5 +54,5 @@ export function rulesFingerprint(texts: CsvTexts): string {
  * (src/data/snapshot-meta.ts; W1, 2026-10-22: the saved copy itself no longer
  * ships in the page's JavaScript, only these eight characters per tab). */
 export function tabFingerprint(text: string): string {
-  return hex8(fnv1a(FNV_OFFSET, normalizeCsvText(text)));
+  return fnv1aHex(normalizeCsvText(text));
 }

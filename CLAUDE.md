@@ -164,6 +164,11 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
   a file that "Load a file" here reads, so its storage keys and file shapes must stay the app's
   (`tests/old-address.test.ts`, `scripts/e2e/drive-old-address.mjs`). The app itself does not mention it
   (DGS 2026-12-26).
+- `request-check.html`, `src/request-check.ts`, `src/check/` — the request check (DGS 2026-12-29: “Build
+  it”): for the DGS, the ADGS and the Grad Admin, linked from no page. It reads a downloaded request email
+  and the PDFs inside it, in the browser, and lists where they differ; every request email ends with a check
+  code over its “do not modify” part (`src/ui/check-code.ts`). It shows where to look and proves nothing, it
+  stores nothing, and it is built in a second Vite pass. docs/CLAUDE-HANDOFF.md, “The request check”.
 - `scripts/sync-sheet.ts` + `.github/workflows/` — six-hourly sheet snapshot (rewritten, committed
   and redeployed only when the sheet content changed), CI tests, Pages deploy.
 

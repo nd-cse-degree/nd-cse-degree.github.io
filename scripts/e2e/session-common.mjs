@@ -15,6 +15,10 @@
  * the version is a real commit, possibly "with local changes". */
 export const STAMP_RE = /course rules ([0-9a-f]{8}) \((?:read live|the copy saved in the app)[^)]*\) · CSE Graduate Studies Handbook \([^)]+\) · app version [0-9a-f]{7}(?: of [A-Z][a-z]+ \d{1,2}, \d{4})?(?: with local changes)?/;
 
+/** How a request's plain text ends: that stamp, then the check code of what stands
+ * below the “do not modify” line (DGS 2026-12-29; src/ui/check-code.ts). */
+export const REQUEST_END_RE = new RegExp(`\\nChecked with: ${STAMP_RE.source}\\.\\nCheck code: [0-9a-f]{8} \\(shows whether this part was changed\\)\\n?$`);
+
 export const settleIn = (evalJs) => (ms = 150) => evalJs(`new Promise(r => requestAnimationFrame(() => setTimeout(r, ${ms})))`);
 
 // Once per RUN, not per session: every driver opens its own session, and the

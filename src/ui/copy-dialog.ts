@@ -22,6 +22,7 @@ import { openModal, returnFocusTo } from './dialogs.ts'; // with confirmDialog, 
 import { TOOL_NAME } from './brand.ts';
 import { el } from './dom.ts';
 import { placeInFrame } from './embed.ts';
+import { withCheckCodes } from './check-code.ts';
 import { labelCitations } from './citations.ts';
 import { withVerbatim } from './first-mention.ts';
 import { wellFormed } from '../data/unicode.ts';
@@ -230,7 +231,9 @@ export async function copyDialog(given: CopyDialogOptions): Promise<void> {
   // Which document each section is from, in all three messages (DGS
   // 2026-10-03): "CSE §4.2", "Academic Code §…", "DGS Handbook §…".
   const keep = given.verbatim ?? [];
-  const opts: CopyDialogOptions = { ...given, subject: labelCitations(given.subject), text: withVerbatim(given.text, keep, labelCitations), html: withVerbatim(given.html, keep, labelCitations) };
+  // A request's check code goes in last: it is computed from the words as they are copied (DGS 2026-12-29).
+  const message = withCheckCodes({ text: withVerbatim(given.text, keep, labelCitations), html: withVerbatim(given.html, keep, labelCitations) });
+  const opts: CopyDialogOptions = { ...given, subject: labelCitations(given.subject), ...message };
   let copied = true;
   try {
     await writeClipboard(opts);

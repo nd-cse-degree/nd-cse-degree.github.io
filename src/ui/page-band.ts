@@ -19,8 +19,9 @@ import { themeToggle } from './theme.ts';
  * link — and the Auto · Light · Dark switch (night mode, DGS 2026-10-04 —
  * src/ui/theme.ts). In a frame the switch is alone on it: the host page has a
  * name and a menu of its own. The course-rules tab opens on this student's
- * degree view, as the sentence it replaced did (blue-team review 2026-10-17, U29). */
-export function mastheadTop(page: SiblingPage, program?: Program): HTMLElement {
+ * degree view, as the sentence it replaced did (blue-team review 2026-10-17, U29).
+ * The request check is neither page, and both tabs are links there (2026-12-29). */
+export function mastheadTop(page: SiblingPage | undefined, program?: Program): HTMLElement {
   const embed = isEmbedded();
   const tab = (to: SiblingPage, label: string): HTMLElement =>
     to === page

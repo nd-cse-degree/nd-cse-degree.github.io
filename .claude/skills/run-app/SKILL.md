@@ -124,6 +124,12 @@ each in a fresh tab, in this order:
   unreadable record, a frame, a phone width and the deletion (`old-address-record.png`,
   `old-address-phone.png`). The new page says nothing of the old address (DGS 2026-12-26).
 
+- `drive-check.mjs` — the request check (`request-check.html`, 2026-12-29): the app imports the invented
+  transcripts and copies its requests, an email file is written around each message and the PDFs, and the
+  page must find nothing in an honest one and every change in the others. Also PDFs dropped apart, a plain
+  email, files that are none, a scan, and the look (`request-check-*.png`, `phone-request-check-*.png`).
+  Alone: `E2E_ONLY="request check"`.
+
 ## One-off driving / custom screenshots
 
 Reuse the helpers instead of writing a new driver — the session shape is the same in both browsers:

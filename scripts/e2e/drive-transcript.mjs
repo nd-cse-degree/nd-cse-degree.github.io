@@ -8,7 +8,7 @@
 import { copyFileSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseCsv, serializeCsv } from '../../src/data/csv.ts';
-import { STAMP_RE, copiedMessage, goOnWithout, hideForShot, recordCopies, showAfterShot } from './session-common.mjs';
+import { REQUEST_END_RE, copiedMessage, goOnWithout, hideForShot, recordCopies, showAfterShot } from './session-common.mjs';
 import { runFile } from './example-record.mjs';
 import { nextStepShown } from './drive-a11y.mjs';
 
@@ -338,10 +338,9 @@ export async function driveTranscript(s, baseUrl, pdfs) {
   })())`));
   const sent = await copiedMessage(s);
   dlg.text = sent.text.slice(0, 260);
-  dlg.last = sent.text.trimEnd().split('\n').pop();
   console.log('  copy dialog:', dlg.title, '|', dlg.to, '|', dlg.subject);
-  // What the request was checked with (DGS 2026-10-11, item 8): its last line.
-  if (!new RegExp(`^Checked with: ${STAMP_RE.source}\\.$`).test(dlg.last)) throw new Error('the review request must end with its "Checked with" line: ' + JSON.stringify(dlg.last));
+  // What the request was checked with (DGS 2026-10-11, item 8), then its check code.
+  if (!REQUEST_END_RE.test(sent.text)) throw new Error('the review request must end with its "Checked with" line and its check code: ' + JSON.stringify(sent.text.slice(-300)));
   if (!/^Review request (copied|— copy it yourself \(the clipboard was blocked\))$/.test(dlg.title)) throw new Error('copy dialog title: ' + dlg.title);
   if (dlg.dgsEmail === '' || !dlg.to.startsWith('To: Director of Graduate Studies') || !dlg.to.includes(dlg.dgsEmail)) throw new Error('copy dialog recipient: ' + dlg.to);
   // The subject carries the Notre Dame programs since 2026-09-28.
