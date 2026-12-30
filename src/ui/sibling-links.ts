@@ -59,8 +59,8 @@ export function allowedHostPage(raw: string): boolean {
  *
  * `query` is appended to the RELATIVE sibling only (blue-team review
  * 2026-10-17, U29: the self-check sends `{ view: program }`, so a Ph.D.
- * student opens the Ph.D. degree-credit view of the course rules — the view
- * picks columns, never rows, P-19). A host page is a WordPress page, which
+ * student opens the Ph.D.'s page of the course rules and is not asked which
+ * degree, DGS 2026-12-29). A host page is a WordPress page, which
  * cannot take a query (DGS 2026-09-30), so it never gets one. */
 export function siblingLink(page: SiblingPage, search: string, embedded = false, query?: Record<string, string>): SiblingLink {
   const raw = new URLSearchParams(search).get(SIBLING_PARAM[page])?.trim() ?? '';

@@ -1404,19 +1404,16 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   cannot_evaluate, each `#req-<id>` anchor — cards carry `id="req-…"`), `glossary(program)`
   (a `<details class="glossary">` with a `<dl>`; entries paraphrase the handbook sentences the
   engine quotes — keep them in step), `courseListLink(r)` (core rows →
-  `courses.html?core=<code>&view=qualifier`, the categories row → `?view=qualifier`, the
+  `courses.html?core=<code>&view=phd`, the categories row → `?view=phd`, the
   regular-course rows → `?program=…&type=regular&view=…`; it closes the card's “Why?” when it has one, else
   “Relevant Policies”, 2026-12-24), the headline maths (`open =
   remaining − inProgress`, needs-review count appended), meters past target ("12 (9 needed) ✓",
   `.bar i.done`), deadline chips `.chip.deadline.d-<state>` (no lead word since P-50). The dial SVG
   is `aria-hidden`. `diagnosticsCard(issues)` (page-frame.ts) renders only when an ERROR exists. `.print-header` is a
-  print-only first line in `<main>`. courses-page.ts: `Filters.view` (`all|mscse|phd|qualifier`,
-  `VIEW_LABEL`, `HIDDEN_COLUMNS` = 1-based column positions hidden per view — the Ph.D.'s hides the MSCSE column
-  alone since 2026-12-22, the qualifier being the Ph.D.'s —, applied as
-  `.col-hidden` on header and body cells after the table is built), `filtersFromUrl()` /
+  print-only first line in `<main>`. courses-page.ts: `filtersFromUrl()` /
   `filtersToUrl()` (query parameters q, program, core, category, type, retired, confirmed, sort,
-  desc, view; unknown values ignored; `history.replaceState` after every `refreshTable()`), the
-  "What are you checking?" select (`filter.view`) rebuilds the filter bar and pre-sets Program.
+  desc, and the page's `view`; unknown values ignored; `history.replaceState` after every `refreshTable()`).
+  `view` is no filter since 2026-12-29: see “One degree at a time” under “The three pages of course rules”.
   `docs/USER-TESTING.md` is the student-testing protocol (item 32).
 - **Phone and tablet layouts, both pages** (2026-09-05, DGS request; review items 2, 13, 30).
   **One width question per breakpoint (red-team RT-232, 2026-12-11):** the wide side of every
@@ -2132,6 +2129,10 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
     approval — and only when the allocator gave it credit (over the cap = no credit = no group).
     Courses still waiting go in `awaitingTransfer`: named on the row, never counted, and the row
     reads `needs_dgs_review` instead of `unmet` where the approval alone would complete it.
+  - (2026-12-29) `classifyTransfer` reads what an earlier Notre Dame course is ONCE, as `ndShape`, before any branch that may
+    count it: `priorNdShape` for a listed course, the level floors (RT-048) for an unlisted one. A new branch must start
+    from it too; the §5.2 branch once read the floors for a listed course only, and an unlisted 40000-level course from
+    outside CSE waited there as possible credit (tests/prior-nd-level-floors.test.ts sweeps every kind of record).
   - `priorNdShape` (allocate.ts) gives a prior Notre Dame course its own Courses-tab verdict —
     `course_type` → pool, `level`, `counts_toward_*` — on top of §5.2's `transfer` cap. Applied
     only when `isNotreDameInstitution(c.institution)`: another university's course that happens
@@ -3151,6 +3152,19 @@ are dates only”).
   and the area, No for `null`, not yet decided for `undefined`) — never a dash there, and never No for a cell that could
   not be read (`coreAreaUnread`). On paper a mark is not printed, so each word has a border instead. `checkAnswerMarks`
   in drive-app.mjs measures all of it, on a phone and in the course card too.
+- **One degree at a time** (DGS 2026-12-29; `src/ui/degree-view.ts`, `DegreeView` in course-answers.ts). The address
+  says it and nothing is stored: `?view=phd`, `mscse` or `all` (`degreeViewOf`; an old `qualifier` is `phd`). Without one,
+  `askDegree` (course-rules.ts) draws the question in the lists' place; every answer and every switch is a real link that a
+  plain click follows in place, an answer replacing the question's step in the history, a switch adding one. Every link
+  between the lists must carry the view (`listHref` in course-frame.ts does), or the reader is asked again.
+  - A page is drawn for its `view`: ask `shows(view, 'phd')` or `shows(view, 'mscse')` before drawing a column, a
+    sentence, a filter or a section, and never hide it with CSS. `COLUMN_OF` (courses-page.ts) says whose a column is.
+    New text that names a degree, §3, §4, the DGS or the ADGS needs a wording for each view. `checkDegreeViews`
+    (drive-app.mjs) reads every word of the six one-degree pages for the other degree's.
+  - `onlyOtherDegree` (course-lists.ts) leaves out of “ND CSE courses”, its schedule and its tab's number a course that is
+    in the rules for the other degree alone; a search and a link to the course (`linkedCourse`) bring it back, answering
+    “No”. The other two lists leave out nothing: “a course that is not here has not been reviewed yet”.
+  - “Who to contact” is whole in every view and beside the question (DGS).
 - **What the three share:** `src/ui/course-frame.ts` (the codes in words are in course-answers.ts) — the band, the tabs (`listTabs`), “Also
   found” (`showAlsoFound`), what an empty search says (`nothingFound`), the notices, the contacts, the footer. `courses-page.ts` draws the first page,
   `reviewed-courses-page.ts` the other two (`renderList` is their common body).

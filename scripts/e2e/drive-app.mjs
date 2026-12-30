@@ -1322,7 +1322,7 @@ async function checkCurrentSemester(s, baseUrl) {
   const page = (file) => new URL(file, baseUrl).href;
   const LINE = `[...document.querySelectorAll('.semester-line')].filter((e) => e.getBoundingClientRect().width > 100).map((e) => e.textContent).join(' | ')`;
   const both = async () => {
-    await s.open(page('courses.html'), '.all-courses table.course-rules');
+    await s.open(page('courses.html?view=all'), '.all-courses table.course-rules');
     const list = await s.evalJs(LINE);
     await s.open(baseUrl);
     return { list, app: await s.evalJs(LINE) };
@@ -1661,19 +1661,19 @@ async function checkWhy(s, baseUrl) {
   const first = await read();
   if (first.courses.length !== first.rows || first.rows < 8 || !first.courses.every((c) => c.last)) throw new Error('every course the rules list has its “Why?”, last in its cell: ' + JSON.stringify({ rows: first.rows, whys: first.courses.length }));
   const os = first.courses[0];
-  if (os.text !== 'The course rules say: || Ph.D. credit: Yes · regular course | Core knowledge: Yes · Operating Systems | Specialization: Yes · Systems and Software || See it in the course rules → CSE 60641' || os.href !== './courses.html#CSE-60641') throw new Error('what “Why?” says of CSE 60641: ' + JSON.stringify(os));
+  if (os.text !== 'The course rules say: || Ph.D. credit: Yes · regular course | Core knowledge: Yes · Operating Systems | Specialization: Yes · Systems and Software || See it in the course rules → CSE 60641' || os.href !== './courses.html?view=phd#CSE-60641') throw new Error('what “Why?” says of CSE 60641: ' + JSON.stringify(os));
   const keys = first.cards.map((c) => c.key).join(' ');
   if (keys !== 'why.phd.credits.regular why.phd.qualifier.core why.phd.qualifier.categories') throw new Error('the cards with a “Why?”: ' + keys);
   const [typed, core] = first.cards;
   if (!/^Regular course: CSE 60641, /.test(typed.items[0]) || !typed.items[1].startsWith('Not a regular course: CSE 63801 (seminar), CSE 63802 (seminar)')) throw new Error('the regular-credit card’s “Why?”: ' + JSON.stringify(typed.items));
-  if (core.items[0] !== 'Operating Systems: CSE 60641' || core.links[0] !== './courses.html#CSE-60641') throw new Error('the core card’s “Why?”: ' + JSON.stringify(core));
+  if (core.items[0] !== 'Operating Systems: CSE 60641' || core.links[0] !== './courses.html?view=phd#CSE-60641') throw new Error('the core card’s “Why?”: ' + JSON.stringify(core));
   // While an area or a category is open, it says where its courses are.
   const example = exampleRecord('phd');
   await loadExampleRecord(s, 'phd', { ...example, courses: example.courses.slice(0, 3) });
   const begun = (await read()).cards;
   for (const [key, line, href] of [
-    ['why.phd.qualifier.core', /^Computer Architecture: none yet — see its courses/, './courses.html?core=architecture&view=qualifier#all-courses'],
-    ['why.phd.qualifier.categories', /^Human Centered Computing: none yet — see its courses/, './courses.html?category=hcc&view=qualifier#all-courses'],
+    ['why.phd.qualifier.core', /^Computer Architecture: none yet — see its courses/, './courses.html?core=architecture&view=phd#all-courses'],
+    ['why.phd.qualifier.categories', /^Human Centered Computing: none yet — see its courses/, './courses.html?category=hcc&view=phd#all-courses'],
   ]) {
     const card = begun.find((c) => c.key === key);
     if (!card?.items.some((t) => line.test(t)) || !card.links.includes(href)) throw new Error('an open part of a card must lead to its courses: ' + JSON.stringify(card ?? begun.map((c) => c.key)));
@@ -1704,7 +1704,7 @@ async function checkWhy(s, baseUrl) {
   if (kept.join() !== first.courses[2].text.split(' ').slice(-2).join(' ')) throw new Error('the “Why?” that was open must be the one still open: ' + JSON.stringify(kept));
   // Each link lands on the course's own row, marked — a retired course's and another university's as well,
   // whichever course the sheet rules on today.
-  await s.open(new URL('courses-non-nd.html', baseUrl).href, 'details.university');
+  await s.open(new URL('courses-non-nd.html?view=all', baseUrl).href, 'details.university');
   const ruled = JSON.parse(await s.evalJs(`JSON.stringify((() => {
     // The last course of the longest list: its table's top is out of view.
     const lists = [...document.querySelectorAll('details.university')].map((u) => [...u.querySelectorAll('tbody tr')].filter((r) => !r.querySelector('.no-number')));
@@ -1788,7 +1788,7 @@ async function checkTabsWithoutConnection(s, baseUrl) {
     ['courses.html', '/\\/courses-reviewed-[^/]*\\.js$/', ['non-nd', 'non-cse', 'cse']],
     ['courses-non-nd.html', '/\\/courses-(?!reviewed)[^/]*\\.js$/', ['cse', 'non-nd']],
   ]) {
-    await s.open(new URL(file, baseUrl).href, '.list-tab');
+    await s.open(new URL(`${file}?view=phd`, baseUrl).href, '.list-tab');
     await fetched(s, other);
     await offline(s, async () => {
       for (const list of tabs) {
@@ -1922,7 +1922,7 @@ async function checkTabsNotLoaded(s, baseUrl) {
       await s.open(baseUrl);
       seen = await read();
       if (!seen.saved) await s.shotElement(`tabs-not-loaded-${tab}`, '[data-key="rules.tabsNotLoaded"]');
-      await s.open(new URL(page, baseUrl).href, '.list-tab');
+      await s.open(new URL(`${page}?view=all`, baseUrl).href, '.list-tab');
       list = JSON.parse(await s.evalJs(`JSON.stringify({ says: document.querySelector('.reviewed .tabs-not-loaded')?.textContent ?? null, tab: document.querySelector('.list-tab[aria-current] .tab-count').textContent, count: document.querySelector('.count').textContent, others: document.querySelector('[data-key="list.cse"] .tab-count').firstChild.textContent, key: document.querySelectorAll('.legend-block').length, saved: [...document.querySelectorAll('.banner')].some((b) => b.textContent.startsWith('You chose to continue with the copy')) })`));
       if (!list.saved) await s.shot(`tabs-not-loaded-${tab}-list`);
     } finally {
@@ -3363,7 +3363,7 @@ async function checkRendersLetGo(s, baseUrl) {
  * Next steps asks for the advisor's name under Milestones. */
 async function checkAppAnchorRelay(s, baseUrl) {
   const record = { ...exampleRecord('mscse'), milestones: {}, attestations: {} };
-  await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+  await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
   const sent = JSON.parse(
     await s.evalJs(`(async () => {
       localStorage.setItem('cse-degree-audit/v1/student', ${JSON.stringify(JSON.stringify(record))});
@@ -4187,7 +4187,7 @@ async function driveSimulation(s, baseUrl) {
   if (framed.strip !== 'none' && framed.strip !== 'absent') throw new Error('the sticky strip is for the page outside the frame: ' + JSON.stringify(framed));
   if (framed.real !== realBefore) throw new Error('the frame must not touch the real record’s key');
   await s.shot('simulation-embed');
-  await s.open(new URL('courses.html', baseUrl).href);
+  await s.open(new URL('courses.html?view=all', baseUrl).href);
   const coursesPage = JSON.parse(await s.evalJs(`JSON.stringify({
     banner: !!document.querySelector('.simulation-banner'),
     marked: document.documentElement.classList.contains('simulation'),
@@ -4463,7 +4463,7 @@ async function checkHeadStart(s, label) {
 }
 
 export async function driveCourses(s, baseUrl) {
-  await s.open(new URL('courses.html', baseUrl).href);
+  await s.open(new URL('courses.html?view=all', baseUrl).href);
   await s.waitFor(`document.querySelectorAll('.all-courses table.course-rules tbody tr').length > 10`);
   await checkHeadStart(s, 'course-rules page');
   await s.shot('courses-list');
@@ -4555,7 +4555,7 @@ export async function driveCourses(s, baseUrl) {
       await new Promise((r) => setTimeout(r, 150));
       return JSON.stringify({ labelBefore, label: btn.textContent, live: document.querySelector('.count').textContent, copied: window.__copied, fallbackHidden: document.querySelector('.copy-link-fallback').hidden });
     })()`));
-    const expected = new URL('courses.html?core=algorithms#all-courses', baseUrl).href; // the list, not the page's top (2026-12-22)
+    const expected = new URL('courses.html?core=algorithms&view=all#all-courses', baseUrl).href; // the list, not the page's top (2026-12-22)
     if (copied.labelBefore !== 'Copy link to this list' || copied.copied.length !== 1 || copied.copied[0] !== expected) throw new Error('Copy link must copy the full-page address of the current filters: ' + JSON.stringify({ ...copied, expected }));
     if (copied.label !== 'Copied' || copied.live !== 'Link copied.' || !copied.fallbackHidden) throw new Error('Copy link must confirm on the button and the live line: ' + JSON.stringify(copied));
     await s.waitFor(`document.querySelector('[data-key="filter.copy-link"]').textContent === 'Copy link to this list' && /courses shown/.test(document.querySelector('.count').textContent)`, 4000);
@@ -4582,7 +4582,7 @@ export async function driveCourses(s, baseUrl) {
     if (refused.hidden || refused.value !== expected || !refused.focused || !refused.selected) throw new Error('with both clipboard routes refused the address must be offered for a hand copy: ' + JSON.stringify(refused));
     // The box follows the filters while it is on the line (red-team RT-208).
     const followed = await s.evalJs(`(() => { const sel = document.querySelector('[data-key="filter.type"]'); sel.value = 'seminar'; sel.dispatchEvent(new Event('change')); return document.querySelector('.copy-link-fallback').value; })()`);
-    const expectedAfter = new URL('courses.html?core=algorithms&type=seminar#all-courses', baseUrl).href;
+    const expectedAfter = new URL('courses.html?core=algorithms&type=seminar&view=all#all-courses', baseUrl).href;
     if (followed !== expectedAfter) throw new Error('the hand-copy box must offer the list now shown (red-team RT-208): ' + JSON.stringify({ followed, expectedAfter }));
     console.log(`  Copy link to this list → ${copied.copied[0]}; "Copied" + live line, then back; refused clipboard → read-only box, selected`);
     await s.evalJs(`document.querySelector('[data-key="filter.clear"]').click()`);
@@ -4591,7 +4591,7 @@ export async function driveCourses(s, baseUrl) {
 
   // The bar's search box (DGS 2026-12-22; the link "Find a course ↓" of U25
   // until then): in the first window, standalone only. A search from it clears
-  // the rows' filters, keeps the view, filters the whole list, and brings the
+  // the rows' filters, keeps the degree, filters the whole list, and brings the
   // answer on screen with the focus on the list — not in a text box, which on a
   // phone would open the keyboard over the rows. The three links beside it lead
   // to parts of the page that exist.
@@ -4602,14 +4602,13 @@ export async function driveCourses(s, baseUrl) {
       const top = box.getBoundingClientRect().top + window.scrollY;
       const links = [...document.querySelectorAll('.page-nav a')].map((a) => [a.textContent, !!document.querySelector(a.getAttribute('href'))]);
       const pick = (key, v) => { const e = document.querySelector('[data-key="' + key + '"]'); e.value = v; e.dispatchEvent(new Event('change')); };
-      pick('filter.view', 'phd');
       pick('filter.type', 'seminar');
       box.value = 'neural';
       document.querySelector('[data-key="bar.find"]').click();
       await new Promise((r) => setTimeout(r, 400));
       const rows = [...document.querySelectorAll('.all-courses table.course-rules tbody tr')].map((r) => r.id);
       const first = document.querySelector('.all-courses table.course-rules tbody tr').getBoundingClientRect();
-      const out = { present: true, top, links, rows, own: document.querySelector('[data-key="filter.search"]').value, view: document.querySelector('[data-key="filter.view"]').value, type: document.querySelector('[data-key="filter.type"]').value, onScreen: first.top >= 0 && first.top < window.innerHeight, focused: document.activeElement?.id ?? '', query: location.search };
+      const out = { present: true, top, links, rows, own: document.querySelector('[data-key="filter.search"]').value, type: document.querySelector('[data-key="filter.type"]').value, onScreen: first.top >= 0 && first.top < window.innerHeight, focused: document.activeElement?.id ?? '', query: location.search };
       document.querySelector('[data-key="filter.clear"]').click();
       await new Promise((r) => setTimeout(r, 200));
       return JSON.stringify({ ...out, cleared: document.querySelector('[data-key="bar.search"]').value });
@@ -4617,7 +4616,7 @@ export async function driveCourses(s, baseUrl) {
     if (!find.present || find.top > 700) throw new Error('the course list must have a search box in its first window: ' + JSON.stringify(find));
     if (find.links.map(([t]) => t).join(',') !== 'Qualifier,Schedule,All courses' || find.links.some(([, there]) => !there)) throw new Error('the bar’s links must lead to the page’s three parts: ' + JSON.stringify(find.links));
     if (!find.rows.includes('CSE-60868') || find.rows.length > 10 || find.own !== 'neural' || !/[?&]q=neural/.test(find.query)) throw new Error('a search from the bar must filter the list: ' + JSON.stringify(find));
-    if (find.type !== '' || find.view !== 'phd') throw new Error('a search from the bar clears the rows’ filters and keeps the view: ' + JSON.stringify(find));
+    if (find.type !== '' || !/[?&]view=all(&|$)/.test(find.query)) throw new Error('a search from the bar clears the rows’ filters and keeps the degree: ' + JSON.stringify(find));
     if (!find.onScreen || find.focused !== 'all-courses') throw new Error('a search from the bar must bring its answer on screen and the focus to the list: ' + JSON.stringify(find));
     if (find.cleared !== '') throw new Error('Clear filters must empty the bar’s box too: ' + JSON.stringify(find));
     // Back returns to the top of this page, and the address opens at the list;
@@ -4625,7 +4624,7 @@ export async function driveCourses(s, baseUrl) {
     // Clear is folded away, a wrong number shows the way back under the count
     // (design review 2026-12-22).
     await s.evalJs(`window.scrollTo(0, 0)`);
-    await s.evalJs(`history.replaceState(null, '', location.pathname)`);
+    await s.evalJs(`history.replaceState(null, '', location.pathname + '?view=all')`);
     const steps = JSON.parse(await s.evalJs(`(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const count = () => document.querySelector('.count').textContent;
@@ -4680,6 +4679,7 @@ export async function driveCourses(s, baseUrl) {
     await s.waitFor(`document.querySelectorAll('.all-courses table.course-rules tbody tr:not(.note-row)').length > 10`);
   }
 
+  await checkDegreeViews(s, baseUrl);
   await checkListAnswers(s, baseUrl);
   await checkThreeLists(s, baseUrl);
   await checkTabsWithoutConnection(s, baseUrl);
@@ -4690,15 +4690,15 @@ export async function driveCourses(s, baseUrl) {
   // string, the cross-link goes there in the top window; without it, the
   // sibling file.
   {
-    await s.open(new URL('courses.html?self_check_url=https%3A%2F%2Fcse.nd.edu%2Fgraduate%2Fself-check%2F', baseUrl).href, '.all-courses table.course-rules');
+    await s.open(new URL('courses.html?view=all&self_check_url=https%3A%2F%2Fcse.nd.edu%2Fgraduate%2Fself-check%2F', baseUrl).href, '.all-courses table.course-rules');
     const link = JSON.parse(await s.evalJs(`JSON.stringify((() => { const a = [...document.querySelectorAll('a')].find(a => /degree simulation tool/.test(a.textContent)); return { href: a?.getAttribute('href'), target: a?.getAttribute('target') }; })())`));
     if (link.href !== 'https://cse.nd.edu/graduate/self-check/' || link.target !== '_top') throw new Error('embedded cross-link must go to the host page in the top window: ' + JSON.stringify(link));
-    await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+    await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
     const plain = await s.evalJs(`[...document.querySelectorAll('a')].find(a => /degree simulation tool/.test(a.textContent))?.getAttribute('href')`);
     if (plain !== './index.html') throw new Error('standalone cross-link must be the sibling file: ' + plain);
     // Embedded with nothing named (the live ND page's own iframe src, 2026-09-30):
     // the ND page that frames the self-check, in the top window.
-    await s.open(new URL('courses.html?embed=1', baseUrl).href, '.all-courses table.course-rules');
+    await s.open(new URL('courses.html?embed=1&view=all', baseUrl).href, '.all-courses table.course-rules');
     const dflt = JSON.parse(await s.evalJs(`JSON.stringify((() => { const a = [...document.querySelectorAll('a')].find(a => /degree simulation tool/.test(a.textContent)); return { href: a?.getAttribute('href'), target: a?.getAttribute('target') }; })())`));
     if (dflt.href !== 'https://sites.nd.edu/csedept/degree-requirement-self-checking/' || dflt.target !== '_top') throw new Error('embedded cross-link must default to the ND page in the top window: ' + JSON.stringify(dflt));
     console.log('  cross-links: host page in the top window when named, the ND page by default when embedded, sibling file standalone');
@@ -4799,7 +4799,7 @@ export async function driveCourses(s, baseUrl) {
       // `courses.html#x` from `courses.html` is a same-document scroll, and
       // `:target` handles that one natively.
       await s.open(baseUrl);
-      await s.open(new URL('courses.html#' + deep[0], baseUrl).href, '.all-courses table.course-rules');
+      await s.open(new URL('courses.html?view=all#' + deep[0], baseUrl).href, '.all-courses table.course-rules');
       // The page re-applies the fragment a frame (or 120 ms) after render, so
       // wait for the mark rather than racing it.
       await s.waitFor(`document.querySelector('.deep-linked')`, 5000).catch(() => {});
@@ -4817,7 +4817,7 @@ export async function driveCourses(s, baseUrl) {
         return JSON.stringify({ href: other.getAttribute('href'), marked: document.querySelectorAll('.deep-linked').length });
       })()`));
       if (after.marked !== 0) throw new Error('after another in-page link the cold deep link’s row must not stay highlighted (red-team RT-209): ' + JSON.stringify(after));
-      await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+      await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
     }
   }
 
@@ -4948,21 +4948,21 @@ export async function driveCourses(s, baseUrl) {
   await s.evalJs(`document.querySelector('[data-key="filter.clear"]').click()`);
   await s.waitFor(`document.querySelectorAll('.all-courses table.course-rules tbody tr:not(.note-row)').length > 10`);
 
-  // Filters live in the URL (2026-09-05, item 29) and a view picks the columns
-  // (item 30): open a shared link, check what it selected, then change a
-  // filter and check the address bar followed.
+  // Filters live in the URL (2026-09-05, item 29), and the degree the page is for
+  // (item 30; DGS 2026-12-29): open a shared link, check what it selected, then
+  // change a filter and check the address bar followed.
   // The count line closes "counts toward the Ph.D." with its own full stop,
   // not a second one (red-team RT-206).
-  for (const q of ['?program=phd', '?program=phd&view=qualifier']) {
+  for (const q of ['?program=phd&view=all', '?program=phd&view=phd']) {
     await s.open(new URL('courses.html' + q, baseUrl).href, '.all-courses table.course-rules');
     const line = await s.evalJs(`document.querySelector('p.count').textContent`);
-    if (/\.\./.test(line) || !/Filters: counts toward the Ph\.D\.( View:|$)/.test(line)) throw new Error('the count line for ' + q + ' must end the filter list in one full stop (red-team RT-206): ' + line);
+    if (/\.\./.test(line) || !/Filters: counts toward the Ph\.D\.$/.test(line)) throw new Error('the count line for ' + q + ' must end the filter list in one full stop (red-team RT-206): ' + line);
   }
-  console.log('  count line: “Filters: counts toward the Ph.D.” ends in one full stop, with or without a view');
+  console.log('  count line: “Filters: counts toward the Ph.D.” ends in one full stop, in the Ph.D.’s view and with both degrees');
   // A course's rule versions and a retired course's standing are printed in its
   // row, not only in the hover card a touch screen never shows (red-team RT-201).
   {
-    await s.open(new URL('courses.html?retired=1', baseUrl).href, '.all-courses table.course-rules');
+    await s.open(new URL('courses.html?view=all&retired=1', baseUrl).href, '.all-courses table.course-rules');
     const notes = JSON.parse(await s.evalJs(`JSON.stringify((() => {
       const rows = [...document.querySelectorAll('.all-courses table.course-rules tbody tr')];
       const multi = rows.find((tr) => /rule versions/.test(tr.querySelector('.row-note')?.textContent ?? ''));
@@ -4976,7 +4976,7 @@ export async function driveCourses(s, baseUrl) {
   // not dropped for the unfiltered list (red-team RT-319).
   {
     const read = async (q) => {
-      await s.open(new URL('courses.html' + q, baseUrl).href, '.all-courses table.course-rules');
+      await s.open(new URL('courses.html' + q + '&view=all', baseUrl).href, '.all-courses table.course-rules');
       return JSON.parse(await s.evalJs(`JSON.stringify({ offered: document.querySelector('[data-key="filter.offered"]')?.value ?? null, program: document.querySelector('[data-key="filter.program"]').value, count: document.querySelector('p.count').textContent })`));
     };
     const plain = await read('?offered=now');
@@ -4988,37 +4988,37 @@ export async function driveCourses(s, baseUrl) {
     if (spaced.program !== 'phd') throw new Error('?program=%20PhD%20 must select the Ph.D. (red-team RT-319): ' + JSON.stringify(spaced));
     console.log(`  hand-typed spellings honoured: ?offered=NOW → ${upper.count.split('.')[0]}; ?program=%20PhD%20 → Program “${spaced.program}”`);
   }
-  // A view that hides the sorted column returns the list to course order, and a
-  // link asking for that opens in course order too (red-team RT-320).
+  // The switch to a degree without the sorted column returns the list to course order, and
+  // a link asking for that opens in course order too (red-team RT-320).
   {
-    const state = `JSON.stringify({ search: location.search, course: document.querySelector('.all-courses table.course-rules thead [data-key="sort.course"]').closest('th').getAttribute('aria-sort'), sorted: [...document.querySelectorAll('.all-courses table.course-rules thead th')].filter((th) => th.getAttribute('aria-sort') !== 'none').map((th) => th.textContent.trim() + (th.classList.contains('col-hidden') ? ' (hidden)' : '')) })`;
-    await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+    const state = `JSON.stringify({ search: location.search, course: document.querySelector('.all-courses table.course-rules thead [data-key="sort.course"]').closest('th').getAttribute('aria-sort'), sorted: [...document.querySelectorAll('.all-courses table.course-rules thead th')].filter((th) => th.getAttribute('aria-sort') !== 'none').map((th) => th.textContent.trim()) })`;
+    await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
     await s.evalJs(`document.querySelector('.all-courses table.course-rules thead [data-key="sort.phd"]').click()`);
     await s.waitFor(`/sort=phd/.test(location.search)`, 3000);
-    await s.evalJs(`(() => { const v = document.querySelector('[data-key="filter.view"]'); v.value = 'mscse'; v.dispatchEvent(new Event('change')); })()`);
-    await s.waitFor(`/view=mscse/.test(location.search)`, 3000);
+    await s.evalJs(`document.querySelector('[data-key="view.mscse"]').click()`);
+    await s.waitFor(`/view=mscse/.test(location.search) && !/sort=/.test(location.search)`, 3000).catch(() => {});
     const switched = JSON.parse(await s.evalJs(state));
     // Both tables (CSE and non-CSE) have a Course header: every sorted header is a Course one.
     if (/sort=|desc=/.test(switched.search) || switched.course !== 'ascending' || switched.sorted.length === 0 || !switched.sorted.every((t) => t === 'Course ▲')) throw new Error('the MSCSE view must return a Ph.D.-credit sort to course order (red-team RT-320): ' + JSON.stringify(switched));
-    for (const q of ['?sort=phd&view=mscse', '?sort=type&desc=1&view=qualifier']) {
+    for (const q of ['?sort=phd&view=mscse', '?sort=mscse&desc=1&view=qualifier']) {
       await s.open(new URL('courses.html' + q, baseUrl).href, '.all-courses table.course-rules');
       await s.waitFor(`!/sort=/.test(location.search)`, 3000).catch(() => {});
       const opened = JSON.parse(await s.evalJs(state));
       if (/sort=|desc=/.test(opened.search) || opened.course !== 'ascending') throw new Error(q + ' must open in course order (red-team RT-320): ' + JSON.stringify(opened));
     }
     // "DGS reviewed" is drawn only while a row is unconfirmed (trim review P-18).
-    await s.open(new URL('courses.html?sort=reviewed&desc=1', baseUrl).href, '.all-courses table.course-rules');
+    await s.open(new URL('courses.html?view=all&sort=reviewed&desc=1', baseUrl).href, '.all-courses table.course-rules');
     await s.waitFor(`!/sort=/.test(location.search) || document.querySelector('[data-key="sort.reviewed"]')`, 3000).catch(() => {});
     const reviewed = JSON.parse(await s.evalJs(`JSON.stringify({ drawn: !!document.querySelector('.all-courses table.course-rules thead [data-key="sort.reviewed"]'), s: ${state} })`));
     const rs = JSON.parse(reviewed.s);
     if (!reviewed.drawn && (/sort=|desc=/.test(rs.search) || rs.course !== 'ascending')) throw new Error('?sort=reviewed with no DGS-reviewed column must open in course order (red-team RT-320): ' + JSON.stringify(rs));
     if (reviewed.drawn && !rs.sorted.some((t) => /DGS reviewed/.test(t))) throw new Error('?sort=reviewed must mark the DGS reviewed header while it is drawn: ' + JSON.stringify(rs));
-    console.log(`  a sort on a column the view hides returns to course order (MSCSE view, ?sort=phd&view=mscse, ?sort=type&desc=1&view=qualifier${reviewed.drawn ? '' : ', ?sort=reviewed with no reviewed column'})`);
+    console.log(`  a sort on a column the view hides returns to course order (the switch to MSCSE, ?sort=phd&view=mscse, ?sort=mscse&desc=1&view=qualifier${reviewed.drawn ? '' : ', ?sort=reviewed with no reviewed column'})`);
   }
   // Requests from courses.html name only the site, never its address, which
   // holds the search box (red-team RT-216). Chrome only: the Network domain.
   if (typeof s.on === 'function') {
-    await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+    await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
     const referers = [];
     const ids = new Set();
     const offs = [
@@ -5043,21 +5043,25 @@ export async function driveCourses(s, baseUrl) {
     console.log(`  the handbook text's request after a search names only the site (Referer ${JSON.stringify(referers[0])})`);
   }
   await checkRequestHosts(s, baseUrl);
-  await s.open(new URL('courses.html?view=mscse&core=algorithms', baseUrl).href, '.all-courses table.course-rules');
-  const shared = JSON.parse(await s.evalJs(`JSON.stringify({ view: document.querySelector('[data-key="filter.view"]').value, core: document.querySelector('[data-key="filter.qualifier"]').value, program: document.querySelector('[data-key="filter.program"]').value, hiddenHeaders: document.querySelectorAll('.all-courses table.course-rules thead th.col-hidden').length, rows: document.querySelectorAll('.all-courses table.course-rules tbody tr:not(.note-row)').length })`));
-  if (shared.view !== 'mscse' || shared.core !== 'core:algorithms') throw new Error('shared link did not select the view/filters: ' + JSON.stringify(shared));
-  // The view picks the COLUMNS and must not narrow the rows (trim review P-19):
-  // a shared link that names only a view leaves every course in the table.
-  if (shared.program !== 'all') throw new Error('the view must not pre-set the Program filter: ' + JSON.stringify(shared));
-  if (shared.hiddenHeaders !== 3) throw new Error('the M.S. view should hide 3 columns, hid ' + shared.hiddenHeaders);
+  const read = () => s.evalJs(`JSON.stringify({ core: document.querySelector('[data-key="filter.qualifier"]')?.value ?? null, program: document.querySelector('[data-key="filter.program"]').value, heads: [...document.querySelectorAll('.all-courses table.course-rules thead th')].map((t) => t.querySelector('button').firstChild.textContent.trim()).join('|'), rows: document.querySelectorAll('.all-courses table.course-rules tbody tr:not(.note-row)').length, count: document.querySelector('.count').textContent })`).then(JSON.parse);
+  await s.open(new URL('courses.html?view=phd&core=algorithms', baseUrl).href, '.all-courses table.course-rules');
+  const shared = await read();
+  if (shared.core !== 'core:algorithms' || !/^Course\|Title\|Type\|Ph\.D\.\|Core knowledge\|Specialization\|Typically offered/.test(shared.heads)) throw new Error('shared link did not select the degree and the filters: ' + JSON.stringify(shared));
+  // The degree picks the COLUMNS and must not narrow the rows (trim review P-19):
+  // a shared link that names only a degree leaves every course in the table.
+  if (shared.program !== 'all') throw new Error('the degree must not pre-set the credit filter: ' + JSON.stringify(shared));
   await s.evalJs(`(() => { const q = document.querySelector('[data-key="filter.search"]'); q.value = 'algorithms'; q.dispatchEvent(new Event('input')); })()`);
   await s.waitFor(`/q=algorithms/.test(window.location.search)`, 3000).catch(() => {});
   const search = await s.evalJs(`window.location.search`);
-  if (!/q=algorithms/.test(search) || !/view=mscse/.test(search)) throw new Error('the address bar did not follow the filters: ' + search);
-  console.log(`  shared link → view/filters applied (${shared.rows} rows, 3 columns hidden); filters written back to the URL (${search})`);
+  if (!/q=algorithms/.test(search) || !/core=algorithms/.test(search) || !/view=phd/.test(search)) throw new Error('the address bar did not follow the filters: ' + search);
+  // The MSCSE's page has no qualifier area to filter by: a link that names one shows every course.
+  await s.open(new URL('courses.html?view=mscse&core=algorithms', baseUrl).href, '.all-courses table.course-rules');
+  const ms = await read();
+  if (ms.core !== null || !/^Course\|Title\|Type\|MSCSE\|Typically offered(\|DGS reviewed)?$/.test(ms.heads) || !/^(\d+) of \1 courses shown\.$/.test(ms.count)) throw new Error('the MSCSE’s page: its columns, and no filter by a qualifier area: ' + JSON.stringify(ms));
+  console.log(`  shared link → degree and filters applied (${shared.rows} rows); filters written back to the URL (${search}); the MSCSE’s page drops a qualifier area`);
 
-  await checkPrintColumns(s, baseUrl, '');
-  await checkPrintColumns(s, baseUrl, '?embed=1');
+  await checkPrintColumns(s, baseUrl, '?view=all');
+  await checkPrintColumns(s, baseUrl, '?embed=1&view=all');
   await checkPrintAtPaperWidth(s, baseUrl);
   await checkScheduleVersionNote(s, baseUrl);
   await checkScheduleRowPerCard(s, baseUrl);
@@ -5094,7 +5098,7 @@ async function checkRuleOfThePagesSemester(s, baseUrl) {
   const seen = async (instant) => {
     const restore = await s.serveSheetTabs(Object.fromEntries(Object.entries(tabs).filter(([tab]) => gidOf(tab)).map(([tab, csv]) => [gidOf(tab), csv])), instant);
     try {
-      await s.open(page('courses.html'), '.all-courses table.course-rules');
+      await s.open(page('courses.html?view=all'), '.all-courses table.course-rules');
       const cse = JSON.parse(await s.evalJs(`JSON.stringify((() => {
         const card = [...document.querySelectorAll('#qualifier .ov-card')].find((c) => c.querySelector('h3').textContent === 'Algorithms');
         const row = document.getElementById('CSE-69991');
@@ -5107,7 +5111,7 @@ async function checkRuleOfThePagesSemester(s, baseUrl) {
         };
       })())`));
       const lines = {};
-      for (const [file, ready] of [['courses.html', '.all-courses table.course-rules'], ['courses-non-cse.html', 'table.course-rules'], ['courses-non-nd.html', 'main h2'], ['courses.html?embed=1', '.all-courses table.course-rules']]) {
+      for (const [file, ready] of [['courses.html', '.degree-question'], ['courses.html?view=all', '.all-courses table.course-rules'], ['courses-non-cse.html?view=phd', 'table.course-rules'], ['courses-non-nd.html?view=mscse', 'main h2'], ['courses.html?embed=1&view=all', '.all-courses table.course-rules']]) {
         await s.open(page(file), ready);
         lines[file] = await s.evalJs(`[...document.querySelectorAll('.semester-line')].filter((e) => e.getBoundingClientRect().width > 100).map((e) => e.textContent).join(' | ')`);
       }
@@ -5141,8 +5145,8 @@ async function checkRuleOfThePagesSemester(s, baseUrl) {
     shown: after,
     line: `Current semester: ${after}`,
   });
-  console.log(`  each course's rule is the page's semester's: “${ahead.lines['courses.html']}” before the calendar gets there, “${late.lines['courses.html']}” once it has passed the sheet; on all three pages and in a frame`);
-  await s.open(page('courses.html'), '.all-courses table.course-rules');
+  console.log(`  each course's rule is the page's semester's: “${ahead.lines['courses.html']}” before the calendar gets there, “${late.lines['courses.html']}” once it has passed the sheet; on all three pages, where the page asks for the degree, and in a frame`);
+  await s.open(page('courses.html?view=all'), '.all-courses table.course-rules');
 }
 
 /** The date of ONE course does not move the schedule (DGS 2026-12-26): that day two courses dated
@@ -5153,7 +5157,7 @@ async function checkRuleOfThePagesSemester(s, baseUrl) {
  * cards counts it. Chrome only (the Fetch domain). */
 async function checkOneDateMovesNothing(s, baseUrl) {
   if (typeof s.serveSheetTabs !== 'function') return;
-  const url = new URL('courses.html', baseUrl).href;
+  const url = new URL('courses.html?view=all', baseUrl).href;
   const thisTerm = JSON.parse(await s.evalJs(`JSON.stringify((document.querySelector('.schedule-overview .ov-card h3').textContent.match(/(Fall|Spring) [0-9]{4}/) ?? [])[0] ?? '')`));
   const [, season, year] = /^(Fall|Spring) ([0-9]{4})$/.exec(thisTerm) ?? [];
   if (!season) throw new Error('the first schedule card does not name its semester: ' + JSON.stringify(thisTerm));
@@ -5206,7 +5210,7 @@ async function checkOneDateMovesNothing(s, baseUrl) {
  * counts it, and the sheet warning names both rows. Chrome only (the Fetch domain). */
 async function checkScheduleRowPerCard(s, baseUrl) {
   if (typeof s.serveSheetTabs !== 'function') return;
-  const url = new URL('courses.html', baseUrl).href;
+  const url = new URL('courses.html?view=all', baseUrl).href;
   // The cards' semesters, as the page names them on the live sheet.
   const terms = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('.schedule-overview .ov-card h3')].map((h) => (h.textContent.match(/(Fall|Spring) [0-9]{4}/) ?? [])[0]))`));
   if (terms.length !== 2 || !terms[0] || !terms[1]) throw new Error('the schedule cards do not name their two semesters: ' + JSON.stringify(terms));
@@ -5266,7 +5270,7 @@ async function checkScheduleVersionNote(s, baseUrl) {
   const restore = await s.pageDate('2027-01-15T17:00:00Z');
   let seen;
   try {
-    await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+    await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
     seen = JSON.parse(await s.evalJs(`JSON.stringify((() => {
       const out = [];
       for (const card of document.querySelectorAll('.schedule-overview .ov-card')) {
@@ -5289,7 +5293,7 @@ async function checkScheduleVersionNote(s, baseUrl) {
   const wrong = seen.out.filter((x) => x.named !== x.cardTerm);
   if (wrong.length) throw new Error('a schedule card’s hover note names another semester’s rule version than the card shows (red-team RT-197): ' + JSON.stringify(wrong));
   console.log(seen.out.length ? `  on 15 January 2027 the schedule cards' version notes name the card's own semester (${seen.out.map((x) => x.course + ' in ' + x.cardTerm).join(', ')})` : '  schedule version note: no course with several rule versions on a schedule card on 15 January 2027 — nothing to check');
-  await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+  await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
 }
 
 // E2E: what a student actually gets when they print the course list
@@ -5416,8 +5420,159 @@ async function checkBand(s, page) {
   console.log(`  the band (${page}): edge to edge, "${m.here}" marked, "${m.other}" → ${m.href}; typefaces loaded: ${m.loaded.join(', ')}`);
 }
 
-/** Three things the course list said by halves (DGS 2026-12-22): the Ph.D. view, which
- * the self-check's tab opens, keeps the qualifier's two columns; a search that finds
+/** The course pages by degree (DGS 2026-12-29): an address that names no view asks which
+ * degree the student works toward; the Ph.D.'s page says nothing that is only for the
+ * MSCSE, the MSCSE's nothing that is only for the Ph.D. (the qualifier, its columns, the
+ * Ph.D.'s credits), on all three lists; “Who to contact” is the same everywhere; and every
+ * course stays listed whichever is chosen (trim review P-19). */
+async function checkDegreeViews(s, baseUrl) {
+  const at = (path) => new URL(path, baseUrl).href;
+  const LISTS = [
+    ['courses.html', '.all-courses table.course-rules'],
+    ['courses-non-cse.html', '.reviewed table.course-rules'],
+    ['courses-non-nd.html', '.universities'],
+  ];
+  const contacts = () => s.evalJs(`[...document.querySelectorAll('.contact-card')].map((c) => c.innerText.replace(/\\s+/g, ' ').trim()).join(' || ')`);
+  const place = () =>
+    s.evalJs(`JSON.stringify({ path: location.pathname.split('/').pop(), search: location.search, hash: location.hash, title: document.title, asks: !!document.querySelector('.degree-question'), here: document.querySelector('[data-key="view.here"]')?.textContent ?? null, focus: document.activeElement?.dataset?.key ?? null, steps: history.length, same: window.__sameDocument ?? 0, over: document.documentElement.scrollWidth - innerWidth })`).then(JSON.parse);
+  await s.setViewport({ width: 1400, height: 900 });
+
+  // --- the question: on each page, and for a view the page does not know
+  let card = null;
+  for (const path of [...LISTS.map(([file]) => file), 'courses.html?view=masters', 'courses.html?q=60641']) {
+    await s.open(at(path), '.degree-question');
+    const q = JSON.parse(await s.evalJs(`JSON.stringify({ choices: [...document.querySelectorAll('.degree-question a[data-view]')].map((a) => a.dataset.view + ' ' + a.getAttribute('href').split('/').pop()), says: document.querySelector('.degree-question').innerText.replace(/\\s+/g, ' ').trim(), rest: document.querySelectorAll('.list-tabs, .find-bar, .course-rules, .degree-switch, .overview, .filters').length, line: document.querySelector('.semester-line')?.textContent ?? '', skip: document.querySelector('.skip-link')?.getAttribute('href') })`));
+    const [file, query] = path.split('?');
+    const link = (view) => `${view} ${file}?${query && !query.startsWith('view=') ? `${query}&` : ''}view=${view}`;
+    if (q.choices.join() !== [link('phd'), link('mscse'), link('all')].join()) throw new Error(`${path}: the question's answers lead to this page for that degree: ` + JSON.stringify(q.choices));
+    if (q.says !== 'Which degree are you working toward? You will see the course rules for that degree. You can switch at any time. Ph.D. in Computer Science and Engineering Handbook §4 M.S. in Computer Science and Engineering (MSCSE) Handbook §3 Faculty and staff: see the rules for both degrees.') throw new Error(`${path}: the question: ` + q.says);
+    if (q.rest !== 0 || q.skip !== '#degree' || !/semester: (Fall|Spring) [0-9]{4}/.test(q.line) || (await place()).title !== 'CSE Graduate Course Rules') throw new Error(`${path}: nothing of a list stands beside the question: ` + JSON.stringify(q));
+    const here = await contacts();
+    if (!here || (card !== null && here !== card)) throw new Error(`${path}: “Who to contact” is whole on the question's page too: ` + here);
+    card = here;
+  }
+  await s.open(at('courses.html'), '.degree-question');
+  await s.shot('courses-question');
+
+  // --- an answer: the list, with the course a link named; Back does not ask again
+  const course = 'CSE-60641';
+  await s.open(at(`courses.html?q=60641#${course}`), '.degree-question');
+  const asked = await place();
+  await s.evalJs(`window.__sameDocument = 1; document.querySelector('[data-key="view.phd"]').click()`);
+  await s.waitFor(`document.querySelector('.deep-linked')`, 5000).catch(() => {});
+  const answered = await place();
+  const row = JSON.parse(await s.evalJs(`JSON.stringify({ id: document.querySelector('.deep-linked')?.id ?? null, y: Math.round(document.querySelector('.deep-linked')?.getBoundingClientRect().top ?? -1), h: innerHeight })`));
+  if (answered.asks || answered.same !== 1 || answered.search !== '?q=60641&view=phd' || answered.hash !== `#${course}` || answered.steps !== asked.steps || answered.here !== 'Ph.D.' || answered.title !== 'ND CSE courses — CSE Graduate Course Rules') throw new Error('an answer draws the list in the question\'s place, with the rest of the address: ' + JSON.stringify({ asked, answered }));
+  if (row.id !== course || row.y < 0 || row.y > row.h) throw new Error('the course a link named is found once the degree is chosen: ' + JSON.stringify(row));
+
+  // --- the switch: a step of its own, Back returns, the focus stays on it
+  await s.open(at('courses.html?view=PhD'), LISTS[0][1]); // a hand-typed spelling, as RT-319
+  await s.evalJs(`window.__sameDocument = 1; document.querySelector('[data-key="view.mscse"]').click()`);
+  await s.settle(400);
+  const switched = await place();
+  if (switched.here !== 'MSCSE' || switched.search !== '?view=mscse' || switched.focus !== 'view.here' || switched.same !== 1) throw new Error('the switch shows the other degree in place: ' + JSON.stringify(switched));
+  await s.evalJs(`history.back()`);
+  await s.settle(500);
+  const back = await place();
+  if (back.here !== 'Ph.D.' || !/view=phd/i.test(back.search) || back.asks) throw new Error('Back returns to the degree before: ' + JSON.stringify(back));
+  await s.evalJs(`document.querySelector('[data-key="list.non-nd"]').click()`);
+  await s.waitFor(`document.querySelector('.universities')`, 10000);
+  if ((await place()).search !== '?view=phd') throw new Error('a tab keeps the degree: ' + JSON.stringify(await place()));
+
+  // --- what each degree's page says: nothing of the other's, on any list. Left out: the
+  // course titles, which are the sheet's; the contact card, whole by the DGS's word; the switch.
+  const OTHER = { mscse: 'Ph\\\\.?\\\\s?D|qualif|core knowledge|specializ|candidacy|dissertation|first-year|§4|both degrees|either degree', phd: 'MSCSE|M\\\\.S\\\\.|master|thesis|ADGS|§3|both degrees|either degree' };
+  const counted = {};
+  for (const [file, ready] of LISTS) {
+    for (const view of ['all', 'phd', 'mscse']) {
+      await s.open(at(`${file}?view=${view}`), ready);
+      await s.evalJs(`for (const d of document.querySelectorAll('details')) d.open = true`);
+      await s.settle(150);
+      const seen = JSON.parse(await s.evalJs(`JSON.stringify((() => {
+        const other = ${view === 'all' ? 'null' : `new RegExp('${OTHER[view]}', 'i')`};
+        const LEFT_OUT = '.contact-card, .degree-switch, .ctitle, .cell-title, script, style';
+        const rows = [...document.querySelectorAll('.all-courses .course-rules tbody tr, .reviewed .course-rules tbody tr:not(.university-row)')];
+        const titles = new Set(rows.flatMap((r) => { const t = r.querySelector('.course-id + td'); return t ? [t, ...t.querySelectorAll('*')] : []; }));
+        const words = [];
+        const walk = document.createTreeWalker(document.querySelector('#app'), NodeFilter.SHOW_TEXT);
+        for (let n; (n = walk.nextNode()); ) if (other && !n.parentElement.closest(LEFT_OUT) && !titles.has(n.parentElement) && other.test(n.textContent)) words.push(n.textContent.trim());
+        for (const e of document.querySelectorAll('#app [aria-label], #app [placeholder], #app [title], #app option')) if (other && !e.closest(LEFT_OUT)) for (const v of [e.getAttribute('aria-label'), e.getAttribute('placeholder'), e.getAttribute('title')]) if (v && other.test(v)) words.push(v);
+        return { rows: rows.length, words: [...new Set(words)].slice(0, 6), qualifier: !!document.getElementById('qualifier'), over: document.documentElement.scrollWidth - innerWidth };
+      })())`));
+      if (seen.words.length > 0) throw new Error(`${file}?view=${view} says something that is only for the other degree (DGS 2026-12-29): ` + JSON.stringify(seen.words));
+      if (seen.qualifier !== (file === 'courses.html' && view !== 'mscse')) throw new Error(`${file}?view=${view}: the qualifier's cards are the Ph.D.'s alone: ` + JSON.stringify(seen));
+      if (seen.over > 0) throw new Error(`${file}?view=${view} runs over the window's edge by ${seen.over} px`);
+      if (view === 'all') counted[file] = seen.rows;
+      // The first list leaves out what is the other degree's alone (below); the other two nothing.
+      if (seen.rows === 0 || (file !== 'courses.html' && seen.rows !== counted[file])) throw new Error(`${file}?view=${view}: every course stays listed, ${counted[file]}, not ${seen.rows}`);
+      const here = await contacts();
+      if (here !== card) throw new Error(`${file}?view=${view}: “Who to contact” is not whole (DGS 2026-12-29): ` + here);
+    }
+  }
+  // The rows: the same answers as with both degrees side by side, less the courses that are
+  // in the rules for the other degree alone. Those a search and a link still find.
+  await s.open(at('courses.html?view=all'), LISTS[0][1]);
+  const answers = `JSON.stringify([...document.querySelectorAll('.all-courses tbody tr')].map((r) => [r.id, ...['MSCSE', 'Ph.D.', 'Core', 'Specialization'].map((c) => r.querySelector('[data-short="' + c + '"]')?.textContent ?? null)]))`;
+  const both = JSON.parse(await s.evalJs(answers));
+  const scheduled = `JSON.stringify([...document.querySelectorAll('.schedule-overview tbody tr')].map((r) => r.id.replace(/^sched-(this|next)-/, '')))`;
+  const bothScheduled = JSON.parse(await s.evalJs(scheduled));
+  const forMscse = ([, ms]) => ms !== 'No';
+  const forPhd = ([, , phd, core, groups]) => phd !== 'No' || /^Yes/.test(core) || !/^(—|Ineligible)$/.test(groups);
+  const leftOut = {};
+  for (const [view, columns, mine, others] of [['phd', [2, 3, 4], forPhd, forMscse], ['mscse', [1], forMscse, forPhd]]) {
+    await s.open(at(`courses.html?view=${view}`), LISTS[0][1]);
+    const own = JSON.parse(await s.evalJs(answers));
+    const out = both.filter((r) => others(r) && !mine(r)).map((r) => r[0]);
+    const kept = both.filter((r) => !out.includes(r[0]));
+    const wrong = kept.filter((r, i) => own[i]?.[0] !== r[0] || [1, 2, 3, 4].some((c) => own[i][c] !== (columns.includes(c) ? r[c] : null)));
+    if (wrong.length > 0 || own.length !== kept.length) throw new Error(`the ${view} page must answer as the page with both degrees does, less the other's own courses: ` + JSON.stringify({ own: own.length, kept: kept.length, out, wrong: wrong.slice(0, 3) }));
+    const says = JSON.parse(await s.evalJs(`JSON.stringify({ count: document.querySelector('.count').textContent, tab: document.querySelector('.list-tab[aria-current="page"] .tab-count').firstChild.textContent, guide: /only for the other degree/.test(document.querySelector('details.legend').textContent), cards: ${scheduled} })`));
+    if (says.count !== `${kept.length} of ${kept.length} courses shown.` || Number(says.tab) !== kept.length || says.guide !== out.length > 0) throw new Error(`the ${view} page's numbers are its list's, and the guide names what is left out: ` + JSON.stringify(says));
+    if (says.cards !== JSON.stringify(bothScheduled.filter((id) => !out.includes(id)))) throw new Error(`the ${view} page's schedule leaves out the same courses: ` + says.cards);
+    await s.shot(`courses-view-${view}`);
+    leftOut[view] = out;
+    if (out.length === 0) continue;
+    const id = out[0];
+    await s.evalJs(`(() => { const b = document.getElementById('bar-search'); b.value = ${JSON.stringify(id.replace('-', ' '))}; b.form.requestSubmit(); })()`);
+    await s.settle(300);
+    const searched = JSON.parse(await s.evalJs(`JSON.stringify({ rows: ${answers}, count: document.querySelector('.count').textContent })`));
+    if (!JSON.parse(searched.rows).some((r) => r[0] === id && r[columns[0]] === 'No') || !searched.count.startsWith('1 of ')) throw new Error(`a search on the ${view} page finds ${id}, which its list leaves out: ` + JSON.stringify(searched));
+    await s.open(at(`courses.html?view=${view}#${id}`), LISTS[0][1]);
+    await s.waitFor(`document.querySelector('.deep-linked')?.id === '${id}'`, 5000);
+    const linked = await s.evalJs(`document.querySelector('.count').textContent`);
+    if (linked !== `${kept.length + 1} of ${kept.length + 1} courses shown.`) throw new Error(`a link to ${id} on the ${view} page takes it into the list: ` + linked);
+  }
+
+  // --- a phone: both answers on its first screen, a finger wide; the same at night and in a frame
+  for (const [name, path, scheme] of [['phone', 'courses.html', 'light'], ['phone-dark', 'courses.html', 'dark'], ['phone-framed', 'courses.html?embed=1', 'light']]) {
+    await s.setViewport({ width: 390, height: 844, mobile: true });
+    // The page's own Dark, saved, since only Chrome and WebKit can play a dark device.
+    await s.evalJs(scheme === 'dark' ? `localStorage.setItem('cse-degree-audit/v1/theme', 'dark')` : `localStorage.removeItem('cse-degree-audit/v1/theme')`);
+    await s.open(at(path), '.degree-question');
+    await s.settle(200);
+    const m = JSON.parse(await s.evalJs(`JSON.stringify({ ends: [...document.querySelectorAll('.degree-choice')].map((a) => Math.round(a.getBoundingClientRect().bottom)), tall: [...document.querySelectorAll('.degree-choice')].map((a) => Math.round(a.getBoundingClientRect().height)), over: document.documentElement.scrollWidth - innerWidth, band: !!document.querySelector('.masthead .eyebrow') })`));
+    if (m.ends.length !== 2 || Math.max(...m.ends) > 844 || Math.min(...m.tall) < 44 || m.over > 0 || m.band !== !path.includes('embed')) throw new Error(`the question on a phone (${name}): both answers on the first screen: ` + JSON.stringify(m));
+    await s.shot(`courses-question-${name}`);
+  }
+  // A frame keeps its own parameter through the answer, and the switch stands in it too.
+  await s.evalJs(`document.querySelector('[data-key="view.mscse"]').click()`);
+  await s.waitFor(`document.querySelector('.all-courses table.course-rules')`, 10000);
+  const framed = await place();
+  if (framed.search !== '?embed=1&view=mscse' || framed.here !== 'MSCSE' || framed.over > 0 || (await contacts()) !== card) throw new Error('in a frame: ' + JSON.stringify(framed));
+  await s.setViewport({ width: 1400, height: 900 });
+
+  // --- on paper: which degree the page was printed for, and no other choice
+  await s.open(at('courses.html?view=mscse'), LISTS[0][1]);
+  await s.send('Emulation.setEmulatedMedia', { media: 'print' });
+  await s.settle(150);
+  const paper = await s.evalJs(`document.querySelector('.degree-switch').innerText.replace(/\\s+/g, ' ').trim()`);
+  await s.send('Emulation.setEmulatedMedia', { media: '' });
+  if (paper !== 'Rules for: MSCSE') throw new Error('printed, the page names the degree it is for: ' + JSON.stringify(paper));
+  console.log(`  by degree: an address without a view asks (computer, phone, night, frame); the MSCSE's pages say nothing of the qualifier or the Ph.D., the Ph.D.'s nothing of the MSCSE, on all three lists; “Who to contact” whole everywhere; ${Object.values(counted).join(' + ')} courses with both degrees; left out for the MSCSE ${leftOut.mscse.length ? leftOut.mscse.join(', ') : 'none'}, for the Ph.D. ${leftOut.phd.length ? leftOut.phd.join(', ') : 'none'}; the rest in every view`);
+}
+
+/** Three things the course list said by halves (DGS 2026-12-22): the Ph.D.'s page, which
+ * the self-check's tab opens, has the qualifier's two columns; a search that finds
  * no current course answers with the retired ones; and a CSE course below 60000 says
  * beside its answer that it shares a credit cap. Read off the page's own rows, so any
  * sheet will do, one with rows awaiting the DGS included. */
@@ -5429,18 +5584,18 @@ async function checkListAnswers(s, baseUrl) {
   // rows did on 2026-12-26; the page then offers "Only DGS-confirmed rows" too.
   const pending = await s.evalJs(`[...document.querySelectorAll('label.check')].some((l) => l.textContent.includes('Only DGS-confirmed rows'))`);
   if (heads !== 'Course|Title|Type|Ph.D.|Core knowledge|Specialization|Typically offered' + (pending ? '|DGS reviewed' : '')) throw new Error('the Ph.D. view shows the Ph.D. columns, the qualifier among them: ' + heads);
-  await s.open(new URL('courses.html?retired=1', baseUrl).href, list);
+  await s.open(new URL('courses.html?view=all&retired=1', baseUrl).href, list);
   const rows = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('${list} tbody tr')].map((r) => ({ id: r.querySelector('.course-id').firstChild.textContent, retired: r.classList.contains('retired'), answers: [...r.querySelectorAll('.cell-verdict')].map((c) => ({ pill: c.querySelector('.pill').textContent, cap: c.querySelector('.cap-note')?.textContent ?? null })) })))`));
   // The MSCSE's answer first: CSE 4xxxx shares its cap; for the Ph.D. (§4.2) CSE 5xxxx does too.
   const wrong = rows.filter((r) => r.answers.some((a, i) => ((i === 0 ? /^CSE 4/ : /^CSE [45]/).test(r.id) && !/^(No|Not yet decided)$/.test(a.pill)) !== /^\d+-credit cap$/.test(a.cap ?? '')));
   const capped = rows.filter((r) => r.answers.some((a) => a.cap !== null)).length;
   if (wrong.length > 0 || capped === 0) throw new Error('exactly the CSE courses below 60000 that can count name the cap they share: ' + JSON.stringify({ capped, wrong: wrong.slice(0, 3) }));
-  // The Program picker switches the view; a sort the new view hides goes with it (RT-320).
+  // The switch to the other degree; a sort by a column that one has not goes with it (RT-320).
   await s.open(new URL('courses.html?view=phd&sort=core', baseUrl).href, list);
-  await s.evalJs(`(() => { const p = document.querySelector('[data-key="filter.program"]'); p.value = 'mscse'; p.dispatchEvent(new Event('change')); })()`);
-  await s.settle(150);
-  const sorted = JSON.parse(await s.evalJs(`JSON.stringify({ view: document.querySelector('[data-key="filter.view"]').value, by: [...document.querySelector('${list}').querySelectorAll('thead th[aria-sort]:not([aria-sort="none"])')].map((t) => [t.textContent.trim().slice(0, 6), t.getClientRects().length > 0]) })`));
-  if (sorted.view !== 'mscse' || JSON.stringify(sorted.by) !== '[["Course",true]]') throw new Error('the MSCSE view cannot stay sorted by a column it hides: ' + JSON.stringify(sorted));
+  await s.evalJs(`document.querySelector('[data-key="view.mscse"]').click()`);
+  await s.settle(400);
+  const sorted = JSON.parse(await s.evalJs(`JSON.stringify({ view: document.querySelector('[data-key="view.here"]').textContent, search: location.search, by: [...document.querySelector('${list}').querySelectorAll('thead th[aria-sort]:not([aria-sort="none"])')].map((t) => [t.textContent.trim().slice(0, 6), t.getClientRects().length > 0]) })`));
+  if (sorted.view !== 'MSCSE' || sorted.search !== '?view=mscse' || JSON.stringify(sorted.by) !== '[["Course",true]]') throw new Error('the MSCSE’s page cannot stay sorted by a column it has not: ' + JSON.stringify(sorted));
   // A retired course by its number, from the search box at the top of the page.
   const current = new Set(rows.filter((r) => !r.retired).map((r) => r.id));
   const gone = rows.find((r) => r.retired && !current.has(r.id) && ![...current].some((id) => id.replace(' ', '').includes(r.id.replace(' ', ''))));
@@ -5449,14 +5604,14 @@ async function checkListAnswers(s, baseUrl) {
     await s.settle(400); // the address follows a quarter-second later
     return JSON.parse(await s.evalJs(`JSON.stringify({ count: document.querySelector('.count').textContent, ids: [...document.querySelectorAll('${list} tbody .course-id')].map((t) => t.firstChild.textContent), ticked: document.querySelector('[data-key="filter.retired"]').checked, address: location.search, text: document.querySelector('${list} .empty-row')?.textContent ?? '' })`));
   };
-  await s.open(new URL('courses.html', baseUrl).href, list);
+  await s.open(new URL('courses.html?view=all', baseUrl).href, list);
   const old = await find(gone.id);
   if (old.count !== `No current course matches, but a retired course does. Filters: search “${gone.id}”.` || old.ids.join() !== gone.id || old.ticked || /retired=/.test(old.address)) throw new Error(`a search for the retired ${gone.id} must show it, without ticking “Include retired courses”: ` + JSON.stringify(old));
   const none = await find('zzzz');
   if (!/^0 of \d+ courses shown\./.test(none.count) || !/Retired courses were searched too\./.test(none.text) || /Retired courses are hidden/.test(none.text)) throw new Error('a search that finds nothing says that the retired courses were searched too: ' + JSON.stringify(none));
   const all = await find('');
   if (all.ids.length < 10) throw new Error('an emptied search brings the whole list back: ' + all.count);
-  console.log(`  the Ph.D. view keeps the qualifier's columns; ${capped} courses name the cap they share; ${gone.id}, retired, is found by its number`);
+  console.log(`  the Ph.D.’s page has the qualifier's columns; ${capped} courses name the cap they share; ${gone.id}, retired, is found by its number`);
 }
 
 /** The three pages of course rules (DGS 2026-12-22): “ND CSE courses”, “ND non-CSE
@@ -5477,7 +5632,7 @@ async function checkThreeLists(s, baseUrl) {
     };
   })())`).then(JSON.parse);
   await s.setViewport({ width: 1400, height: 900 });
-  await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+  await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
   const first = await read();
   if (first.tabs.join('|') !== NAMES.join('|') || first.here !== NAMES[0] || first.title !== 'ND CSE courses — CSE Graduate Course Rules') throw new Error('the first page: its tabs, its title: ' + JSON.stringify(first));
   if (first.counts.some((n) => !(n > 0)) || !first.count.startsWith(`${first.counts[0]} of ${first.counts[0]} `)) throw new Error('each tab gives its list\'s number of courses: ' + JSON.stringify(first));
@@ -5515,13 +5670,13 @@ async function checkThreeLists(s, baseUrl) {
   await s.settle(600);
   const searched = await read();
   const table = JSON.parse(await s.evalJs(`JSON.stringify({ heads: document.querySelectorAll('.reviewed thead').length, names: [...document.querySelectorAll('.university-row .university-name')].map((n) => n.textContent), folded: document.querySelectorAll('.university').length, openAll: document.querySelector('[data-key="universities.open"]').getClientRects().length })`));
-  if (searched.rows === 0 || searched.rows !== searched.counts[2] || searched.search !== `?q=${encodeURIComponent(word)}` || !/^\d+ of \d+ courses shown, from /.test(searched.count) || table.heads !== 1 || !table.names.some((n) => n.includes(word)) || table.folded !== 0 || table.openAll !== 0) throw new Error('what a search finds is one table, each university before its courses: ' + JSON.stringify({ searched, table }));
+  if (searched.rows === 0 || searched.rows !== searched.counts[2] || searched.search !== `?q=${encodeURIComponent(word)}&view=all` || !/^\d+ of \d+ courses shown, from /.test(searched.count) || table.heads !== 1 || !table.names.some((n) => n.includes(word)) || table.folded !== 0 || table.openAll !== 0) throw new Error('what a search finds is one table, each university before its courses: ' + JSON.stringify({ searched, table }));
   await s.evalJs(`document.querySelector('[data-key="filter.clear.here"]').click()`);
   await s.settle(400);
   const cleared = await read();
-  if (cleared.search !== '' || cleared.rows !== cleared.counts[2] || cleared.focus !== 'bar.search' || (await s.evalJs(`[...document.querySelectorAll('.university')].some((u) => u.open)`))) throw new Error('“Clear search” brings the closed list back: ' + JSON.stringify(cleared));
+  if (cleared.search !== '?view=all' || cleared.rows !== cleared.counts[2] || cleared.focus !== 'bar.search' || (await s.evalJs(`[...document.querySelectorAll('.university')].some((u) => u.open)`))) throw new Error('“Clear search” brings the closed list back: ' + JSON.stringify(cleared));
   // A course of the second list, looked for on the first.
-  await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+  await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
   await s.evalJs(`(() => { const b = document.getElementById('bar-search'); b.value = ${JSON.stringify(ids[0])}; b.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await s.settle(150);
   const typed = await read();
@@ -5534,7 +5689,7 @@ async function checkThreeLists(s, baseUrl) {
   await s.evalJs(`document.querySelector('[data-key="also.non-cse"]').click()`);
   await s.settle(400);
   const there = await read();
-  if (there.path !== 'courses-non-cse.html' || there.search !== `?q=${ids[0].replace(' ', '+')}` || there.rows !== 1 || there.focus !== 'list') throw new Error('the link leads to the course, with the search: ' + JSON.stringify(there));
+  if (there.path !== 'courses-non-cse.html' || there.search !== `?q=${ids[0].replace(' ', '+')}&view=all` || there.rows !== 1 || there.focus !== 'list') throw new Error('the link leads to the course, with the search: ' + JSON.stringify(there));
   // Back with a search: the first page opens at its list, not at the qualifier cards above it.
   await s.evalJs(`document.querySelector('[data-key="list.cse"]').click()`);
   await s.settle(400);
@@ -5547,18 +5702,18 @@ async function checkThreeLists(s, baseUrl) {
 
   // Addresses that were sent: a course of the second list, a university of the third,
   // and a course's old address on the first page, from before it had a page of its own.
-  await s.open(new URL(`courses-non-cse.html#${ids[0].replace(' ', '-')}`, baseUrl).href, '.reviewed table.course-rules');
+  await s.open(new URL(`courses-non-cse.html?view=all#${ids[0].replace(' ', '-')}`, baseUrl).href, '.reviewed table.course-rules');
   await s.settle(200);
   if (!(await s.evalJs(`document.getElementById('${ids[0].replace(' ', '-')}').classList.contains('deep-linked')`))) throw new Error('a course\'s address must mark its row');
   const last = universities.at(-1);
-  await s.open(new URL(`courses-non-nd.html#${encodeURIComponent(last.id)}`, baseUrl).href, '.universities');
+  await s.open(new URL(`courses-non-nd.html?view=all#${encodeURIComponent(last.id)}`, baseUrl).href, '.universities');
   await s.settle(200);
   const sent = JSON.parse(await s.evalJs(`JSON.stringify((() => { const u = document.getElementById(${JSON.stringify(last.id)}); return { open: u.open, top: Math.round(u.getBoundingClientRect().top), h: innerHeight }; })())`));
   if (!sent.open || sent.top > sent.h) throw new Error('a university\'s address opens it and goes there: ' + JSON.stringify(sent));
-  await s.evalJs(`location.href = ${JSON.stringify(new URL(`courses.html?moved=1#${ids[0].replace(' ', '-')}`, baseUrl).href)}`);
+  await s.evalJs(`location.href = ${JSON.stringify(new URL(`courses.html?view=all&moved=1#${ids[0].replace(' ', '-')}`, baseUrl).href)}`);
   await s.waitFor(`location.pathname.endsWith('/courses-non-cse.html') && document.querySelector('.reviewed table.course-rules')`, 30000);
   // Nothing of the sheet's working columns: read from the page as a visitor gets it.
-  await s.open(new URL('courses-non-nd.html', baseUrl).href, '.universities');
+  await s.open(new URL('courses-non-nd.html?view=all', baseUrl).href, '.universities');
   const heads = await s.evalJs(`[...new Set([...document.querySelectorAll('.university thead tr:not(.paper-name)')].map((r) => [...r.cells].map((c) => c.firstChild.textContent).join('|')))].join(' // ')`);
   if (heads !== 'Course|Title|MSCSE|Ph.D.|Core knowledge') throw new Error('what the page shows of another university\'s course: ' + heads);
   // On paper every university is open, and the open list is named.
@@ -5572,29 +5727,31 @@ async function checkThreeLists(s, baseUrl) {
   await s.setViewport({ width: 1400, height: 1900, settleMs: 200 });
   if (!paper.open || paper.name !== 'Non-ND courses' || paper.over > 0 || (await s.evalJs(`[...document.querySelectorAll('.university')].some((u) => u.open)`))) throw new Error('the third list on paper: ' + JSON.stringify(paper));
   // What nobody needs to review: another department's course below 60000 never counts.
-  for (const file of ['courses.html', 'courses-non-cse.html']) {
-    await s.open(new URL(`${file}?q=MATH+40999`, baseUrl).href, '.list-tab');
-    await s.settle(200);
-    const says = await s.evalJs(`document.querySelector('.empty-row, .nothing-found')?.textContent ?? ''`);
-    if (!says.endsWith('A course from outside CSE below the 60000 level earns no credit toward either degree (CSE §3.2, §4.2).')) throw new Error(`${file}: a course that can never count must not read as one that waits for a review: ` + says);
-  }
+  for (const file of ['courses.html', 'courses-non-cse.html'])
+    for (const [view, end] of [['all', 'either degree (CSE §3.2, §4.2).'], ['mscse', 'the MSCSE (CSE §3.2).'], ['phd', 'the Ph.D. (CSE §4.2).']]) {
+      await s.open(new URL(`${file}?q=MATH+40999&view=${view}`, baseUrl).href, '.list-tab');
+      await s.settle(200);
+      const says = await s.evalJs(`document.querySelector('.empty-row, .nothing-found')?.textContent ?? ''`);
+      if (!says.endsWith(`A course from outside CSE below the 60000 level earns no credit toward ${end}`)) throw new Error(`${file}, ${view}: a course that can never count must not read as one that waits for a review: ` + says);
+    }
 
   // Pressed with the mouse right after typing in the list's own box: leaving the box
   // redrew the link between press and release, and the press was lost. And the degree
-  // view goes along to the other lists and back.
+  // goes along to the other lists and back.
   await s.open(new URL('courses.html?view=phd', baseUrl).href, '.all-courses table.course-rules');
-  await s.evalJs(`(() => { const v = document.querySelector('[data-key="filter.view"]'); v.value = 'mscse'; v.dispatchEvent(new Event('change', { bubbles: true })); const b = document.querySelector('[data-key="filter.search"]'); b.focus(); })()`);
+  await s.evalJs(`document.querySelector('[data-key="view.mscse"]').click()`);
+  await s.evalJs(`document.querySelector('[data-key="filter.search"]').focus()`);
   for (const ch of 'algorithms') await s.send('Input.dispatchKeyEvent', { type: 'char', text: ch, key: ch, unmodifiedText: ch });
   await s.settle(600);
   await clickAt(s, '[data-key="also.non-nd"]');
   await s.settle(500);
   const pressed = await read();
-  if (pressed.path !== 'courses-non-nd.html' || pressed.search !== '?q=algorithms&view=mscse' || pressed.rows === 0) throw new Error('one press on “Also found” after typing opens that list, with the search and the view chosen: ' + JSON.stringify(pressed));
+  if (pressed.path !== 'courses-non-nd.html' || pressed.search !== '?q=algorithms&view=mscse' || pressed.rows === 0) throw new Error('one press on “Also found” after typing opens that list, with the search and the degree chosen: ' + JSON.stringify(pressed));
   await s.evalJs(`document.querySelector('[data-key="list.cse"]').click()`);
   await s.settle(400);
-  if ((await s.evalJs(`document.querySelector('[data-key="filter.view"]').value`)) !== 'mscse') throw new Error('the way back keeps the view');
+  if ((await s.evalJs(`document.querySelector('[data-key="view.here"]').textContent`)) !== 'MSCSE') throw new Error('the way back keeps the degree');
   // The address bar's address of a searched list opens at the list.
-  await s.open(new URL('courses.html?q=60641', baseUrl).href, '.all-courses table.course-rules');
+  await s.open(new URL('courses.html?view=all&q=60641', baseUrl).href, '.all-courses table.course-rules');
   await s.settle(300);
   const barAddress = await read();
   if (barAddress.rows !== 1 || barAddress.y < 500) throw new Error('a searched list opens at the list: ' + JSON.stringify(barAddress));
@@ -5620,7 +5777,7 @@ async function checkAnswerMarks(s, baseUrl) {
   // Only the answers' own cells (data-short): the DGS-reviewed column's "Confirmed" shares a class.
   const read = async (page, ready, width) => {
     await s.setViewport({ width, height: 900, mobile: width < 600 });
-    await s.open(new URL(page, baseUrl).href, ready);
+    await s.open(new URL(`${page}?view=all`, baseUrl).href, ready);
     await s.evalJs(`document.querySelector('[data-key="universities.open"]')?.click()`);
     await s.settle(300);
     return JSON.parse(
@@ -5667,7 +5824,7 @@ async function checkAnswerMarks(s, baseUrl) {
   // “Not yet decided” may take a second line: on one it was cut off just above the phone layout (2026-12-23).
   for (const width of [861, 1024]) {
     await s.setViewport({ width, height: 900 });
-    await s.open(new URL('courses-non-nd.html', baseUrl).href, '.universities');
+    await s.open(new URL('courses-non-nd.html?view=all', baseUrl).href, '.universities');
     await s.evalJs(`document.querySelector('[data-key="universities.open"]')?.click()`);
     await s.settle(300);
     const out = JSON.parse(await s.evalJs(`JSON.stringify([...document.querySelectorAll('.course-rules tbody td .pill')].filter((p) => p.getBoundingClientRect().right > p.closest('td').getBoundingClientRect().right - 2).map((p) => p.textContent))`));
@@ -5682,7 +5839,7 @@ async function checkAnswerMarks(s, baseUrl) {
  * elements, one list more at every change of tab. Chrome's own counters. */
 async function checkListsLetGo(s, baseUrl) {
   if (process.env.E2E_BROWSER && process.env.E2E_BROWSER !== 'chrome' && process.env.E2E_BROWSER !== 'opera') return;
-  await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+  await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
   const round = async () => {
     for (const list of ['non-cse', 'non-nd', 'cse']) {
       await s.evalJs(`document.querySelector('[data-key="list.${list}"]').click()`);
@@ -5897,7 +6054,7 @@ async function checkNotMetNearDeadline(s, baseUrl) {
 // fires beforeprint, narrows the window as the paper does, and looks.
 async function checkPrintAtPaperWidth(s, baseUrl) {
   await s.setViewport({ width: 1400, height: 1900 });
-  await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+  await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
   await checkContactWhilePrinting(s, 'courses.html');
   const opens = () => s.evalJs(`JSON.stringify([...document.querySelectorAll('.sched-details')].map((d) => d.open))`).then(JSON.parse);
   const before = await opens();
@@ -6002,7 +6159,7 @@ async function checkContactWhilePrinting(s, page) {
 // URL rewriting, the height the page broadcasts tracks the content both up and
 // down, and a parent origin that is not on the allowlist is told nothing.
 async function driveCoursesEmbed(s, baseUrl) {
-  await s.open(new URL('courses.html?embed=1', baseUrl).href, '.all-courses table.course-rules');
+  await s.open(new URL('courses.html?embed=1&view=all', baseUrl).href, '.all-courses table.course-rules');
   const trimmed = JSON.parse(
     await s.evalJs(`JSON.stringify({
       eyebrow: !!document.querySelector('.masthead .eyebrow'),
@@ -6089,7 +6246,7 @@ async function driveCoursesEmbed(s, baseUrl) {
     await new Promise((r) => setTimeout(r, 150));
     return JSON.stringify({ copied: window.__copied, find: !!document.querySelector('[data-key="bar.search"], .site-nav') });
   })()`));
-  const framedWant = new URL('courses.html?q=cse60641#all-courses', baseUrl).href;
+  const framedWant = new URL('courses.html?q=cse60641&view=all#all-courses', baseUrl).href;
   if (framed.copied.length !== 1 || framed.copied[0] !== framedWant) throw new Error('embedded, Copy link must copy the full page’s address without embed=1: ' + JSON.stringify({ ...framed, framedWant }));
   if (framed.find) throw new Error('embed mode must not add the search bar or the pages’ tabs to its text-free top (DGS 2026-09-16)');
   console.log(`  embedded Copy link → ${framed.copied[0]} (no embed=1); no bar and no tabs at the top`);
@@ -6099,14 +6256,14 @@ async function driveCoursesEmbed(s, baseUrl) {
   // (http://localhost:4273) is not on it, so framing the page from here must
   // produce silence — if this ever starts passing messages, the targetOrigin
   // has been loosened to '*'.
-  await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+  await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
   const heard = JSON.parse(
     await s.evalJs(`(async () => {
       const got = [];
       window.addEventListener('message', (e) => { if (e.data && typeof e.data === 'object' && String(e.data.type ?? '').startsWith('nd-cse-audit:')) got.push(e.data.type); });
       const frame = document.createElement('iframe');
       frame.style.cssText = 'width:700px;height:900px;border:0';
-      frame.src = 'courses.html?embed=1';
+      frame.src = 'courses.html?embed=1&view=all';
       document.body.append(frame);
       await new Promise((r) => frame.addEventListener('load', r, { once: true }));
       // Wait for the framed page to actually render rather than for a fixed
@@ -6151,7 +6308,7 @@ async function driveCoursesEmbed(s, baseUrl) {
       try {
         const frame = document.createElement('iframe');
         frame.style.cssText = 'width:700px;height:900px;border:0';
-        frame.src = 'courses.html?embed=1';
+        frame.src = 'courses.html?embed=1&view=all';
         document.body.append(frame);
         await new Promise((r) => frame.addEventListener('load', r, { once: true }));
         // Poll (up to 25 s, as above) for what the checks below need: the framed
@@ -6226,7 +6383,7 @@ async function driveCoursesEmbed(s, baseUrl) {
 async function driveWordPressSnippet(s, baseUrl) {
   const origin = new URL(baseUrl).origin;
   const script = wordPressSnippetScript().replace('https://nd-cse-degree.github.io', origin);
-  await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+  await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
   const r = JSON.parse(
     await s.evalJs(`(async () => {
       ${script}
@@ -6234,7 +6391,7 @@ async function driveWordPressSnippet(s, baseUrl) {
       // The snippet finds its frames by the app's host name in the src, which
       // the preview server's address has not got; the parameter puts it there
       // (the page ignores parameters it does not know).
-      frame.src = 'courses.html?embed=1&e2e=nd-cse-degree.github.io';
+      frame.src = 'courses.html?embed=1&view=all&e2e=nd-cse-degree.github.io';
       frame.style.cssText = 'width:700px;height:900px;border:0';
       document.body.append(frame);
       await new Promise((r) => frame.addEventListener('load', r, { once: true }));
@@ -6317,7 +6474,7 @@ async function checkRequestHosts(s, baseUrl) {
   try {
     for (const [path, ready] of [['index.html', undefined], ['courses.html', '.all-courses table.course-rules'], ['courses-non-cse.html', '.reviewed table.course-rules'], ['courses-non-nd.html', '.universities']]) {
       const before = seen.length;
-      await s.open(new URL(path, baseUrl).href, ready);
+      await s.open(new URL(path === 'index.html' ? path : `${path}?view=phd`, baseUrl).href, ready);
       await s.settle(1500);
       counts[path] = seen.length - before;
     }

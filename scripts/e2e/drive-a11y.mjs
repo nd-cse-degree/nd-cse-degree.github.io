@@ -120,7 +120,7 @@ export async function driveA11y(s, baseUrl) {
     await loadExampleRecord(s, 'phd');
   }
   await checkLongWords(s, baseUrl);
-  await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+  await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
   await checkNamesHoldLabels(s, 'course-rules page');
   await checkWordsKeptWhole(s, 'course-rules page', 'courses');
   await checkAxe(s, 'course-rules page');
@@ -132,9 +132,9 @@ export async function driveA11y(s, baseUrl) {
   // The other two lists (DGS 2026-12-22), every university open, so that its rows are
   // measured; and what a search finds among the universities, one table of them all.
   for (const [file, name, ready] of [
-    ['courses-non-cse.html?', 'courses-non-cse', `document.querySelectorAll('.reviewed table.course-rules tbody tr').length > 0`],
-    ['courses-non-nd.html?', 'courses-non-nd', `document.querySelectorAll('.university').length > 0`],
-    ['courses-non-nd.html?q=university&', 'courses-non-nd-found', `document.querySelectorAll('.university-row').length > 1`],
+    ['courses-non-cse.html?view=all&', 'courses-non-cse', `document.querySelectorAll('.reviewed table.course-rules tbody tr').length > 0`],
+    ['courses-non-nd.html?view=all&', 'courses-non-nd', `document.querySelectorAll('.university').length > 0`],
+    ['courses-non-nd.html?view=all&q=university&', 'courses-non-nd-found', `document.querySelectorAll('.university-row').length > 1`],
   ]) {
     await s.setViewport({ width: 1400, height: 1900 });
     const openAll = async () => {
@@ -156,6 +156,7 @@ export async function driveA11y(s, baseUrl) {
     await checkAxe(s, `${name} page, embed mode`);
     for (const width of [360, 700, 1100]) await checkPhone(s, `${name}-embed-${width}`, ready, width);
   }
+  await checkByDegree(s, baseUrl);
   await checkTabletTap(s, baseUrl);
   await checkNineColumns(s, baseUrl);
   // Embed mode (?embed=1, DGS 2026-09-16) at the three widths a WordPress
@@ -164,11 +165,11 @@ export async function driveA11y(s, baseUrl) {
   // 700 px is the one that matters — it sits in the 601-860 px band where the
   // overview cards used to overflow.
   const coursesReady = `document.querySelectorAll('.all-courses table.course-rules tbody tr').length > 10`;
-  await s.open(new URL('courses.html?embed=1', baseUrl).href, '.all-courses table.course-rules');
+  await s.open(new URL('courses.html?embed=1&view=all', baseUrl).href, '.all-courses table.course-rules');
   await checkAxe(s, 'course-rules page, embed mode');
   await checkNightMode(s, 'courses-embed', 'course-rules page, embed mode', { frame: true });
   for (const width of [360, 700, 1100]) await checkPhone(s, `courses-embed-${width}`, coursesReady, width);
-  await checkFrameFollowsDevice(s, new URL('courses.html?embed=1', baseUrl).href, '.all-courses table.course-rules');
+  await checkFrameFollowsDevice(s, new URL('courses.html?embed=1&view=all', baseUrl).href, '.all-courses table.course-rules');
   await s.open(new URL('?embed=1', baseUrl).href, '.masthead h1');
   await checkAxe(s, 'self-check page, embed mode');
   await checkNightMode(s, 'app-embed', 'self-check page, embed mode', { frame: true });
@@ -1472,6 +1473,33 @@ async function checkNextStepAfterAnswers(s) {
   console.log('  a field answer that finishes a step: the next one is ringed, focused and said; with nothing after it, the first still open');
 }
 
+/** The course pages by degree (DGS 2026-12-29): the page that asks, and each degree's own,
+ * whose tables have fewer columns than the one with both. */
+async function checkByDegree(s, baseUrl) {
+  const listed = '.course-rules tbody tr';
+  for (const [path, name, shows] of [
+    ['courses.html?', 'courses-question', '.degree-question'],
+    ['courses.html?view=phd&', 'courses-phd', listed],
+    ['courses.html?view=mscse&', 'courses-mscse', listed],
+    ['courses-non-cse.html?view=mscse&', 'courses-non-cse-mscse', listed],
+    ['courses-non-nd.html?view=phd&q=university&', 'courses-non-nd-phd', listed],
+    ['courses-non-nd.html?view=mscse&q=university&', 'courses-non-nd-mscse', listed],
+  ]) {
+    const ready = `!!document.querySelector('${shows}')`;
+    await s.setViewport({ width: 1400, height: 1900 });
+    await s.open(new URL(path, baseUrl).href, shows);
+    await checkNamesHoldLabels(s, `${name} page`);
+    await checkWordsKeptWhole(s, `${name} page`, name, [1000, 390, 320]);
+    await checkAxe(s, `${name} page`);
+    await checkNightMode(s, name, `${name} page`);
+    for (const width of [320, 390, 820]) await checkPhone(s, `${name}-${width}`, ready, width);
+    await s.setViewport({ width: 1400, height: 1900 });
+    await s.open(new URL(`${path}embed=1`, baseUrl).href, shows);
+    await checkAxe(s, `${name} page, embed mode`);
+    for (const width of [360, 700]) await checkPhone(s, `${name}-embed-${width}`, ready, width);
+  }
+}
+
 // 3. No sideways scrolling at a phone (390) or tablet-portrait (820) width.
 // 3b. The page FILLS a wide window (DGS 2026-09-09): it used to stop at
 // 1240 px and centre, leaving a monitor half empty. Both columns grow with it.
@@ -1618,7 +1646,7 @@ async function checkNineColumns(s, baseUrl) {
   try {
     for (const framed of [true, false]) {
       await s.setViewport({ width: 1400, height: 1900 });
-      await s.open(new URL(`courses.html${framed ? '?embed=1' : ''}`, baseUrl).href, '.all-courses table.course-rules');
+      await s.open(new URL(`courses.html?view=all${framed ? '&embed=1' : ''}`, baseUrl).href, '.all-courses table.course-rules');
       for (const width of [1100, 1140, 1180, 1240, 1279, 1280]) {
         await s.setViewport({ width, height: 1180, mobile: framed });
         await s.waitFor(`document.querySelectorAll('.all-courses table.course-rules tbody tr').length > 10`);
@@ -1668,7 +1696,7 @@ async function checkTabletTap(s, baseUrl) {
   }
   try {
     await s.setViewport({ width: 820, height: 1180, mobile: true });
-    await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+    await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
     const hover = await s.evalJs(`matchMedia('(hover: hover)').matches`);
     if (hover) throw new Error('touch emulation left (hover: hover) on — the tap check cannot tell a finger from a pointer');
     // The hover event a tap sends first: on a touch device it must not open the card.
@@ -1690,7 +1718,7 @@ async function checkTabletTap(s, baseUrl) {
   } finally {
     await s.send('Emulation.setTouchEmulationEnabled', { enabled: false });
     await s.setViewport({ width: 1400, height: 1900 });
-    await s.open(new URL('courses.html', baseUrl).href, '.all-courses table.course-rules');
+    await s.open(new URL('courses.html?view=all', baseUrl).href, '.all-courses table.course-rules');
   }
 }
 
@@ -2000,11 +2028,12 @@ async function checkUndoKeys(s) {
 
 /** Text, number, date and search boxes are found by their edge (red-team
  * RT-228; WCAG 1.4.11): the border against the box's fill, or the fill against
- * what it sits on, reaches 3:1 — in the theme the page is in. */
+ * what it sits on, reaches 3:1 — in the theme the page is in. So are the two answers of
+ * the course rules' question, on a page with no text box (2026-12-29). */
 async function checkControlEdges(s, label) {
   const r = JSON.parse(await s.evalJs(`JSON.stringify((() => { ${COLOUR_JS}
     const kinds = ['text', 'number', 'date', 'search', 'email', 'tel', 'url', ''];
-    const boxes = [...document.querySelectorAll('input')].filter((i) => kinds.includes((i.getAttribute('type') ?? '').toLowerCase()) && !i.disabled && i.getClientRects().length > 0 && getComputedStyle(i).visibility !== 'hidden' && i.getBoundingClientRect().width > 4);
+    const boxes = [...document.querySelectorAll('input, .degree-choice')].filter((i) => (i.matches('.degree-choice') || kinds.includes((i.getAttribute('type') ?? '').toLowerCase())) && !i.disabled && i.getClientRects().length > 0 && getComputedStyle(i).visibility !== 'hidden' && i.getBoundingClientRect().width > 4);
     const weak = [];
     let worst = 99;
     for (const i of boxes) {
@@ -2019,7 +2048,7 @@ async function checkControlEdges(s, label) {
     }
     return { n: boxes.length, worst: Math.round(worst * 100) / 100, weak: weak.slice(0, 6) };
   })())`));
-  if (r.n === 0) throw new Error(`expected text boxes on the ${label}`);
+  if (r.n === 0) throw new Error(`expected text boxes, or the question's answers, on the ${label}`);
   if (r.weak.length > 0) throw new Error(`on the ${label} a text box's edge must reach 3:1 against its fill, or its fill against the page (RT-228): ${r.weak.join('; ')}`);
   console.log(`  text boxes' edges on the ${label}: ${r.n} boxes, the weakest ${r.worst}:1`);
 }
@@ -2222,7 +2251,7 @@ async function checkLongWords(s, baseUrl) {
       await s.setViewport({ width, height: 1900, settleMs: 300 });
       await fits(`the self-check page at ${width} px`);
     }
-    await s.open(new URL(`courses.html?q=${long('q')}`, baseUrl).href, '.all-courses table.course-rules');
+    await s.open(new URL(`courses.html?view=all&q=${long('q')}`, baseUrl).href, '.all-courses table.course-rules');
     for (const width of [320, 390]) {
       await s.setViewport({ width, height: 700, mobile: true, settleMs: 300 });
       await fits(`the course-rules page at ${width} px, its filter holding 80 letters`);

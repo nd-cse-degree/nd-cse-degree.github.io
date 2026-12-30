@@ -7,8 +7,6 @@
 .banner.official { background: var(--official-bg); border-color: var(--official-line); color: var(--official-ink); }
 .banner.official a { color: inherit; }
 .courses-page .cite.sec-ref { cursor: help; }
-.filters .view-filter { grid-column: 1 / -1; }
-.col-hidden { display: none !important; }
 /* The § chip is a real disclosure, and looked exactly like the decorative gold
    labels beside it (2026-09-08): a dashed underline and a caret say so. */
 .cite { color: var(--gold-text); font-weight: 700; font-size: 13px; cursor: pointer; border: 0; border-bottom: 1px dashed currentColor; background: none; padding: 2px 4px; margin-left: -4px; min-height: 24px; min-width: 24px; display: inline-flex; align-items: center; border-radius: 4px; font-family: inherit; } /* ≥24 px target (WCAG 2.5.8) */
@@ -74,6 +72,43 @@ html.embed .list-tab { background: none; color: var(--link); border-bottom: 3px 
 html.embed .list-tab[aria-current] { color: var(--navy); border-bottom-color: var(--gold); border-radius: 0; }
 html.embed .list-tab .tab-count, html.embed .list-tab.none-found:not([aria-current]) { color: var(--muted); } /* on the frame's white, not on the band */
 html.embed .list-tabs + .page-bar { margin: 0 0 12px; border-radius: 6px; }
+/* The degree the rules are shown for (DGS 2026-12-29; degree-view.ts): the switch under
+   the page's title, and the question in the lists' place while the address names none. */
+.degree-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 14px; font-size: 15px; }
+.degree-label { color: var(--band-text); }
+.degree-options { display: inline-flex; border: 1px solid var(--band-line); border-radius: 999px; padding: 2px; }
+.degree-option { box-sizing: border-box; display: inline-flex; align-items: center; min-height: 32px; padding: 4px 14px; border-radius: 999px; line-height: 1.3; }
+.masthead-band a.degree-option { color: var(--band-soft); text-decoration: none; }
+.masthead-band a.degree-option:hover { color: var(--band-ink); }
+.degree-option[aria-current] { background: var(--band-soft); color: var(--band-on-soft); font-weight: 600; }
+.degree-option[aria-current]:focus-visible { outline: none; } /* it takes the focus once its view is drawn; its ground says which it is */
+html.embed .degree-switch { margin: 0 0 12px; }
+html.embed .degree-label { color: var(--muted); }
+html.embed .degree-options { border-color: var(--line); background: var(--card); }
+html.embed a.degree-option { color: var(--link); text-decoration: none; }
+html.embed .degree-option[aria-current] { background: var(--navy-fill); color: var(--on-fill); }
+.degree-question { max-width: 1000px; }
+.degree-question:focus-visible { outline: none; }
+.degree-question h2 { margin: 28px 0 6px; }
+.degree-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 18px 0; }
+.degree-choice { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 92px; padding: 16px 20px; border: 1px solid var(--control-line); border-radius: 8px; background: var(--card); text-decoration: none; }
+.degree-choice:hover { border-color: var(--navy); background: var(--navy-tint); }
+.degree-choice-head { color: var(--navy); font-size: 17px; font-weight: 600; line-height: 1.35; }
+.degree-choice-sub { color: var(--muted); font-size: 14px; }
+@media screen { .courses-page .asks-degree .masthead-band { padding-bottom: 38px; } } /* no tabs stand on its edge */
+@media (max-width: 600px) {
+  .degree-option { min-height: 40px; }
+  .degree-choices { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .degree-choice { min-height: 76px; }
+}
+/* On paper only the degree the page was printed for. */
+@media print {
+  a.degree-option { display: none; }
+  .degree-switch { margin: 0 0 6px; }
+  .degree-label, .degree-option[aria-current] { background: none; color: #0c2340; font-weight: 600; }
+  .degree-options { border: 0; padding: 0; }
+  .degree-option { min-height: 0; padding: 0; }
+}
 /* The search ends on the list, which takes the focus without a ring round 120 rows. */
 .all-courses:focus-visible { outline: none; }
 /* On a desk a search with one answer still brings the list to the window's top:
@@ -167,11 +202,11 @@ table.course-rules.schedule-table { min-width: 0; } /* the class alone loses to 
   border: 1px solid var(--control-line); border-radius: 8px; font: inherit; background: var(--card); /* RT-228 */
 }
 .filters select { padding-right: 6px; }
-/* Four columns: the view and the search share the first line, the four pickers
-   the second, each wide enough to show what is chosen in it. */
+/* Four columns, each wide enough to show what is chosen in it: the search and then the
+   four pickers under it, or all on one line in the MSCSE's view, which has three. */
 @media not all and (max-width: 860px) {
   .filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .filters > .view-filter, .filters > .view-filter + .filter { grid-column: span 2; }
+  .filters.search-line > .filter:first-child { grid-column: 1 / -1; }
 }
 /* The switches sit together on a line of their own, under the pickers. */
 .filters .switches { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
@@ -465,8 +500,11 @@ table.by-university tbody tr.university-row > th { padding-top: 14px; font-size:
 /* One set of column widths, so that the columns of two open universities line up. */
 @media not all and (max-width: 860px) {
   .university table.course-rules, table.by-university { table-layout: fixed; }
-  .university col:nth-child(1), .university col:nth-child(5), .by-university col:nth-child(1), .by-university col:nth-child(5) { width: 15%; }
-  .university col:nth-child(3), .university col:nth-child(4), .by-university col:nth-child(3), .by-university col:nth-child(4) { width: 19%; }
+  .university col:first-child, .university .of-5 col:last-child, .by-university col:first-child, .by-university .of-5 col:last-child { width: 15%; }
+  .university .of-5 col:nth-child(3), .university .of-5 col:nth-child(4), .by-university .of-5 col:nth-child(3), .by-university .of-5 col:nth-child(4) { width: 19%; }
+  /* One degree's view has fewer columns: the course number keeps the room it had. */
+  .university .of-4 col:nth-child(3), .by-university .of-4 col:nth-child(3), .university .of-3 col:last-child, .by-university .of-3 col:last-child { width: 24%; }
+  .university .of-4 col:last-child, .by-university .of-4 col:last-child { width: 19%; }
   .university table.course-rules .course-id, table.course-rules.by-university .course-id { white-space: normal; overflow-wrap: anywhere; }
   /* Columns of a fixed width: a long answer takes a second line, under its words (20 px:
      the mark and its gap, neither of them on paper). On one line, enlarged text ran into

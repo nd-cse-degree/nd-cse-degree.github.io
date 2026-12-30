@@ -16,7 +16,9 @@ cited on every line. It is a self-check, not an official audit.
   — which courses count toward each degree, their core area and specialization category, when
   they are typically offered, and whether the DGS has confirmed the row. Generated live from the
   same sheet; safe to link from cse.nd.edu and to send to students, and embeddable in an ND
-  WordPress page with `?embed=1` (see below). Since December 2026 it is the first of three pages, with a
+  WordPress page with `?embed=1` (see below). **It asks “Ph.D. or MSCSE?” first** (December 2026) and
+  then shows that degree's rules only. A link can answer for the student: `…/courses.html?view=phd` or
+  `…/courses.html?view=mscse`. `…/courses.html?view=all` shows both degrees side by side. Since December 2026 it is the first of three pages, with a
   tab for each: **ND CSE courses** (this address),
   **ND non-CSE courses** (https://nd-cse-degree.github.io/courses-non-cse.html, the NonCSECourses tab: Notre
   Dame courses whose number does not start with CSE) and **Non-ND courses**
@@ -411,7 +413,7 @@ repository.
      An unreadable `rules_effective_term` is one of these log-only warnings, and it changes
      verdicts (A3, red-team RT-236).
 3. Type the course you added into the course table (it autocompletes
-   when `active` = `yes`), and read the report as a student would. Open `courses.html` too — the
+   when `active` = `yes`), and read the report as a student would. Open `courses.html?view=all` too — the
    public course-rules list should show your row with the right core area, category, and
    Confirmed/Pending mark (a course of another department or university: under that page's other two tabs).
 4. If the page cannot load the rules, a card explains why and suggests reloading; a visitor can
@@ -669,7 +671,9 @@ This needs the **`iframe` plugin by webvitaly**, which is already active on `sit
 `?embed=1` tells the page it is a guest: it drops its own ND masthead and page title (your
 WordPress page already has both), moves "Who to contact" to the bottom, removes its outer
 margins, and adds an "Open the full course-rules page ↗" link that escapes the frame. Without
-the parameter you get the whole standalone page inside your page, ND header and all.
+the parameter you get the whole standalone page inside your page, ND header and all. The page asks
+which degree the student is working toward; to frame one degree's rules without the question, write
+`?embed=1&view=phd` or `?embed=1&view=mscse`.
 
 Stop here if you like — this already works. The `height="1200"` is a guess, so you get one
 inner scrollbar. E3 removes it.

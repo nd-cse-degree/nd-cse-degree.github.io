@@ -14,8 +14,8 @@ import type { Counts, ExternalRule, RuleCourse, Rules } from '../data/types.ts';
 import { termOfDate } from '../engine/term.ts';
 import { labelCitationsIn } from './citations.ts';
 import { applyContactOverrides } from './contacts.ts';
-import { type CourseList, TYPE_LABEL, capCredits, capNote, coreAreaOf, courseAnchor, cseUndecided, externalAnchor, listOfPath, sharedCap, sharedCapExternal, universityAnchor } from './course-answers.ts';
-import { type GoToList, OFFERED_LABEL, coreAnswer, countsPill, courseFrame, landOnHash, listHref, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, whileShown } from './course-frame.ts';
+import { type CourseList, type DegreeView, TYPE_LABEL, capCredits, capNote, coreAreaOf, courseAnchor, cseUndecided, externalAnchor, listOfPath, sharedCap, sharedCapExternal, shows, universityAnchor } from './course-answers.ts';
+import { type GoToList, NO_CREDIT, OFFERED_LABEL, approvalsKey, coreAnswer, countsPill, courseFrame, landOnHash, listHref, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, whileShown } from './course-frame.ts';
 import { type UniversityCourses, beyondOutsideCap, found, listCounter, ndCourses, searchableExternal, searchableNd, universityCourses, wordsOf } from './course-lists.ts';
 import { clear, el } from './dom.ts';
 import { isEmbedded, notifyEmbedHeight, startAnchorScrollRelay } from './embed.ts';
@@ -29,7 +29,8 @@ interface ListBody {
   note: (Node | string)[];
   /** The answers the list holds, in order, for the key above it. */
   answers: ReadonlySet<Counts | undefined>;
-  words: { yes: string; approval: string; no: string };
+  /** `approval`: what follows a “With … approval” pill, for whoever approves. */
+  words: { yes: string; approval: (reviewer: string) => string; no: string };
   /** What the key is about, where not every column with these marks is meant. */
   keyTitle?: string;
   /** For the key, the limits that no row shows whole: “9-credit cap” and who shares it. */
@@ -68,9 +69,9 @@ function reachScrollers(host: HTMLElement): void {
 const heading = (label: string, sub = ''): HTMLElement => el('th', { scope: 'col' }, label, sub ? el('span', { class: 'th-sub' }, sub) : '');
 const selfCheck = (): HTMLElement => el('a', siblingAnchorAttrs('self-check', window.location.search, isEmbedded()), 'degree simulation tool');
 
-function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, list: CourseList, go: GoToList | undefined, body: ListBody): void {
-  const frame = courseFrame(rules, today, 'a rule that changes with the semester may be the wrong one');
-  const countIn = listCounter(rules, pageSemester(rules, today.iso).term);
+function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, view: DegreeView, list: CourseList, go: GoToList | undefined, body: ListBody): void {
+  const frame = courseFrame(rules, today, 'a rule that changes with the semester may be the wrong one', view);
+  const countIn = listCounter(rules, pageSemester(rules, today.iso).term, view);
   const tabs = listTabs(list, countIn, go);
   let query = sliceWhole(new URLSearchParams(window.location.search).get('q')?.trim() ?? '', 80);
 
@@ -159,10 +160,10 @@ function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, list: 
 
   // The key names only the answers the list holds.
   const has = (...cs: (Counts | undefined)[]): boolean => cs.some((c) => body.answers.has(c));
-  const approvals = (['dgs_approval', 'adgs_approval'] as const).filter((c) => has(c));
+  const { pills: approvals, reviewer } = approvalsKey(body.answers);
   const entries: (Node | string)[][] = [
     ...(has('yes') ? [[countsPill('yes'), ` ${body.words.yes}`]] : []),
-    ...(approvals.length > 0 ? [[...approvals.flatMap((c, i) => [...(i > 0 ? [' / '] : []), countsPill(c)]), ` ${body.words.approval}`]] : []),
+    ...(approvals.length > 0 ? [[...approvals, ` ${body.words.approval(reviewer)}`]] : []),
     ...(has('no') ? [[countsPill('no'), ` ${body.words.no}`]] : []),
     ...(has(undefined) ? [[countsPill(undefined), ' ask first']] : []),
     ...(body.answers.size > 0 ? body.limits.map(([label, text]) => [el('strong', {}, label), `: ${text}`]) : []),
@@ -221,10 +222,11 @@ function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, list: 
 /** In the list's place when its tab of the sheet did not load: never “0 courses”. */
 const notLoaded = (which: string): HTMLElement => el('p', { class: 'banner tabs-not-loaded', role: 'note' }, `The DGS’s rulings on ${which} could not be loaded just now. Reload the page to try again.`);
 
-/** The nine credits that courses from outside CSE share, as the key names them: one
- * number, or each degree's when they differ. `beyond`: what more of them count toward. */
-function outsideCapKey(rules: Rules, beyond?: string): [string, string] {
-  const [ms, phd] = [capCredits(rules, 'outside-cse', 'mscse'), capCredits(rules, 'outside-cse', 'phd')];
+/** The nine credits that courses from outside CSE share, as the key names them: the
+ * degree's shown; for both, one number, or each when they differ. `beyond`: what more of
+ * them count toward. */
+function outsideCapKey(rules: Rules, view: DegreeView, beyond?: string): [string, string] {
+  const [ms, phd] = (['mscse', 'phd'] as const).map((p) => capCredits(rules, 'outside-cse', view === 'all' ? p : view));
   const label = ms === undefined || phd === undefined ? 'Credit cap' : ms === phd ? `${ms}-credit cap` : `Credit cap (${phd} credits for the Ph.D., ${ms} for the MSCSE)`;
   return [label, `all courses from outside CSE share it${beyond ? `; ${beyond}` : ''}`];
 }
@@ -234,27 +236,31 @@ function outsideCapKey(rules: Rules, beyond?: string): [string, string] {
  * If the student has completed a M.S. or Ph.D. program, they may transfer up to nine (9)
  * semester credit hours to a Notre Dame M.S. program and up to twenty-four (24) … to a
  * Notre Dame Ph.D. program.” The sheet's numbers; without one of them, no sentence. */
-function transferLimits(rules: Rules): [string, string][] {
+function transferLimits(rules: Rules, view: DegreeView): [string, string][] {
   const [phd, ms, unfinished] = ['phd_transfer_completed_ms_credits_max', 'ms_transfer_completed_ms_credits_max', 'transfer_unfinished_ms_credits_max'].map((k) => rules.parameters.number(k));
-  return phd === undefined || ms === undefined || unfinished === undefined ? [] : [['In all', `at most ${phd} credits transfer to the Ph.D. and ${ms} to the MSCSE from a finished graduate degree, ${unfinished} from an unfinished one (§5.2)`]];
+  if (unfinished === undefined || (shows(view, 'phd') && phd === undefined) || (shows(view, 'mscse') && ms === undefined)) return [];
+  const finished = { all: `${phd} credits transfer to the Ph.D. and ${ms} to the MSCSE`, phd: `${phd} credits transfer`, mscse: `${ms} credits transfer` }[view];
+  return [['In all', `at most ${finished} from a finished graduate degree, ${unfinished} from an unfinished one (§5.2)`]];
 }
 
 // ---------- ND non-CSE courses ----------
 
-export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDameNow, go?: GoToList): void {
+export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDameNow, view: DegreeView, go?: GoToList): void {
   applyContactOverrides(rules.parameters);
+  /** Whose columns and words are drawn (DGS 2026-12-29). */
+  const [ofMscse, ofPhd] = [shows(view, 'mscse'), shows(view, 'phd')];
   const { term } = pageSemester(rules, today.iso);
   const loaded = !rules.tabsNotLoaded?.includes('noncse');
   // Current courses first, then the retired; each with the rule of the semester the band names.
   const rows = (loaded ? ndCourses(rules, term) : [])
     .filter((r) => !isCseNumber(r.courseId))
     .sort((a, b) => Number(b.active) - Number(a.active));
-  const searchable = new Map(rows.map((r) => [r, searchableNd(r, rules)] as const));
+  const searchable = new Map(rows.map((r) => [r, searchableNd(r, rules, view)] as const));
   const core = new Map(rules.coreAreas.map((c) => [c.code, c.name]));
   const groups = (r: RuleCourse): string => rules.categoryGroups.filter((g) => r.categoryGroups?.includes(g.code)).map((g) => g.name).join(' or ');
-  // Two columns of the first list that no course here fills today: drawn when one does.
-  const anyCore = rows.some((r) => r.coreArea);
-  const anyGroup = rows.some((r) => groups(r) !== '');
+  // Two columns of the first list, the Ph.D.'s, that no course here fills today: drawn when one does.
+  const anyCore = ofPhd && rows.some((r) => r.coreArea);
+  const anyGroup = ofPhd && rows.some((r) => groups(r) !== '');
   const cap = (r: RuleCourse, program: 'mscse' | 'phd'): string | undefined => capNote(rules, sharedCap(r, program), program);
   const row = (r: RuleCourse): HTMLElement =>
     el(
@@ -263,21 +269,21 @@ export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDa
       el('th', { scope: 'row', class: 'course-id' }, r.courseId, r.active ? '' : el('span', { class: 'pill retired' }, 'Retired'), r.dgsReviewed ? '' : el('span', { class: 'pill pending' }, 'Pending')),
       el('td', { class: 'cell-title' }, r.title, ...rowNotes(rules, r, term)),
       el('td', { class: `cell-type${r.courseType === 'regular' ? ' is-regular' : ''}`, 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
-      el('td', { class: 'cell-verdict', 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, ...verdictOf(r.countsTowardMscse, cap(r, 'mscse'))),
-      el('td', { class: 'cell-verdict', 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, ...verdictOf(r.countsTowardPhd, cap(r, 'phd'))),
+      ...(ofMscse ? [el('td', { class: 'cell-verdict', 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, ...verdictOf(r.countsTowardMscse, cap(r, 'mscse')))] : []),
+      ...(ofPhd ? [el('td', { class: 'cell-verdict', 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, ...verdictOf(r.countsTowardPhd, cap(r, 'phd')))] : []),
       ...(anyCore ? [el('td', { class: 'cell-verdict', 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, ...coreAnswer(coreAreaOf(r) && (core.get(r.coreArea!) ?? r.coreArea)))] : []),
       ...(anyGroup ? [el('td', { class: groups(r) ? '' : 'muted', 'data-label': 'Specialization (§4.4.2)', 'data-short': 'Specialization' }, groups(r) || '—')] : []),
       el('td', { class: r.typicallyOffered ? 'cell-offered' : 'muted', 'data-label': 'Typically offered', 'data-short': 'Offered' }, r.typicallyOffered ? (OFFERED_LABEL[r.typicallyOffered] ?? r.typicallyOffered) : '—'),
     );
-  renderList(root, rules, today, 'non-cse', go, {
-    note: ['A course at the 60000 level or higher that is not here has not been reviewed yet; that is not the same as “does not count”. Enter it in the ', selfCheck(), ', which prepares the review request. Below the 60000 level, a course from outside CSE earns no credit toward either degree (§3.2, §4.2).'],
-    answers: new Set(rows.flatMap((r) => [r.countsTowardMscse, r.countsTowardPhd])),
-    words: { yes: 'counts', approval: 'counts once the advisor and the named reviewer approve it', no: 'does not count' },
-    limits: rows.some((r) => cap(r, 'mscse') ?? cap(r, 'phd')) ? [outsideCapKey(rules, beyondOutsideCap(rules))] : [],
+  renderList(root, rules, today, view, 'non-cse', go, {
+    note: ['A course at the 60000 level or higher that is not here has not been reviewed yet; that is not the same as “does not count”. Enter it in the ', selfCheck(), ', which prepares the review request. Below the 60000 level, a course from outside CSE ', `${NO_CREDIT[view]}.`],
+    answers: new Set(rows.flatMap((r) => [...(ofMscse ? [r.countsTowardMscse] : []), ...(ofPhd ? [r.countsTowardPhd] : [])])),
+    words: { yes: 'counts', approval: (reviewer) => `counts once the advisor and ${reviewer} approve it`, no: 'does not count' },
+    limits: rows.some((r) => (ofMscse && cap(r, 'mscse')) || (ofPhd && cap(r, 'phd'))) ? [outsideCapKey(rules, view, beyondOutsideCap(rules, view))] : [],
     guide: [
-      ['Type', 'only regular courses count toward the regular-course credits (§3.2, §4.2); a seminar or an independent study counts toward the degree total instead.'],
-      ['MSCSE, Ph.D.', 'whether the course’s credit counts toward that degree.'],
-      ...(anyCore || anyGroup ? ([['Core knowledge, Specialization', 'parts of the Ph.D. Qualifying Examination (§4.4.1, §4.4.2) the course satisfies; Ph.D. students only.']] as [string, string][]) : []),
+      ['Type', `only regular courses count toward the regular-course credits (${{ all: '§3.2, §4.2', mscse: '§3.2', phd: '§4.2' }[view]}); a seminar or an independent study counts toward the degree total instead.`],
+      [{ all: 'MSCSE, Ph.D.', mscse: 'MSCSE', phd: 'Ph.D.' }[view], `whether the course’s credit counts toward ${view === 'all' ? 'that' : 'the'} degree.`],
+      ...(anyCore || anyGroup ? ([['Core knowledge, Specialization', `parts of the Ph.D. Qualifying Examination (§4.4.1, §4.4.2) the course satisfies${ofMscse ? '; Ph.D. students only' : ''}.`]] as [string, string][]) : []),
       ['Typically offered', 'a planning hint from past schedules, not a promise — check the class search for the actual term.'],
     ],
     searchLabel: 'Find a course by number or title',
@@ -298,7 +304,7 @@ export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDa
                   'table',
                   { class: 'course-rules' },
                   el('caption', { class: 'visually-hidden' }, 'Notre Dame courses from outside CSE that the DGS has reviewed, and how they count'),
-                  el('thead', {}, el('tr', {}, heading('Course'), heading('Title'), heading('Type'), heading('MSCSE', 'degree credit'), heading('Ph.D.', 'degree credit'), ...(anyCore ? [heading('Core knowledge', 'Ph.D. Qual. §4.4.1')] : []), ...(anyGroup ? [heading('Specialization', 'Ph.D. Qual. §4.4.2')] : []), heading('Typically offered'))),
+                  el('thead', {}, el('tr', {}, heading('Course'), heading('Title'), heading('Type'), ...(ofMscse ? [heading('MSCSE', 'degree credit')] : []), ...(ofPhd ? [heading('Ph.D.', 'degree credit')] : []), ...(anyCore ? [heading('Core knowledge', 'Ph.D. Qual. §4.4.1')] : []), ...(anyGroup ? [heading('Specialization', 'Ph.D. Qual. §4.4.2')] : []), heading('Typically offered'))),
                   el('tbody', {}, ...shown.map(row)),
                 ),
               ),
@@ -310,12 +316,13 @@ export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDa
 
 // ---------- Non-ND courses ----------
 
-export function renderNonNdPage(root: HTMLElement, rules: Rules, today: NotreDameNow, go?: GoToList): void {
+export function renderNonNdPage(root: HTMLElement, rules: Rules, today: NotreDameNow, view: DegreeView, go?: GoToList): void {
   applyContactOverrides(rules.parameters);
+  const [ofMscse, ofPhd] = [shows(view, 'mscse'), shows(view, 'phd')];
   const loaded = !rules.tabsNotLoaded?.includes('external');
   const universities = loaded ? universityCourses(rules.external) : [];
   const all = universities.flatMap((u) => u.rows);
-  const searchable = new Map(all.map((r) => [r, searchableExternal(r, rules)] as const));
+  const searchable = new Map(all.map((r) => [r, searchableExternal(r, rules, view)] as const));
   const core = new Map(rules.coreAreas.map((c) => [c.code, c.name]));
   const cseCodes = rules.parameters.codeList('cse_subject_codes');
   const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
@@ -325,19 +332,25 @@ export function renderNonNdPage(root: HTMLElement, rules: Rules, today: NotreDam
       'tr',
       { id: externalAnchor(r) }, // where the self-check's “Why?” lands (DGS 2026-12-24)
       el('th', { scope: 'row', class: 'course-id' }, hasNoCourseId(r.courseId) ? el('span', { class: 'no-number' }, 'No number') : r.courseId),
-      el('td', { class: 'cell-title' }, ...(r.title ? breakable(r.title) : ['Every course with this number']), r.ndCredits !== undefined ? el('span', { class: 'row-note' }, `Counts as ${plural(r.ndCredits, 'credit')} at Notre Dame.`) : '', cseUndecided(r, cseCodes) ? el('span', { class: 'row-note' }, 'The DGS first decides whether it is a CSE course.') : ''),
-      el('td', { class: 'cell-verdict', 'data-label': 'MSCSE transfer credit', 'data-short': 'MSCSE' }, ...verdictOf(r.transferableMscse, cap(r, 'mscse'))),
-      el('td', { class: 'cell-verdict', 'data-label': 'Ph.D. transfer credit', 'data-short': 'Ph.D.' }, ...verdictOf(r.transferablePhd, cap(r, 'phd'))),
-      // An answer like the two before it, so it stands on a phone's line of answers. An
-      // area not decided yet says why (DGS 2026-12-23).
-      el('td', { class: 'cell-verdict', 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, ...coreAnswer(r.satisfiesCoreArea && (core.get(r.satisfiesCoreArea) ?? r.satisfiesCoreArea)), r.satisfiesCoreArea === undefined && !r.coreAreaUnread ? el('span', { class: 'row-note' }, 'The DGS needs more information from students.') : ''),
+      el('td', { class: 'cell-title' }, ...(r.title ? breakable(r.title) : ['Every course with this number']), r.ndCredits !== undefined ? el('span', { class: 'row-note' }, `Counts as ${plural(r.ndCredits, 'credit')} at Notre Dame.`) : '', cseUndecided(r, cseCodes, view) ? el('span', { class: 'row-note' }, 'The DGS first decides whether it is a CSE course.') : ''),
+      ...(ofMscse ? [el('td', { class: 'cell-verdict', 'data-label': 'MSCSE transfer credit', 'data-short': 'MSCSE' }, ...verdictOf(r.transferableMscse, cap(r, 'mscse')))] : []),
+      ...(ofPhd
+        ? [
+            el('td', { class: 'cell-verdict', 'data-label': 'Ph.D. transfer credit', 'data-short': 'Ph.D.' }, ...verdictOf(r.transferablePhd, cap(r, 'phd'))),
+            // An answer like the two before it, so it stands on a phone's line of answers. An
+            // area not decided yet says why (DGS 2026-12-23).
+            el('td', { class: 'cell-verdict', 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, ...coreAnswer(r.satisfiesCoreArea && (core.get(r.satisfiesCoreArea) ?? r.satisfiesCoreArea)), r.satisfiesCoreArea === undefined && !r.coreAreaUnread ? el('span', { class: 'row-note' }, 'The DGS needs more information from students.') : ''),
+          ]
+        : []),
     );
 
   /** The columns, for their widths, and their headings — on paper under the university's
    * name, which a browser then repeats on every sheet: fifteen courses stood on a sheet
    * without one (review 2026-12-22). */
-  const columns = (): HTMLElement => el('colgroup', {}, ...Array.from({ length: 5 }, () => el('col', {})));
-  const headings = (u?: UniversityCourses): HTMLElement => el('thead', {}, u ? el('tr', { class: 'paper-name' }, el('th', { colspan: '5' }, ...nameAndCount(u, u.rows))) : '', el('tr', {}, heading('Course'), heading('Title'), heading('MSCSE', 'transfer credit'), heading('Ph.D.', 'transfer credit'), heading('Core knowledge', 'Ph.D. Qual. §4.4.1')));
+  const width = 2 + (ofMscse ? 1 : 0) + (ofPhd ? 2 : 0);
+  const columns = (): HTMLElement => el('colgroup', { class: `of-${width}` }, ...Array.from({ length: width }, () => el('col', {})));
+  const headings = (u?: UniversityCourses): HTMLElement =>
+    el('thead', {}, u ? el('tr', { class: 'paper-name' }, el('th', { colspan: String(width) }, ...nameAndCount(u, u.rows))) : '', el('tr', {}, heading('Course'), heading('Title'), ...(ofMscse ? [heading('MSCSE', 'transfer credit')] : []), ...(ofPhd ? [heading('Ph.D.', 'transfer credit'), heading('Core knowledge', 'Ph.D. Qual. §4.4.1')] : [])));
   // The name as its transcripts print it and the sheet has it — never tidied (DGS 2026-10-07).
   const nameAndCount = (u: UniversityCourses, rows: ExternalRule[]): (Node | string)[] => [el('span', { class: 'university-name' }, u.university), ' ', el('span', { class: 'university-count' }, rows.length < u.rows.length ? `${rows.length} of ${plural(u.rows.length, 'course')}` : plural(rows.length, 'course'))];
 
@@ -354,7 +367,7 @@ export function renderNonNdPage(root: HTMLElement, rules: Rules, today: NotreDam
         el('caption', { class: 'visually-hidden' }, 'Courses of other universities that match the search, and how they count'),
         columns(),
         headings(),
-        ...shown.map(({ u, rows }) => el('tbody', { id: universityAnchor(u.key) }, el('tr', { class: 'university-row' }, el('th', { scope: 'rowgroup', colspan: '5' }, ...nameAndCount(u, rows))), ...rows.map(row))),
+        ...shown.map(({ u, rows }) => el('tbody', { id: universityAnchor(u.key) }, el('tr', { class: 'university-row' }, el('th', { scope: 'rowgroup', colspan: String(width) }, ...nameAndCount(u, rows))), ...rows.map(row))),
       ),
     );
 
@@ -411,20 +424,20 @@ export function renderNonNdPage(root: HTMLElement, rules: Rules, today: NotreDam
     closed = [];
   });
 
-  renderList(root, rules, today, 'non-nd', go, {
+  renderList(root, rules, today, view, 'non-nd', go, {
     note: ['A course that is not here has not been reviewed yet; that is not the same as “does not transfer”. Import your transcript in the ', selfCheck(), ', which prepares the review request.'],
-    answers: new Set(all.flatMap((r) => [r.transferableMscse, r.transferablePhd])),
+    answers: new Set(all.flatMap((r) => [...(ofMscse ? [r.transferableMscse] : []), ...(ofPhd ? [r.transferablePhd] : [])])),
     keyTitle: 'Key to the transfer credit', // “Yes” in the Core knowledge column is another answer
-    words: { yes: 'may transfer', approval: 'decided for each student', no: 'does not transfer' },
-    limits: [...(all.some((r) => cap(r, 'mscse') ?? cap(r, 'phd')) ? [outsideCapKey(rules)] : []), ...transferLimits(rules)],
+    words: { yes: 'may transfer', approval: () => 'decided for each student', no: 'does not transfer' },
+    limits: [...(all.some((r) => (ofMscse && cap(r, 'mscse')) || (ofPhd && cap(r, 'phd'))) ? [outsideCapKey(rules, view)] : []), ...transferLimits(rules, view)],
     guide: [
       ['University', 'each stands under the name its transcript prints.'],
       ['Course', 'a course is its number and its title: the same number under another title is another course.'],
-      ['MSCSE, Ph.D.', 'whether the course’s credit may transfer to that degree (§5.2). “Yes” is for every student who meets the conditions of §5.2, within its limits; you still send the credit transfer request, and the Graduate School approves it.'],
-      ['Core knowledge', 'the area of the Ph.D. Qualifying Examination the course satisfies (§4.4.1); Ph.D. students only. A course taken as an undergraduate can satisfy an area although its credit does not transfer. “No” means it satisfies none.'],
+      [{ all: 'MSCSE, Ph.D.', mscse: 'MSCSE', phd: 'Ph.D.' }[view], `whether the course’s credit may transfer to ${view === 'all' ? 'that' : 'the'} degree (§5.2). “Yes” is for every student who meets the conditions of §5.2, within its limits; you still send the credit transfer request, and the Graduate School approves it.`],
+      ...(ofPhd ? ([['Core knowledge', `the area of the Ph.D. Qualifying Examination the course satisfies (§4.4.1)${ofMscse ? '; Ph.D. students only' : ''}. A course taken as an undergraduate can satisfy an area although its credit does not transfer. “No” means it satisfies none.`]] as [string, string][]) : []),
     ],
-    searchLabel: 'Find a course by university, number, title or area',
-    placeholder: 'University, number, title or area',
+    searchLabel: `Find a course by university, ${ofPhd ? 'number, title or area' : 'number or title'}`,
+    placeholder: `University, ${ofPhd ? 'number, title or area' : 'number or title'}`,
     advice: `Check the spelling, or write the university’s name in full, as its transcript prints it; without a search, all ${universities.length} universities are listed. `,
     actions: loaded ? [openAll] : [],
     draw: (words) => {

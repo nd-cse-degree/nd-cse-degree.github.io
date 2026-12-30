@@ -697,7 +697,7 @@ function coreCourseLinks(rows: readonly RequirementResult[]): HTMLElement {
   if (isEmbedded()) return el('a', { class: 'course-link', ...siblingAnchorAttrs('course-rules', window.location.search, true) }, 'See the courses for each area →');
   const links = rows.flatMap((r, i) => {
     const code = r.id.replace(/^phd\.qualifier\.core\./, '');
-    const link = el('a', { class: 'course-link', href: `./courses.html?core=${encodeURIComponent(code)}&view=qualifier#all-courses` }, coreArea(r));
+    const link = el('a', { class: 'course-link', href: `./courses.html?core=${encodeURIComponent(code)}&view=phd#all-courses` }, coreArea(r));
     return i === 0 ? [link] : [' · ', link];
   });
   return el('p', { class: 'course-links' }, 'See the courses for each area: ', ...links);
@@ -748,10 +748,10 @@ function courseListLink(r: RequirementResult): HTMLElement | undefined {
   let label = 'See the CSE courses that count →'; // the page it opens lists CSE's; the other lists are a tab away (DGS 2026-12-22)
   const core = /^phd\.qualifier\.core\.(.+)$/.exec(r.id);
   if (core) {
-    href = `./courses.html?core=${encodeURIComponent(core[1]!)}&view=qualifier#all-courses`;
+    href = `./courses.html?core=${encodeURIComponent(core[1]!)}&view=phd#all-courses`;
     label = 'See the courses for this area →';
   } else if (r.id === 'phd.qualifier.categories') {
-    href = './courses.html?view=qualifier';
+    href = './courses.html?view=phd';
     label = 'See the specialization categories →';
   } else if (r.id === 'ms.credits.regular') {
     href = './courses.html?program=mscse&type=regular&view=mscse#all-courses';

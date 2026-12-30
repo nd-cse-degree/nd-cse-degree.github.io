@@ -358,9 +358,10 @@ describe('the links', () => {
       for (const c of student.courses) {
         const href = courseRule(c, student.program, rules)?.href;
         if (href === undefined) continue;
-        const [, file, id] = /^\.\/([a-z-]+\.html)#(.+)$/.exec(href) ?? [];
+        const [, file, view, id] = /^\.\/([a-z-]+\.html)\?view=(phd|mscse)#(.+)$/.exec(href) ?? [];
         seen++;
         assert.ok(Object.values(LISTS).some((l) => l.file === file) && drawn.has(id!), `${name}: ${href}`);
+        assert.equal(view, student.program, `${name}: ${href}`); // the page opens for the student's degree, and does not ask (DGS 2026-12-29)
       }
     }
     assert.ok(seen > 700, `${seen}`);
@@ -379,12 +380,12 @@ describe('the links', () => {
     assert.ok(ids.includes('purdue-university-CS-59100-Invented-Topic-One') && ids.includes('purdue-university-Invented-Course'), ids.join(' '));
   });
 
-  it('carry nothing of the student to a server: a course or a university stands only after the “#”', () => {
+  it('carry nothing of the student to a server but the degree, as the page’s own tab does: a course or a university stands only after the “#”', () => {
     for (const { name, student, rules, report } of runs)
       for (const card of CARDS)
         for (const g of listedFor(card, student, rules, report) ?? []) {
-          assert.ok(g.href === undefined || /^\.\/courses\.html\?(?:core|category)=[a-z_-]+&view=qualifier#all-courses$/.test(g.href), `${name}: ${g.href}`);
-          for (const c of g.courses) assert.ok(c.href === undefined || /^\.\/[a-z-]+\.html#/.test(c.href), `${name}: ${c.href}`);
+          assert.ok(g.href === undefined || /^\.\/courses\.html\?(?:core|category)=[a-z_-]+&view=phd#all-courses$/.test(g.href), `${name}: ${g.href}`);
+          for (const c of g.courses) assert.ok(c.href === undefined || /^\.\/[a-z-]+\.html\?view=(?:phd|mscse)#/.test(c.href), `${name}: ${c.href}`);
         }
   });
 });

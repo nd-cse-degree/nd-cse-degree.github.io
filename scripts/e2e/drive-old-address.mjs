@@ -92,9 +92,11 @@ export async function driveOldAddress(s, baseUrl) {
     must((await at()) === baseUrl, 'a browser with nothing saved must land on the new address', await at());
     await s.open(`${old.url}?embed=1`, '.masthead h1');
     must((await at()) === `${baseUrl}?embed=1` && (await json(s, `document.documentElement.classList.contains('embed')`)), 'the frame’s parameter must come along', await at());
-    await s.open(`${old.url}courses.html?embed=1#CSE-60641`, '.all-courses table.course-rules');
+    await s.open(`${old.url}courses.html?embed=1#CSE-60641`, '.degree-question'); // no degree in an old address: the page asks (DGS 2026-12-29)
     const rules = new URL(await at());
-    must(rules.href.startsWith(`${baseUrl}courses.html?`) && rules.searchParams.get('embed') === '1' && rules.hash === '#CSE-60641', 'a link to one course must arrive at it', rules.href);
+    must(rules.href.startsWith(`${baseUrl}courses.html?`) && rules.searchParams.get('embed') === '1' && rules.hash === '#CSE-60641', 'a link to one course must arrive with it', rules.href);
+    await s.evalJs(`document.querySelector('[data-key="view.phd"]').click()`);
+    await s.waitFor(`document.getElementById('CSE-60641')?.classList.contains('deep-linked')`, 10000);
     for (const [name, to, says] of [['courses', `${baseUrl}courses.html`, 'The course rules page is now at '], ['index', baseUrl, 'The degree simulation tool is now at ']]) {
       await s.open(`${old.url}host-${name}.html`, 'iframe');
       await s.waitFor(`document.querySelector('iframe').contentDocument?.querySelector('[data-key="open"]')`);
@@ -126,7 +128,7 @@ export async function driveOldAddress(s, baseUrl) {
 
     await s.evalJs(`document.querySelector('[data-key="open"]').click()`);
     await s.waitFor(`location.href === ${JSON.stringify(baseUrl)} && document.querySelector('.masthead h1')`, 60000);
-    await s.open(`${baseUrl}courses.html`, '.all-courses table.course-rules'); // …and past the opening notice, which open() answers
+    await s.open(`${baseUrl}courses.html`, '.degree-question'); // …and past the opening notice, which open() answers
     await s.open(baseUrl);
     const named = await json(s, `{ words: /old address|Used this tool before/i.test(document.body.textContent), links: [...document.links].map((a) => a.href).filter((h) => h.includes('tjungnd')) }`);
     must(!named.words && named.links.length === 0, 'the new page must say nothing of the old address', named);

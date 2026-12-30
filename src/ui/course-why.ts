@@ -89,7 +89,8 @@ export function courseRule(c: CourseEntry, program: Program, rules: Rules): Cour
   }
   if (nd === undefined && cseUndecided(other!, cseCodes)) answers.push({ says: decisionWording(program, 'The DGS first decides whether it is a CSE course.') });
   return {
-    ...(nd ? { href: `./${LISTS[isCseNumber(nd.courseId) ? 'cse' : 'non-cse'].file}#${courseAnchor(nd.courseId)}` } : x.fromNd ? {} : { href: `./${LISTS['non-nd'].file}#${externalAnchor(other!)}` }),
+    // The list's page, for this degree (DGS 2026-12-29), at the course.
+    ...(nd ? { href: `./${LISTS[isCseNumber(nd.courseId) ? 'cse' : 'non-cse'].file}?view=${program}#${courseAnchor(nd.courseId)}` } : x.fromNd ? {} : { href: `./${LISTS['non-nd'].file}?view=${program}#${externalAnchor(other!)}` }),
     ...(nd && (rules.courses.get(nd.courseId) ?? []).length > 1 ? { of: termLabel(c.term) } : {}),
     credit: creditOf(x, program),
     answers,
@@ -222,7 +223,7 @@ export function listedFor(card: string, student: Pick<Student, 'courses' | 'prog
   const NOT_HERE = 'not counted here';
   const oneEach = (g: Listed, open: boolean, address: string): Listed => {
     const filled = !open || g.courses.some((c) => c.counted);
-    return { name: g.name, ...(filled ? {} : { href: `./${LISTS.cse.file}?${address}&view=qualifier#all-courses` }), courses: g.courses.map(({ says, times: _, ...c }) => (says === undefined || (filled && says === NOT_HERE) ? c : { ...c, says })) };
+    return { name: g.name, ...(filled ? {} : { href: `./${LISTS.cse.file}?${address}&view=phd#all-courses` }), courses: g.courses.map(({ says, times: _, ...c }) => (says === undefined || (filled && says === NOT_HERE) ? c : { ...c, says })) };
   };
   /** A heading without a course is worth a line only while a course is still asked for. */
   const worth = (list: Listed[]): Listed[] | undefined => (list.some((g) => g.courses.length > 0) ? list.filter((g) => g.courses.length > 0 || g.href !== undefined) : undefined);

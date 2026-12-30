@@ -58,6 +58,18 @@ export const TYPE_LABEL: Record<CourseType, string> = {
 
 export type Program = 'mscse' | 'phd';
 
+/** The degree the lists are shown for: one, or both side by side. */
+export type DegreeView = Program | 'all';
+/** The view an address names (`?view=phd`), as written by hand too. None, or one there is
+ * not: the page asks (DGS 2026-12-29). `qualifier` was a view of the first list until then:
+ * a link that has it is a Ph.D. student's. */
+export function degreeViewOf(search: string): DegreeView | undefined {
+  const view = new URLSearchParams(search).get('view')?.trim().toLowerCase();
+  return view === 'qualifier' ? 'phd' : view === 'phd' || view === 'mscse' || view === 'all' ? view : undefined;
+}
+/** Whether a view has a degree's own columns, rules and words. */
+export const shows = (view: DegreeView, program: Program): boolean => view === 'all' || view === program;
+
 /** What the handbook refuses, no cell of the sheet admits: below 40000 nothing earns
  * graduate credit (Academic Code §4.1); “CSE 50xxx courses are preparatory and do not
  * count toward the MSCSE degree requirements” (§3.6.1); and from outside CSE only
@@ -99,11 +111,11 @@ const canTransfer = (r: ExternalRule, program: Program): boolean => {
   const answer = program === 'mscse' ? r.transferableMscse : r.transferablePhd;
   return answer !== undefined && answer !== 'no';
 };
-/** The sheet does not say whether a course that may transfer is a CSE course — a
- * transcript without course numbers, the box left empty: the self-check holds it for
- * the DGS, whatever its answers (`cseUnknown`). */
-export const cseUndecided = (r: ExternalRule, cseCodes: string[] | undefined): boolean =>
-  (canTransfer(r, 'mscse') || canTransfer(r, 'phd')) && isCseCourse(r.courseId, r, cseCodes, r.university) === undefined;
+/** The sheet does not say whether a course that may transfer — to a degree the view
+ * shows — is a CSE course: a transcript without course numbers, the box left empty. The
+ * self-check holds it for the DGS, whatever its answers (`cseUnknown`). */
+export const cseUndecided = (r: ExternalRule, cseCodes: string[] | undefined, view: DegreeView = 'all'): boolean =>
+  (['mscse', 'phd'] as const).some((p) => shows(view, p) && canTransfer(r, p)) && isCseCourse(r.courseId, r, cseCodes, r.university) === undefined;
 
 const CAP_KEYS = {
   'below-60000': { mscse: 'ms_4xxxx_credits_max', phd: 'phd_4xxxx_cse_credits_max' },

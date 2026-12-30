@@ -13,7 +13,7 @@ import { hasNoCourseId, isNotreDameInstitution, normalizeUniversity } from '../d
 import type { ExternalRule, RuleCourse, Rules } from '../data/types.ts';
 import { countWord } from '../engine/credits.ts'; // never from the engine's requirements: these pages load none of it
 import type { Term } from '../engine/types.ts';
-import { type CourseList, asAnswered, capCredits } from './course-answers.ts';
+import { type CourseList, type DegreeView, asAnswered, capCredits, shows } from './course-answers.ts';
 
 /** Each Notre Dame course once, as the row in effect in `term` has it, with the
  * answers the self-check gives it. */
@@ -31,10 +31,11 @@ export function ndCourses(rules: Rules, term: Term): RuleCourse[] {
  * regular-course credits — the nine “may be used to satisfy the course requirement”
  * (§4.2; DGS 2026-09-12) — and nothing for the MSCSE, whose nine “count toward both” of its
  * totals (§3.2; DGS 2026-10-03). The sheet's numbers; without one of them, no sentence. */
-export function beyondOutsideCap(rules: Pick<Rules, 'parameters'>): string | undefined {
+export function beyondOutsideCap(rules: Pick<Rules, 'parameters'>, view: DegreeView = 'all'): string | undefined {
   const [ms, phd, total] = [capCredits(rules, 'outside-cse', 'mscse'), capCredits(rules, 'outside-cse', 'phd'), rules.parameters.number('phd_total_credits_min')];
-  if (ms === undefined || phd === undefined || total === undefined) return undefined;
-  return `beyond ${ms === phd ? countWord(phd, 9) : 'it'}, they count only toward the Ph.D.’s ${total} credits`;
+  if (view === 'mscse') return ms === undefined ? undefined : `beyond ${countWord(ms, 9)}, they do not count`;
+  if (phd === undefined || total === undefined || (view === 'all' && ms === undefined)) return undefined;
+  return `beyond ${view === 'phd' || ms === phd ? countWord(phd, 9) : 'it'}, they count only toward the Ph.D.’s ${total} credits`;
 }
 
 export interface UniversityCourses {
@@ -62,6 +63,22 @@ export function universityCourses(external: readonly ExternalRule[]): University
   const last = (r: ExternalRule): number => Number(hasNoCourseId(r.courseId));
   for (const g of byKey.values()) g.rows.sort((a, b) => last(a) - last(b) || a.courseId.localeCompare(b.courseId, 'en', { numeric: true }) || a.title.localeCompare(b.title));
   return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/** A course that is in the rules for the other degree alone: it earns nothing toward the
+ * degree shown, and the other one has a use for it — its credit, or a part of the Ph.D.'s
+ * qualifier (DGS 2026-12-29: “If it is MSCSE, hide everything that's relevant only to PhD
+ * (e.g., things related to qualifying examination, phd credits, etc.)”). The first list and
+ * its schedule cards leave it out of a one-degree page; a search and a link to the course
+ * still find it, and it answers “No”. A cell nobody has decided yet is not a “No”.
+ *
+ * The other two lists leave nothing out: they tell a student that a course which is not
+ * there has not been reviewed yet, and a “No” there is the ruling on that student's own. */
+export function onlyOtherDegree(r: Pick<RuleCourse, 'countsTowardMscse' | 'countsTowardPhd' | 'coreArea' | 'categoryGroups'>, view: DegreeView): boolean {
+  if (view === 'all') return false;
+  const forMscse = r.countsTowardMscse !== 'no';
+  const forPhd = r.countsTowardPhd !== 'no' || !!r.coreArea || (r.categoryGroups?.length ?? 0) > 0;
+  return view === 'mscse' ? forPhd && !forMscse : forMscse && !forPhd;
 }
 
 // ---------- the search ----------
@@ -120,34 +137,37 @@ export const found = (words: readonly string[], s: Searchable): boolean =>
   });
 
 /** A Notre Dame course: its number, title, core-knowledge area and specialization
- * categories, by name and by code. */
-export function searchableNd(r: RuleCourse, rules: Pick<Rules, 'coreAreas' | 'categoryGroups'>): Searchable {
+ * categories, by name and by code. Those two are the Ph.D. qualifier's: the MSCSE's view
+ * does not show them, so a course found by one would not say why. */
+export function searchableNd(r: RuleCourse, rules: Pick<Rules, 'coreAreas' | 'categoryGroups'>, view: DegreeView = 'all'): Searchable {
+  if (!shows(view, 'phd')) return searchable(r.courseId, [r.title]);
   const core = r.coreArea ? [rules.coreAreas.find((c) => c.code === r.coreArea)?.name ?? '', r.coreArea] : [];
   const groups = rules.categoryGroups.filter((g) => r.categoryGroups?.includes(g.code)).map((g) => g.name);
   return searchable(r.courseId, [r.title, ...core, ...groups]);
 }
 
-/** Another university's course: its number, title and core-knowledge area, and the
- * university's name (“Pará” is found by “para”) or its initials. */
-export function searchableExternal(r: ExternalRule, rules: Pick<Rules, 'coreAreas'>): Searchable {
-  const core = r.satisfiesCoreArea ? [rules.coreAreas.find((c) => c.code === r.satisfiesCoreArea)?.name ?? '', r.satisfiesCoreArea] : [];
+/** Another university's course: its number, title and core-knowledge area (as above, not
+ * in the MSCSE's view), and the university's name (“Pará” is found by “para”) or its initials. */
+export function searchableExternal(r: ExternalRule, rules: Pick<Rules, 'coreAreas'>, view: DegreeView = 'all'): Searchable {
+  const core = r.satisfiesCoreArea && shows(view, 'phd') ? [rules.coreAreas.find((c) => c.code === r.satisfiesCoreArea)?.name ?? '', r.satisfiesCoreArea] : [];
   return searchable(hasNoCourseId(r.courseId) ? '' : r.courseId, [r.title, ...core], r.university);
 }
 
 /** How many courses of each list a search finds — what the tabs say — or, with no
  * search, how many each holds. As the lists show them: retired CSE courses count only
- * when no current one is found; the few of other departments are all listed. Undefined:
- * that tab of the sheet did not load, and the page says so. */
-export function listCounter(rules: Rules, term: Term): (query: string) => Record<CourseList, number | undefined> {
-  const nd = ndCourses(rules, term).map((r) => ({ r, s: searchableNd(r, rules) }));
+ * when no current one is found, and one that is only for the other degree only when a
+ * search finds it; the few of other departments are all listed. Undefined: that tab of
+ * the sheet did not load, and the page says so. */
+export function listCounter(rules: Rules, term: Term, view: DegreeView = 'all'): (query: string) => Record<CourseList, number | undefined> {
+  const nd = ndCourses(rules, term).map((r) => ({ r, s: searchableNd(r, rules, view) }));
   const nonCse = !rules.tabsNotLoaded?.includes('noncse');
-  const external = rules.tabsNotLoaded?.includes('external') ? undefined : universityCourses(rules.external).flatMap((g) => g.rows.map((r) => searchableExternal(r, rules)));
+  const external = rules.tabsNotLoaded?.includes('external') ? undefined : universityCourses(rules.external).flatMap((g) => g.rows.map((r) => searchableExternal(r, rules, view)));
   return (query) => {
     const words = wordsOf(query);
     const ofNd = (cse: boolean): number => {
       const hits = nd.filter(({ r, s }) => isCseNumber(r.courseId) === cse && found(words, s));
       if (!cse) return hits.length;
-      const current = hits.filter(({ r }) => r.active).length;
+      const current = hits.filter(({ r }) => r.active && (words.length > 0 || !onlyOtherDegree(r, view))).length;
       return current > 0 || words.length === 0 ? current : hits.length;
     };
     return { cse: ofNd(true), 'non-cse': nonCse ? ofNd(false) : undefined, 'non-nd': external?.filter((s) => found(words, s)).length };

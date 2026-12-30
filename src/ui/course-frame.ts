@@ -8,8 +8,9 @@ import type { Counts, RuleCourse, Rules } from '../data/types.ts';
 import type { Term } from '../engine/types.ts';
 import { termLabel, termOfDate } from '../engine/term.ts';
 import { LICENSE_URL, REPO_URL, contactCard, mailto, reportToDgs } from './contacts.ts';
-import { type CourseList, LISTS, LIST_ORDER, countsLabel, outsideBelow60000 } from './course-answers.ts';
+import { type CourseList, type DegreeView, LISTS, LIST_ORDER, countsLabel, outsideBelow60000 } from './course-answers.ts';
 import { listCounter } from './course-lists.ts';
+import { degreeSwitch, viewHere } from './degree-view.ts';
 import { el } from './dom.ts';
 import { isEmbedded, openFullPageLink, postScrollTo } from './embed.ts';
 import { handbookLink, rulesDateLine } from './handbook.ts';
@@ -35,6 +36,18 @@ export const OFFERED_LABEL: Record<string, string> = {
 const countsClass = (c: Counts | undefined): string => (c ? COUNTS_CLASS[c] : 'undecided');
 /** The Yes / No / With … approval pill, wherever a credit verdict is shown. */
 export const countsPill = (c: Counts | undefined): HTMLElement => el('span', { class: `pill ${countsClass(c)}` }, countsLabel(c));
+/** The approvals a list's answers hold, for its key: the pills, and who approves — the
+ * named reviewer, or the one there is (in one degree's view, that degree's). */
+export function approvalsKey(answers: ReadonlySet<Counts | undefined>): { pills: (HTMLElement | string)[]; reviewer: string } {
+  const held = (['dgs_approval', 'adgs_approval'] as const).filter((c) => answers.has(c));
+  return { pills: held.flatMap((c, i) => [...(i > 0 ? [' / '] : []), countsPill(c)]), reviewer: held.length === 1 ? (held[0] === 'dgs_approval' ? 'the DGS' : 'the ADGS') : 'the named reviewer' };
+}
+/** What a course from outside CSE below the 60000 level earns, in the view's words. */
+export const NO_CREDIT: Record<DegreeView, string> = {
+  all: 'earns no credit toward either degree (§3.2, §4.2)',
+  mscse: 'earns no credit toward the MSCSE (§3.2)',
+  phd: 'earns no credit toward the Ph.D. (§4.2)',
+};
 /** An answer, and the credit cap it shares with other courses (“6-credit cap”) beside it. */
 export const verdictOf = (c: Counts | undefined, cap: string | undefined): (HTMLElement | string)[] => [countsPill(c), ...(cap ? [' ', el('span', { class: 'cap-note' }, cap)] : [])];
 
@@ -108,16 +121,13 @@ export interface GoToList {
 }
 
 /** The address of a list, carrying what the reader is doing there: the search, the
- * degree view (the first page's, which passes its own: it writes its address a moment
- * later; the other two keep the address's for the way back), and the frame's own two
- * parameters. With a search, the first page opens at its list, which stands below the
- * qualifier cards and the schedule. */
-export function listHref(list: CourseList, query: string, viewHere?: string): string {
+ * degree the page is shown for, and the frame's own two parameters. With a search, the
+ * first page opens at its list, which stands below the qualifier cards and the schedule. */
+export function listHref(list: CourseList, query: string): string {
   const here = new URLSearchParams(window.location.search);
   const params = new URLSearchParams();
   if (query.trim()) params.set('q', query.trim());
-  const view = viewHere ?? here.get('view')?.trim().toLowerCase();
-  if (view === 'phd' || view === 'mscse' || view === 'qualifier') params.set('view', view);
+  params.set('view', viewHere());
   if (isEmbedded()) params.set('embed', '1');
   const host = here.get(SIBLING_PARAM['self-check'])?.trim();
   if (host && allowedHostPage(host)) params.set(SIBLING_PARAM['self-check'], host);
@@ -127,23 +137,23 @@ export function listHref(list: CourseList, query: string, viewHere?: string): st
 
 /** A link to a list: a real address, so it opens in a new tab as any link does; a
  * plain click changes the list in place. */
-export function listLink(list: CourseList, query: string, go: GoToList | undefined, attrs: Record<string, string>, opts?: { toList?: boolean; view?: string }, ...children: (Node | string)[]): HTMLAnchorElement {
-  const a = el('a', { ...attrs, href: listHref(list, query, opts?.view) }, ...children) as HTMLAnchorElement;
+export function listLink(list: CourseList, query: string, go: GoToList | undefined, attrs: Record<string, string>, opts?: { toList?: boolean }, ...children: (Node | string)[]): HTMLAnchorElement {
+  const a = el('a', { ...attrs, href: listHref(list, query) }, ...children) as HTMLAnchorElement;
   a.addEventListener('pointerdown', (e) => {
     if (e.button === 0) go?.pressed?.(list);
   });
   a.addEventListener('click', (e) => {
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (go?.(list, a.getAttribute('href')!, opts)) e.preventDefault();
+    if (plainClick(e) && go?.(list, a.getAttribute('href')!, opts)) e.preventDefault();
   });
   return a;
 }
+/** A click that would load the page here, not in a new tab or window. */
+export const plainClick = (e: MouseEvent): boolean => !(e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
 
 export interface ListTabs {
   nav: HTMLElement;
-  /** Show what `query` finds in each list, and carry it in the tabs' addresses — with
-   * the degree view, on the page that has one. */
-  show(query: string, view?: string): void;
+  /** Show what `query` finds in each list, and carry it in the tabs' addresses. */
+  show(query: string): void;
 }
 
 /** One tab a list, on the bar's upper edge, each with its number of courses — or,
@@ -156,14 +166,14 @@ export function listTabs(here: CourseList, count: ReturnType<typeof listCounter>
     const tab = list === here ? el('span', { class: 'list-tab', 'aria-current': 'page', tabindex: '-1', 'data-key': 'list.here' }, ...words) : listLink(list, '', go, { class: 'list-tab', 'data-key': `list.${list}` }, undefined, ...words);
     return { list, n, tab };
   });
-  const show = (query: string, view?: string): void => {
+  const show = (query: string): void => {
     const counts = count(query);
     const searching = query.trim() !== '';
     for (const { list, n, tab } of parts) {
       const c = counts[list];
       n.replaceChildren(c === undefined ? '–' : String(c), el('span', { class: 'visually-hidden' }, c === undefined ? ' not loaded' : searching ? ' found' : ' listed'));
       tab.classList.toggle('none-found', searching && c === 0);
-      if (tab instanceof HTMLAnchorElement) tab.setAttribute('href', listHref(list, query, view));
+      if (tab instanceof HTMLAnchorElement) tab.setAttribute('href', listHref(list, query));
     }
   };
   show('');
@@ -171,11 +181,11 @@ export function listTabs(here: CourseList, count: ReturnType<typeof listCounter>
 }
 
 /** Where else a search finds something: each of those lists, with the search. */
-function elsewhere(here: CourseList, query: string, count: ReturnType<typeof listCounter>, go: GoToList | undefined, view?: string): { lead: string; words: string; links: (Node | string)[] } {
+function elsewhere(here: CourseList, query: string, count: ReturnType<typeof listCounter>, go: GoToList | undefined): { lead: string; words: string; links: (Node | string)[] } {
   const counts = query.trim() === '' ? undefined : count(query);
   const others = LIST_ORDER.filter((l) => l !== here && (counts?.[l] ?? 0) > 0);
   const words = (l: CourseList): string => `${counts![l]} in ${LISTS[l].name}`;
-  return { lead: `Found on ${others.length > 1 ? 'other lists' : 'another list'}: `, words: others.map(words).join(' · '), links: others.flatMap((l, i) => [...(i > 0 ? [' · '] : []), listLink(l, query, go, { 'data-key': `also.${l}` }, { toList: true, view }, words(l))]) };
+  return { lead: `Found on ${others.length > 1 ? 'other lists' : 'another list'}: `, words: others.map(words).join(' · '), links: others.flatMap((l, i) => [...(i > 0 ? [' · '] : []), listLink(l, query, go, { 'data-key': `also.${l}` }, { toList: true }, words(l))]) };
 }
 /** What a search finds on the other lists, on a line under the count: “Also found: 2 in
  * Non-ND courses.” When this list has nothing, the box in its place has the links
@@ -193,7 +203,7 @@ export function nothingFound(rules: Rules, advice: string, ...search: Parameters
   const [here, query] = search;
   const { lead, links } = elsewhere(...search);
   if (links.length > 0) return [lead, ...links, '.'];
-  if (here !== 'non-nd' && outsideBelow60000(query)) return ['A course from outside CSE below the 60000 level earns no credit toward either degree (§3.2, §4.2).'];
+  if (here !== 'non-nd' && outsideBelow60000(query)) return [`A course from outside CSE below the 60000 level ${NO_CREDIT[viewHere()]}.`];
   // A search has not looked where the sheet's tab did not load.
   const missed = ([['noncse', 'Notre Dame courses outside CSE'], ['external', 'The courses of other universities']] as const).filter(([tab]) => rules.tabsNotLoaded?.includes(tab)).map(([, which]) => `${which} could not be loaded just now, so they were not searched. `);
   return [advice, ...missed, 'A course that is on none of the three lists has not been reviewed yet; that is not the same as “does not count”, and the degree simulation tool prepares the review request.'];
@@ -202,7 +212,8 @@ export function nothingFound(rules: Rules, advice: string, ...search: Parameters
 // ---------- the frame ----------
 
 export interface CourseFrame {
-  masthead(tabs: ListTabs, bar: HTMLElement | null): HTMLElement;
+  /** Without tabs: the page that asks for the degree. */
+  masthead(tabs?: ListTabs, bar?: HTMLElement | null): HTMLElement;
   notices(): HTMLElement[];
   /** The contact card's place at the end of <main>: a narrow window, or a frame. */
   contactsAtEnd: HTMLElement;
@@ -210,7 +221,8 @@ export interface CourseFrame {
   issues: ReturnType<typeof pageSheetIssues>;
 }
 
-export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: string): CourseFrame {
+/** `view`: the degree the page is shown for; none while the page asks for it. */
+export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: string, view?: DegreeView): CourseFrame {
   const todayIso = today.iso; // Notre Dame's date, settled on the loading card (2026-09-07)
   const currentTerm = termOfDate(todayIso);
   /** The sheet's issues and, beside them, a last_offered too late to be true
@@ -252,7 +264,7 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
     printingNow = false;
     placeContact(wideEnough ? wideEnough.matches : true);
   });
-  function masthead(tabs: ListTabs, bar: HTMLElement | null): HTMLElement {
+  function masthead(tabs?: ListTabs, bar?: HTMLElement | null): HTMLElement {
     // Embedded, the host page already carries the ND masthead and its own
     // heading, so ours would be the second of each on one screen: the gold
     // eyebrow goes, and the <h1> stays for screen readers and the document
@@ -276,10 +288,13 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
             'div',
             { class: 'masthead-main' },
             titleLine('Graduate Course Rules', thisSemester()),
+            view && !embed ? degreeSwitch(view) : null,
             // Embedded, the WordPress page carries its own introduction: none of
             // the masthead text is shown (DGS 2026-09-16, "get rid of the texts at
-            // the top"); the contact card and the dated line live in the footer.
-            ...(embed
+            // the top"); the contact card and the dated line live in the footer. The page
+            // that asks for the degree has none either: the question is what it is for,
+            // and on a phone both answers are in the first window.
+            ...(embed || !view
               ? []
               : [
                   el(
@@ -293,7 +308,7 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
                     // Who does what (policy review 2026-10-03, P1-page-text-ui-10, DGS: apply
                     // the suggested fix; it replaces the 2026-09-01 wording that named the
                     // Grad Admin as a decider): the DGS decides, the Grad Admin processes.
-                    '; the DGS (the ADGS for MSCSE students) uses them to decide whether your courses satisfy the degree requirements, and the Grad Admin processes what is decided. The ',
+                    `; ${{ phd: 'the DGS', mscse: 'the ADGS', all: 'the DGS (the ADGS for MSCSE students)' }[view]} uses them to decide whether your courses satisfy the degree requirements, and the Grad Admin processes what is decided. The `,
                     el('a', siblingAnchorAttrs('self-check', window.location.search, isEmbedded()), 'degree simulation tool'),
                     ' applies them to your coursework.',
                   ),
@@ -314,7 +329,7 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
         ),
       ),
       // One tab a list, then the page's own bar (DGS 2026-12-22).
-      tabs.nav,
+      tabs?.nav,
       bar,
     );
   }
@@ -329,7 +344,7 @@ export function courseFrame(rules: Rules, today: NotreDameNow, wrongClock: strin
 
   function notices(): HTMLElement[] {
     const out: HTMLElement[] = [
-      ...(isEmbedded() ? [thisSemester()] : []),
+      ...(isEmbedded() ? [thisSemester(), ...(view ? [degreeSwitch(view)] : [])] : []),
       ...sheetWarnings('notices'),
       // Two sentences, at the DGS's request (2026-09-18): the caveats about
       // Pending rows, "typically offered" and the retired switch were cut —

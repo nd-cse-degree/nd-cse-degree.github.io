@@ -284,8 +284,11 @@ describe('an empty schedule card’s sentence (red-team RT-203)', () => {
   });
   it('the card counts only the rows it could list — active CSE courses (courses-page.ts)', () => {
     const src = readFileSync(new URL('../src/ui/courses-page.ts', import.meta.url), 'utf8');
-    // Since Q16 (DGS 2026-12-11) the card's own semester's row decides, its `active` included.
-    assert.ok(src.includes('const answered = readingsHere.filter((x) => x.row.active && !isNonCse(x.row) && x.says !== undefined).length;'));
+    // Since Q16 (DGS 2026-12-11) the card's own semester's row decides, its `active` included;
+    // on a one-degree page, less the courses that are for the other degree alone (DGS 2026-12-29).
+    assert.ok(src.includes('const onCards = (row: RuleCourse): boolean => row.active && !isNonCse(row) && !onlyOtherDegree(row, view);'));
+    assert.ok(src.includes('const items = readingsHere.filter((x) => x.says === true && onCards(x.row)).map((x) => x.row);'));
+    assert.ok(src.includes('const answered = readingsHere.filter((x) => onCards(x.row) && x.says !== undefined).length;'));
   });
   // Red-team RT-207's question (DGS 2026-12-11, the suggested answer): a
   // non-CSE course in a qualifier card keeps its "Offered <term>" tag, though
@@ -296,6 +299,6 @@ describe('an empty schedule card’s sentence (red-team RT-203)', () => {
     const tag = src.slice(start, src.indexOf('};', start));
     assert.ok(tag.includes('return x.says === true && x.row.active;'), tag);
     assert.ok(!tag.includes('isNonCse'), tag);
-    assert.ok(src.includes('const listedOn = (r: RuleCourse, which: ScheduleCard): boolean => taggedFor(r, which) && !isNonCse(readingOf(r, which).row);'));
+    assert.ok(src.includes('const listedOn = (r: RuleCourse, which: ScheduleCard): boolean => taggedFor(r, which) && onCards(readingOf(r, which).row);'));
   });
 });

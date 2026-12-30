@@ -129,7 +129,9 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
   (ND CSE courses, `src/ui/courses-page.ts`), `courses-non-cse.html` and `courses-non-nd.html` (the other
   departments' and other universities' courses the DGS has reviewed, `src/ui/reviewed-courses-page.ts`);
   `src/ui/course-lists.ts` says which course is on which and has their one search; `src/ui/course-answers.ts` says
-  what a row answers, for them and for the self-check's “Why?” (`src/ui/course-why.ts`, DGS 2026-12-24). All pages are built by
+  what a row answers, for them and for the self-check's “Why?” (`src/ui/course-why.ts`, DGS 2026-12-24). Each asks which
+  degree unless its address says so (`?view=phd`, `mscse` or `all`; `src/ui/degree-view.ts`, DGS 2026-12-29), and one degree's
+  view shows nothing that is only for the other. All pages are built by
   Vite from `vite.config.ts` `rollupOptions.input`. What comes with a page and what later: docs/CLAUDE-HANDOFF.md, “What loads when”. `src/ui/embed.ts` is the `?embed=1` mode the pages
   share — the page trimmed to sit in an ND WordPress iframe, and (the course rules only) the
   height it broadcasts to the parent so the frame resizes; the allowlist of parent origins lives

@@ -18,9 +18,9 @@ import { cardReading, emptyScheduleCardText, latestDatable, pageSemester, rowSch
 // of schedule-terms.ts's own arithmetic, kept only for a sentence about
 // one-semester-behind rows that the DGS's `last_offered` ruling retired.)
 import { applyContactOverrides, reportToDgs } from './contacts.ts';
-import { COUNTS_LABEL, LISTS, TYPE_LABEL, capNote, coreAreaOf, countsLabel, courseAnchor, listOfPath, sharedCap } from './course-answers.ts';
-import { type GoToList, COUNTS_CLASS, OFFERED_LABEL, RETIRED_SENTENCE, coreAnswer, courseFrame, listHref as addressOf, listLink, listTabs, nothingFound, rowNotes, sectionChip, showAlsoFound, verdictOf, versionSentence, whileShown } from './course-frame.ts';
-import { found, listCounter, ndCourses, searchableNd, wordsOf } from './course-lists.ts';
+import { type DegreeView, type Program, LISTS, TYPE_LABEL, capNote, coreAreaOf, countsLabel, courseAnchor, listOfPath, sharedCap, shows } from './course-answers.ts';
+import { type GoToList, OFFERED_LABEL, RETIRED_SENTENCE, approvalsKey, coreAnswer, countsPill, courseFrame, listHref as addressOf, listLink, listTabs, nothingFound, rowNotes, sectionChip, showAlsoFound, verdictOf, versionSentence, whileShown } from './course-frame.ts';
+import { found, listCounter, ndCourses, onlyOtherDegree, searchableNd, wordsOf } from './course-lists.ts';
 import { clear, el, option } from './dom.ts';
 import { SIBLING_PARAM, allowedHostPage, siblingAnchorAttrs } from './sibling-links.ts';
 import { fullPageHref, isEmbedded, notifyEmbedHeight, postScrollTo, startAnchorScrollRelay } from './embed.ts';
@@ -30,9 +30,13 @@ import { sliceWhole } from '../data/unicode.ts';
 const SORT_KEYS = ['course', 'title', 'type', 'mscse', 'phd', 'core', 'category', 'offered', 'reviewed'] as const;
 type SortKey = (typeof SORT_KEYS)[number];
 
-/** What the reader is checking (usability review 2026-09-05, item 30): the
- * table shows only the columns that answer that question. */
-type View = 'all' | 'mscse' | 'phd' | 'qualifier';
+/** The degree a column is about; the others are in every view. A view leaves out what is
+ * only the other degree's (DGS 2026-12-29: “If it is MSCSE, hide everything that's relevant
+ * only to PhD … If it is PhD, hide everything that's relevant only to MSCSE”): columns,
+ * filters, sections, words, and the courses that are in the rules for that one alone
+ * (course-lists.ts `onlyOtherDegree`), which a search or a link still finds: their “No” is
+ * an answer too (P-19). */
+const COLUMN_OF: Partial<Record<SortKey, Program>> = { mscse: 'mscse', phd: 'phd', core: 'phd', category: 'phd' };
 
 interface Filters {
   query: string;
@@ -47,50 +51,13 @@ interface Filters {
   confirmedOnly: boolean;
   sort: SortKey;
   desc: boolean;
-  view: View;
 }
-
-// Short noun phrases: a dropdown is scanned, not read, and the label above it
-// already asks the question — every option used to begin "Whether a course …",
-// so the eye reached the eighth word before they differed (trim review P-7,
-// 2026-09-18). These are the column headers' own words.
-const VIEW_LABEL: Record<View, string> = {
-  all: 'Everything',
-  mscse: 'MSCSE degree credit',
-  phd: 'Ph.D. degree credit',
-  qualifier: 'Ph.D. qualifier areas (§4.4)',
-};
-/** The column each sort key sorts, by its 1-based position as table()'s
- * headRow() places them. */
-const SORT_COLUMN: Record<SortKey, number> = { course: 1, title: 2, type: 3, mscse: 4, phd: 5, core: 6, category: 7, offered: 8, reviewed: 9 };
-/** Is the list sorted by a column the reader cannot see? On a wide window the
- * sorted column's header is the only sign of the order (the "Sort by" select is
- * phone-only), so a sort on a column the view hides — or on "DGS reviewed"
- * while every row is confirmed and that column is not drawn — left a list in an
- * order nothing on screen named, and a screen reader found no header with a
- * sort state (red-team RT-320, 2026-12-11). The caller then falls back to
- * course order, as the view already clears a contradicting Program (B-11). */
-function sortHidden(f: Filters, someRowPending: boolean): boolean {
-  return HIDDEN_COLUMNS[f.view].includes(SORT_COLUMN[f.sort]) || (f.sort === 'reviewed' && !someRowPending);
-}
-/** Columns hidden per view, by their 1-based position in the table. */
-const HIDDEN_COLUMNS: Record<View, number[]> = {
-  all: [],
-  mscse: [5, 6, 7], // Ph.D. credit, core knowledge, specialization
-  // The two qualifier columns stay (DGS 2026-12-22): they are the Ph.D.'s own, and
-  // the self-check's tab opens a Ph.D. student's list in this view.
-  phd: [4], // MSCSE credit
-  // The intro above the cards says degree credit is "answered in the table
-  // below", so the qualifier view must not be the one place it is hidden
-  // (review R-17, 2026-09-18). Only the type and the planning hint go.
-  qualifier: [3, 8], // type, typically offered
-};
 
 /** The filters as URL query parameters (item 29), so an advisor can send a
  * student a link straight to "the algorithms courses" or "pending rows":
  * courses.html?q=…&program=…&core=…&category=…&type=…&retired=1&confirmed=1&sort=…&desc=1&view=…
  * Only non-default values are written; unknown values fall back to defaults. */
-function filtersFromUrl(defaults: Filters, validCores: Set<string>, validCategories: Set<string>): Filters {
+function filtersFromUrl(defaults: Filters, view: DegreeView, validCores: Set<string>, validCategories: Set<string>): Filters {
   const f = { ...defaults };
   let params: URLSearchParams;
   try {
@@ -104,14 +71,16 @@ function filtersFromUrl(defaults: Filters, validCores: Set<string>, validCategor
   if (q) f.query = sliceWhole(q, 80);
   // Trimmed and lower-cased like the codes below, so a hand-typed ?program=PhD%20
   // or ?offered=NOW is honoured, not dropped for the unfiltered list (red-team RT-319).
+  // Not the degree this view leaves out: its column is not here, and the list would be
+  // filtered by something nothing on the page shows (review B-11).
   const program = params.get('program')?.trim().toLowerCase();
-  if (program === 'mscse' || program === 'phd') f.program = program;
+  if ((program === 'mscse' || program === 'phd') && shows(view, program)) f.program = program;
   // The sheet's own codes are case-insensitive everywhere else, so a link
   // with ?core=OS must not quietly open the unfiltered list (review B-32).
   const core = params.get('core')?.trim().toLowerCase();
-  if (core && validCores.has(core)) f.core = core;
+  if (core && validCores.has(core) && shows(view, 'phd')) f.core = core;
   const category = params.get('category')?.trim().toLowerCase();
-  if (category && validCategories.has(category)) f.category = category;
+  if (category && validCategories.has(category) && shows(view, 'phd')) f.category = category;
   // One control now carries both (trim review P-22, 2026-09-18), so it can
   // hold one of them at a time. A link written before that, or by hand, with
   // BOTH keeps its core area — the narrower of the two, and the one at most
@@ -130,15 +99,6 @@ function filtersFromUrl(defaults: Filters, validCores: Set<string>, validCategor
   const sort = params.get('sort')?.trim().toLowerCase();
   if (sort && (SORT_KEYS as readonly string[]).includes(sort)) f.sort = sort as SortKey;
   if (params.get('desc') === '1') f.desc = true;
-  const view = params.get('view')?.trim().toLowerCase();
-  if (view && Object.keys(VIEW_LABEL).includes(view)) f.view = view as View;
-  // A link that asks for the M.S. view AND the Ph.D. program describes a page
-  // that cannot exist: the status line would name one degree over a list
-  // filtered by the other, with that degree's column hidden (review B-11).
-  // The view picks the columns, so it wins — and the contradicting program is
-  // CLEARED rather than switched, which would hide the rows whose answer for
-  // the chosen degree is "No" (trim review P-19).
-  if ((f.view === 'mscse' || f.view === 'phd') && f.program !== 'all' && f.program !== f.view) f.program = 'all';
   return f;
 }
 
@@ -178,7 +138,7 @@ async function copyText(text: string): Promise<boolean> {
  * rewritten to, and what "Copy link to this list" copies (blue-team review
  * 2026-10-17, U27: the button reads the CURRENT filters from here rather than
  * from the address, which follows them on a 250 ms timer). */
-function filterParams(f: Filters, defaults: Filters): URLSearchParams {
+function filterParams(f: Filters, defaults: Filters, view: DegreeView): URLSearchParams {
   const params = new URLSearchParams();
   if (f.query !== defaults.query) params.set('q', f.query);
   if (f.program !== defaults.program) params.set('program', f.program);
@@ -190,7 +150,7 @@ function filterParams(f: Filters, defaults: Filters): URLSearchParams {
   if (f.confirmedOnly) params.set('confirmed', '1');
   if (f.sort !== defaults.sort) params.set('sort', f.sort);
   if (f.desc) params.set('desc', '1');
-  if (f.view !== defaults.view) params.set('view', f.view);
+  params.set('view', view); // always: a page whose address names no degree asks for one
   // Embed mode is part of the address, not a filter: without this the first
   // render would strip `?embed=1` from the frame's URL, and the next reload
   // inside the frame would come back with the full page chrome (2026-09-16).
@@ -204,8 +164,8 @@ function filterParams(f: Filters, defaults: Filters): URLSearchParams {
   return params;
 }
 
-function filtersToUrl(f: Filters, defaults: Filters): void {
-  const qs = filterParams(f, defaults).toString();
+function filtersToUrl(f: Filters, defaults: Filters, view: DegreeView): void {
+  const qs = filterParams(f, defaults, view).toString();
   // Safari's engine throttles history writes to about 100 in 10 seconds and
   // then throws for the rest of the window: a reader typing steadily into the
   // search box ran out, the address bar silently stopped following the page,
@@ -229,17 +189,20 @@ function filtersToUrl(f: Filters, defaults: Filters): void {
 }
 let urlTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** "6-credit cap" — the below-60000 cap as the Parameters tab sets it for
- * both degrees, each degree's when they differ, no number with a key missing
+/** "6-credit cap" — the below-60000 cap as the Parameters tab sets it for the degree
+ * shown, or both: one number, each degree's when they differ, none with a key missing
  * (red-team RT-141: a Parameters edit is the whole change). */
-function belowSixtyCap(rules: Rules): string {
+function belowSixtyCap(rules: Rules, view: DegreeView): string {
+  if (view !== 'all') return capNote(rules, 'below-60000', view) ?? 'cap';
   const phd = rules.parameters.number('phd_4xxxx_cse_credits_max');
   const ms = rules.parameters.number('ms_4xxxx_credits_max');
   if (phd === undefined || ms === undefined) return 'cap';
   return phd === ms ? `${phd}-credit cap` : `cap (${phd} credits for the Ph.D., ${ms} for the MSCSE)`;
 }
 
-export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreDameNow, go?: GoToList): void {
+export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreDameNow, view: DegreeView, go?: GoToList): void {
+  /** Whose columns and words are drawn. */
+  const [ofMscse, ofPhd] = [shows(view, 'mscse'), shows(view, 'phd')];
   applyContactOverrides(rules.parameters); // sheet-driven contacts (2026-09-04)
   const todayIso = today.iso; // Notre Dame's date, settled on the loading card (2026-09-07)
   const currentTerm = termOfDate(todayIso);
@@ -252,9 +215,9 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   // `last_offered` and the dates printed on the page go by Notre Dame's date.
   const semester = pageSemester(rules, todayIso);
   /** The band, the notices, the contacts and the footer, as on the other two pages. */
-  const frame = courseFrame(rules, today, 'the semester named on the schedule cards is wrong too');
+  const frame = courseFrame(rules, today, 'the semester named on the schedule cards is wrong too', view);
   /** A tab for each of the three lists, with what the search finds in it. */
-  const countIn = listCounter(rules, semester.term);
+  const countIn = listCounter(rules, semester.term, view);
   const tabs = listTabs('cse', countIn, go);
   const { thisTerm: thisTeachingTerm, nextTerm: nextTeachingTerm } = scheduleTerms(semester.scheduled);
   /** "Fall 2026" → "Fall '26", the tag on a qualifier-card course (2026-09-17). */
@@ -277,9 +240,11 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     (which: ScheduleCard) =>
     (r: RuleCourse): boolean | undefined =>
       readingOf(r, which).says;
-  /** On the card: its row in effect then is active, a CSE course (DGS
-   * 2026-09-21: non-CSE courses are not on the schedule) and marked yes. */
-  const listedOn = (r: RuleCourse, which: ScheduleCard): boolean => taggedFor(r, which) && !isNonCse(readingOf(r, which).row);
+  /** A row the schedule cards can list: active, a CSE course (DGS 2026-09-21: non-CSE
+   * courses are not on the schedule), and not one for the other degree alone. */
+  const onCards = (row: RuleCourse): boolean => row.active && !isNonCse(row) && !onlyOtherDegree(row, view);
+  /** On the card: its row in effect then is one of those, and marked yes. */
+  const listedOn = (r: RuleCourse, which: ScheduleCard): boolean => taggedFor(r, which) && onCards(readingOf(r, which).row);
   /** A qualifier card's "Fall ’26" tag: marked yes on its active row in effect
    * then. A non-CSE course keeps its tag (red-team RT-207, DGS 2026-12-11)
    * although no schedule card lists it. */
@@ -352,9 +317,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     confirmedOnly: false,
     sort: 'course',
     desc: false,
-    view: 'all',
   };
-  const filters: Filters = filtersFromUrl(DEFAULTS, new Set(rules.coreAreas.map((c) => c.code)), new Set(rules.categoryGroups.map((g) => g.code)));
+  const filters: Filters = filtersFromUrl(DEFAULTS, view, new Set(rules.coreAreas.map((c) => c.code)), new Set(rules.categoryGroups.map((g) => g.code)));
 
   // ---------- helpers ----------
 
@@ -378,9 +342,21 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
    * where it is the usual one (typeClass), and what the short names Core and
    * Specialization are about, which the table's headings say on a wide screen. */
   const typeNote = (): HTMLElement =>
-    el('p', { class: 'muted small type-note' }, 'A course is a regular course unless its type is named. Core and Specialization are for the Ph.D. qualifier only.');
+    el('p', { class: 'muted small type-note' }, `A course is a regular course unless its type is named.${ofPhd ? ' Core and Specialization are for the Ph.D. qualifier only.' : ''}`);
   /** "Ineligible" is a ruling and stays in words, quieter than a category; a dash is `muted`. */
   const categoryClass = (r: RuleCourse): string => (r.categoryIneligible ? 'cell-ineligible' : groupsOf(r).length === 0 ? 'muted' : '');
+  /** A row's answers, in the schedule's tables and in All courses: the credit toward the
+   * degree shown, and the Ph.D.'s two qualifier areas. */
+  const answerCells = (r: RuleCourse): HTMLElement[] => [
+    ...(ofMscse ? [el('td', { class: 'cell-verdict', 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, ...verdict(r, 'mscse'))] : []),
+    ...(ofPhd
+      ? [
+          el('td', { class: 'cell-verdict', 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, ...verdict(r, 'phd')),
+          el('td', { 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, ...core(r)),
+          el('td', { class: categoryClass(r), 'data-label': 'Specialization (§4.4.2)', 'data-short': 'Specialization' }, categoryLabel(r)),
+        ]
+      : []),
+  ];
   /** The id of a course's row in All courses — the anchor every in-page link to it uses. */
   const rowAnchorId = (r: RuleCourse): string => courseAnchor(r.courseId);
   /** The schedule row a qualifier card's link jumps to (DGS 2026-09-17):
@@ -412,13 +388,14 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
    * page for every course, in the hover card, so the 2026-09-01 decision that
    * it be shown survives. */
   const someRowPending = rows.some((r) => isCseNumber(r.courseId) && !r.dgsReviewed);
-  /** Is any loaded row's credit verdict still blank? The same rule, for the
+  /** The credit answers this page holds. Is any still blank? The same rule, for the
    * key's "Not yet decided — ask first" entry (blue-team review 2026-10-17,
    * U31): every row on today's sheet has a verdict in both columns, so the
    * entry explained a pill that appeared nowhere. `rows` includes the retired
    * ones, so "Include retired courses" is covered; the column guide's longer
    * entry stays unconditional — it also covers courses not on the page at all. */
-  const someUndecided = rows.some((r) => isCseNumber(r.courseId) && (r.countsTowardMscse === undefined || r.countsTowardPhd === undefined));
+  const answers = new Set(rows.filter((r) => isCseNumber(r.courseId)).flatMap((r) => [...(ofMscse ? [r.countsTowardMscse] : []), ...(ofPhd ? [r.countsTowardPhd] : [])]));
+  const someUndecided = answers.has(undefined);
   // A shared link saved last semester may still carry ?offered=now. Whether
   // that means anything depends on today and on the sheet, so it is dropped
   // here rather than silently filtering the table to nothing while the control
@@ -426,10 +403,12 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   if (filters.offered !== '' && !(filters.offered === 'now' ? saidThis : saidNext)) {
     filters.offered = '';
   }
-  // A link sorted by a column its view hides (?sort=phd&view=mscse), or by the
-  // DGS-reviewed column the sheet does not draw today, opens in course order
-  // (red-team RT-320). Only here is someRowPending known.
-  if (sortHidden(filters, someRowPending)) {
+  /** Whether this view draws the column. */
+  const drawn = (key: SortKey): boolean => (key === 'reviewed' ? someRowPending : COLUMN_OF[key] === undefined || shows(view, COLUMN_OF[key]));
+  // A link sorted by a column its view has not (?sort=phd&view=mscse), or by the
+  // DGS-reviewed column the sheet does not draw today, opens in course order: on a wide
+  // window the sorted column's header is the only sign of the order (red-team RT-320).
+  if (!drawn(filters.sort)) {
     filters.sort = DEFAULTS.sort;
     filters.desc = DEFAULTS.desc;
   }
@@ -487,7 +466,13 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     return parts.join(' ');
   };
   /** Each row's search text, lowered once rather than per keystroke (course-lists.ts). */
-  const searchable = new Map(rows.map((r) => [r, searchableNd(r, rules)] as const));
+  const searchable = new Map(rows.map((r) => [r, searchableNd(r, rules, view)] as const));
+
+  /** The course a link to this page names, when the page would otherwise leave it out. */
+  let linkedCourse = '';
+  /** What the list holds, before its filters: the CSE courses, less those that are only
+   * for the other degree, unless a search is on or a link names one. */
+  const held = (r: RuleCourse): boolean => !isNonCse(r) && (!onlyOtherDegree(r, view) || filters.query.trim() !== '' || r.courseId === linkedCourse);
 
   /** The rows to list — and whether they are retired courses, listed because a
    * search found no current one (DGS 2026-12-22: 203 of the sheet's 331 rows are
@@ -508,7 +493,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     // be one contiguous substring of the number or of the title.
     const words = wordsOf(filters.query);
     const list = rows.filter((r) => {
-      if (isNonCse(r)) return false; // on a page of their own since 2026-12-22
+      if (!held(r)) return false; // other departments' are on a page of their own since 2026-12-22
       if (!includeRetired && !r.active) return false;
       if (filters.confirmedOnly && !r.dgsReviewed) return false;
       if (filters.program !== 'all' && !counts(r, filters.program)) return false;
@@ -580,8 +565,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
    * qualifier cards and the schedule, 4,600 px down at 1440 px. It replaces
    * "Find a course ↓" (blue-team review 2026-10-17, U25), a link to that box.
    * Enter or the button searches the whole list: the rows' filters are cleared
-   * (the view, which picks columns, and the sort are the reader's and stay), and
-   * the page goes to the answer. Focus goes to the section, not to its search
+   * (the sort is the reader's and stays), and the page goes to the answer. Focus goes to the section, not to its search
    * box: on a phone that would open the keyboard over the rows. The jump is a
    * step in the browser's history, as the link it replaced was: Back returns to
    * the top, and the address opens at the list. Emptying the box takes its
@@ -592,10 +576,10 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       id: 'bar-search',
       'data-key': 'bar.search',
       value: filters.query,
-      placeholder: 'Number, title or area',
-      'aria-label': 'Find a course by number, title or area',
+      placeholder: ofPhd ? 'Number, title or area' : 'Number or title',
+      'aria-label': `Find a course by ${ofPhd ? 'number, title or area' : 'number or title'}`,
       oninput: () => {
-        tabs.show(barSearch?.value ?? '', filters.view); // which list has it, before the search is made
+        tabs.show(barSearch?.value ?? ''); // which list has it, before the search is made
         if (barSearch?.value !== '' || filters.query === '') return;
         filters.query = '';
         rebuildFilterBar();
@@ -608,7 +592,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       el(
         'nav',
         { class: 'page-nav', 'aria-label': 'On this page' },
-        el('a', { href: '#qualifier', class: 'page-link' }, 'Qualifier'),
+        ofPhd ? el('a', { href: '#qualifier', class: 'page-link' }, 'Qualifier') : null,
         el('a', { href: '#schedule', class: 'page-link' }, 'Schedule'),
         el('a', { href: '#all-courses', class: 'page-link' }, 'All courses'),
       ),
@@ -620,8 +604,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
           'aria-label': 'Find a course',
           onsubmit: (e: Event) => {
             e.preventDefault();
-            const { view, sort, desc } = filters;
-            Object.assign(filters, defaultFilters(), { view, sort, desc, query: barSearch?.value ?? '' });
+            const { sort, desc } = filters;
+            Object.assign(filters, defaultFilters(), { sort, desc, query: barSearch?.value ?? '' });
             try {
               if (window.location.hash !== '#all-courses') window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#all-courses`);
             } catch {
@@ -718,10 +702,14 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
               // Each column says what it is under its own name (DGS
               // 2026-09-09), so "Ph.D." (degree credit) is not mistaken for
               // the two qualifier groupings beside it.
-              colHead('MSCSE', 'degree credit', 'MSCSE degree credit'),
-              colHead('Ph.D.', 'degree credit', 'Ph.D. degree credit'),
-              colHead('Core knowledge', 'Ph.D. Qual. §4.4.1', 'Core knowledge — Ph.D. Qualifying Examination §4.4.1'),
-              colHead('Specialization', 'Ph.D. Qual. §4.4.2', 'Specialization — Ph.D. Qualifying Examination §4.4.2'),
+              ...(ofMscse ? [colHead('MSCSE', 'degree credit', 'MSCSE degree credit')] : []),
+              ...(ofPhd
+                ? [
+                    colHead('Ph.D.', 'degree credit', 'Ph.D. degree credit'),
+                    colHead('Core knowledge', 'Ph.D. Qual. §4.4.1', 'Core knowledge — Ph.D. Qualifying Examination §4.4.1'),
+                    colHead('Specialization', 'Ph.D. Qual. §4.4.2', 'Specialization — Ph.D. Qualifying Examination §4.4.2'),
+                  ]
+                : []),
             ),
           ),
           el(
@@ -740,10 +728,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
                 ),
                 el('td', { class: 'cell-title', 'data-label': 'Title' }, r.title, ...rowNotes(rules, r, term)),
                 el('td', { class: typeClass(r), 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
-                el('td', { class: 'cell-verdict', 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, ...verdict(r, 'mscse')),
-                el('td', { class: 'cell-verdict', 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, ...verdict(r, 'phd')),
-                el('td', { 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, ...core(r)),
-                el('td', { class: categoryClass(r), 'data-label': 'Specialization (§4.4.2)', 'data-short': 'Specialization' }, categoryLabel(r)),
+                ...answerCells(r),
               ),
             ),
           ),
@@ -763,11 +748,11 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       // non-CSE courses run each semester, so they are not on the schedule —
       // they are in All courses, under their own heading.
       const readingsHere = rows.map((r) => readingOf(r, which));
-      const items = readingsHere.filter((x) => x.says === true && x.row.active && !isNonCse(x.row)).map((x) => x.row);
+      const items = readingsHere.filter((x) => x.says === true && onCards(x.row)).map((x) => x.row);
       // How many of the rows this card could list — active CSE courses — have an
       // answer for its semester (review R-9; red-team RT-203: non-CSE and retired
       // rows are never listed, so they no longer count).
-      const answered = readingsHere.filter((x) => x.row.active && !isNonCse(x.row) && x.says !== undefined).length;
+      const answered = readingsHere.filter((x) => onCards(x.row) && x.says !== undefined).length;
       return el(
         'div',
         { class: 'ov-card' },
@@ -846,7 +831,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
           // own (DGS 2026-12-22): its link goes to its row there (red-team RT-207).
           {
             class: `ov-item${r.dgsReviewed ? '' : ' pending'}`,
-            href: isNonCse(r) ? `${addressOf('non-cse', '', filters.view)}#${rowAnchorId(r)}` : listedOn(r, 'this') ? `#${scheduleRowId(r, 'this')}` : listedOn(r, 'next') ? `#${scheduleRowId(r, 'next')}` : `#${rowAnchorId(r)}`,
+            href: isNonCse(r) ? `${addressOf('non-cse', '')}#${rowAnchorId(r)}` : listedOn(r, 'this') ? `#${scheduleRowId(r, 'this')}` : listedOn(r, 'next') ? `#${scheduleRowId(r, 'next')}` : `#${rowAnchorId(r)}`,
           },
           el('span', { class: 'cid' }, r.courseId),
           el('span', { class: 'ctitle' }, r.title),
@@ -967,10 +952,10 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       el('h4', {}, r.courseId, r.active ? '' : el('span', { class: 'pill retired' }, 'Retired')),
       el('p', { class: 'pop-title' }, r.title),
       popRow('Type', TYPE_LABEL[r.courseType]),
-      popRow('MSCSE degree credit', el('span', {}, ...verdict(r, 'mscse'))),
-      popRow('Ph.D. degree credit', el('span', {}, ...verdict(r, 'phd'))),
-      popRow('Core knowledge (§4.4.1)', el('span', {}, ...core(r))),
-      popRow('Specialization (§4.4.2)', categoryLabel(r)),
+      ...(ofMscse ? [popRow('MSCSE degree credit', el('span', {}, ...verdict(r, 'mscse')))] : []),
+      ...(ofPhd
+        ? [popRow('Ph.D. degree credit', el('span', {}, ...verdict(r, 'phd'))), popRow('Core knowledge (§4.4.1)', el('span', {}, ...core(r))), popRow('Specialization (§4.4.2)', categoryLabel(r))]
+        : []),
       popRow('Typically offered', offeredLabel(r)),
       popRow('DGS reviewed', r.dgsReviewed ? el('span', { class: 'pill yes' }, 'Confirmed') : el('span', { class: 'pill pending' }, 'Pending')),
     );
@@ -1097,7 +1082,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
    * filter), or its row on a schedule card — active CSE courses offered then. */
   const drawnUnfiltered = (id: string): boolean => {
     const sched = /^sched-(this|next)-/.exec(id);
-    if (!sched) return rows.some((r) => r.active && !isNonCse(r) && rowAnchorId(r) === id);
+    if (!sched) return rows.some((r) => onCards(r) && rowAnchorId(r) === id);
     const which = sched[1] as 'this' | 'next';
     return rows.some((r) => scheduleRowId(r, which) === id && listedOn(r, which));
   };
@@ -1106,7 +1091,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     // The query counts only once it has a non-space character in it, so a
     // search box holding two spaces does not claim to be filtering (B-15).
     if (filters.query.trim() !== d.query.trim()) return true;
-    return (['program', 'core', 'category', 'type', 'offered', 'includeRetired', 'confirmedOnly', 'view'] as const).some((k) => filters[k] !== d[k]);
+    return (['program', 'core', 'category', 'type', 'offered', 'includeRetired', 'confirmedOnly'] as const).some((k) => filters[k] !== d[k]);
   };
   const filterHost = el('div', { class: 'filter-host' });
   let clearButton: HTMLElement | undefined;
@@ -1125,31 +1110,6 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   }
   /** The controls, each wired to `filters` and to refreshTable. */
   function buildFilterControls() {
-    // "What are you checking?" (item 30) picks the COLUMNS. It used to narrow
-    // the Program filter to the same degree, which hid exactly the courses a
-    // reader was checking: choose the M.S. view, search 63801, and the page
-    // answered "the DGS has not ruled on it yet" while the sheet plainly rules
-    // it No for the MSCSE (trim review P-19, 2026-09-18). It now clears only a
-    // Program filter that CONTRADICTS the view — one that would filter the
-    // rows by a column this view hides (review B-11).
-    const view = el('select', {
-      'data-key': 'filter.view',
-      onchange: (e) => {
-        const v = (e.target as HTMLSelectElement).value as View;
-        filters.view = v;
-        if ((v === 'mscse' || v === 'phd') && filters.program !== 'all' && filters.program !== v) filters.program = 'all';
-        // A view that hides the sorted column returns the list to course
-        // order, which its Course header then shows (red-team RT-320).
-        if (sortHidden(filters, someRowPending)) {
-          filters.sort = DEFAULTS.sort;
-          filters.desc = DEFAULTS.desc;
-        }
-        rebuildFilterBar();
-        refreshTable();
-        focusFilter('filter.view');
-      },
-    });
-    for (const [k, label] of Object.entries(VIEW_LABEL)) view.append(option(k, label, filters.view === k));
     const search = el('input', {
       type: 'search',
       'data-key': 'filter.search',
@@ -1177,35 +1137,17 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       'data-key': 'filter.program',
       onchange: (e) => {
         filters.program = (e.target as HTMLSelectElement).value as Filters['program'];
-        // Choosing the other degree here while a degree VIEW is showing would
-        // leave the status line naming one degree over the other degree's list
-        // with its column hidden (review B-11): the view follows the choice,
-        // and the bar is rebuilt so both controls read the same.
-        if ((filters.view === 'mscse' || filters.view === 'phd') && filters.program !== 'all' && filters.program !== filters.view) {
-          filters.view = filters.program;
-          // …and a sort on a column that view hides goes, as the view picker has it (RT-320).
-          if (sortHidden(filters, someRowPending)) {
-            filters.sort = DEFAULTS.sort;
-            filters.desc = DEFAULTS.desc;
-          }
-          rebuildFilterBar();
-          refreshTable();
-          focusFilter('filter.program');
-          return;
-        }
         refreshTable();
       },
     });
     program.append(
       option('all', 'All courses', filters.program === 'all'),
-      option('mscse', 'Counts toward MSCSE', filters.program === 'mscse'),
-      option('phd', 'Counts toward Ph.D.', filters.program === 'phd'),
+      ...(ofMscse ? [option('mscse', 'Counts toward MSCSE', filters.program === 'mscse')] : []),
+      ...(ofPhd ? [option('phd', 'Counts toward Ph.D.', filters.program === 'phd')] : []),
     );
     // One control for both halves of the qualifier (trim review P-22,
-    // 2026-09-18). Two selects sat side by side, each with its own "Any …"
-    // option, both shown even in the MSCSE views where neither applies; a
-    // single label says the whole control is Ph.D.-only, and the two optgroups
-    // keep the §§ apart. The option text keeps its "Core:" / "Specialization:"
+    // 2026-09-18), where two selects sat side by side, each with its own "Any …"
+    // option: the two optgroups keep the §§ apart. The MSCSE's view has none. The option text keeps its "Core:" / "Specialization:"
     // prefix on purpose: the closed control shows only the option, and
     // Algorithms is the name of both a core area and a category (as are
     // Computer Architecture and Architecture).
@@ -1274,7 +1216,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     (confirmed as HTMLInputElement).checked = filters.confirmedOnly;
     // On phones the table becomes cards and its sortable headers are hidden,
     // so sorting moves into the filter bar (shown only there by CSS).
-    const SORT_LABELS: Partial<Record<SortKey, string>> = {
+    const SORT_LABELS: Record<SortKey, string> = {
       course: 'Course number',
       title: 'Title',
       type: 'Type',
@@ -1283,7 +1225,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       core: 'Core knowledge',
       category: 'Specialization',
       offered: 'Typically offered',
-      ...(someRowPending ? { reviewed: 'DGS reviewed' } : {}),
+      reviewed: 'DGS reviewed',
     };
     const sortSel = el('select', {
       'data-key': 'filter.sort',
@@ -1292,7 +1234,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         refreshTable();
       },
     });
-    for (const [k, label] of Object.entries(SORT_LABELS)) sortSel.append(option(k, label, filters.sort === k));
+    for (const k of SORT_KEYS) if (drawn(k)) sortSel.append(option(k, SORT_LABELS[k], filters.sort === k));
     const descBox = el('input', {
       type: 'checkbox',
       'data-key': 'filter.desc',
@@ -1356,14 +1298,14 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         }
       });
     });
-    return { view, search, program, qualifierArea, type, offered, retired, confirmed, sortSel, descBox, clearButton, copyLink, copyFallback };
+    return { search, program, qualifierArea, type, offered, retired, confirmed, sortSel, descBox, clearButton, copyLink, copyFallback };
   }
   /** The standalone address of the list as it is filtered now (U27): the
    * current filters, `embed` stripped as "Open the full page" strips it, and the
    * list as its fragment: without one the page opened at its top, 5,600 px above
    * the course that was sent (review 2026-12-22). */
   const listHref = (): string => {
-    const qs = filterParams(filters, DEFAULTS).toString();
+    const qs = filterParams(filters, DEFAULTS, view).toString();
     const page = fullPageHref(window.location.pathname, qs ? `?${qs}` : '', '#all-courses');
     try {
       return new URL(page, window.location.href).href;
@@ -1377,8 +1319,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   /** The hand-copy box of a refused clipboard, while it is on the line: it
    * follows the filters (red-team RT-208). */
   let copyFallbackBox: HTMLInputElement | undefined;
-  /** The bar's shape: the view and the search box always in sight, the rest
-   * in the grid on a desk and behind "More filters" on a phone. */
+  /** The bar's shape: the search box always in sight, the rest in the grid on a
+   * desk and behind "More filters" on a phone. */
   /** How many of the folded controls are set now (the phone's "More filters"). */
   const moreFiltersSet = (): number =>
     (filters.program !== 'all' ? 1 : 0) +
@@ -1393,10 +1335,10 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
    * updates its count (red-team RT-205); undefined on the wide bar. */
   let moreSummary: HTMLElement | undefined;
   function layoutFilterBar(c: ReturnType<typeof buildFilterControls>): HTMLElement {
-    const { view, search, program, qualifierArea, type, offered, retired, confirmed, sortSel, descBox, clearButton, copyLink, copyFallback } = c;
+    const { search, program, qualifierArea, type, offered, retired, confirmed, sortSel, descBox, clearButton, copyLink, copyFallback } = c;
     // On a phone the bar was eight stacked controls — a full screen before
-    // the first course (mobile review 2026-09-19). The view and the search box
-    // stay in sight; the rest folds behind "More filters", open by itself
+    // the first course (mobile review 2026-09-19). The search box stays in
+    // sight; the rest folds behind "More filters", open by itself
     // whenever one of them is set, so a filtered list always shows what is
     // filtering it. Above 860 px there is no fold at all — the same controls
     // sit directly in the grid as before. (`display: contents` on a <details>
@@ -1404,8 +1346,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     // rebuilt when the width crosses 861 px — see the listener at mount.)
     const moreCount = moreFiltersSet();
     const moreControls = (): HTMLElement[] => [
-        labelled('Program', program, 'filter-program'),
-        labelled('Ph.D. qualifier area', qualifierArea, 'filter-qualifier'),
+        labelled(view === 'all' ? 'Program' : 'Degree credit', program, 'filter-program'),
+        ...(ofPhd ? [labelled('Ph.D. qualifier area', qualifierArea, 'filter-qualifier')] : []),
         labelled('Course type', type, 'filter-type'),
         ...(scheduleKnown ? [labelled('On the schedule', offered, 'filter-offered')] : []),
         // The two switches and Clear share one line under the pickers, so the
@@ -1435,8 +1377,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     if (wideFilters.matches) moreSummary = undefined;
     return el(
       'div',
-      { class: 'filters', role: 'search', 'aria-label': 'Filter the course list' },
-      el('div', { class: 'filter view-filter' }, labelled('What are you checking?', view, 'filter-view')),
+      // The search has the first line to itself, or shares it with the MSCSE's fewer pickers.
+      { class: ofPhd ? 'filters search-line' : 'filters', role: 'search', 'aria-label': 'Filter the course list' },
       labelled('Course number or title', search, 'filter-search'),
       ...more,
     );
@@ -1455,14 +1397,14 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   /** The way back to the whole list, under the count on a phone (2026-12-22):
    * the bar's own Clear is folded behind "More filters" there, and after a wrong
    * number in the search box at the top nothing in sight undid it. Shown while a
-   * filter hides rows; a view hides columns only. */
+   * filter hides rows. */
   const clearHere = el(
     'button',
     {
       class: 'btn tiny clear-here hidden',
       'data-key': 'filter.clear.here',
       onclick: () => {
-        Object.assign(filters, defaultFilters(), { view: filters.view });
+        Object.assign(filters, defaultFilters());
         rebuildFilterBar();
         refreshTable();
         document.getElementById('all-courses')?.focus({ preventScroll: true });
@@ -1495,32 +1437,25 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     // The phone fold's count follows the controls inside it; its open state is
     // the reader's (red-team RT-205).
     if (moreSummary?.isConnected) moreSummary.textContent = moreFiltersLabel(moreFiltersSet());
-    filtersToUrl(filters, DEFAULTS);
+    filtersToUrl(filters, DEFAULTS, view);
     if (barSearch && document.activeElement !== barSearch) barSearch.value = filters.query;
-    tabs.show(filters.query, filters.view);
+    tabs.show(filters.query);
     const boxHasLinks = tableHost.querySelector('.empty-row') !== null && countIn(filters.query).cse === 0; // emptyRow
-    showAlsoFound(alsoLine, boxHasLinks, 'cse', filters.query, countIn, go, filters.view);
+    showAlsoFound(alsoLine, boxHasLinks, 'cse', filters.query, countIn, go);
     // Filtering 176 rows down to three changes the page height by thousands of
     // pixels. The ResizeObserver in embed.ts sees it too; this just gets the
     // message out on the same frame as the rebuild.
     notifyEmbedHeight();
   }
 
-  /** Column visibility for the chosen view (item 30): a class on each hidden
-   * header and cell, so the card layout on phones hides the same fields.
-   * `col` is the 1-based column; `base` is the cell's own class, kept first. */
-  const colClass = (hidden: Set<number>, col: number, base = ''): string => (hidden.has(col) ? `${base} col-hidden`.trim() : base);
-  /** The same for a cell with no class of its own: an attribute only when hidden. */
-  const colAttr = (hidden: Set<number>, col: number): Record<string, string> => (hidden.has(col) ? { class: 'col-hidden' } : {});
-
   // Sortable headers expose their state (aria-sort) and say what pressing
   // them does (usability review 2026-09-05, item 26).
-  const sortHeader = (hidden: Set<number>, col: number, key: SortKey, label: string, sub = ''): HTMLElement => {
+  const sortHeader = (key: SortKey, label: string, sub = ''): HTMLElement => {
     const active = filters.sort === key;
     const direction = filters.desc ? 'descending' : 'ascending';
     return el(
       'th',
-      { scope: 'col', 'aria-sort': active ? direction : 'none', ...colAttr(hidden, col) },
+      { scope: 'col', 'aria-sort': active ? direction : 'none' },
       el(
         'button',
         {
@@ -1561,9 +1496,9 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         ? [
             ...(filters.includeRetired ? [] : ['Retired courses are hidden until “Include retired courses” is ticked. ']),
             'This page lists CSE courses only: ',
-            listLink('non-cse', '', go, {}, { toList: true, view: filters.view }, LISTS['non-cse'].name),
+            listLink('non-cse', '', go, {}, { toList: true }, LISTS['non-cse'].name),
             ' and ',
-            listLink('non-nd', '', go, {}, { toList: true, view: filters.view }, LISTS['non-nd'].name),
+            listLink('non-nd', '', go, {}, { toList: true }, LISTS['non-nd'].name),
             ' have pages of their own.',
           ]
         : matched > 0
@@ -1571,27 +1506,23 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
           : // What the search looks at, kept true to the code (U26): the number, the title's
             // words, the core-knowledge area and the specialization — and it has looked among
             // the retired courses too (foundRows).
-            nothingFound(rules, 'Check the spelling first: the search matches a course number, a word in the title, or a qualifier area. Retired courses were searched too. ', 'cse', query, countIn, go, filters.view);
+            nothingFound(rules, `Check the spelling first: the search matches a course number${ofPhd ? ', a word in the title, or a qualifier area' : ' or a word in the title'}. Retired courses were searched too. `, 'cse', query, countIn, go);
     return el(
       'tr',
       { class: 'empty-row' },
-      el('td', { colspan: someRowPending ? '9' : '8' }, el('strong', {}, query === '' ? 'No course here matches these filters. ' : `No CSE course matches “${query}”${matched > 0 ? ' and the filters' : ''}. `), ...says),
+      el('td', { colspan: String(SORT_KEYS.filter(drawn).length) }, el('strong', {}, query === '' ? 'No course here matches these filters. ' : `No CSE course matches “${query}”${matched > 0 ? ' and the filters' : ''}. `), ...says),
     );
   };
 
-  const courseRow = (r: RuleCourse, hidden: Set<number>): HTMLElement => {
+  const courseRow = (r: RuleCourse): HTMLElement => {
     return el(
       'tr',
       { id: rowAnchorId(r), class: r.active ? '' : 'retired' },
-      el('th', { scope: 'row', class: colClass(hidden, 1, 'course-id') }, r.courseId, r.active ? '' : el('span', { class: 'pill retired' }, 'Retired')),
-      el('td', { class: colClass(hidden, 2, 'cell-title') }, r.title, ...rowNotes(rules, r, semester.term)),
-      el('td', { class: colClass(hidden, 3, typeClass(r)), 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
-      el('td', { class: colClass(hidden, 4, 'cell-verdict'), 'data-label': 'MSCSE degree credit', 'data-short': 'MSCSE' }, ...verdict(r, 'mscse')),
-      el('td', { class: colClass(hidden, 5, 'cell-verdict'), 'data-label': 'Ph.D. degree credit', 'data-short': 'Ph.D.' }, ...verdict(r, 'phd')),
-      el('td', { ...colAttr(hidden, 6), 'data-label': 'Core knowledge (§4.4.1)', 'data-short': 'Core' }, ...core(r)),
-      el('td', { class: colClass(hidden, 7, categoryClass(r)), 'data-label': 'Specialization (§4.4.2)', 'data-short': 'Specialization' }, categoryLabel(r)),
-      el('td', { class: colClass(hidden, 8, r.typicallyOffered ? 'cell-offered' : 'muted'), 'data-label': 'Typically offered', 'data-short': 'Offered' }, offeredLabel(r)),
-      // (Column 9 is hidden by no view.)
+      el('th', { scope: 'row', class: 'course-id' }, r.courseId, r.active ? '' : el('span', { class: 'pill retired' }, 'Retired')),
+      el('td', { class: 'cell-title' }, r.title, ...rowNotes(rules, r, semester.term)),
+      el('td', { class: typeClass(r), 'data-label': 'Type' }, TYPE_LABEL[r.courseType]),
+      ...answerCells(r),
+      el('td', { class: r.typicallyOffered ? 'cell-offered' : 'muted', 'data-label': 'Typically offered', 'data-short': 'Offered' }, offeredLabel(r)),
       ...(someRowPending
         ? [
             el(
@@ -1606,11 +1537,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
 
   /** "18 of 176 courses shown." plus what is filtering them. */
   const countLineText = (list: RuleCourse[], retiredInstead: boolean): string => {
-    const shown = rows.filter((r) => !isNonCse(r) && (filters.includeRetired || r.active)).length;
-    // The view label keeps its case ("M.S. (MSCSE)", "Ph.D." — lower-casing it
-    // read "m.s. (mscse)", found live 2026-09-06); its first letter is lowered
-    // to sit inside the sentence.
-    const viewLabel = VIEW_LABEL[filters.view];
+    const shown = rows.filter((r) => held(r) && (filters.includeRetired || r.active)).length;
     // WHICH filters are active, not just that some are. On screen it saves a
     // look up at the bar; on paper it is the only way to tell what the sheet
     // of 18 courses in your hand is a list OF (review B-19, 2026-09-18).
@@ -1624,38 +1551,31 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     if (filters.offered === 'next') active.push(`on the schedule for ${termLabel(nextTeachingTerm)}`);
     if (filters.includeRetired) active.push('retired courses included');
     if (filters.confirmedOnly) active.push('DGS-confirmed rows only');
-    // Printed as written. (The first-letter lower-casing of 2026-09-06 existed
-    // only because every label began with "Whether"; it would now print "mSCSE
-    // degree credit". The labels end in "." in one case, so no second stop.)
-    const viewSentence = filters.view === 'all' ? '' : ` View: ${viewLabel}${viewLabel.endsWith('.') ? '' : '.'}`;
-    // The same for the filter list: "counts toward the Ph.D." ends in one
-    // already ("…the Ph.D..", red-team RT-206).
+    // No second full stop: "counts toward the Ph.D." ends in one already
+    // ("…the Ph.D..", red-team RT-206).
     const filterList = active.join('; ');
     const lead = retiredInstead ? `No current course matches, but ${list.length === 1 ? 'a retired course does' : `${list.length} retired courses do`}.` : `${list.length} of ${shown} courses shown.`;
-    return `${lead}${clearedFor ? ` Filters cleared to show ${clearedFor}.` : ''}${active.length > 0 ? ` Filters: ${filterList}${filterList.endsWith('.') ? '' : '.'}` : ''}${viewSentence}`;
+    return `${lead}${clearedFor ? ` Filters cleared to show ${clearedFor}.` : ''}${active.length > 0 ? ` Filters: ${filterList}${filterList.endsWith('.') ? '' : '.'}` : ''}`;
   };
 
   function table(): HTMLElement {
     const { list, retiredInstead } = foundRows();
-    const hidden = new Set(HIDDEN_COLUMNS[filters.view]);
-    const head = el(
-      'tr',
-      {},
-      sortHeader(hidden, 1, 'course', 'Course'),
-      sortHeader(hidden, 2, 'title', 'Title'),
-      sortHeader(hidden, 3, 'type', 'Type'),
-      sortHeader(hidden, 4, 'mscse', 'MSCSE', 'degree credit'),
-      sortHeader(hidden, 5, 'phd', 'Ph.D.', 'degree credit'),
+    const headers: Record<SortKey, [label: string, sub?: string]> = {
+      course: ['Course'],
+      title: ['Title'],
+      type: ['Type'],
+      mscse: ['MSCSE', 'degree credit'],
+      phd: ['Ph.D.', 'degree credit'],
       // The same wording as the schedule cards' own headers (trim review P-30).
-      sortHeader(hidden, 6, 'core', 'Core knowledge', 'Ph.D. Qual. §4.4.1'),
-      sortHeader(hidden, 7, 'category', 'Specialization', 'Ph.D. Qual. §4.4.2'),
-      sortHeader(hidden, 8, 'offered', 'Typically offered'),
-      // Only while it says something (trim review P-18, 2026-09-18).
-      ...(someRowPending ? [sortHeader(hidden, 9, 'reviewed', 'DGS reviewed')] : []),
-    );
+      core: ['Core knowledge', 'Ph.D. Qual. §4.4.1'],
+      category: ['Specialization', 'Ph.D. Qual. §4.4.2'],
+      offered: ['Typically offered'],
+      reviewed: ['DGS reviewed'], // only while it says something (trim review P-18, 2026-09-18)
+    };
+    const head = el('tr', {}, ...SORT_KEYS.filter(drawn).map((key) => sortHeader(key, ...headers[key])));
     const body = el('tbody', {});
     if (list.length === 0) body.append(emptyRow());
-    for (const r of list) body.append(courseRow(r, hidden));
+    for (const r of list) body.append(courseRow(r));
     countText = countLineText(list, retiredInstead);
     countLine.textContent = countText;
     return el(
@@ -1672,8 +1592,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         el(
           'table',
           // Nine columns need more room than eight (style-courses.css, 2026-12-26):
-          // "DGS reviewed" is back while a row awaits the DGS, and no view hides one.
-          { class: someRowPending && hidden.size === 0 ? 'course-rules nine-columns' : 'course-rules' },
+          // "DGS reviewed" is back while a row awaits the DGS, and both degrees are shown.
+          { class: SORT_KEYS.every(drawn) ? 'course-rules nine-columns' : 'course-rules' },
           el('caption', { class: 'visually-hidden' }, 'Courses and how they count toward the CSE graduate requirements'),
           el('thead', {}, head),
           body,
@@ -1690,25 +1610,22 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     // Each pill and the words it defines travel together when the line wraps
     // (trim review P-24, 2026-09-18) — the separators are unchanged.
     const entry = (...parts: (string | Node)[]) => el('span', { class: 'legend-entry' }, ...parts);
-    const someCapped = rows.some((r) => !isNonCse(r) && (capBeside(r, 'mscse') ?? capBeside(r, 'phd')));
+    const someCapped = rows.some((r) => !isNonCse(r) && ((ofMscse && capBeside(r, 'mscse')) || (ofPhd && capBeside(r, 'phd'))));
+    /** The approvals a row can ask for, and by whom: in one degree's view, that degree's. */
+    const approvals = approvalsKey(answers);
     const key = el(
       'p',
       { class: 'legend-key muted small' },
       'Key: ',
-      entry(el('span', { class: 'pill yes' }, 'Yes'), ' counts · '),
-      entry(
-        el('span', { class: `pill ${COUNTS_CLASS.dgs_approval}` }, COUNTS_LABEL.dgs_approval),
-        ' / ',
-        el('span', { class: `pill ${COUNTS_CLASS.adgs_approval}` }, COUNTS_LABEL.adgs_approval),
-        ' counts once the advisor and the named reviewer approve it · ',
-      ),
-      entry(el('span', { class: 'pill no' }, 'No'), ' does not count', someCapped ? ' · ' : ''),
+      entry(countsPill('yes'), ' counts · '),
+      ...(approvals.pills.length > 0 ? [entry(...approvals.pills, ` counts once the advisor and ${approvals.reviewer} approve it · `)] : []),
+      entry(countsPill('no'), ' does not count', someCapped ? ' · ' : ''),
       // What stands beside a below-60000 course's answer (capBeside), while a row has it.
-      ...(someCapped ? [entry(el('strong', {}, belowSixtyCap(rules)), ': all CSE courses below 60000 share it')] : []),
+      ...(someCapped ? [entry(el('strong', {}, belowSixtyCap(rules, view)), ': all CSE courses below 60000 share it')] : []),
       // "Not yet decided" only while some row carries a blank verdict (U31),
       // as the Pending half below has been gated since P-18: the key is the
       // first thing above the table, and it promised a grey pill no row had.
-      ...(someUndecided ? [entry(' · ', el('span', { class: 'pill undecided' }, 'Not yet decided'), ' ask first')] : []),
+      ...(someUndecided ? [entry(' · ', countsPill(undefined), ' ask first')] : []),
       // The Pending half appears only while some row is unconfirmed, with the
       // column and the switch it explains (trim review P-18).
       ...(someRowPending ? [entry(' · ', el('span', { class: 'pill pending' }, 'Pending'), ' row not yet confirmed by the DGS')] : []),
@@ -1742,25 +1659,41 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         // are required credits of their own kind, not filler.
         li(
           el('strong', {}, 'Type'),
-          'only regular courses count toward the regular-course credits (§3.2, §4.2). Seminar, research, independent-study and project credits count toward the degree total instead. Some are required in their own right: the M.S. project or thesis credits (§3.2) and the first-year research seminars (§4.2).',
+          `only regular courses count toward the regular-course credits (${{ all: '§3.2, §4.2', mscse: '§3.2', phd: '§4.2' }[view]}). Seminar, research, independent-study and project credits count toward the degree total instead. ${
+            {
+              all: 'Some are required in their own right: the M.S. project or thesis credits (§3.2) and the first-year research seminars (§4.2).',
+              mscse: 'The project or thesis credits are required in their own right (§3.2).',
+              phd: 'The first-year research seminars are required in their own right (§4.2).',
+            }[view]
+          }`,
         ),
-        li(
-          el('span', {}, el('span', { class: `pill ${COUNTS_CLASS.dgs_approval}` }, COUNTS_LABEL.dgs_approval), ' / ', el('span', { class: `pill ${COUNTS_CLASS.adgs_approval}` }, COUNTS_LABEL.adgs_approval)),
-          `counts once the advisor and the named reviewer both approve it. The sheet names the reviewer course by course (for example CSE courses below 60000, which share one ${belowSixtyCap(rules)} however many are approved).`,
-        ),
-        li(el('span', { class: 'pill undecided' }, 'Not yet decided'), 'no ruling on this course yet; ask the ADGS (MSCSE) or the DGS (Ph.D.) before relying on it.'),
+        ...(approvals.pills.length > 0
+          ? [
+              li(
+                el('span', {}, ...approvalsKey(answers).pills),
+                view === 'all'
+                  ? `counts once the advisor and the named reviewer both approve it. The sheet names the reviewer course by course (for example CSE courses below 60000, which share one ${belowSixtyCap(rules, view)} however many are approved).`
+                  : `counts once the advisor and ${approvals.reviewer} both approve it.`,
+              ),
+            ]
+          : []),
+        li(countsPill(undefined), `no ruling on this course yet; ask ${{ all: 'the ADGS (MSCSE) or the DGS (Ph.D.)', mscse: 'the ADGS', phd: 'the DGS' }[view]} before relying on it.`),
         // The three area names come from the Categories tab, like the cards,
         // the filter and the cells — they were a string literal here until
         // 2026-09-18 (review B-35), so any edit to that tab left this sentence
         // contradicting the rest of the page.
-        li(
-          el('strong', {}, 'Core knowledge'),
-          `a Qualifying Examination requirement (§4.4.1), Ph.D. students only: which area ${rules.coreAreas.length > 0 ? `(${rules.coreAreas.map((c) => c.name).join(', ')})` : '(none listed in the rules sheet yet)'} the course satisfies. An equivalent course passed at a previous institution — undergraduate or graduate — also counts, once the DGS confirms it.`,
-        ),
-        li(
-          el('strong', {}, 'Specialization'),
-          `a Qualifying Examination requirement (§4.4.2), Ph.D. students only: ${catRule}. A course listed under more than one category can fill only one. "Ineligible" means §4.4.2 rules the course out; it says nothing about degree credit, which the credit columns answer.`,
-        ),
+        ...(ofPhd
+          ? [
+              li(
+                el('strong', {}, 'Core knowledge'),
+                `a Qualifying Examination requirement (§4.4.1)${ofMscse ? ', Ph.D. students only' : ''}: which area ${rules.coreAreas.length > 0 ? `(${rules.coreAreas.map((c) => c.name).join(', ')})` : '(none listed in the rules sheet yet)'} the course satisfies. An equivalent course passed at a previous institution — undergraduate or graduate — also counts, once the DGS confirms it.`,
+              ),
+              li(
+                el('strong', {}, 'Specialization'),
+                `a Qualifying Examination requirement (§4.4.2)${ofMscse ? ', Ph.D. students only' : ''}: ${catRule}. A course listed under more than one category can fill only one. "Ineligible" means §4.4.2 rules the course out; it says nothing about degree credit, which the credit ${ofMscse ? 'columns answer' : 'column answers'}.`,
+              ),
+            ]
+          : []),
         li(el('strong', {}, 'Typically offered'), 'a planning hint from past schedules, not a promise — check the class search for the actual term.'),
         ...(scheduleKnown
           ? [
@@ -1771,6 +1704,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
             ]
           : []),
         ...(someRowPending ? [li(el('span', { class: 'pill pending' }, 'Pending'), 'the DGS has not yet confirmed this row; treat it as provisional.')] : []),
+        ...(rows.some((r) => !isNonCse(r) && onlyOtherDegree(r, view)) ? [li(el('strong', {}, 'Not listed'), 'courses that are in the rules only for the other degree. A search still finds them.')] : []),
       ),
     );
     return el('div', { class: 'legend-block' }, key, typeNote(), details);
@@ -1796,8 +1730,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       { id: 'main' },
       ...frame.notices(),
       // Order (DGS 2026-09-16): the qualifying-examination courses first, then
-      // the schedule, then the full list.
-      overview(),
+      // the schedule, then the full list. The qualifier is the Ph.D.'s alone.
+      ofPhd ? overview() : '',
       scheduleSection(),
       el('section', { class: 'all-courses', id: 'all-courses', tabindex: '-1' }, el('h2', {}, 'All courses'), filterHost, legend(), tableHost),
       // "Who to contact" is a right-hand column on the full page; in a ~700 px
@@ -1876,13 +1810,15 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
         if (row === undefined) return; // nothing by that name — a stale link, nothing to do
         // A link made while the other departments' courses were on this page.
         if (isNonCse(row)) return window.location.replace(`${addressOf('non-cse', '')}#${id}`);
-        // A retired course, or one the address's own filters hide: the filters give way.
+        // A retired course, one the address's own filters hide, or one that is only for the
+        // other degree: the filters give way, and the list takes it in.
         // The self-check links every course of a record to its row (“Why?”, DGS 2026-12-24),
         // and most of the sheet's courses are retired. Never a search for its number: the
         // page writes a search into its address, and a reload would send a student's course
         // to the server.
-        const { view, sort, desc } = filters;
-        Object.assign(filters, defaultFilters(), { view, sort, desc, includeRetired: !row.active });
+        const { sort, desc } = filters;
+        Object.assign(filters, defaultFilters(), { sort, desc, includeRetired: !row.active });
+        linkedCourse = row.courseId;
         rebuildFilterBar();
         refreshTable();
         target = document.getElementById(id);
