@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-31
 
+2026-12-31 (transcript sweep) — **Two smaller misreadings on a scan read cell by cell are fixed:** marks that the text engine wrote with a letter in place of a 1 were left blank, and a numeral in brackets that closes a course name read as letters and digits. No wording and no result changed. DECISIONS 2026-12-31 (figures in a headed table, a numeral in brackets).
+
 2026-12-31 (DGS: “Fix the reader”) — **A scanned record with two tables side by side and course names in two languages now reads.** The request check and a student’s import use the same reader; on such a scan it gave only a few garbled rows. The two tables are now read cell by cell from their column words, and a value the scan does not settle is left blank and flagged. No wording and no result changed, and the other records read as before. DECISIONS 2026-12-31 (two tables under their column words); docs/CLAUDE-HANDOFF.md, “Two tables headed by their column words”.
 
 2026-12-30, morning (DGS: “Can you simplify the url to https://nd-cse-degree.github.io/check.html ?”, “can you remove ‘(shows whether this part was changed)’ at the end of the email?”) — **The request check is at https://nd-cse-degree.github.io/check.html, and a request email ends with the check code alone.** The first address sends the browser on. The page reads the requests already sent, with their longer last line, as before. The DGS tried it on a real request: “it worked”. Asked for a plugin for the Mac app Mimestream: it takes none, and saves an .eml by itself (View → Raw Source, then File → Save). The page now also opens an email that carries the request as an attached .eml file, and shows whose request it is. W-CL1278, W-CL1279. No rule and no result changed. DECISIONS 2026-12-30 (the request check: its address, the emails’ last line, and emails from Mimestream).
@@ -1618,6 +1620,8 @@ What a session found online for the Universities tab of the rules sheet and did 
 | BANGLADESH UNIVERSITY OF ENGINEERING AND TECHNOLOGY, DHAKA | course_numbers | Undergraduate courses have three digits and graduate ones are seen with four, but no document says so. Its grades are ordinary letters. |
 | VIETNAM NATIONAL UNIVERSITY — HO CHI MINH CITY — VIETNAM, Jawaharlal Nehru Technological University Hyderabad, ANNA UNIVERSITY, CHENNAI, Universidade Federal do Pará, STATE UNIVERSITY OF CAMPINAS | course_numbers | No rule found that separates the two levels. |
 | STATE UNIVERSITY OF CAMPINAS | grade_scale | Undergraduate marks run from 0 to 10. U.S. tables for them disagree, and none is the university's own. An “A” on such a transcript only means that the course was passed on attendance, and the import would take it for the letter: check it by hand. |
+| SUN YAT-SEN UNIVERSITY | graduate_grade_scale | Its graduate study rules (中大研院〔2025〕33号, https://marine.sysu.edu.cn/article/10382) point to a separate assessment regulation that was not found, so no graduate passing mark is confirmed. |
+| SUN YAT-SEN UNIVERSITY | course_numbers | No official numbering scheme was found; its transcripts print no course numbers. |
 
 ## Working in Claude Code Desktop (the Code tab)
 

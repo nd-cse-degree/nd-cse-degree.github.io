@@ -70,7 +70,7 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   `readColumnPair` read nothing, never on a translation-review page. Keep its refusals (a code or
   number column, names that begin with codes, under two thirds of the rows with a credit figure and
   a mark): they leave other layouts to their own readers. A short cell whose readings disagree stays
-  blank. On a page read this way `external.ts` takes a line outside the tables for a course only
+  blank (compared as figures: among digits an I or L is a 1 and an O a 0). On a page read this way `external.ts` takes a line outside the tables for a course only
   with a letter grade (totals lines came through as courses). The tests’ stand-in engine reads one
   line in `'line'` mode, so a box of two lines needs `'block'`. The node OCR bench
   (`scripts/dev/ocr-bench/ocr-run.mjs`) mirrors this path: change both.

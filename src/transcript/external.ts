@@ -6629,6 +6629,9 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
       // its opening bracket. Keep any space before the bracket.
       if (c.title) c.title = c.title.replace(/\( +(?=\p{L}[^()]*\)$)/u, '(');
       if (c.title) c.title = c.title.replace(/(\p{L}{3,}) (\S{1,3})$/u, (all, word: string, tail: string) => (NUMERAL_READ[tail] !== undefined ? `${word} ${NUMERAL_READ[tail]}` : all));
+      // The same numeral in brackets, its strokes read as two kinds ("(1I)");
+      // digits alone ("(11)") stay as printed.
+      if (c.title) c.title = c.title.replace(/\(([1Il]{2,3})\)$/, (all, n: string) => (/[Il]/.test(n) && /[1l]/.test(n) ? `(${'I'.repeat(n.length)})` : all));
       // Both halves print the same short title and numeral. Do not
       // split ordinary words merely because they end in a stroke.
       if (c.title) c.title = c.title.replace(/^(\p{L}{3,}?)[lI]{3} - \1 III$/u, '$1 III - $1 III');

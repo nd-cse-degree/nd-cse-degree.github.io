@@ -1462,7 +1462,9 @@ export async function readHeadedTables(tables: readonly HeadedTable[], print: Pr
 function doubtful(cell: ShortCell & { read: CellRead }, tall: number, mark: boolean): boolean {
   const pieces = cell.runs.length;
   if (cell.read.text.length < pieces) return true;
-  const most = commonest(cell.texts.filter((t) => t !== ''));
+  // Among figures, the engine's usual letters for a 1 or a 0 are that figure.
+  const figures = (t: string) => (/\d/.test(t) ? t.replace(/[IL]/g, '1').replace(/O/g, '0') : t);
+  const most = commonest(cell.texts.filter((t) => t !== '').map(figures));
   if (most !== undefined && most.count > cell.texts.length / 2 && most.value.length === pieces && most.value !== cell.read.text) return true;
   if (mark && /[A-Z]\d|\d[A-Z]/.test(cell.read.text.replace(/^RE(?=\d)/, ''))) return true;
   const high = Math.max(...cell.runs.map((r) => r.y1)) - Math.min(...cell.runs.map((r) => r.y0)) + 1;

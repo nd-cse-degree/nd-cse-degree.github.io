@@ -267,6 +267,12 @@ describe('headedTables: never a value the print does not settle', () => {
     assert.ok(got !== undefined && one !== undefined);
     assert.ok(parse(one).courses.map(rowOf).includes(' | Knot Work | ? | 81 | fall 2031'), parse(one).courses.map(rowOf).join('\n'));
   });
+  it('takes a 1 or a 0 the readings take for a letter as the figure the shapes give', async () => {
+    const marks = [course('Knot Work', '2', '61'), course('Tide Tables', '2', '70'), course('Sail Trim', '2', '60')];
+    const got = await rows([TERM, ...PLAIN, ...marks], [NEXT, ...PLAIN_RIGHT], {}, { '61': '6I', '60': '6O' });
+    assert.ok(got.includes(' | Knot Work | 2 | 61 | fall 2031'), got.join('\n'));
+    assert.ok(got.includes(' | Sail Trim | 2 | 60 | fall 2031'), got.join('\n'));
+  });
   it('leaves a mark of letters run into figures blank', async () => {
     const got = await rows([TERM, ...PLAIN, course('Knot Work', '2', '86')], [NEXT, ...PLAIN_RIGHT], {}, { '86': '8B' });
     assert.ok(got.includes(' | Knot Work | 2 | ? | fall 2031'), got.join('\n'));
@@ -291,6 +297,11 @@ describe('headedTables: nothing of a name, a row or a term lost', () => {
     const got = await rows([TERM, ...PLAIN.slice(0, 3), { row: [['Pilot Practicum'], '', '', '', '84'] }, ...PLAIN.slice(3)], [NEXT, ...PLAIN_RIGHT]);
     assert.ok(got.includes(' | Pilot Practicum | ? | 84 | fall 2031'), got.join('\n'));
     assert.ok(got.includes(' | Rope Design | 2 | 81 | fall 2031'), got.join('\n'));
+  });
+  it('reads a numeral in brackets that closes a name as the numeral, and leaves digits', async () => {
+    const got = await rows([TERM, ...PLAIN, course('Knot Work(1I)'), course('Tide Seminar(11)')], [NEXT, ...PLAIN_RIGHT]);
+    assert.ok(got.includes(' | Knot Work(II) | 2 | 81 | fall 2031'), got.join('\n'));
+    assert.ok(got.includes(' | Tide Seminar(11) | 2 | 81 | fall 2031'), got.join('\n'));
   });
   it('reads a term heading of two lines, and one centred across the columns', async () => {
     const two = await rows([TERM, ...PLAIN, { heading: ['2031-2032 Academic Year', '2nd Term'] }, course('Knot Work')], [NEXT, ...PLAIN_RIGHT]);
