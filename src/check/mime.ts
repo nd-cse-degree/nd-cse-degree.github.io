@@ -28,6 +28,17 @@ export interface EmailFile {
 
 /** One byte per character, so that lines and boundaries can be searched for. */
 function byteString(bytes: Uint8Array): string {
+  // Almost all exported messages are ASCII with base64 attachments. The native
+  // decoder avoids spreading millions of bytes into function calls. Only accept a
+  // one-to-one decoding — 8-bit parts must keep their original bytes and charset.
+  if (bytes.length > 0x8000) {
+    try {
+      const ascii = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+      if (ascii.length === bytes.length) return ascii;
+    } catch {
+      // The message contains an 8-bit part.
+    }
+  }
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return s;
@@ -48,6 +59,16 @@ function decodeText(bytes: Uint8Array, charset: string | undefined): string {
 }
 
 function fromBase64(s: string): Uint8Array {
+  // Current engines can decode wrapped MIME lines straight to bytes. Older
+  // engines and damaged messages use the tolerant reader below.
+  const native = (Uint8Array as { fromBase64?: (text: string) => Uint8Array }).fromBase64;
+  if (native) {
+    try {
+      return native(s);
+    } catch {
+      // Ignore stray punctuation and a dangling character as before.
+    }
+  }
   const clean = s.replace(/[^A-Za-z0-9+/]/g, '');
   // One character over a group of four is no byte: a cut-off file, not an error.
   return bytesOf(atob(clean.slice(0, clean.length - (clean.length % 4 === 1 ? 1 : 0))));
@@ -140,6 +161,8 @@ interface Leaf {
   bytes: Uint8Array;
 }
 
+const boundaryLine = (boundary: string): RegExp => new RegExp(`(?:^|\\r?\\n)--${boundary.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(--)?[ \\t]*(?=\\r?\\n|$)`, 'g');
+
 /** A part's own leaves, in reading order. Of the versions of one text
  * (multipart/alternative) all are kept: the caller prefers the HTML. `inside` is the email
  * the part stands in; none for an email itself. */
@@ -156,8 +179,7 @@ function leavesOf(raw: string, depth: number, inside?: Headers): Leaf[] {
   const boundary = parameter(kind, 'boundary');
   if (depth > 12) return [];
   if (type.startsWith('multipart/') && boundary !== undefined) {
-    const line = new RegExp(`(?:^|\\r?\\n)--${boundary.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(--)?[ \\t]*(?=\\r?\\n|$)`, 'g');
-    const cuts = [...body.matchAll(line)];
+    const cuts = [...body.matchAll(boundaryLine(boundary))];
     return cuts.flatMap((cut, i) => (cut[1] !== undefined ? [] : leavesOf(body.slice(cut.index + cut[0].length, cuts[i + 1]?.index ?? body.length).replace(/^\r?\n/, ''), depth + 1, email)));
   }
   const how = (headers.get('content-transfer-encoding') ?? '').trim().toLowerCase();
@@ -165,7 +187,10 @@ function leavesOf(raw: string, depth: number, inside?: Headers): Leaf[] {
   const disposition = headers.get('content-disposition');
   const name = parameter(disposition, 'filename') ?? parameter(kind, 'name');
   // An email forwarded as a file: what is inside it. Some mail programs send it as a plain file.
-  if (type === 'message/rfc822' || (/\.eml$/i.test(name ?? '') && emailHeaders(emailText(bytes)))) return leavesOf(emailText(bytes), depth + 1);
+  if (type === 'message/rfc822' || /\.eml$/i.test(name ?? '')) {
+    const nested = emailText(bytes);
+    if (type === 'message/rfc822' || emailHeaders(nested)) return leavesOf(nested, depth + 1);
+  }
   return [{ email, type, name, attached: /^\s*attachment/i.test(disposition ?? '') || (name !== undefined && !type.startsWith('text/')), id: /<([^>]+)>/.exec(headers.get('content-id') ?? '')?.[1], charset: parameter(kind, 'charset'), bytes }];
 }
 
@@ -175,7 +200,25 @@ function leavesOf(raw: string, depth: number, inside?: Headers): Leaf[] {
 export function readEmailFile(bytes: Uint8Array, asked?: RegExp): EmailFile | undefined {
   const raw = emailText(bytes);
   const outer = emailHeaders(raw);
-  if (!outer) return undefined;
+  return outer && readMessage(raw, outer, asked);
+}
+
+/** A text selection needs the original MIME headers and the complete message.
+ * In particular, a mail link, the rendered body and a selection cut short before
+ * the last attachment must never stand in for the message. */
+export function readEmailSource(source: string, asked?: RegExp): EmailFile | undefined {
+  const raw = /[^\x00-\x7f]/.test(source) ? emailText(new TextEncoder().encode(source)) : source.trimStart();
+  const outer = emailHeaders(raw);
+  const kind = outer?.get('content-type');
+  if (!outer || !kind || !/^[\w-]+:/.test(raw)) return undefined;
+  if (/^multipart\//i.test(kind)) {
+    const boundary = parameter(kind, 'boundary');
+    if (!boundary || ![...raw.matchAll(boundaryLine(boundary))].some((cut) => cut[1])) return undefined;
+  }
+  return readMessage(raw, outer, asked);
+}
+
+function readMessage(raw: string, outer: Headers, asked?: RegExp): EmailFile {
   const leaves = leavesOf(raw, 0);
   const texts = leaves.filter((l) => /^text\/(?:html|plain)$/.test(l.type) && !l.attached).map((l) => ({ ...l, words: decodeText(l.bytes, l.charset) }));
   const said = (type: string): string =>

@@ -3,9 +3,8 @@
 // one (tables) or, with "paste without formatting", the plain one, whose tables are
 // lines with tabs between the cells.
 //
-// The HTML is a stranger's. It is read in a document of its own (DOMParser), which runs
-// no script and loads no picture, and only its words are taken: nothing of it is ever
-// put on the page.
+// Read the sender's HTML only in an inert template. Its nodes are never inserted
+// into the page. Only words and table cells leave this function.
 
 export type Block = { line: string } | { table: string[][] };
 export interface MessageText {
@@ -47,7 +46,13 @@ const SKIPPED = new Set(['STYLE', 'SCRIPT', 'TITLE', 'TEMPLATE', 'HEAD']);
 const OWN_LINE = /^(?:P|DIV|LI|UL|OL|TR|TD|TH|TABLE|H[1-6]|BLOCKQUOTE|PRE|HR|BR|SECTION|ARTICLE|DL|DT|DD|CENTER)$/;
 
 export function readHtmlMessage(html: string): MessageText {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  // Keep the markup inert even when a message includes images or frames. Never
+  // attach this template or any of its contents to the live document.
+  const template = document.createElement('template');
+  // Blink checks inline styles against the page policy even in a template.
+  // An HTML character reference decodes back to the exact letter in prose and
+  // attribute values, but not in an attribute name. Leave the check text intact.
+  template.innerHTML = html.replace(/\bs(?=tyle\s*=)/gi, (s) => (s === 'S' ? '&#83;' : '&#115;'));
   const blocks: Block[] = [];
   let words = '';
   let line = '';
@@ -91,7 +96,7 @@ export function readHtmlMessage(html: string): MessageText {
     e.childNodes.forEach(read);
     if (own) endLine();
   };
-  read(doc.body);
+  template.content.childNodes.forEach(read);
   endLines();
   return { words, blocks };
 }

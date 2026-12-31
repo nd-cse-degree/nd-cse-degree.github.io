@@ -18,7 +18,7 @@ import { sourceOf } from '../src/ui/provenance.ts';
 import { resultStamp } from '../src/ui/stamp.ts';
 import { compareRequest, roundedGpa, type RulesTitles, sameGpa, type Transcript, type TranscriptRow } from '../src/check/compare.ts';
 import { readPlainMessage } from '../src/check/email-text.ts';
-import { isPdf, readEmailFile } from '../src/check/mime.ts';
+import { isPdf, readEmailFile, readEmailSource } from '../src/check/mime.ts';
 import { type ListedCourse, readRequest, type RequestFacts, transcriptCredits } from '../src/check/read-request.ts';
 import { MULTI_CAMPUS_SYSTEMS } from '../src/transcript/campus.ts';
 import { allScenarios, buildRules } from './helpers.ts';
@@ -100,6 +100,30 @@ describe('an email file is taken apart', () => {
       '--mixed+1--',
       '',
     ].join(eol);
+
+  it('the complete raw source gives the same message and PDF bytes as a file', () => {
+    for (const eol of ['\r\n', '\n']) {
+      const source = whole(eol).replace(/^Subject: .+$/m, 'Subject: Review — résumé');
+      assert.deepEqual(readEmailSource(source), readEmailFile(bytes(source)));
+      assert.deepEqual(readEmailSource(whole(eol)), readEmailFile(bytes(whole(eol))));
+    }
+    for (const s of ['https://example.edu/', 'mimestream://message/example', 'From: a@example.edu\nSubject: request\n\nBody', whole().split('--mixed+1--')[0]!, whole().replace('--mixed+1--', '--mixed+1--wrong')]) {
+      assert.equal(readEmailSource(s), undefined);
+    }
+  });
+
+  it('large ASCII and 8-bit messages keep exact bytes, including wrapped and damaged base64', () => {
+    const head = 'From: a@example.edu\nContent-Type: text/plain; charset=iso-8859-1\n\n';
+    const long = 'a'.repeat(65536);
+    for (const tail of ['', 'é', 'Ã©']) {
+      const input = new Uint8Array(Buffer.from(head + long + tail, 'latin1'));
+      assert.equal(readEmailFile(input)!.text, long + tail);
+    }
+    for (const encoded of ['YQ==', 'Y\r\nQ==', 'YQ', 'Y!Q==', 'YWJjZ']) {
+      const source = 'From: a@example.edu\nContent-Transfer-Encoding: base64\n\n' + encoded;
+      assert.equal(readEmailFile(bytes(source))!.text, encoded === 'YWJjZ' ? 'abc' : 'a');
+    }
+  });
 
   it('the message, both copies, and its attachments; the logo of a signature is none', () => {
     for (const eol of ['\r\n', '\n']) {

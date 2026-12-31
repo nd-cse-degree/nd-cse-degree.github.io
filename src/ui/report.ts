@@ -59,7 +59,7 @@ let currentNext: NextInfo | undefined;
  * simulation mode, where nothing is sent from a plan. */
 let problemHrefOf: ((r: RequirementResult, pill: string) => string | undefined) | undefined;
 /** A card's “Why?” from the course rules (DGS 2026-12-24; course-why.ts), or none. */
-let whyOf: ((card: string) => HTMLElement | null) | undefined;
+type CardWhy = (card: string) => HTMLElement | null;
 
 // Plain words in sentence case (usability review 2026-09-05, item 16): no
 // abbreviations — "N/A" became "Does not apply" — and the pill CSS no longer
@@ -492,7 +492,7 @@ function factsNode(r: RequirementResult): HTMLElement | null {
       : el('div', { class: 'req-detail' }, factText.join(' '));
 }
 
-function requirementCard(r: RequirementResult): HTMLElement {
+function requirementCard(r: RequirementResult, whyOf?: CardWhy): HTMLElement {
   // A row may override the WORDING without changing its status or its place in
   // the counts (W-CS2): the MSCSE along the way reads "Qualifies" while the
   // student has not asked for it, a transfer "Waiting for the DGS". (The
@@ -646,7 +646,7 @@ export function furthestBehind(rows: readonly RequirementResult[]): RequirementR
  * anchor, so the Coursework table's "Core: …" links still land on it; and one
  * "Relevant Policies" fold holds the areas' notes, their course links, the
  * quote they share and one "Does this look wrong?" line. */
-function coreKnowledgeCard(rows: readonly RequirementResult[]): HTMLElement {
+function coreKnowledgeCard(rows: readonly RequirementResult[], whyOf?: CardWhy): HTMLElement {
   const lead = furthestBehind(rows);
   const open = rows.filter((r) => r.deadline && r.status !== 'met');
   const same = (a: RequirementResult, b: RequirementResult) => a.deadline!.label === b.deadline!.label && a.deadline!.state === b.deadline!.state;
@@ -707,12 +707,12 @@ function coreCourseLinks(rows: readonly RequirementResult[]): HTMLElement {
  * these unless they become relevant. Then, include it under 'Coursework'"):
  * their cards, unchanged, behind one line. A course that draws on one moves
  * its card above the fold; the data-key keeps an opened fold open. */
-function allowanceFold(rows: readonly RequirementResult[]): HTMLElement {
+function allowanceFold(rows: readonly RequirementResult[], whyOf?: CardWhy): HTMLElement {
   return el(
     'details',
     { class: 'allowance-fold', 'data-key': `report.allowances.${rows[0]!.id.split('.')[0]}` },
     el('summary', {}, `Allowances not used yet (${rows.length})`),
-    ...rows.map(requirementCard),
+    ...rows.map((r) => requirementCard(r, whyOf)),
   );
 }
 
@@ -799,10 +799,9 @@ export function scoreLine(report: AuditReport): string {
   return `${met} of ${scored} met${conditional > 0 ? ` · ${conditional} conditionally met` : ''}`;
 }
 
-export function renderReport(report: AuditReport, untouched = false, next?: NextInfo, opts: { problemHref?: (r: RequirementResult, pill: string) => string | undefined; why?: (card: string) => HTMLElement | null; notImported?: HTMLElement | null } = {}): HTMLElement {
+export function renderReport(report: AuditReport, untouched = false, next?: NextInfo, opts: { problemHref?: (r: RequirementResult, pill: string) => string | undefined; why?: CardWhy; notImported?: HTMLElement | null } = {}): HTMLElement {
   currentNext = next;
   problemHrefOf = opts.problemHref;
-  whyOf = opts.why;
   // "Your report", matching the column's own label in app.ts and the page's
   // second-person voice — not "Audit report", the one place a screen reader
   // was told this is the audit the page says three times it is not (trim
@@ -947,17 +946,17 @@ export function renderReport(report: AuditReport, untouched = false, next?: Next
       }
       if (core.includes(r)) {
         if (r === core[0]) {
-          const card = coreKnowledgeCard(core);
+          const card = coreKnowledgeCard(core, opts.why);
           if (sub.includes(r)) card.classList.add('req-sub');
           panel.append(card);
         }
         continue;
       }
-      const card = requirementCard(r);
+      const card = requirementCard(r, opts.why);
       if (sub.includes(r)) card.classList.add('req-sub');
       panel.append(card);
     }
-    if (unused.length > 0) panel.append(allowanceFold(unused));
+    if (unused.length > 0) panel.append(allowanceFold(unused, opts.why));
   }
   return panel;
 }

@@ -20,7 +20,7 @@ import { resultStamp, stampLine } from '../ui/stamp.ts';
 import { startTheme } from '../ui/theme.ts';
 import { type CheckedCourse, type Comparison, type Difference, type RulesTitles, type Transcript, compareRequest, roundedGpa, sameGpa } from './compare.ts';
 import { readHtmlMessage, readPlainMessage } from './email-text.ts';
-import { type EmailFile, isPdf, readEmailFile } from './mime.ts';
+import { type EmailFile, isPdf, readEmailFile, readEmailSource } from './mime.ts';
 import { type RequestFacts, readRequest } from './read-request.ts';
 import { type PdfReading, readTranscriptPdf } from './read-transcript.ts';
 
@@ -28,12 +28,22 @@ const TITLE = 'Request Check';
 
 interface HeldFile {
   name: string;
-  bytes: Uint8Array;
+  size: number;
+  bytes?: Uint8Array;
   pdf: boolean;
   reading?: PdfReading;
 }
+function holdFile({ name, bytes }: { name: string; bytes: Uint8Array }): HeldFile {
+  const pdf = isPdf(bytes);
+  return { name, size: bytes.length, pdf, bytes: pdf ? bytes : undefined };
+}
+function recordReading(f: HeldFile, reading: PdfReading): void {
+  f.reading = reading;
+  // Only "Read the scan" needs the original bytes again.
+  if (reading.state !== 'no-courses') delete f.bytes;
+}
 interface Held {
-  email?: EmailFile;
+  email?: Pick<EmailFile, 'subject' | 'from' | 'date'>;
   facts?: RequestFacts;
   /** The message came without its HTML copy: a mail program may have rewritten the words. */
   plainOnly: boolean;
@@ -264,6 +274,14 @@ function show(app: HTMLElement, rules: Rules): void {
   const result = el('div', { class: 'check-result' });
   const status = el('p', { class: 'check-status', role: 'status' });
   const say = (words: string): void => void (status.textContent = words);
+  const clear = el('button', { type: 'button', class: 'btn check-clear', hidden: true }, 'Clear check');
+  const reset = (message: string): void => {
+    ++run;
+    held = nothing();
+    result.replaceChildren();
+    clear.hidden = true;
+    say(message);
+  };
 
   const draw = (): void => {
     const { email, facts } = held;
@@ -279,11 +297,11 @@ function show(app: HTMLElement, rules: Rules): void {
 
   const readAll = async (mine: number): Promise<void> => {
     for (const f of held.files) {
-      if (!f.pdf || f.reading) continue;
+      if (!f.bytes || f.reading) continue;
       say(`Reading ${fileName(f)}…`);
       const reading = await readTranscriptPdf(f.name, f.bytes, rules);
       if (mine !== run) return;
-      f.reading = reading;
+      recordReading(f, reading);
     }
     say(held.email ? '' : `${count(held.files.length, 'PDF')} ready. Now drop the email.`);
     draw();
@@ -291,13 +309,14 @@ function show(app: HTMLElement, rules: Rules): void {
   };
 
   const readScan = async (f: HeldFile): Promise<void> => {
+    if (!f.bytes) return;
     const mine = ++run;
     result.querySelectorAll<HTMLButtonElement>('button').forEach((b) => (b.disabled = true));
     const reading = await readTranscriptPdf(f.name, f.bytes, rules, (said) => {
       if (mine === run) say(`${fileName(f)}: ${said}`);
     });
     if (mine !== run) return;
-    f.reading = reading;
+    recordReading(f, reading);
     say(reading.state === 'read' ? '' : `${fileName(f)}: no course could be read.`);
     draw();
     landOnVerdict();
@@ -305,32 +324,38 @@ function show(app: HTMLElement, rules: Rules): void {
 
   /** One email starts a new check; PDFs join the one that is open. Until the files are
    * read, no result stands on the page: it would be taken for theirs. */
-  const open = async (files: readonly File[]): Promise<void> => {
-    if (files.length === 0) return;
+  const open = async (files: readonly File[], source?: string): Promise<void> => {
+    if (files.length === 0 && source === undefined) return;
     const mine = ++run;
+    clear.hidden = false;
     say('Reading…');
     result.replaceChildren();
     try {
-      await read(files, mine);
+      await read(files, mine, source);
     } catch {
       if (mine !== run) return;
-      held = nothing();
-      result.replaceChildren();
-      say(files.length === 1 ? `“${files[0]!.name}” could not be read.` : 'These files could not be read.');
+      reset(source !== undefined ? 'This message could not be read. Try the saved .eml file.' : files.length === 1 ? `“${files[0]!.name}” could not be read.` : 'These files could not be read.');
     }
   };
-  const read = async (files: readonly File[], mine: number): Promise<void> => {
+  const read = async (files: readonly File[], mine: number, source?: string): Promise<void> => {
     const got = await Promise.all(
       files.map(async (f) => {
         const bytes = await f.arrayBuffer().then((b) => new Uint8Array(b), () => new Uint8Array());
-        const pdf = isPdf(bytes);
-        return { name: f.name, bytes, pdf, email: pdf ? undefined : readEmailFile(bytes, MARKER_LINE) };
+        const file = holdFile({ name: f.name, bytes });
+        return { file, email: file.pdf ? undefined : readEmailFile(bytes, MARKER_LINE) };
       }),
     );
     if (mine !== run) return;
-    const mail = got.find((g) => g.email)?.email;
-    const pdfs = got.filter((g) => g.pdf).map(({ name, bytes, pdf }): HeldFile => ({ name, bytes, pdf }));
+    const mail = source === undefined ? got.find((g) => g.email)?.email : readEmailSource(source, MARKER_LINE);
+    const pdfs = got.filter((g) => g.file.pdf).map((g) => g.file);
     if (!mail && pdfs.length === 0) {
+      if (source !== undefined || files.some((f) => /\.(?:eml|webloc|url)$/i.test(f.name) || f.type === 'message/rfc822')) {
+        if (held.email) held = nothing();
+        clear.hidden = held.files.length === 0;
+        say('This drop did not include the full email. In Mimestream, press ⌥⌘U, then ⌘S and drop the saved .eml file here.');
+        return;
+      }
+      clear.hidden = !held.email && held.files.length === 0;
       say(`${files.length === 1 ? `“${files[0]!.name}” is` : 'These files are'} neither an email file (.eml) nor a PDF.`);
       return draw();
     }
@@ -339,13 +364,18 @@ function show(app: HTMLElement, rules: Rules): void {
       const facts = html ?? readRequest(readPlainMessage(mail.text, MARKER_LINE));
       // PDFs dropped before their email belong to it; those of an earlier check do not.
       const waiting = held.email ? [] : held.files;
-      held = { email: mail, ...(facts ? { facts } : {}), plainOnly: html === undefined, files: [...waiting, ...mail.attachments.map((a) => ({ name: a.name, bytes: a.bytes, pdf: isPdf(a.bytes) }))] };
+      const { subject, from, date } = mail;
+      held = { email: { subject, from, date }, ...(facts ? { facts } : {}), plainOnly: html === undefined, files: [...waiting, ...mail.attachments.map(holdFile)] };
     }
-    for (const p of pdfs) if (!held.files.some((f) => f.name === p.name && f.bytes.length === p.bytes.length)) held.files.push(p);
-    await readAll(mine);
+    for (const p of pdfs) if (!held.files.some((f) => f.name === p.name && f.size === p.size)) held.files.push(p);
+    return readAll(mine);
   };
 
   const input = el('input', { type: 'file', multiple: true, accept: '.eml,message/rfc822,.pdf,application/pdf', id: 'check-files', class: 'visually-hidden' });
+  clear.addEventListener('click', () => {
+    reset('Check cleared.');
+    input.focus();
+  });
   input.addEventListener('change', () => {
     void open([...(input.files ?? [])]);
     input.value = ''; // the same file again is a new choice
@@ -354,19 +384,16 @@ function show(app: HTMLElement, rules: Rules): void {
     'section',
     { class: 'check-card check-drop', 'aria-labelledby': 'open-a-request' },
     el('h2', { id: 'open-a-request' }, 'Open a request'),
-    el(
-      'ol',
-      {},
-      el('li', {}, 'In Gmail, open the student’s email and choose ', el('strong', {}, '⋮ More → Download message'), '.'),
-      el('li', {}, 'Drop the downloaded file on this page, or choose it here. ', input, el('label', { class: 'btn primary', for: 'check-files' }, 'Choose files')),
-      el('li', {}, 'When you are done, delete the downloaded file: it holds the student’s records.'),
-    ),
+    el('p', {}, 'Drop the original email (.eml) anywhere on this page. The check starts automatically.'),
+    el('div', { class: 'check-actions' }, input, el('label', { class: 'btn primary', for: 'check-files' }, 'Choose files'), clear),
+    el('p', {}, el('strong', {}, 'Mimestream'), ' — Try dragging the message here. If you get a link, press ', el('kbd', {}, '⌥⌘U'), ' for Raw Source, select all and drag the text here. You can also save the source with ', el('kbd', {}, '⌘S'), ' and drop the .eml file.'),
+    el('p', {}, el('strong', {}, 'Gmail'), ' — Open the email and choose ', el('strong', {}, '⋮ More → Download message'), '.'),
+    el('p', { class: 'check-privacy' }, 'When finished, clear the check and delete any downloaded copies of the student’s records.'),
     status,
   );
-  // A file dropped anywhere on the page opens here: beside the zone, the browser would
-  // leave the page and show the file instead.
+  // Cancel the browser's default navigation even when a mail app supplies just
+  // a private link. Read only files or the actual text of an explicit drop.
   const over = (on: boolean) => (e: DragEvent): void => {
-    if (!e.dataTransfer?.types.includes('Files')) return;
     e.preventDefault();
     zone.classList.toggle('over', on);
   };
@@ -377,7 +404,10 @@ function show(app: HTMLElement, rules: Rules): void {
   });
   document.addEventListener('drop', (e) => {
     over(false)(e);
-    void open([...(e.dataTransfer?.files ?? [])]);
+    const data = e.dataTransfer;
+    if (!data) return;
+    if (data.files.length) void open([...data.files]);
+    else void open([], data.getData('message/rfc822') || data.getData('text/plain'));
   });
 
   app.classList.add('check-page');

@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { RuleCourse } from '../src/data/types.ts';
 import type { Term } from '../src/engine/types.ts';
-import { planNotes } from '../src/ui/plan-notes.ts';
+import { planNotesFor } from '../src/ui/plan-notes.ts';
 import { cardReading, sheetSemester } from '../src/ui/schedule-terms.ts';
 import { pageSheetIssues, scheduleRowsDisagree } from '../src/ui/sheet-warnings.ts';
 import { buildRules } from './helpers.ts';
@@ -100,10 +100,10 @@ describe('the simulation notes read the same row as the Spring 2027 card', () =>
     });
   const TYPICAL = 'typically offered in fall; planned for Spring 2027';
   it('(iv): the card leaves it off and the note says it is not on the Spring 2027 schedule', () => {
-    assert.deepEqual(planNotes(planned, rules('yes', 'no'), REAL), ['not on the Spring 2027 schedule in the course rules', TYPICAL]);
+    assert.deepEqual(planNotesFor(rules('yes', 'no'), REAL)(planned), ['not on the Spring 2027 schedule in the course rules', TYPICAL]);
   });
   it('(i): the card lists it and the note says nothing about the schedule', () => {
-    assert.deepEqual(planNotes(planned, rules('', 'yes'), REAL), [TYPICAL]);
+    assert.deepEqual(planNotesFor(rules('', 'yes'), REAL)(planned), [TYPICAL]);
   });
 });
 

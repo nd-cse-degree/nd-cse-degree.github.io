@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { cseUndecided, degreeViewOf, shows } from '../src/ui/course-answers.ts';
-import { beyondOutsideCap, found, listCounter, ndCourses, onlyOtherDegree, searchableExternal, searchableNd, universityCourses, wordsOf } from '../src/ui/course-lists.ts';
+import { beyondOutsideCap, courseLists, ndCourses, onlyOtherDegree, universityCourses } from '../src/ui/course-lists.ts';
 import { buildRules } from './helpers.ts';
 
 const term = { season: 'fall' as const, year: 2026 };
@@ -47,25 +47,30 @@ describe('what a view’s search matches', () => {
       { university: 'Example Harbour University', course_id: 'CS 201', course_title: 'Invented Compilers', satisfies_core_area: 'none', transferable_PhD: 'no', transferable_MSCSE: 'no' },
     ],
   });
-  const inArea = ndCourses(rules, term).find((r) => r.courseId === 'CSE 60641')!;
+  function courses(view: typeof VIEWS[number]) {
+    const { nd, external, matches } = courseLists(rules, term, view);
+    return { inArea: nd.find((r) => r.courseId === 'CSE 60641')!, outside: external[0]!, matches };
+  }
+  const { inArea } = courses('phd');
   const area = rules.coreAreas.find((a) => a.code === inArea.coreArea)!.name;
-  const outside = universityCourses(rules.external)[0]!.rows[0]!;
   const osName = rules.coreAreas.find((a) => a.code === 'os')!.name;
 
   it('a qualifier area finds a course only where the view says which area it satisfies', () => {
     for (const view of VIEWS) {
-      assert.equal(found(wordsOf(area), searchableNd(inArea, rules, view)), view !== 'mscse', `${view}: ${inArea.courseId}, ${area}`);
-      assert.equal(found(wordsOf(osName), searchableExternal(outside, rules, view)), view !== 'mscse', view);
+      const { inArea, outside, matches } = courses(view);
+      assert.equal(matches(area)!.has(inArea), view !== 'mscse', `${view}: ${inArea.courseId}, ${area}`);
+      assert.equal(matches(osName)!.has(outside), view !== 'mscse', view);
     }
   });
   it('a number, a title and a university find it in every view', () => {
     for (const view of VIEWS) {
-      for (const q of [inArea.courseId, inArea.title]) assert.ok(found(wordsOf(q), searchableNd(inArea, rules, view)), `${view}: ${q}`);
-      for (const q of ['cs200', 'kernel', 'harbour']) assert.ok(found(wordsOf(q), searchableExternal(outside, rules, view)), `${view}: ${q}`);
+      const { inArea, outside, matches } = courses(view);
+      for (const q of [inArea.courseId, inArea.title]) assert.ok(matches(q)!.has(inArea), `${view}: ${q}`);
+      for (const q of ['cs200', 'kernel', 'harbour']) assert.ok(matches(q)!.has(outside), `${view}: ${q}`);
     }
   });
   it('the area is in the Ph.D.’s search alone, in the tabs’ numbers too', () => {
-    assert.ok(listCounter(rules, term, 'mscse')(area).cse! < listCounter(rules, term, 'phd')(area).cse!);
+    assert.ok(courseLists(rules, term, 'mscse').count(area).cse! < courseLists(rules, term, 'phd').count(area).cse!);
   });
 });
 
@@ -91,7 +96,7 @@ describe('a course that is in the rules for the other degree alone', () => {
   });
   it('is not in the number on the first tab, and a search counts it', () => {
     const rules = buildRules({ courses: [{ course_id: 'CSE 60641', set: { counts_toward_mscse: 'no' } }] });
-    const [all, mscse, phd] = VIEWS.map((v) => listCounter(rules, term, v));
+    const [all, mscse, phd] = VIEWS.map((v) => courseLists(rules, term, v).count);
     const out = ndCourses(rules, term).filter((r) => r.active && onlyOtherDegree(r, 'mscse'));
     assert.ok(out.some((r) => r.courseId === 'CSE 60641'));
     assert.equal(mscse!('').cse, all!('').cse! - out.length);
@@ -105,7 +110,7 @@ describe('a course that is in the rules for the other degree alone', () => {
         { university: 'Example Harbour University', course_id: 'CS 201', course_title: 'Invented Compilers', satisfies_core_area: 'none', transferable_PhD: 'no', transferable_MSCSE: 'yes' },
       ],
     });
-    const [all, mscse, phd] = VIEWS.map((v) => listCounter(rules, term, v)(''));
+    const [all, mscse, phd] = VIEWS.map((v) => courseLists(rules, term, v).count(''));
     for (const view of [mscse, phd]) assert.deepEqual([view!['non-cse'], view!['non-nd']], [all!['non-cse'], all!['non-nd']]);
     assert.equal(all!['non-nd'], 2);
   });

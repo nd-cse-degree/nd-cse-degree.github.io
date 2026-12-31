@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-31
 
+2026-12-31 — **Request Check accepts a complete raw message dropped from a mail app.** A Mimestream link alone cannot be checked. The page gives the Raw Source shortcuts and has a **Clear check** button. No mailbox connection, clipboard access or new storage. The checker decodes large attachments directly where supported and releases PDF bytes after reading unless a scan might need them again. The self-check shares schedule and report work and toggles course links in place. The three course pages compute matches and counts together. Degree rules and check codes are unchanged. See README, “Check a request email”, and W-CL1280–W-CL1281.
+
 2026-12-31 (DGS: “can you move the entire folder to ~/ClaudeCode ?”) — **The DGS’s Claude clone is now `~/ClaudeCode/degree-audit-app`** (it was `~/degree-audit-app`; older entries name that place). Codex’s clone, `~/degree-audit-app-codex`, did not move. No change to the app.
 
 2026-12-31 (transcript sweep) — **Two smaller misreadings on a scan read cell by cell are fixed:** marks that the text engine wrote with a letter in place of a 1 were left blank, and a numeral in brackets that closes a course name read as letters and digits. No wording and no result changed. DECISIONS 2026-12-31 (figures in a headed table, a numeral in brackets).

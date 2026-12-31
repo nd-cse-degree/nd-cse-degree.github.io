@@ -51,7 +51,7 @@ import { checkedWithLine, resultStamp, savedStamp } from './stamp.ts';
 import { sourcesLine } from './provenance.ts';
 import { addLeftOut, dropLeftOut, leftOutNote, leftOutOf } from './left-out.ts';
 import { formatYmdLong } from './handbook.ts';
-import { planNotes } from './plan-notes.ts';
+import { planNotesFor } from './plan-notes.ts';
 import { requirementProblemHref } from './report-problem.ts';
 import { DGS, applyContactOverrides, contactCard, mailto, deciderContact } from './contacts.ts';
 import { isEmbedded, placeInFrame, postScrollTo } from './embed.ts';
@@ -619,6 +619,11 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
   // the rules' fingerprint, live or saved copy and date, the handbook's
   // edition and this build. The rules are read once, so it is made once.
   const stamp = resultStamp(rules);
+  // The rules and both dates are fixed until reload. Scan the schedule for
+  // diagnostics once, and for plan notes only if a future course needs it.
+  // Keep the calendar date for diagnostics even if the sheet has moved on.
+  const sheetIssues = pageSheetIssues(rules, termOfDate(realTodayIso));
+  const planNotes = planNotesFor(rules, termOfDate(currentIso));
   const knownUniversitiesList = el('datalist', { id: 'known-universities' }, ...knownUniversities(rules.external, rules.universities).map((u) => el('option', { value: u })));
   const knownCoursesList = el('datalist', { id: 'known-courses' });
   for (const [id, rows] of rules.courses) {
@@ -1434,7 +1439,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
             askGradAdminCard(requestCardArgs(), gaRequest, report),
             saveCard(report),
             // …with a last_offered too late to be true (DGS 2026-11-08), dated by today.
-            diagnosticsCard(pageSheetIssues(rules, termOfDate(realTodayIso))),
+            diagnosticsCard(sheetIssues),
           ),
           el(
             'div',
@@ -1449,7 +1454,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
               ? transcriptsFirst(transcripts, transcriptActions, untouched)
               : renderReport(report, untouched, next, {
                   ...(simulation ? {} : { problemHref: (r, pill) => requirementProblemHref(r, pill, checkedWithLine(stamp), deciderContact(student.program)) }),
-                  why: (card) => cardWhy(card, audited, rules, report),
+                  why: cardWhy(audited, rules, report),
                   notImported: notImported('report.notImported'),
                 }),
             // The finish card that stood here (R7, 2026-09-18: Reset at the
@@ -2677,8 +2682,14 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
         'label',
         { class: 'check feeds-toggle' },
         (() => {
-          const cb = el('input', { type: 'checkbox', 'data-key': 'courses.feeds', onchange: (e) => { showFeeds = (e.target as HTMLInputElement).checked; update(() => {}); } }) as HTMLInputElement;
+          const cb = el('input', { type: 'checkbox', 'data-key': 'courses.feeds' });
           cb.checked = showFeeds;
+          // A display preference only. Leave any pending edit to the render
+          // loop, which will also apply this choice to the new cells.
+          cb.addEventListener('change', () => {
+            showFeeds = cb.checked;
+            for (const cell of card.querySelectorAll('.feeds-optional')) cell.classList.toggle('feeds-hidden', !showFeeds);
+          });
           return cb;
         })(),
         ' Show which requirements each course feeds',
@@ -3293,7 +3304,11 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       // core area now, amber = in progress or counted only until an approval,
       // red = earns nothing. A shape per colour, and a spoken word, so the
       // meaning does not rest on colour alone (WCAG 1.4.1).
-      const countsCell = el('td', { class: `counts cell-note${line?.mark === 'counts' && !showFeeds ? ' feeds-hidden' : ''}`, 'data-keep-dgs': '' });
+      const countsCell = el('td', { class: 'counts cell-note', 'data-keep-dgs': '' });
+      if (line?.mark === 'counts') {
+        countsCell.classList.add('feeds-optional');
+        countsCell.classList.toggle('feeds-hidden', !showFeeds);
+      }
       // Credit and qualifier on labelled lines (DGS 2026-09-27): the handbook
       // keeps the two apart, so one course is routinely ✕ for credit and ✓ or ●
       // for §4.4.1. One mark to a line (DGS 2026-12-22): what does not count
@@ -3322,7 +3337,7 @@ export function startApp(root: HTMLElement, rules: Rules, today: NotreDameNow): 
       // course (DGS 2026-10-11, item 19) — retired, last offered long ago,
       // off next semester's schedule, or outside its usual season.
       if (simulation) {
-        const notes = planNotes(c, rules, termOfDate(currentIso));
+        const notes = planNotes(c);
         if (notes.length > 0) countsCell.append(el('div', { class: 'plan-note' }, el('span', { class: 'line-label' }, 'Schedule: '), `${notes.join('; ')}.`));
       }
       // The DGS's case-by-case approval, recorded on the course it concerns

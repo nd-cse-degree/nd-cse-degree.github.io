@@ -24,7 +24,7 @@ import { describe, it } from 'node:test';
 import type { Term } from '../src/engine/types.ts';
 import { resolveRuleRow, rulesFromCsvTexts } from '../src/data/assemble.ts';
 import { serializeCsv } from '../src/data/csv.ts';
-import { listCounter, ndCourses } from '../src/ui/course-lists.ts';
+import { courseLists, ndCourses } from '../src/ui/course-lists.ts';
 import { addDaysIso, termOfDate } from '../src/engine/term.ts';
 import { afterTeachingTerm, dayInCurrentSemester, emptyScheduleCardText, latestDatable, pageSemester, rowSchedule, scheduleTerms, sheetSemester, teachingTermOf } from '../src/ui/schedule-terms.ts';
 import { fixtureCsvTexts } from './helpers.ts';
@@ -158,8 +158,8 @@ describe('the semester the course pages call current, and show the rules of (DGS
     const shown = ndCourses(rules, term).find((r) => r.courseId === OWN)!;
     assert.deepEqual([shown.countsTowardPhd, shown.coreArea], ['no', undefined]);
     // The search counts what the lists show: no Algorithms course by this title.
-    assert.equal(listCounter(rules, term)('Example Bridge Algorithms').cse, 0);
-    assert.equal(listCounter(rules, fall(2026))('Example Bridge Algorithms').cse, 1);
+    assert.equal(courseLists(rules, term).count('Example Bridge Algorithms').cse, 0);
+    assert.equal(courseLists(rules, fall(2026)).count('Example Bridge Algorithms').cse, 1);
     // The self-check reads the rule of the semester the course was taken in.
     assert.equal(resolveRuleRow(rules, OWN, fall(2026))?.coreArea, 'algorithms');
     assert.equal(resolveRuleRow(rules, OWN, spring(2027))?.coreArea, undefined);
@@ -169,7 +169,7 @@ describe('the semester the course pages call current, and show the rules of (DGS
     for (const file of ['courses-page.ts', 'reviewed-courses-page.ts', 'course-frame.ts']) {
       const src = readFileSync(new URL(`../src/ui/${file}`, import.meta.url), 'utf8');
       assert.match(src, /\bpageSemester\(rules, /, file);
-      assert.doesNotMatch(src, /\b(ndCourses|listCounter|rowNotes)\([^;]*\b(currentTerm|termOfDate)\b(?![^;]*\)\.term)/, file);
+      assert.doesNotMatch(src, /\b(ndCourses|courseLists|rowNotes)\([^;]*\b(currentTerm|termOfDate)\b(?![^;]*\)\.term)/, file);
     }
   });
 });
@@ -203,7 +203,8 @@ describe('the day the self-check counts from: its current semester is the course
   });
   it('the page reads no semester from the calendar but the sheet’s own typo guard', () => {
     const src = readFileSync(new URL('../src/ui/app.ts', import.meta.url), 'utf8');
-    assert.deepEqual([...src.matchAll(/^.*termOfDate\((?:realTodayIso|today\.iso)\).*$/gm)].map((m) => m[0].trim()), ['diagnosticsCard(pageSheetIssues(rules, termOfDate(realTodayIso))),']);
+    assert.deepEqual([...src.matchAll(/^.*termOfDate\((?:realTodayIso|today\.iso)\).*$/gm)].map((m) => m[0].trim()), ['const sheetIssues = pageSheetIssues(rules, termOfDate(realTodayIso));']);
+    assert.ok(src.includes('diagnosticsCard(sheetIssues)'));
   });
 });
 

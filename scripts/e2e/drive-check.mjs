@@ -271,11 +271,11 @@ async function checkOtherFiles(s, baseUrl, pdfs, { honest }) {
   same('a locked PDF, and one with no courses', others.files.slice(2), ['password-transcript.pdf needs a password to open, so it was not read.', 'course-outline.pdf: no course found. If it is a scanned transcript, its pictures can be read; that takes about a minute. Read the scan']);
 
   // Another student's email that the page fails to read: the result before it is gone.
-  await s.evalJs(`(() => { const p = DOMParser.prototype; p.kept = p.parseFromString; p.parseFromString = () => { throw new Error('e2e: one message made unreadable'); }; })()`);
+  await s.evalJs(`Object.defineProperty(HTMLTemplateElement.prototype, 'innerHTML', { configurable: true, set() { throw new Error('e2e: one message made unreadable'); } }); true`);
   await s.setFileInput('#check-files', writeEmail('unreadable.eml', { ...honest, files: [pdfs.nd] }));
   await s.waitFor(`/could not be read/.test(document.querySelector('.check-status').textContent)`, 10000);
   same('an email that cannot be read', await s.evalJs(`JSON.stringify([document.querySelector('.check-status').textContent, document.querySelector('.check-result').childElementCount])`), JSON.stringify(['“unreadable.eml” could not be read.', 0]));
-  await s.evalJs(`(() => { DOMParser.prototype.parseFromString = DOMParser.prototype.kept; })()`);
+  await s.evalJs(`delete HTMLTemplateElement.prototype.innerHTML`);
   // A file that is no email leaves the open one as it was.
   await check(s, writeEmail('honest-again.eml', { ...honest, files: [pdfs.nd, pdfs.external] }));
   same('a wrong file after an email', [(await check(s, text)).status, (await reading(s)).verdict], ['“notes.txt” is neither an email file (.eml) nor a PDF.', 'No differences found']);
@@ -291,6 +291,31 @@ async function checkOtherFiles(s, baseUrl, pdfs, { honest }) {
   })()`);
   await s.waitFor(`document.getElementById('verdict')`, 30000);
   same('dropped beside the zone', [await s.evalJs(`JSON.stringify(window.__drop)`), (await reading(s)).verdict], [JSON.stringify({ over: true, lit: true, dropped: true, after: false }), 'No differences found']);
+
+  // A mail app might hand over a link, the selected raw source, or a MIME
+  // message. A link must never navigate or leave the previous verdict showing.
+  const drop = (kind, contents) => s.evalJs(`(() => {
+    const e = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(e, 'dataTransfer', { value: { types: [${JSON.stringify(kind)}], files: [], getData: (type) => type === ${JSON.stringify(kind)} ? ${JSON.stringify(contents)} : '' } });
+    document.querySelector('footer').dispatchEvent(e);
+    return e.defaultPrevented;
+  })()`);
+  for (const kind of ['text/uri-list', 'text/plain']) {
+    same('a link is intercepted', await drop(kind, 'https://example.edu/mail/invented'), true);
+    await s.waitFor(`document.querySelector('.check-status').textContent.includes('full email')`, 5000);
+    same('no previous result or private URL', await s.evalJs(`!document.querySelector('.check-result').childElementCount && !document.body.innerText.includes('/mail/invented')`), true);
+  }
+  const trap = '<style>body{display:none}</style><script>window.__ranMail=true</script><img src="https://example.invalid/mail-image"><iframe src="https://example.invalid/mail-frame"></iframe>';
+  const source = readFileSync(writeEmail('source.eml', { ...honest, html: honest.html + trap, subject: 'Raw source test', files: [pdfs.nd, pdfs.external] }), 'utf8');
+  for (const kind of ['text/plain', 'message/rfc822']) {
+    same('the drop opens the source', await drop(kind, source.replace(/\r\n/g, '\n')), true);
+    await s.waitFor(`document.getElementById('verdict')`, 30000);
+    const opened = await reading(s);
+    same('the source includes both transcripts', [opened.email.startsWith('Raw source test'), opened.verdict, opened.files.length], [true, 'No differences found', 2]);
+    same('the email has no active content', await s.evalJs(`!window.__ranMail && !document.querySelector('.check-page iframe, .check-page img[src*="example.invalid"]')`), true);
+    await s.evalJs(`document.querySelector('.check-clear').click()`);
+    same('clear releases the result', await s.evalJs(`!document.querySelector('.check-result').childElementCount && document.querySelector('.check-clear').hidden && document.activeElement.id === 'check-files'`), true);
+  }
 }
 
 /** A scanned transcript: no text in it, so its pictures are read on request, and a

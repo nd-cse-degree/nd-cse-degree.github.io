@@ -295,7 +295,7 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   `term` = the schedule's, or the calendar's once that has passed it (`behind`); `coming` = the sheet is on a
   semester while the one before it still runs: a fall before August 15, a spring before `FALL_IS_OVER`
   (December 20). Everything a page lists or counts asks for that term
-  (`ndCourses`, `listCounter`, `rowNotes`, `hoverText`), and `titleLine` / `semesterLine` (page-band.ts,
+  (`ndCourses`, `courseLists`, `rowNotes`, `hoverText`), and `titleLine` / `semesterLine` (page-band.ts,
   shared with the self-check) print it beside the title (in a frame above the notices). Until then the rules followed the calendar and the
   schedule followed the sheet, so in the last week of December one page showed two semesters. Only the typo
   guard and printed dates use Notre Dame's date there. The ENGINE never calls it: a verdict reads the rule of
@@ -2984,6 +2984,13 @@ answers one question for the DGS, the ADGS and the Grad Admin: does this email s
 browser; this page does not rely on them. DECISIONS 2026-12-29 (a page that checks a request email);
 README, “Check a request email”, is the reader's guide.
 
+- **Dropping a message** (2026-12-31). Files take precedence. Without files, only a complete MIME source
+  (`message/rfc822` or `text/plain`) can be checked. A link gets instructions and clears the earlier verdict.
+  Mimestream offers View Raw Source (⌥⌘U) and Save (⌘S). Keep the interaction local to the page, with no
+  automatic lookup, clipboard access or URL payload. `readEmailSource` and `readEmailFile` share the parser.
+  The native base64 reader has a fallback for older engines and damaged mail. After parsing, hold only
+  the fields for the result and the bytes needed by “Read the scan”. Clear check advances the read counter
+  so an earlier read cannot put the result back.
 - **The way of an email.** `mime.ts` takes the .eml apart (MIME, no dependency) → `email-text.ts` turns
   the HTML copy, or else the plain one, into lines and course tables → `read-request.ts` reads the courses,
   the record's account of itself, GPA and program start below the marker → `read-transcript.ts` reads each
@@ -3024,8 +3031,10 @@ README, “Check a request email”, is the reader's guide.
 - **No result outlives its email.** The last one is taken off before the next file is read, and a file that
   breaks the reading says so. Loops, not patterns, trim spaces: one long run of them once held the page.
 - **It keeps nothing**: no storage but the shared theme key, no network but the rules sheet (for the
-  universities' grade tables). The email's HTML is parsed by `DOMParser`, which runs and loads nothing, and
-  only its words are used.
+  universities' grade tables). Parse email HTML in an inert template. Never mount its nodes or copy them
+  into the page. Only the text is used. Blink checks even a template's inline styles against the page's
+  content security policy. Encode the first character of a style attribute before parsing. In the
+  message's words it decodes to the original letter. Keep the policy in place.
 - **Built apart**: the second Vite pass of `npm run build` (`--mode request-check`). In one pass Rollup cut
   the shared code into more files, and the app's first download grew from 4 files to 8.
 - Checks: the unit test above; e2e `drive-check.mjs` in the three browsers. A real request has not been
@@ -3211,8 +3220,8 @@ are dates only”).
 - **Which course is on which page:** `src/ui/course-lists.ts`, no DOM. Notre Dame's by their own number
   (`isCseNumber`, in src/data/course-id.ts since 2026-12-26), whichever tab of the sheet the row stands in, never by the Parameters list `cse_subject_codes`, which is about other universities' codes;
   the others are the ExternalCourses tab's ruled rows by university (`universityCourses`). The one search over
-  the three is there too: `searchableNd`, `searchableExternal`, `found`, and `listCounter`, which gives the tabs
-  their numbers. It must find what the lists themselves find, so they use the same functions. A word of up to
+  the three is there too. `courseLists` builds search text on first use, prepares the query once in `found`,
+  and shares the latest matches and tab counts within one degree view. A word of up to
   three letters is found only where a word begins (“uc” is in “Introduction”); names are compared folded, as
   `normalizeUniversity` folds them, so a comma, a hyphen or a curly apostrophe makes no difference; and a
   university is found by its initials (“UIUC”, “UC San Diego”), not by “UMass”.
@@ -3452,7 +3461,7 @@ DECISIONS 2026-12-22 (four rows) says what was decided; this is how it is built.
 ## “Why?” — the course rules as the explanation (DGS 2026-12-24)
 
 - **Two places** (src/ui/course-why.ts). `whyFold` under a course of the coursework table draws what
-  `courseWhy` says; `cardWhy` on a card draws `listedFor`, and is handed to report.ts as `renderReport`'s
+  `courseWhy` says. `cardWhy` shares `listingsFor` across cards in one render and is handed to report.ts as `renderReport`'s
   `why`, so report.ts still knows nothing of the rules or the record. What is said is apart from how it is
   drawn, so the tests read it without a page.
 - **What a course's row answers** comes from src/ui/course-answers.ts (`asAnswered`, `coreAreaOf`, `sharedCap`,
@@ -3673,7 +3682,10 @@ connection) a page's own HTML already does two things:
   the notes back in its Undo (nd-row.ts's snapshot, external-rows.ts). A new way for the PAGE to untick a preview
   row must set `irrelevant`, or the row reads as the student's. `leftOutCourses` hides a note whose course is on
   the list again as the transcript has it. Simulation mode notes nothing.
-- **Plan notes** (2026-10-11, item 19): `src/ui/plan-notes.ts` `planNotes(c, rules, realTerm)` — Notre Dame
+- **Plan notes** (2026-10-11, item 19): `src/ui/plan-notes.ts` `planNotesFor(rules, realTerm)` returns a
+  function for each course. The page reads the schedule semester once on first use. It also computes
+  sheet diagnostics once on startup. The course links switch changes cell visibility without redoing
+  the audit or saving the record. Plan notes apply to Notre Dame
   courses in a semester after the REAL current one, only in simulation mode (app.ts course cell,
   `.plan-note`). `offered_next` goes through schedule-terms.ts `sheetSemester` + `rowSchedule` so it
   means what the course-rules page means. `LAST_OFFERED_RECENT_SEMESTERS = 4`. The `clock-*` scenarios cross each

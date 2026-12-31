@@ -9,7 +9,7 @@ import type { Term } from '../engine/types.ts';
 import { termLabel, termOfDate } from '../engine/term.ts';
 import { LICENSE_URL, REPO_URL, contactCard, mailto, reportToDgs } from './contacts.ts';
 import { type CourseList, type DegreeView, LISTS, LIST_ORDER, countsLabel, outsideBelow60000 } from './course-answers.ts';
-import { listCounter } from './course-lists.ts';
+import type { courseLists } from './course-lists.ts';
 import { degreeSwitch, viewHere } from './degree-view.ts';
 import { el } from './dom.ts';
 import { isEmbedded, openFullPageLink, postScrollTo } from './embed.ts';
@@ -159,7 +159,7 @@ export interface ListTabs {
 /** One tab a list, on the bar's upper edge, each with its number of courses — or,
  * while a search is on, how many of them it finds, so a course that is on another
  * list is not taken for one the DGS has not ruled on. */
-export function listTabs(here: CourseList, count: ReturnType<typeof listCounter>, go: GoToList | undefined): ListTabs {
+export function listTabs(here: CourseList, count: ReturnType<typeof courseLists>['count'], go: GoToList | undefined): ListTabs {
   const parts = LIST_ORDER.map((list) => {
     const n = el('span', { class: 'tab-count' });
     const words: (Node | string)[] = [LISTS[list].name.replace(/ courses$/, ''), el('span', { class: 'tab-word' }, ' courses'), ' ', n];
@@ -181,7 +181,7 @@ export function listTabs(here: CourseList, count: ReturnType<typeof listCounter>
 }
 
 /** Where else a search finds something: each of those lists, with the search. */
-function elsewhere(here: CourseList, query: string, count: ReturnType<typeof listCounter>, go: GoToList | undefined): { lead: string; words: string; links: (Node | string)[] } {
+function elsewhere(here: CourseList, query: string, count: ReturnType<typeof courseLists>['count'], go: GoToList | undefined): { lead: string; words: string; links: (Node | string)[] } {
   const counts = query.trim() === '' ? undefined : count(query);
   const others = LIST_ORDER.filter((l) => l !== here && (counts?.[l] ?? 0) > 0);
   const words = (l: CourseList): string => `${counts![l]} in ${LISTS[l].name}`;

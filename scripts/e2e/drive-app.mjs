@@ -2053,7 +2053,22 @@ async function checkCourseFormKept(s, baseUrl) {
   const form = () => s.evalJs(`JSON.stringify((() => { const v = (k) => document.querySelector('[data-key="course.new.' + k + '"]')?.value ?? null; return { origin: v('origin'), id: v('id'), title: v('title'), credits: v('credits'), season: v('season'), year: v('year'), grade: v('grade'), institution: v('institution'), universityShown: !document.querySelector('[data-key="course.new.institution"]')?.closest('label, .field')?.classList.contains('hidden') }; })())`).then(JSON.parse);
   const want = JSON.stringify({ ...typed, universityShown: true });
   const problems = [];
-  await s.evalJs(`document.querySelector('[data-key="courses.feeds"]').click()`);
+  // The link toggle changes presentation only. It must work in both directions
+  // without replacing the form, and its choice must survive a real edit.
+  const toggled = await s.evalJs(`(() => {
+    const box = document.querySelector('[data-key="courses.feeds"]');
+    const form = document.querySelector('[data-key="course.new.id"]');
+    const links = [...document.querySelectorAll('.feeds-hidden .counts-toward.now')];
+    const shown = () => links.filter((n) => getComputedStyle(n).display !== 'none').length;
+    if (!links.length || shown()) return false;
+    box.click();
+    if (shown() !== links.length) return false;
+    box.click();
+    if (shown()) return false;
+    box.click();
+    return box.isConnected && form.isConnected && box.checked && shown() === links.length;
+  })()`);
+  if (!toggled) problems.push('the course links did not open and close in place');
   await s.settle();
   const afterTick = await form();
   if (JSON.stringify(afterTick) !== want) problems.push('after ticking “Show which requirements each course feeds”: ' + JSON.stringify(afterTick));
@@ -2061,6 +2076,7 @@ async function checkCourseFormKept(s, baseUrl) {
   await s.settle();
   const afterGpa = await form();
   if (JSON.stringify(afterGpa) !== want) problems.push('after correcting the GPA: ' + JSON.stringify(afterGpa));
+  if (!(await s.evalJs(`document.querySelector('[data-key="courses.feeds"]').checked && !document.querySelector('.feeds-hidden .counts-toward.now') && JSON.parse(localStorage.getItem('${KEY}')).gpa === 3.55`))) problems.push('the GPA edit did not save with the course links still open');
   // Add still adds it once, and the next form starts from it (U11) — not from the draft.
   await s.evalJs(`document.querySelector('[data-key="course.new.add"]').click()`);
   await s.settle(400);

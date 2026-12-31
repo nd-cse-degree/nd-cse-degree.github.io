@@ -66,6 +66,14 @@ export interface CourseRule {
   answers: { of?: string; says: string }[];
 }
 
+/** Report cards need only the link. Use the same resolved rows as their
+ * headings, without calculating the coursework table's full answers again. */
+function courseHref({ nd, fromNd, other }: Ruled, program: Program): string | undefined {
+  if (nd) return `./${LISTS[isCseNumber(nd.courseId) ? 'cse' : 'non-cse'].file}?view=${program}#${courseAnchor(nd.courseId)}`;
+  if (!fromNd && other) return `./${LISTS['non-nd'].file}?view=${program}#${externalAnchor(other)}`;
+  return undefined;
+}
+
 /** What the course rules answer for a course of the record; nothing where they have no row. */
 export function courseRule(c: CourseEntry, program: Program, rules: Rules): CourseRule | undefined {
   const x = rowsOf(c, rules);
@@ -88,9 +96,10 @@ export function courseRule(c: CourseEntry, program: Program, rules: Rules): Cour
     }
   }
   if (nd === undefined && cseUndecided(other!, cseCodes)) answers.push({ says: decisionWording(program, 'The DGS first decides whether it is a CSE course.') });
+  const href = courseHref(x, program);
   return {
     // The list's page, for this degree (DGS 2026-12-29), at the course.
-    ...(nd ? { href: `./${LISTS[isCseNumber(nd.courseId) ? 'cse' : 'non-cse'].file}?view=${program}#${courseAnchor(nd.courseId)}` } : x.fromNd ? {} : { href: `./${LISTS['non-nd'].file}?view=${program}#${externalAnchor(other!)}` }),
+    ...(href !== undefined ? { href } : {}),
     ...(nd && (rules.courses.get(nd.courseId) ?? []).length > 1 ? { of: termLabel(c.term) } : {}),
     credit: creditOf(x, program),
     answers,
@@ -176,16 +185,28 @@ function overLimit(line: CourseLine | undefined, beyondNine: boolean): string | 
   return undefined;
 }
 
+type RecordCourses = Pick<Student, 'courses' | 'program'>;
+type Report = Pick<AuditReport, 'courseLines' | 'requirements'>;
+interface Course extends Ruled {
+  c: CourseEntry;
+  index: number;
+  line: CourseLine | undefined;
+}
+
+/** Index the audited record once for all of this report's cards. A new draw
+ * gets a fresh index, including when the simulation omits future courses. */
+export function listingsFor(student: RecordCourses, rules: Rules, report: Report): (card: string) => Listed[] | undefined {
+  const lineOf = new Map(report.courseLines.map((l) => [l.entryIndex, l]));
+  const all = student.courses.map((c, index) => ({ c, index, line: lineOf.get(index), ...rowsOf(c, rules) }));
+  return (card) => listedFor(card, student.program, rules, report, all);
+}
+
 /** How the course rules list the record's courses, for the question a card asks, with what
  * the card makes of each. Undefined where they explain nothing: a card they do not decide,
  * no course entered, and the total credits while every course simply counts (“Courses
  * counted” lists them already). */
-export function listedFor(card: string, student: Pick<Student, 'courses' | 'program'>, rules: Rules, report: Pick<AuditReport, 'courseLines' | 'requirements'>): Listed[] | undefined {
+function listedFor(card: string, program: Program, rules: Rules, report: Report, all: Course[]): Listed[] | undefined {
   if (!/^(phd\.qualifier\.(core|categories)|(phd|ms)\.credits\.(regular|total))$/.test(card)) return undefined;
-  const { program } = student;
-  const lineOf = new Map(report.courseLines.map((l) => [l.entryIndex, l]));
-  const all = student.courses.map((c, index) => ({ c, index, line: lineOf.get(index), ...rowsOf(c, rules) }));
-  type Course = (typeof all)[number];
   const unread = (x: Course): boolean => rulingNotLoaded(x.c, x.fromNd, rules);
   const feeds = (x: Course, id: string): boolean => x.line?.counts.some((k) => k.id === id) === true;
   const isOpen = (id: string): boolean => ['unmet', 'in_progress', 'needs_dgs_review', 'cannot_evaluate'].includes(report.requirements.find((r) => r.id === id)?.status ?? '');
@@ -210,8 +231,8 @@ export function listedFor(card: string, student: Pick<Student, 'courses' | 'prog
         const alike = courses.find((y) => y.name === name && y.says === words && y.counted === yes);
         if (alike) alike.times = (alike.times ?? 1) + 1;
         else {
-          const rule = courseRule(x.c, program, rules);
-          courses.push({ name, ...(rule?.href !== undefined ? { href: rule.href } : {}), counted: yes, ...(words !== undefined ? { says: words } : {}) });
+          const href = courseHref(x, program);
+          courses.push({ name, ...(href !== undefined ? { href } : {}), counted: yes, ...(words !== undefined ? { says: words } : {}) });
         }
       }
     }
@@ -310,8 +331,12 @@ export function listedFor(card: string, student: Pick<Student, 'courses' | 'prog
 const neverCounts = (courseId: string, program: Program): boolean => outsideBelow60000(courseId) !== undefined || /^\D*[1-3]\d{4}\b/.test(courseId) || (program === 'mscse' && /^CSE\W*5\d{4}\b/i.test(courseId));
 
 /** A card's “Why?”: a line per heading, with the student's courses under it. */
-export function cardWhy(card: string, student: Pick<Student, 'courses' | 'program'>, rules: Rules, report: Pick<AuditReport, 'courseLines' | 'requirements'>): HTMLElement | null {
-  const listed = listedFor(card, student, rules, report);
+export function cardWhy(student: RecordCourses, rules: Rules, report: Report): (card: string) => HTMLElement | null {
+  const list = listingsFor(student, rules, report);
+  return (card) => renderCardWhy(card, list(card));
+}
+
+function renderCardWhy(card: string, listed: Listed[] | undefined): HTMLElement | null {
   if (listed === undefined) return null;
   const course = (c: Listed['courses'][number]): (Node | string)[] => {
     const more = [c.says, c.times === undefined ? undefined : `${c.times} times`].filter((w) => w !== undefined).join(', ');

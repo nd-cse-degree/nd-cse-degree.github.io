@@ -61,7 +61,9 @@ export function universityCourses(external: readonly ExternalRule[]): University
   // By number, then title; the courses without a number last. Never the sheet's own
   // order: rows pasted from one student's request stand together there.
   const last = (r: ExternalRule): number => Number(hasNoCourseId(r.courseId));
-  for (const g of byKey.values()) g.rows.sort((a, b) => last(a) - last(b) || a.courseId.localeCompare(b.courseId, 'en', { numeric: true }) || a.title.localeCompare(b.title));
+  // Construct the numeric collator once for the list, not at each comparison.
+  const byNumber = new Intl.Collator('en', { numeric: true }).compare;
+  for (const g of byKey.values()) g.rows.sort((a, b) => last(a) - last(b) || byNumber(a.courseId, b.courseId) || a.title.localeCompare(b.title));
   return [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
@@ -98,7 +100,7 @@ export function wordsOf(query: string): string[] {
 }
 
 /** What the search looks at in one course. */
-export interface Searchable {
+interface Searchable {
   /** Its number, squashed. */
   id: string;
   /** The rest as printed, in small letters: “C++” is found here. */
@@ -124,22 +126,27 @@ const stands = (part: string, text: string): boolean => (part.length < 4 ? ` ${t
 /** Every word is found somewhere — "60641 operating" (U26): in the number, in the words
  * beside it — a hyphen, a comma or a curly apostrophe in either makes no difference —
  * or as the university's initials. */
-export const found = (words: readonly string[], s: Searchable): boolean =>
-  words.every((w) => {
+function found(words: readonly string[]): (s: Searchable) => boolean {
+  // Prepare the query once, even when it will be tested against every course.
+  const terms = words.map((w) => {
     const number = squash(w);
-    if (/\d/.test(number) ? s.id.includes(number) : number !== '' && stands(number, s.id)) return true;
     const parts = /[+#]/.test(w) ? [] : normalizeUniversity(w).split(' ').filter(Boolean); // “C++” is not “C”
+    return { w, number, hasDigit: /\d/.test(number), parts };
+  });
+  return (s) => terms.every(({ w, number, hasDigit, parts }) => {
+    if (hasDigit ? s.id.includes(number) : number !== '' && stands(number, s.id)) return true;
     if (parts.length === 0) return s.text.includes(w);
     if (parts.every((p) => stands(p, s.folded))) return true;
     // “UIUC”, “UNC Charlotte”; two letters only beside a word of the name, “UC San Diego”.
     if (!s.initials?.startsWith(w)) return false;
     return w.length > 2 || w === s.initials || words.some((o) => o.length > 3 && s.university!.includes(normalizeUniversity(o)));
   });
+}
 
 /** A Notre Dame course: its number, title, core-knowledge area and specialization
  * categories, by name and by code. Those two are the Ph.D. qualifier's: the MSCSE's view
  * does not show them, so a course found by one would not say why. */
-export function searchableNd(r: RuleCourse, rules: Pick<Rules, 'coreAreas' | 'categoryGroups'>, view: DegreeView = 'all'): Searchable {
+function searchableNd(r: RuleCourse, rules: Pick<Rules, 'coreAreas' | 'categoryGroups'>, view: DegreeView = 'all'): Searchable {
   if (!shows(view, 'phd')) return searchable(r.courseId, [r.title]);
   const core = r.coreArea ? [rules.coreAreas.find((c) => c.code === r.coreArea)?.name ?? '', r.coreArea] : [];
   const groups = rules.categoryGroups.filter((g) => r.categoryGroups?.includes(g.code)).map((g) => g.name);
@@ -148,28 +155,57 @@ export function searchableNd(r: RuleCourse, rules: Pick<Rules, 'coreAreas' | 'ca
 
 /** Another university's course: its number, title and core-knowledge area (as above, not
  * in the MSCSE's view), and the university's name (“Pará” is found by “para”) or its initials. */
-export function searchableExternal(r: ExternalRule, rules: Pick<Rules, 'coreAreas'>, view: DegreeView = 'all'): Searchable {
+function searchableExternal(r: ExternalRule, rules: Pick<Rules, 'coreAreas'>, view: DegreeView = 'all'): Searchable {
   const core = r.satisfiesCoreArea && shows(view, 'phd') ? [rules.coreAreas.find((c) => c.code === r.satisfiesCoreArea)?.name ?? '', r.satisfiesCoreArea] : [];
   return searchable(hasNoCourseId(r.courseId) ? '' : r.courseId, [r.title, ...core], r.university);
 }
 
-/** How many courses of each list a search finds — what the tabs say — or, with no
- * search, how many each holds. As the lists show them: retired CSE courses count only
- * when no current one is found, and one that is only for the other degree only when a
- * search finds it; the few of other departments are all listed. Undefined: that tab of
- * the sheet did not load, and the page says so. */
-export function listCounter(rules: Rules, term: Term, view: DegreeView = 'all'): (query: string) => Record<CourseList, number | undefined> {
-  const nd = ndCourses(rules, term).map((r) => ({ r, s: searchableNd(r, rules, view) }));
+type ListCounts = Readonly<Record<CourseList, number | undefined>>;
+export type CourseMatches = ReadonlySet<RuleCourse | ExternalRule>;
+
+/** One set of rows per page and degree. The list, the tabs and the messages about
+ * other lists all ask the same question, sometimes several times in one redraw.
+ * Keep only the latest search, and prepare the search text only on the first one. */
+export function courseLists(rules: Rules, term: Term, view: DegreeView = 'all') {
+  const nd = ndCourses(rules, term);
   const nonCse = !rules.tabsNotLoaded?.includes('noncse');
-  const external = rules.tabsNotLoaded?.includes('external') ? undefined : universityCourses(rules.external).flatMap((g) => g.rows.map((r) => searchableExternal(r, rules, view)));
-  return (query) => {
-    const words = wordsOf(query);
-    const ofNd = (cse: boolean): number => {
-      const hits = nd.filter(({ r, s }) => isCseNumber(r.courseId) === cse && found(words, s));
-      if (!cse) return hits.length;
-      const current = hits.filter(({ r }) => r.active && (words.length > 0 || !onlyOtherDegree(r, view))).length;
-      return current > 0 || words.length === 0 ? current : hits.length;
-    };
-    return { cse: ofNd(true), 'non-cse': nonCse ? ofNd(false) : undefined, 'non-nd': external?.filter((s) => found(words, s)).length };
+  const hasExternal = !rules.tabsNotLoaded?.includes('external');
+  const universities = hasExternal ? universityCourses(rules.external) : [];
+  const external = universities.flatMap((u) => u.rows);
+
+  // Retired CSE courses count only if a search finds no current one. A course for
+  // the other degree alone counts only in a search. A tab that did not load has
+  // no count, even if a misplaced course was read from another tab.
+  const counts = (rows: RuleCourse[], elsewhere: number, searching: boolean): ListCounts => {
+    let cse = 0;
+    let current = 0;
+    for (const r of rows) {
+      if (!isCseNumber(r.courseId)) continue;
+      cse++;
+      if (r.active && (searching || !onlyOtherDegree(r, view))) current++;
+    }
+    return { cse: searching && !current ? cse : current, 'non-cse': nonCse ? rows.length - cse : undefined, 'non-nd': hasExternal ? elsewhere : undefined };
   };
+
+  const totals = counts(nd, external.length, false);
+  const index = new Map<RuleCourse | ExternalRule, Searchable>();
+  let last: { query: string; matches: CourseMatches; counts: ListCounts } | undefined;
+  const search = (text: string) => {
+    const query = text.trim();
+    if (!query) return undefined;
+    if (last?.query === query) return last;
+    if (index.size === 0) {
+      for (const r of nd) index.set(r, searchableNd(r, rules, view));
+      for (const r of external) index.set(r, searchableExternal(r, rules, view));
+    }
+    const check = found(wordsOf(query));
+    const matches = (r: RuleCourse | ExternalRule): boolean => check(index.get(r)!);
+    const here = nd.filter(matches);
+    const away = external.filter(matches);
+    last = { query, matches: new Set([...here, ...away]), counts: counts(here, away.length, true) };
+    return last;
+  };
+  const count = (query: string): ListCounts => search(query)?.counts ?? totals;
+  const matches = (query: string): CourseMatches | undefined => search(query)?.matches;
+  return { nd, universities, external, count, matches };
 }

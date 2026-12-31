@@ -831,12 +831,16 @@ Admin's when they hold something. The three requests to the Grad Admin have the 
 transcripts attached to it. It is for the DGS, the ADGS and the Grad Admin. No page links to it, so
 bookmark it.
 
-1. In Gmail, open the student's email and choose **⋮ More → Download message**. In Mimestream, choose
-   **View → Raw Source** (⌥⌘U), then **File → Save** (⌘S). Any other way to an .eml file will do, such
-   as forwarding the email as an attachment.
-2. Drop the downloaded file on the page. The page reads the email and the PDFs inside it. If it
-   finds no PDF there, drop the transcripts too.
-3. When you are done, delete the downloaded file: it holds a student's records.
+- **Mimestream** — Try dragging the original message onto the page. The check starts if the browser
+   receives the full email. If it receives only a link, open **View Raw Source** (⌥⌘U) in Mimestream.
+   If the text can be dragged, select all (⌘A) and drag it onto the page. Otherwise
+   [save the original](https://mimestream.com/help/support/exporting-raw-source) (⌘S) in an approved
+   local folder and drop the .eml file here. You can skip forwarding.
+- **Gmail** — Choose **⋮ More → Download message** and drop the .eml file on the page.
+
+The page reads the email and the PDFs inside it. You can also use **Choose files**. If the PDFs
+were sent separately, drop them too. When done, choose **Clear check** and delete any saved
+copies of the student's records.
 
 | the page says | what it means |
 |---|---|
@@ -854,7 +858,7 @@ misread a transcript, as the app can. The date of the Oral Candidacy Exam, the a
 advisor are the student's own entries, and no transcript shows them. The code is not a lock either:
 the app's source is public, so someone who studies it could compute a matching one.
 
-The files are read in the browser and forgotten when the page is closed. Nothing is uploaded or
+The files are read in the browser and forgotten when the check is cleared or the page is closed. Nothing is uploaded or
 saved, and a student's record in the same browser is not touched.
 
 ## Simulation mode — what a student sees when planning ahead (DGS 2026-10-09)

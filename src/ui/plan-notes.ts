@@ -30,26 +30,31 @@ import { rowSchedule, scheduleTerms, sheetSemester, teachingTermOf } from './sch
  * other year is never flagged. A display threshold, not a policy number. */
 export const LAST_OFFERED_RECENT_SEMESTERS = 4;
 
-export function planNotes(c: CourseEntry, rules: Rules, realTerm: Term): string[] {
-  if (c.origin !== 'nd' || compareTerm(c.term, realTerm) <= 0) return [];
-  const row = resolveRuleRow(rules, c.courseId, c.term);
-  // Not in the course rules at all: the review request already asks about it.
-  if (!row) return [];
-  const notes: string[] = [];
-  if (!row.active) notes.push('retired in the course rules — ask the DGS whether it will run again');
-  else if (row.lastOffered && semesterSeq(teachingTermOf(realTerm)) - semesterSeq(teachingTermOf(row.lastOffered)) > LAST_OFFERED_RECENT_SEMESTERS) {
-    notes.push(`last offered in ${termLabel(row.lastOffered)} — check that it will run in ${termLabel(c.term)}`);
-  }
-  // The schedule's semester is the sheet's own (schedule-terms.ts
-  // `sheetSemester`; DGS 2026-11-08, 2026-12-26), and `offered_next` speaks for
-  // the one after it on every row. `row` is the planned term's, so when that term is
-  // the schedule's next semester it is the row the course-rules page's card
-  // reads (Q16, DGS 2026-12-11: each card reads its own semester's row).
-  const semester = sheetSemester([...rules.courses.values()].flat(), realTerm).term;
-  const { nextTerm } = scheduleTerms(semester);
-  if (rowSchedule(semester, realTerm, row).next === false && compareTerm(c.term, nextTerm) === 0) notes.push(`not on the ${termLabel(nextTerm)} schedule in the course rules`);
-  const typical = row.typicallyOffered;
-  const seasons = typical === 'fall' ? ['fall'] : typical === 'spring' ? ['spring'] : typical === 'both' ? ['fall', 'spring'] : undefined;
-  if (seasons && !seasons.includes(c.term.season)) notes.push(`typically offered in ${typical === 'both' ? 'fall and spring' : typical}; planned for ${termLabel(c.term)}`);
-  return notes;
+/** One page has one schedule. Read its semester on the first planned course
+ * that needs it, then keep using the rule row for each course's own term. */
+export function planNotesFor(rules: Rules, realTerm: Term): (c: CourseEntry) => string[] {
+  let semester: Term | undefined;
+  return (c) => {
+    if (c.origin !== 'nd' || compareTerm(c.term, realTerm) <= 0) return [];
+    const row = resolveRuleRow(rules, c.courseId, c.term);
+    // Not in the course rules at all: the review request already asks about it.
+    if (!row) return [];
+    const notes: string[] = [];
+    if (!row.active) notes.push('retired in the course rules — ask the DGS whether it will run again');
+    else if (row.lastOffered && semesterSeq(teachingTermOf(realTerm)) - semesterSeq(teachingTermOf(row.lastOffered)) > LAST_OFFERED_RECENT_SEMESTERS) {
+      notes.push(`last offered in ${termLabel(row.lastOffered)} — check that it will run in ${termLabel(c.term)}`);
+    }
+    // The schedule's semester is the sheet's own (schedule-terms.ts
+    // `sheetSemester`; DGS 2026-11-08, 2026-12-26), and `offered_next` speaks for
+    // the one after it on every row. `row` is the planned term's, so when that term is
+    // the schedule's next semester it is the row the course-rules page's card
+    // reads (Q16, DGS 2026-12-11: each card reads its own semester's row).
+    semester ??= sheetSemester([...rules.courses.values()].flat(), realTerm).term;
+    const { nextTerm } = scheduleTerms(semester);
+    if (rowSchedule(semester, realTerm, row).next === false && compareTerm(c.term, nextTerm) === 0) notes.push(`not on the ${termLabel(nextTerm)} schedule in the course rules`);
+    const typical = row.typicallyOffered;
+    const seasons = typical === 'fall' ? ['fall'] : typical === 'spring' ? ['spring'] : typical === 'both' ? ['fall', 'spring'] : undefined;
+    if (seasons && !seasons.includes(c.term.season)) notes.push(`typically offered in ${typical === 'both' ? 'fall and spring' : typical}; planned for ${termLabel(c.term)}`);
+    return notes;
+  };
 }

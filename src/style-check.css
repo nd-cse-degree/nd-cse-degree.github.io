@@ -12,12 +12,13 @@
 /* The drop zone: its outline fills in while a file is held over the page. */
 .check-drop { border: 2px dashed var(--control-line); }
 .check-drop.over { border-color: var(--link); background: var(--info-bg); }
-.check-drop ol { margin: 0; padding-left: 22px; }
-.check-drop li { margin: 0 0 10px; }
-.check-drop li:last-child { margin: 0; }
-.check-drop label.btn { display: inline-block; margin: 0 0 0 6px; }
+.check-drop p { margin: 8px 0 0; }
+.check-drop kbd { white-space: nowrap; font: 600 1em var(--sans, system-ui); }
+.check-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 18px; }
+.check-actions .btn { margin: 0; text-align: center; }
+.check-privacy { color: var(--muted); font-size: 14.5px; }
 .check-drop input:focus-visible + label { outline: 3px solid var(--navy); outline-offset: 2px; }
-.check-status { margin: 0; font-weight: 600; }
+.check-drop .check-status { margin: 0; font-weight: 600; }
 .check-status:not(:empty) { margin-top: 14px; }
 
 .check-email { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 12px; color: var(--muted); font-size: 14.5px; overflow-wrap: anywhere; }
@@ -54,7 +55,7 @@
   .check-page .masthead-main { margin-top: 18px; }
   .check-card { padding: 16px 16px 18px; }
   .check-card .check-verdict { font-size: 23px; }
-  .check-drop label.btn { display: block; margin: 10px 0 0; padding: 12px; text-align: center; }
+  .check-actions .btn { flex: 1 1 auto; padding: 12px; }
   /* A course is a block of its own, each part under its heading. */
   .check-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
   .check-table, .check-table tbody, .check-table tr, .check-table td { display: block; }

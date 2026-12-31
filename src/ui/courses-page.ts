@@ -20,7 +20,7 @@ import { cardReading, emptyScheduleCardText, latestDatable, pageSemester, rowSch
 import { applyContactOverrides, reportToDgs } from './contacts.ts';
 import { type DegreeView, type Program, LISTS, TYPE_LABEL, capNote, coreAreaOf, countsLabel, courseAnchor, listOfPath, sharedCap, shows } from './course-answers.ts';
 import { type GoToList, OFFERED_LABEL, RETIRED_SENTENCE, approvalsKey, coreAnswer, countsPill, courseFrame, listHref as addressOf, listLink, listTabs, nothingFound, rowNotes, sectionChip, showAlsoFound, verdictOf, versionSentence, whileShown } from './course-frame.ts';
-import { found, listCounter, ndCourses, onlyOtherDegree, searchableNd, wordsOf } from './course-lists.ts';
+import { courseLists, onlyOtherDegree } from './course-lists.ts';
 import { clear, el, option } from './dom.ts';
 import { SIBLING_PARAM, allowedHostPage, siblingAnchorAttrs } from './sibling-links.ts';
 import { fullPageHref, isEmbedded, notifyEmbedHeight, postScrollTo, startAnchorScrollRelay } from './embed.ts';
@@ -216,8 +216,10 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   const semester = pageSemester(rules, todayIso);
   /** The band, the notices, the contacts and the footer, as on the other two pages. */
   const frame = courseFrame(rules, today, 'the semester named on the schedule cards is wrong too', view);
-  /** A tab for each of the three lists, with what the search finds in it. */
-  const countIn = listCounter(rules, semester.term, view);
+  // The lists share one rule per course for the semester the band names. Keep
+  // every Notre Dame course here: qualifier cards can name another department's
+  // (RT-207), though All courses shows only CSE.
+  const { nd: rows, count: countIn, matches } = courseLists(rules, semester.term, view);
   const tabs = listTabs('cse', countIn, go);
   const { thisTerm: thisTeachingTerm, nextTerm: nextTeachingTerm } = scheduleTerms(semester.scheduled);
   /** "Fall 2026" → "Fall '26", the tag on a qualifier-card course (2026-09-17). */
@@ -282,11 +284,6 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     return out;
   };
 
-  // One row per course: the rule of the semester the band names (the older and
-  // newer versions are mentioned in the row, so nothing is hidden). Every Notre Dame course: the
-  // qualifier cards may name another department's (red-team RT-207), and the
-  // schedule's semester is read from every row. The list below shows CSE's.
-  const rows: RuleCourse[] = ndCourses(rules, semester.term);
   /** Each course's reading for each card (schedule-terms.ts `cardReading`),
    * taken once: the filter, both cards, the tags, the key line and the note
    * under the cards all ask for it, and it is pure. Keyed by course, so any of
@@ -465,9 +462,6 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     if (!r.active) parts.push(RETIRED_SENTENCE);
     return parts.join(' ');
   };
-  /** Each row's search text, lowered once rather than per keystroke (course-lists.ts). */
-  const searchable = new Map(rows.map((r) => [r, searchableNd(r, rules, view)] as const));
-
   /** The course a link to this page names, when the page would otherwise leave it out. */
   let linkedCourse = '';
   /** What the list holds, before its filters: the CSE courses, less those that are only
@@ -491,7 +485,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     // Every word of the query must be found somewhere in the row — "60641
     // operating", "operating graduate" (U26); the whole query used to have to
     // be one contiguous substring of the number or of the title.
-    const words = wordsOf(filters.query);
+    const hits = matches(filters.query);
     const list = rows.filter((r) => {
       if (!held(r)) return false; // other departments' are on a page of their own since 2026-12-22
       if (!includeRetired && !r.active) return false;
@@ -510,8 +504,10 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
       // read as a promise either way.
       if (filters.offered === 'now' && offeredIn('this')(r) !== true) return false;
       if (filters.offered === 'next' && offeredIn('next')(r) !== true) return false;
-      return words.length === 0 || found(words, searchable.get(r)!);
+      return !hits || hits.has(r);
     });
+    // Filtering preserves ndCourses' order, already the default course-number sort.
+    if (filters.sort === 'course' && !filters.desc) return list;
     // A row with nothing in the sorted column belongs at the END. `undefined`
     // says so; a '~' sentinel does NOT, because localeCompare orders
     // punctuation BEFORE letters and put every blank row first (2026-09-08).
@@ -1417,7 +1413,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
 
   /** The search box's pending rebuild (W7) — see the input's handlers. */
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
-  function refreshTable(): void {
+  function refreshTable(initial = false): void {
     // A select change, a sort click or Clear filters rebuilds now; a rebuild
     // the search box queued 120 ms ago must not follow it with stale filters.
     clearTimeout(searchTimer);
@@ -1427,7 +1423,8 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
     const focused = (document.activeElement as HTMLElement | null)?.dataset['key'];
     clear(tableHost);
     tableHost.append(table());
-    labelCitationsIn(tableHost); // "CSE §4.4.1" (DGS 2026-10-03)
+    // On first draw the whole page, including this table, is labelled below.
+    if (!initial) labelCitationsIn(tableHost);
     if (focused?.startsWith('sort.')) tableHost.querySelector<HTMLElement>(`[data-key="${focused}"]`)?.focus();
     clearButton?.classList.toggle('hidden', !filtersActive());
     clearHere.classList.toggle('hidden', !rowsFiltered());
@@ -1719,7 +1716,7 @@ export function renderCoursesPage(root: HTMLElement, rules: Rules, today: NotreD
   // tablet or a dragged window gets the other shape, with its values kept —
   // they live in `filters`, not in the controls.
   whileShown(wideFilters, 'change', rebuildFilterBar);
-  refreshTable();
+  refreshTable(true);
   const embedded = isEmbedded();
   root.append(
     el('a', { class: 'skip-link', href: '#all-courses' }, 'Skip to the course list'),

@@ -11,12 +11,11 @@ import type { NotreDameNow } from '../data/clock.ts';
 import { isCseNumber } from '../data/course-id.ts';
 import { hasNoCourseId } from '../data/external.ts';
 import type { Counts, ExternalRule, RuleCourse, Rules } from '../data/types.ts';
-import { termOfDate } from '../engine/term.ts';
 import { labelCitationsIn } from './citations.ts';
 import { applyContactOverrides } from './contacts.ts';
 import { type CourseList, type DegreeView, TYPE_LABEL, capCredits, capNote, coreAreaOf, courseAnchor, cseUndecided, externalAnchor, listOfPath, sharedCap, sharedCapExternal, shows, universityAnchor } from './course-answers.ts';
 import { type GoToList, NO_CREDIT, OFFERED_LABEL, approvalsKey, coreAnswer, countsPill, courseFrame, landOnHash, listHref, listTabs, nothingFound, rowNotes, showAlsoFound, verdictOf, whileShown } from './course-frame.ts';
-import { type UniversityCourses, beyondOutsideCap, found, listCounter, ndCourses, searchableExternal, searchableNd, universityCourses, wordsOf } from './course-lists.ts';
+import { type CourseMatches, type UniversityCourses, beyondOutsideCap, courseLists } from './course-lists.ts';
 import { clear, el } from './dom.ts';
 import { isEmbedded, notifyEmbedHeight, startAnchorScrollRelay } from './embed.ts';
 import { pageSemester } from './schedule-terms.ts';
@@ -42,7 +41,7 @@ interface ListBody {
   /** After a search that finds nothing on any list: how to ask better. */
   advice: string;
   /** The rows for these words, and the line that counts them. */
-  draw(words: readonly string[]): { count: string; content: Node | null };
+  draw(matches: CourseMatches | undefined): { count: string; content: Node | null };
   /** Buttons beside the count. */
   actions?: HTMLElement[];
 }
@@ -69,9 +68,9 @@ function reachScrollers(host: HTMLElement): void {
 const heading = (label: string, sub = ''): HTMLElement => el('th', { scope: 'col' }, label, sub ? el('span', { class: 'th-sub' }, sub) : '');
 const selfCheck = (): HTMLElement => el('a', siblingAnchorAttrs('self-check', window.location.search, isEmbedded()), 'degree simulation tool');
 
-function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, view: DegreeView, list: CourseList, go: GoToList | undefined, body: ListBody): void {
+function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, view: DegreeView, list: CourseList, lists: ReturnType<typeof courseLists>, go: GoToList | undefined, body: ListBody): void {
   const frame = courseFrame(rules, today, 'a rule that changes with the semester may be the wrong one', view);
-  const countIn = listCounter(rules, pageSemester(rules, today.iso).term, view);
+  const countIn = lists.count;
   const tabs = listTabs(list, countIn, go);
   let query = sliceWhole(new URLSearchParams(window.location.search).get('q')?.trim() ?? '', 80);
 
@@ -82,17 +81,18 @@ function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, view: 
   const host = el('div', { class: 'table-host' });
   let urlTimer: ReturnType<typeof setTimeout> | undefined;
   let drawTimer: ReturnType<typeof setTimeout> | undefined;
-  const draw = (): void => {
+  const draw = (initial = false): void => {
     clearTimeout(drawTimer);
-    const words = wordsOf(query);
-    const drawn = body.draw(words);
+    const matches = lists.matches(query);
+    const drawn = body.draw(matches);
     // The search is named beside the count, as on the first list: a printout has no search box.
-    count.textContent = `${drawn.count}${words.length > 0 && drawn.count ? ` Filters: search “${query.trim()}”.` : ''}`;
+    count.textContent = `${drawn.count}${matches && drawn.count ? ` Filters: search “${query.trim()}”.` : ''}`;
     showAlsoFound(also, drawn.content === null, list, query, countIn, go);
     host.replaceChildren(drawn.content ?? el('p', { class: 'nothing-found' }, el('strong', {}, `No course here matches “${query.trim()}”. `), ...nothingFound(rules, body.advice, list, query, countIn, go)));
-    labelCitationsIn(host);
+    // Label the whole page once, then only the table that changed.
+    labelCitationsIn(initial ? root : host);
     tabs.show(query);
-    clearHere.classList.toggle('hidden', words.length === 0);
+    clearHere.classList.toggle('hidden', !matches);
     reachScrollers(host);
     notifyEmbedHeight();
     // The search is in the address, as on the first list, so it can be sent (item 29,
@@ -210,9 +210,8 @@ function renderList(root: HTMLElement, rules: Rules, today: NotreDameNow, view: 
     ),
     frame.footer(),
   );
-  draw();
+  draw(true);
   whileShown(window, 'resize', () => reachScrollers(host));
-  labelCitationsIn(root); // "CSE §3.2": which document each section is from (DGS 2026-10-03)
   if (isEmbedded()) {
     startAnchorScrollRelay(root);
     notifyEmbedHeight();
@@ -250,12 +249,12 @@ export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDa
   /** Whose columns and words are drawn (DGS 2026-12-29). */
   const [ofMscse, ofPhd] = [shows(view, 'mscse'), shows(view, 'phd')];
   const { term } = pageSemester(rules, today.iso);
+  const lists = courseLists(rules, term, view);
   const loaded = !rules.tabsNotLoaded?.includes('noncse');
   // Current courses first, then the retired; each with the rule of the semester the band names.
-  const rows = (loaded ? ndCourses(rules, term) : [])
+  const rows = (loaded ? lists.nd : [])
     .filter((r) => !isCseNumber(r.courseId))
     .sort((a, b) => Number(b.active) - Number(a.active));
-  const searchable = new Map(rows.map((r) => [r, searchableNd(r, rules, view)] as const));
   const core = new Map(rules.coreAreas.map((c) => [c.code, c.name]));
   const groups = (r: RuleCourse): string => rules.categoryGroups.filter((g) => r.categoryGroups?.includes(g.code)).map((g) => g.name).join(' or ');
   // Two columns of the first list, the Ph.D.'s, that no course here fills today: drawn when one does.
@@ -275,7 +274,7 @@ export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDa
       ...(anyGroup ? [el('td', { class: groups(r) ? '' : 'muted', 'data-label': 'Specialization (§4.4.2)', 'data-short': 'Specialization' }, groups(r) || '—')] : []),
       el('td', { class: r.typicallyOffered ? 'cell-offered' : 'muted', 'data-label': 'Typically offered', 'data-short': 'Offered' }, r.typicallyOffered ? (OFFERED_LABEL[r.typicallyOffered] ?? r.typicallyOffered) : '—'),
     );
-  renderList(root, rules, today, view, 'non-cse', go, {
+  renderList(root, rules, today, view, 'non-cse', lists, go, {
     note: ['A course at the 60000 level or higher that is not here has not been reviewed yet; that is not the same as “does not count”. Enter it in the ', selfCheck(), ', which prepares the review request. Below the 60000 level, a course from outside CSE ', `${NO_CREDIT[view]}.`],
     answers: new Set(rows.flatMap((r) => [...(ofMscse ? [r.countsTowardMscse] : []), ...(ofPhd ? [r.countsTowardPhd] : [])])),
     words: { yes: 'counts', approval: (reviewer) => `counts once the advisor and ${reviewer} approve it`, no: 'does not count' },
@@ -289,13 +288,13 @@ export function renderNonCsePage(root: HTMLElement, rules: Rules, today: NotreDa
     searchLabel: 'Find a course by number or title',
     placeholder: 'Number or title',
     advice: 'Check the spelling first. ',
-    draw: (words) => {
+    draw: (matches) => {
       if (!loaded) return { count: '', content: notLoaded('Notre Dame courses outside CSE') };
-      const shown = rows.filter((r) => found(words, searchable.get(r)!));
+      const shown = matches ? rows.filter((r) => matches.has(r)) : rows;
       return {
         count: `${shown.length} of ${rows.length} courses shown.`,
         content:
-          shown.length === 0 && words.length > 0
+          shown.length === 0 && matches
             ? null
             : el(
                 'div',
@@ -320,9 +319,8 @@ export function renderNonNdPage(root: HTMLElement, rules: Rules, today: NotreDam
   applyContactOverrides(rules.parameters);
   const [ofMscse, ofPhd] = [shows(view, 'mscse'), shows(view, 'phd')];
   const loaded = !rules.tabsNotLoaded?.includes('external');
-  const universities = loaded ? universityCourses(rules.external) : [];
-  const all = universities.flatMap((u) => u.rows);
-  const searchable = new Map(all.map((r) => [r, searchableExternal(r, rules, view)] as const));
+  const lists = courseLists(rules, pageSemester(rules, today.iso).term, view);
+  const { universities, external: all } = lists;
   const core = new Map(rules.coreAreas.map((c) => [c.code, c.name]));
   const cseCodes = rules.parameters.codeList('cse_subject_codes');
   const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
@@ -424,7 +422,7 @@ export function renderNonNdPage(root: HTMLElement, rules: Rules, today: NotreDam
     closed = [];
   });
 
-  renderList(root, rules, today, view, 'non-nd', go, {
+  renderList(root, rules, today, view, 'non-nd', lists, go, {
     note: ['A course that is not here has not been reviewed yet; that is not the same as “does not transfer”. Import your transcript in the ', selfCheck(), ', which prepares the review request.'],
     answers: new Set(all.flatMap((r) => [...(ofMscse ? [r.transferableMscse] : []), ...(ofPhd ? [r.transferablePhd] : [])])),
     keyTitle: 'Key to the transfer credit', // “Yes” in the Core knowledge column is another answer
@@ -440,17 +438,16 @@ export function renderNonNdPage(root: HTMLElement, rules: Rules, today: NotreDam
     placeholder: `University, ${ofPhd ? 'number, title or area' : 'number or title'}`,
     advice: `Check the spelling, or write the university’s name in full, as its transcript prints it; without a search, all ${universities.length} universities are listed. `,
     actions: loaded ? [openAll] : [],
-    draw: (words) => {
+    draw: (matches) => {
       onScreen = [];
       if (!loaded) return { count: '', content: notLoaded('courses of other universities') };
-      const searching = words.length > 0;
-      openAll.classList.toggle('hidden', searching || universities.length === 0);
-      if (!searching) {
+      openAll.classList.toggle('hidden', !!matches || universities.length === 0);
+      if (!matches) {
         const content = el('div', { class: 'universities' }, ...universities.map(university));
         nameOpenAll();
         return { count: `${plural(all.length, 'course')} from ${plural(universities.length, 'university', 'universities')}.`, content };
       }
-      const shown = universities.map((u) => ({ u, rows: u.rows.filter((r) => found(words, searchable.get(r)!)) })).filter((x) => x.rows.length > 0);
+      const shown = universities.map((u) => ({ u, rows: u.rows.filter((r) => matches.has(r)) })).filter((x) => x.rows.length > 0);
       const n = shown.reduce((sum, x) => sum + x.rows.length, 0);
       return {
         count: `${n} of ${all.length} courses shown${n > 0 ? `, from ${plural(shown.length, 'university', 'universities')}` : ''}.`,

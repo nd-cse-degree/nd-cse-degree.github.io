@@ -12,7 +12,7 @@ import { rulesFingerprint } from '../src/data/fingerprint.ts';
 import type { RuleCourse, Rules, SheetIssue } from '../src/data/types.ts';
 import { audit } from '../src/engine/audit.ts';
 import { buildCombinedReviewRequest } from '../src/ui/review-request.ts';
-import { listCounter, ndCourses } from '../src/ui/course-lists.ts';
+import { courseLists, ndCourses } from '../src/ui/course-lists.ts';
 import { sheetSemester } from '../src/ui/schedule-terms.ts';
 import { onPageWarnings, pageSheetIssues } from '../src/ui/sheet-warnings.ts';
 import { allScenarios, applyPatch, fixtureCsvTexts } from './helpers.ts';
@@ -65,9 +65,9 @@ describe('one tab of Notre Dame courses or two: the same results', () => {
       for (const rules of [two, wrong]) {
         assert.equal(said(ndCourses(rules, FALL_2026).filter((r) => isCseNumber(r.courseId))), said(ndCourses(one, FALL_2026).filter((r) => isCseNumber(r.courseId))));
         assert.equal(said(ndCourses(rules, FALL_2026).filter((r) => !isCseNumber(r.courseId))), said(ndCourses(one, FALL_2026).filter((r) => !isCseNumber(r.courseId))));
-        for (const q of ['', 'EE 6999', 'invented']) assert.deepEqual(listCounter(rules, FALL_2026)(q), listCounter(one, FALL_2026)(q), q);
+        for (const q of ['', 'EE 6999', 'invented']) assert.deepEqual(courseLists(rules, FALL_2026).count(q), courseLists(one, FALL_2026).count(q), q);
       }
-      assert.ok(listCounter(two, FALL_2026)('')['non-cse']! >= 2);
+      assert.ok(courseLists(two, FALL_2026).count('')['non-cse']! >= 2);
     }
   });
 

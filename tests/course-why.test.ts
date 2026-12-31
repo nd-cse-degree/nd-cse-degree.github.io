@@ -13,14 +13,15 @@ import { audit } from '../src/engine/audit.ts';
 import type { CourseEntry, Student, Term } from '../src/engine/types.ts';
 import { LISTS, courseAnchor, externalAnchor } from '../src/ui/course-answers.ts';
 import { ndCourses, universityCourses } from '../src/ui/course-lists.ts';
-import { type Listed, courseRule, courseWhy, listedFor } from '../src/ui/course-why.ts';
+import { type Listed, courseRule, courseWhy, listingsFor } from '../src/ui/course-why.ts';
 import { withoutGrades } from '../src/ui/results-page.ts';
 import { allScenarios, buildRules } from './helpers.ts';
 import { ndCourse, phdStudent, transferCourse } from './helpers/student.ts';
 
 const runs = allScenarios().map((s) => {
   const rules = buildRules(s.rules?.patch);
-  return { name: s.name, student: s.student, rules, report: audit(s.student, rules, s.today), classified: classify(s.student, rules, s.today).classified };
+  const report = audit(s.student, rules, s.today);
+  return { name: s.name, student: s.student, rules, report, list: listingsFor(s.student, rules, report), classified: classify(s.student, rules, s.today).classified };
 });
 const CARDS = ['phd.qualifier.core', 'phd.qualifier.categories', 'phd.credits.regular', 'phd.credits.total', 'ms.credits.regular', 'ms.credits.total'];
 const FALL: Term = { season: 'fall', year: 2026 };
@@ -140,9 +141,25 @@ describe('a card’s “Why?”', () => {
   const say = (g: Listed): string => g.courses.map((c) => `${c.name}${c.times ? ` ×${c.times}` : ''}${c.says ? ` (${c.says})` : ''}`).join(', ') || 'none yet';
   const of = (card: string, courses: CourseEntry[], extra: Partial<Student> = {}, rules: Rules = buildRules()): Record<string, string> => {
     const student = phdStudent({ entryTerm: FALL, courses, ...extra });
-    return Object.fromEntries((listedFor(card, student, rules, audit(student, rules, '2027-06-01')) ?? []).map((g) => [g.name, say(g)]));
+    const list = listingsFor(student, rules, audit(student, rules, '2027-06-01'));
+    return Object.fromEntries((list(card) ?? []).map((g) => [g.name, say(g)]));
   };
   const os = ndCourse('CSE 60641', { grade: 'A', term: FALL });
+
+  it('reads each rule once across all cards and starts fresh for a new report', (t) => {
+    const rules = buildRules();
+    const student = phdStudent({ courses: [os] });
+    const report = audit(student, rules, '2027-06-01');
+    const reads = t.mock.method(rules.courses, 'get');
+    const list = listingsFor(student, rules, report);
+    assert.ok(list('phd.qualifier.core'));
+    assert.ok(list('phd.qualifier.categories'));
+    assert.ok(list('phd.credits.regular'));
+    list('phd.credits.total');
+    assert.equal(reads.mock.callCount(), 1);
+    const empty = phdStudent();
+    assert.equal(listingsFor(empty, rules, audit(empty, rules, '2027-06-01'))('phd.qualifier.core'), undefined);
+  });
 
   it('puts each course under its headings in the course rules', () => {
     assert.deepEqual(of('phd.qualifier.core', [os]), { 'Operating Systems': 'CSE 60641', Algorithms: 'none yet', 'Computer Architecture': 'none yet' });
@@ -162,10 +179,10 @@ describe('a card’s “Why?”', () => {
 
   it('gives each course that waits a word, or a heading that names the approval', () => {
     let seen = 0;
-    for (const { name, student, rules, report } of runs)
+    for (const { name, student, report, list } of runs)
       for (const card of CARDS.filter((x) => x.includes('.credits.'))) {
         const waiting = (report.requirements.find((r) => r.id === card)?.contributions ?? []).filter((k) => k.kind === 'waiting' || k.kind === 'plan').map((k) => courseName(student.courses[k.entryIndex!]!));
-        const listed = listedFor(card, student, rules, report);
+        const listed = list(card);
         for (const n of waiting) {
           seen++;
           const on = (listed ?? []).filter((g) => g.courses.some((c) => c.name === n));
@@ -184,13 +201,13 @@ describe('a card’s “Why?”', () => {
     assert.equal(aside['Algorithms'], 'CSE 60111');
     assert.equal(Object.values(aside).filter((t) => t === 'CSE 60876 (fits any one category)').length, 1);
     let seen = 0;
-    for (const { name, student, rules, report } of runs) {
+    for (const { name, rules, report, list } of runs) {
       const row = report.requirements.find((r) => r.id === 'phd.qualifier.categories');
       for (const [id, code] of Object.entries(row?.placedIn ?? {})) {
         const g = rules.categoryGroups.find((x) => x.code === code)!;
         seen++;
         assert.match(row!.detail, new RegExp(`${id}[^·]*? → ${g.name}`), `${name}: the card’s own list`);
-        assert.ok(listedFor(row!.id, student, rules, report)!.find((x) => x.name === g.name)?.courses.some((c) => c.name === id), `${name}: ${id} not under ${g.name}`);
+        assert.ok(list(row!.id)!.find((x) => x.name === g.name)?.courses.some((c) => c.name === id), `${name}: ${id} not under ${g.name}`);
       }
     }
     assert.ok(seen > 15, `${seen}`);
@@ -199,7 +216,7 @@ describe('a card’s “Why?”', () => {
   it('asks for no more categories once the courses in progress complete them', () => {
     const three = ['CSE 60111', 'CSE 60321', 'CSE 60641'].map((id, i) => ndCourse(id, { grade: i === 2 ? 'IP' : 'A', term: i === 2 ? SPRING : FALL }));
     const student = phdStudent({ entryTerm: FALL, courses: three });
-    const listed = listedFor('phd.qualifier.categories', student, buildRules(), audit(student, buildRules(), '2027-02-01'))!;
+    const listed = listingsFor(student, buildRules(), audit(student, buildRules(), '2027-02-01'))('phd.qualifier.categories')!;
     assert.deepEqual(listed.map((g) => [g.name, say(g), g.href]), [['Algorithms', 'CSE 60111', undefined], ['Architecture', 'CSE 60321', undefined], ['Systems and Software', 'CSE 60641', undefined]]);
   });
 
@@ -207,7 +224,7 @@ describe('a card’s “Why?”', () => {
     const student = phdStudent({ entryTerm: { season: 'spring', year: 2027 }, priorMs: 'in_progress' as never, courses: [transferCourse('CS 50300', 'Operating Systems', { grade: 'IP', term: FALL, degreeLevel: 'masters' })] });
     const report = audit(student, buildRules(), '2026-11-01');
     assert.match(report.requirements.find((r) => r.id === 'phd.qualifier.core.os')!.detail, /^In progress: CS 50300/);
-    assert.equal(say(listedFor('phd.qualifier.core', student, buildRules(), report)!.find((g) => g.name === 'Operating Systems')!), 'CS 50300');
+    assert.equal(say(listingsFor(student, buildRules(), report)('phd.qualifier.core')!.find((g) => g.name === 'Operating Systems')!), 'CS 50300');
   });
 
   it('nothing to explain: no course, or total credits every course simply counts toward', () => {
@@ -241,7 +258,7 @@ describe('a card’s “Why?”', () => {
     assert.equal(of('phd.qualifier.categories', again('A', 'B-'))['Systems and Software'], 'CSE 60641 (B- is below the B floor)');
     // The retake is under way: it counts here once passed with a B, while its credit counts once.
     const student = phdStudent({ entryTerm: FALL, courses: again('B-', 'IP') });
-    const now = listedFor('phd.qualifier.categories', student, buildRules(), audit(student, buildRules(), '2027-02-01'))!.find((g) => g.name === 'Systems and Software')!;
+    const now = listingsFor(student, buildRules(), audit(student, buildRules(), '2027-02-01'))('phd.qualifier.categories')!.find((g) => g.name === 'Systems and Software')!;
     assert.deepEqual([say(now), now.href], ['CSE 60641', undefined]);
     // Several courses can share a number, too: each is one.
     const topics = ['Invented Topic One', 'Invented Topic Two'].map((t) => transferCourse('CS 59100', t));
@@ -251,10 +268,10 @@ describe('a card’s “Why?”', () => {
 
   it('names every course the card counts, and gives a word for each other one', () => {
     let seen = 0;
-    for (const { name, student, rules, report } of runs)
+    for (const { name, student, report, list } of runs)
       for (const card of CARDS.filter((x) => x.includes('.credits.'))) {
         const row = report.requirements.find((r) => r.id === card);
-        const listed = listedFor(card, student, rules, report);
+        const listed = list(card);
         if (row === undefined || listed === undefined) continue;
         const counted = new Set((row.contributions ?? []).map((k) => courseName(student.courses[k.entryIndex!]!)));
         const on = new Set(listed.flatMap((g) => g.courses.filter((c) => c.counted).map((c) => c.name)));
@@ -271,14 +288,14 @@ describe('a card’s “Why?”', () => {
 
   it('names the limit that stopped a course, an undergraduate’s too', () => {
     let seen = 0;
-    for (const { name, student, rules, report } of runs)
+    for (const { name, student, rules, report, list } of runs)
       for (const l of report.courseLines) {
         const c = student.courses[l.entryIndex ?? -1];
         const limit = /^not counted — (over the [^(;—]+?)(?= \(| —|;|$)/.exec(l.text)?.[1];
         const card = `${student.program === 'phd' ? 'phd' : 'ms'}.credits.total`;
         if (c === undefined || limit === undefined || !report.requirements.some((r) => r.id === card) || !['yes', 'dgs_approval', 'adgs_approval'].includes(courseRule(c, student.program, rules)?.credit ?? '')) continue; // nothing the rules say of it
         seen++;
-        const on = (listedFor(card, student, rules, report) ?? []).flatMap((g) => g.courses).filter((x) => x.name === courseName(c));
+        const on = (list(card) ?? []).flatMap((g) => g.courses).filter((x) => x.name === courseName(c));
         // On the Ph.D.’s total, Notre Dame’s credits over the nine still count: the other limit is why.
         assert.ok(on.some((x) => x.says === limit || (x.says !== undefined && limit.endsWith(x.says.replace('over the ', '')))), `${name} ${l.courseId}: “${limit}”, and “Why?” says ${JSON.stringify(on)}`);
       }
@@ -294,10 +311,10 @@ describe('a card’s “Why?”', () => {
 
   it('names every course that fills an area or a category, an earlier Notre Dame program’s too', () => {
     let seen = 0;
-    for (const { name, student, rules, report } of runs)
+    for (const { name, student, report, list } of runs)
       for (const card of ['phd.qualifier.core', 'phd.qualifier.categories']) {
         if (student.program !== 'phd') continue;
-        const on = (listedFor(card, student, rules, report) ?? []).flatMap((g) => g.courses.filter((c) => c.counted).map((c) => c.name));
+        const on = (list(card) ?? []).flatMap((g) => g.courses.filter((c) => c.counted).map((c) => c.name));
         for (const r of report.requirements.filter((x) => x.id === card || x.id.startsWith(`${card}.`)))
           for (const id of [...(r.satisfiedBy ?? []), ...(r.pendingBy ?? [])]) { seen++; assert.ok(on.includes(id), `${name} ${r.id}: ${id} not among ${on.join(', ')}`); }
       }
@@ -305,9 +322,9 @@ describe('a card’s “Why?”', () => {
   });
 
   it('shows where to find a course only while one is still asked for', () => {
-    for (const { name, student, rules, report } of runs)
+    for (const { name, rules, report, list } of runs)
       for (const card of CARDS)
-        for (const g of listedFor(card, student, rules, report) ?? []) {
+        for (const g of list(card) ?? []) {
           if (g.courses.length === 0) assert.ok(g.href, `${name} ${card}: “${g.name}: none yet” on a card that asks for no more`);
           if (g.href === undefined) continue;
           const id = card === 'phd.qualifier.core' ? `${card}.${rules.coreAreas.find((a) => a.name === g.name)!.code}` : card;
@@ -317,11 +334,11 @@ describe('a card’s “Why?”', () => {
           assert.ok(g.href.includes(`=${code}&`), `${name}: ${g.name} leads to ${g.href}`);
         }
     // …and an open area always does.
-    assert.match(listedFor('phd.qualifier.core', phdStudent({ entryTerm: FALL, courses: [os] }), buildRules(), audit(phdStudent({ entryTerm: FALL, courses: [os] }), buildRules(), '2027-06-01'))![1]!.href ?? '', /core=algorithms&/);
+    assert.match(listingsFor(phdStudent({ entryTerm: FALL, courses: [os] }), buildRules(), audit(phdStudent({ entryTerm: FALL, courses: [os] }), buildRules(), '2027-06-01'))('phd.qualifier.core')![1]!.href ?? '', /core=algorithms&/);
   });
 
   it('counts a course in part by the figures of the card itself', () => {
-    const part = runs.flatMap(({ student, rules, report }) => CARDS.flatMap((card) => (listedFor(card, student, rules, report) ?? []).flatMap((g) => g.courses.map((c) => c.says ?? '')))).filter((t) => / of .* credits/.test(t));
+    const part = runs.flatMap(({ list }) => CARDS.flatMap((card) => (list(card) ?? []).flatMap((g) => g.courses.map((c) => c.says ?? '')))).filter((t) => / of .* credits/.test(t));
     assert.ok(part.length > 8, `${part.length}`);
     for (const t of part) assert.match(t, /^[\d.]+ of [\d.]+ credits, the rest over the /, t);
   });
@@ -343,9 +360,9 @@ describe('a card’s “Why?”', () => {
   });
 
   it('holds no grade, nor a word for one, once Print has reworded it (DGS 2026-11-22)', () => {
-    for (const { name, student, rules, report } of runs)
+    for (const { name, list } of runs)
       for (const card of CARDS)
-        for (const g of listedFor(card, student, rules, report) ?? [])
+        for (const g of list(card) ?? [])
           for (const c of g.courses) assert.doesNotMatch(withoutGrades(c.says ?? ''), /\bpassed\b|fail|withdr|audit|incomplete|\b[A-DF][+-]?(?= is below)/i, `${name}: ${c.name} (${c.says})`);
   });
 });
@@ -381,9 +398,9 @@ describe('the links', () => {
   });
 
   it('carry nothing of the student to a server but the degree, as the page’s own tab does: a course or a university stands only after the “#”', () => {
-    for (const { name, student, rules, report } of runs)
+    for (const { name, list } of runs)
       for (const card of CARDS)
-        for (const g of listedFor(card, student, rules, report) ?? []) {
+        for (const g of list(card) ?? []) {
           assert.ok(g.href === undefined || /^\.\/courses\.html\?(?:core|category)=[a-z_-]+&view=phd#all-courses$/.test(g.href), `${name}: ${g.href}`);
           for (const c of g.courses) assert.ok(c.href === undefined || /^\.\/[a-z-]+\.html\?view=(?:phd|mscse)#/.test(c.href), `${name}: ${c.href}`);
         }

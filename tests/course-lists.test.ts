@@ -10,7 +10,7 @@ import { classify } from '../src/engine/allocate.ts';
 import { audit } from '../src/engine/audit.ts';
 import type { CourseEntry, Student } from '../src/engine/types.ts';
 import { LISTS, LIST_ORDER, capNote, coreAreaOf, cseUndecided, listOfPath, outsideBelow60000, sharedCap, sharedCapExternal, universityAnchor } from '../src/ui/course-answers.ts';
-import { beyondOutsideCap, found, listCounter, ndCourses, searchableExternal, searchableNd, universityCourses, wordsOf } from '../src/ui/course-lists.ts';
+import { beyondOutsideCap, courseLists, ndCourses, universityCourses, wordsOf } from '../src/ui/course-lists.ts';
 import { buildRules, fixtureCsvTexts } from './helpers.ts';
 
 const term = { season: 'fall' as const, year: 2026 };
@@ -30,7 +30,7 @@ describe('which course is on which page', () => {
     const rules = buildRules();
     const all = ndCourses(rules, term);
     assert.equal(all.length, rules.courses.size);
-    const count = listCounter(rules, term)('');
+    const count = courseLists(rules, term).count('');
     assert.equal(count.cse! + count['non-cse']!, all.filter((r) => r.active).length);
     for (const id of ['CSE 60641', 'cse 60641']) assert.ok(isCseNumber(id));
     for (const id of ['CSEG 60641', 'EE 60641', 'ACMS 60880']) assert.ok(!isCseNumber(id), id);
@@ -152,9 +152,9 @@ describe('core knowledge is answered as the row answers it (DGS 2026-12-23)', ()
 
 describe('one search over the three lists', () => {
   const rules = buildRules({ external: [row('Universidade de Pará do Exemplo', 'INF-7', 'Operating Systems'), row('Example College', 'CS 598', 'Advanced Topics', { satisfies_core_area: 'os' })] });
-  const nd = ndCourses(rules, term);
-  const hits = (query: string): string[] => nd.filter((r) => found(wordsOf(query), searchableNd(r, rules))).map((r) => r.courseId);
-  const outside = (query: string): string[] => universityCourses(rules.external).flatMap((u) => u.rows).filter((r) => found(wordsOf(query), searchableExternal(r, rules))).map((r) => r.courseId);
+  const { nd, external, matches } = courseLists(rules, term);
+  const hits = (query: string): string[] => nd.filter((r) => matches(query)!.has(r)).map((r) => r.courseId);
+  const outside = (query: string): string[] => external.filter((r) => matches(query)!.has(r)).map((r) => r.courseId);
   it('a number in any spelling, words in any order, an area by name or code', () => {
     for (const q of ['CSE60641', 'cse 60641', 'CSE-60641', '60641 operating']) assert.deepEqual(hits(q), ['CSE 60641'], q);
     assert.deepEqual(outside('inf7'), ['INF-7']);
@@ -169,8 +169,8 @@ describe('one search over the three lists', () => {
         row("QU'EN INSTITUTE OF LANTERNS AND TIDES", 'CS 3', 'Programming in C++ & C'),
       ],
     });
-    const all = universityCourses(rules.external).flatMap((u) => u.rows);
-    const ids = (query: string): string[] => all.filter((r) => found(wordsOf(query), searchableExternal(r, rules))).map((r) => r.courseId).sort();
+    const { external, matches } = courseLists(rules, term);
+    const ids = (query: string): string[] => external.filter((r) => matches(query)!.has(r)).map((r) => r.courseId).sort();
     const bay = ['BIO 1', 'CS 2'];
     for (const q of ['University of Example at Harbour-Bay', 'university of example, harbour bay', 'UEHB', 'UE Harbour', 'the University of Example Harbour Bay']) assert.deepEqual(ids(q), bay, q);
     for (const q of ['Qu’en Institute', "qu'en", 'Institute of Lanterns & Tides', 'QIL', 'C++']) assert.deepEqual(ids(q), q === 'QIL' ? [] : ['CS 3'], q);
@@ -186,22 +186,34 @@ describe('one search over the three lists', () => {
     for (const q of ['MATH 60210', 'CSE 40113', 'CS 5800', 'MATH 402', '40210', 'machine learning']) assert.equal(outsideBelow60000(q), undefined, q);
   });
   it('the tabs count what each list holds or a search finds', () => {
-    const count = listCounter(rules, term);
+    const count = courseLists(rules, term).count;
     assert.equal(count('')['non-nd'], 2);
     assert.equal(count('college')['non-nd'], 1);
     assert.deepEqual(count('zzzz'), { cse: 0, 'non-cse': 0, 'non-nd': 0 });
     // Retired courses count when no current one is found, as the list shows them.
-    const retired = nd.find((r) => !r.active && isCseNumber(r.courseId) && nd.filter((x) => found(wordsOf(r.courseId), searchableNd(x, rules))).length === 1);
+    const retired = nd.find((r) => !r.active && isCseNumber(r.courseId) && hits(r.courseId).length === 1);
     if (retired) assert.equal(count(retired.courseId).cse, 1);
   });
+  it('the table, counts and empty message share the last result, never an earlier search', () => {
+    const { count, matches, external } = courseLists(rules, term);
+    const first = matches('college')!;
+    assert.equal(count(' college ')['non-nd'], 1);
+    assert.strictEqual(matches(' college '), first);
+    assert.ok(first.has(external.find((r) => r.courseId === 'CS 598')!));
+    assert.equal(matches('zzzz')!.size, 0);
+    assert.equal(count('zzzz')['non-nd'], 0);
+    assert.equal(matches('  '), undefined);
+    assert.equal(count('')['non-nd'], 2);
+    assert.deepEqual(matches('college'), first);
+  });
   it('a retired course of another department is listed, and counted', () => {
-    const count = listCounter(ndRules([{ course_id: 'EE 60001' }, { course_id: 'EE 60002', active: 'no' }, { course_id: 'CSE 60001' }, { course_id: 'CSE 60002', active: 'no' }]), term);
+    const count = courseLists(ndRules([{ course_id: 'EE 60001' }, { course_id: 'EE 60002', active: 'no' }, { course_id: 'CSE 60001' }, { course_id: 'CSE 60002', active: 'no' }]), term).count;
     assert.deepEqual([count('').cse, count('')['non-cse']], [1, 2]);
     assert.deepEqual([count('example').cse, count('example')['non-cse']], [1, 2]);
   });
   it('a tab of the sheet that did not load is no zero', () => {
-    assert.equal(listCounter({ ...rules, tabsNotLoaded: ['external'] }, term)('')['non-nd'], undefined);
-    const { cse, ...others } = listCounter({ ...rules, tabsNotLoaded: ['external', 'noncse'] }, term)('');
+    assert.equal(courseLists({ ...rules, tabsNotLoaded: ['external'] }, term).count('')['non-nd'], undefined);
+    const { cse, ...others } = courseLists({ ...rules, tabsNotLoaded: ['external', 'noncse'] }, term).count('');
     assert.deepEqual(others, { 'non-cse': undefined, 'non-nd': undefined });
     assert.ok(cse! > 0);
   });
