@@ -64,6 +64,16 @@ git clones OUTSIDE any Drive/OneDrive/Dropbox folder (`MAINTENANCE.md` § repo p
   for both). Rows come from the print (`printedRows`), so never pass it a table ruled under its
   rows. `byShape` settles look-alike characters by the average of their kind on the page; one whose
   own readings disagree keeps `lowConfidence`. Do not raise a score to clear a flag.
+- **Two tables headed by their column words are read cell by cell too** (`headedTables`,
+  `src/transcript/ocr-columns.ts`, 2026-12-31): a second-script name over each English one, rules
+  between the columns at the header only. `ocr.ts` (`readHeadedPage`) tries it after the grid and
+  `readColumnPair` read nothing, never on a translation-review page. Keep its refusals (a code or
+  number column, names that begin with codes, under two thirds of the rows with a credit figure and
+  a mark): they leave other layouts to their own readers. A short cell whose readings disagree stays
+  blank. On a page read this way `external.ts` takes a line outside the tables for a course only
+  with a letter grade (totals lines came through as courses). The tests’ stand-in engine reads one
+  line in `'line'` mode, so a box of two lines needs `'block'`. The node OCR bench
+  (`scripts/dev/ocr-bench/ocr-run.mjs`) mirrors this path: change both.
 - **Every canvas of the text reader goes through `pageContext`** (`src/transcript/ocr-canvas.ts`,
   2026-12-24). `willReadFrequently` keeps the drawing off the graphics card, which Chrome otherwise
   turns to or not by what the tab drew before; the two differ by a shade, and the same scan read

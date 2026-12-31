@@ -111,7 +111,7 @@ import { cleanScanImage, RULED_PAGE_MIN_RULES, withoutRuleMarks } from '../../..
 import { cropOptions, paintTableCrop, reviewPageTables, reviewTable, tableHeading } from '../../../src/transcript/ocr-table-review.ts';
 import { eraseCrossingRules, REREAD_PSM, rereadBox, rereadTasks, rereadWords, withRereadWords } from '../../../src/transcript/ocr-reread.ts';
 import { GAP_PSM, gapsOf, hasPrint, headingLines, withHeadingLines } from '../../../src/transcript/ocr-gaps.ts';
-import { columnTables, paintPieces, PIECE_PSM, printOf, readColumnTables, readsCourses } from '../../../src/transcript/ocr-columns.ts';
+import { columnTables, headedBlocks, headedTables, paintPieces, PIECE_PSM, printOf, readColumnTables, readHeadedTables, readsCourses } from '../../../src/transcript/ocr-columns.ts';
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines } from '../../../src/transcript/ocr-grid.ts';
 import { linesFromBlocks as engineLinesFromBlocks, maskOutsideKeep, meanWordConfidence, OCR_CLEAN_PART_MARGIN, OCR_CLEAN_RETRY_BELOW, OCR_DARK_INK_RETRY_BELOW, OCR_ENGINE_PARAMETERS, OCR_LINE_CONFIDENCE, OCR_ORIENTATION_TRIAL_MARGIN, OCR_ORIENTATION_TRIAL_SKIP_ABOVE, OCR_TRIAL_TURNS, ocrKeepSpaces, ocrLineText, ocrPageLayout, ocrRegionsLayout, ocrRenderScale, ruledPanelRegions } from '../../../src/transcript/ocr-lines.ts';
 
@@ -399,9 +399,10 @@ async function recognizeParts(worker, input, regions, config, options, { keepBlo
       cleanedHow = cleanOptions.darkInkOnly ? 'dark-ink' : true;
     }
   }
+  const headed = config.grid !== false && border === 0 ? await headedRead(worker, input, options) : undefined;
   // The app's second look at weak words (ocr.ts `rereadWeakWords`), part by
   // part, from the page as rendered. --no-reread measures without it.
-  if (config.reread !== false && border === 0) {
+  if (config.reread !== false && border === 0 && headed === undefined) {
     const again = [];
     for (const r of reads) {
       const re = await rereadBlocks(worker, input, r.blocks, { x: r.region.x0, y: r.region.y0 }, options, reads.flatMap(part => part.blocks ?? []), { width: r.region.x1 - r.region.x0, height: r.region.y1 - r.region.y0 });
@@ -414,6 +415,7 @@ async function recognizeParts(worker, input, regions, config, options, { keepBlo
   const inRuledPart = (l) => l.box !== undefined && ruledParts.some((r) => (l.box.x0 + l.box.x1) / 2 >= r.x0 && (l.box.x0 + l.box.x1) / 2 < r.x1 && (l.box.y0 + l.box.y1) / 2 >= r.y0 && (l.box.y0 + l.box.y1) / 2 < r.y1);
   if (ruledParts.length > 0) out.lines = out.lines.map((l) => (inRuledPart(l) ? { ...l, text: withoutRuleMarks(l.text) } : l));
   if (cleanedHow !== undefined) out.cleaned = cleanedHow;
+  if (headed !== undefined) Object.assign(out, { lines: withGridLines(out.lines, headed.tables), grid: true });
   return out;
 }
 
@@ -517,12 +519,7 @@ export async function gridRead(worker, image, options = {}, page = undefined) {
     const print = printOf(pixels, img.width, img.height);
     const pair = columnTables(pixels, img.width, img.height, print);
     if (pair.length === 0) return undefined;
-    const c = createCanvas(1, 1);
-    const readings = await readColumnTables(pair, print, async (boxes, scale, as) => {
-      const texts = paintPieces(canvas, c, boxes, scale, print);
-      const { data } = await worker.recognize(c.toBuffer('image/png'), { ...options, tessedit_pageseg_mode: PIECE_PSM[as] }, { text: true, blocks: true });
-      return texts(data);
-    });
+    const readings = await readColumnTables(pair, print, pieceReader(worker, canvas, createCanvas(1, 1), print, options));
     return readsCourses(readings) ? { tables: readings.map((r) => ({ box: r.table.box, lines: gridLines(r) })), score: Infinity } : undefined;
   }
   if (tables.length === 0 || (page !== undefined && !gridWorthReading(tables, page.blocks, page.confidence))) return undefined;
@@ -563,6 +560,32 @@ export async function gridRead(worker, image, options = {}, page = undefined) {
   };
   const readings = await readGrid(tables, engine);
   return { tables: readings.map((r) => ({ box: r.table.box, lines: gridLines(r) })), score: gridScore(readings) };
+}
+
+/** The engine on the pieces of a page painted onto `c` (ocr.ts `pieceReader`). */
+function pieceReader(worker, page, c, print, options) {
+  return async (boxes, scale, as) => {
+    const texts = paintPieces(page, c, boxes, scale, print);
+    const { data } = await worker.recognize(c.toBuffer('image/png'), { ...options, tessedit_pageseg_mode: PIECE_PSM[as] }, { text: true, blocks: true });
+    return texts(data);
+  };
+}
+
+/** The app's cell-by-cell reading of two tables headed by their column words
+ * (ocr.ts `readHeadedPage`, ocr-columns.ts `headedTables`), in node; on a page
+ * read whole or part by part, and taken when it is found. */
+export async function headedRead(worker, image, options = {}) {
+  const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+  const img = await loadImage(image);
+  const canvas = createCanvas(img.width, img.height);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+  const pixels = ctx.getImageData(0, 0, img.width, img.height).data;
+  const print = printOf(pixels, img.width, img.height);
+  const headed = headedTables(pixels, img.width, img.height, print);
+  if (headed.length === 0) return undefined;
+  const readings = await readHeadedTables(headed, print, pieceReader(worker, canvas, createCanvas(1, 1), print, options));
+  return readings ? { tables: headedBlocks(readings), score: gridScore(readings) } : undefined;
 }
 
 /** One page image (a path or a Buffer) through the engine. Returns the
@@ -632,6 +655,12 @@ export async function recognizePage(worker, image, config = BASELINE_CONFIG, { k
     const grid = await gridRead(worker, input, options, { blocks: keptBlocks, confidence: out.meanConfidence, lines: out.lines });
     out.seconds += Number(process.hrtime.bigint() - t2) / 1e9;
     if (grid !== undefined && grid.score > pageScore(keptBlocks, grid.tables.map((t) => t.box))) Object.assign(out, { lines: withGridLines(out.lines, grid.tables), grid: true });
+    if (!out.grid) {
+      const t3 = process.hrtime.bigint();
+      const headed = await headedRead(worker, input, options);
+      out.seconds += Number(process.hrtime.bigint() - t3) / 1e9;
+      if (headed !== undefined) Object.assign(out, { lines: withGridLines(out.lines, headed.tables), grid: true });
+    }
   }
   // The app's second look at weak words (ocr.ts `rereadWeakWords`), not where
   // the grid's reading was kept. --no-reread measures without it.
@@ -717,7 +746,7 @@ export async function ocrDocument(worker, file, config = BASELINE_CONFIG, workDi
     const page = p === 0 && config.rotationTrial ? await rotationTrial(worker, pageFiles[p], config, pageExtra) : await recognizePage(worker, pageFiles[p], config, pageExtra);
     rotation = page.rotation;
     hint = page.hint;
-    lines.push(...page.lines);
+    lines.push(...page.lines.map((l) => ({ ...l, page: p + 1 }))); // as ocr.ts numbers them
     lines.push({ text: '', confidence: 100 }); // ocr.ts:94 — the page break
     seconds += page.seconds;
     pages.push({ file: pageFiles[p], lines: page.lines.length, seconds: page.seconds, rotateRadians: page.rotateRadians, ...(isPdf ? { dpi: pageDpis[p], scanDpi: scanDpis[p] } : {}), rotation: page.rotation, meanConfidence: Math.round(page.meanConfidence * 10) / 10, ...(page.trial ? { trial: page.trial } : {}), ...(page.blocks ? { blocks: page.blocks } : {}) });

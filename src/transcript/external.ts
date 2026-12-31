@@ -339,6 +339,10 @@ const WPI_TERM_RE = /^\s*([A-D])\s+term\s+((?:19|20)\d{2})\b/i;
 // A totals line — "Ehrs: 8.000 GPA-Hrs: 8.000", "Term Totals: 12 credits",
 // "Term Units 9" — is never the second line of a two-line course row
 // (2026-09-20: a term total was read as the credits of the row above it).
+/** A grade a course line printed outside a headed page's tables carries. */
+const OUTSIDE_GRADE_RE = /^(?:[A-F][+-]?|P|S|TR|IP|CR)$/;
+/** A headed table's total, where the label is the whole name. */
+const HEADED_TOTALS_RE = /^(?:(?:grand\s+|sub-?)?totals?|(?:weighted\s+)?average|cumulative|overall)(?:\s+(?:credits?|credit\s+hours|hours|score|grade|mark|gpa))?\s*:?$/i;
 const TOTALS_LINE_RE = /^\s*(?:ehrs|gpa-?hrs|qpts|term\s+(?:totals?|units|credits|gpa)|cumulative|totals?)\b|\bgpa\b/i;
 // Word-bounded since 2026-09-26 ("Intermediate Writing" + course number 2010 was
 // a term header), and widened to the words other registrars print: Monsoon
@@ -2293,7 +2297,9 @@ function guessUniversity(lines: string[], weak: boolean): string | undefined {
       .replace(/^(?:the\s+)?(?:undergraduate|graduate|postgraduate)\s+school\s+of\s+(?=[^,]*\buniversit)/i, '')
       .replace(/^(the\s+)?office of the (university\s+)?registrar[,\s-]*/i, '')
       .replace(/[,\s—–-]*(the\s+)?office of the (university\s+)?registrar\s*$/i, '')
-      .replace(/[\s—–-]*(unofficial|official)?\s*(student|academic)?\s*(records?|transcripts?|copy)\s*$/i, '')
+      // "… GRADE TRANSCRIPTS": the word says what the transcript lists (only
+      // right before it, so no other name changes; 2026-12-31).
+      .replace(/[\s—–-]*(unofficial|official)?\s*(student|academic)?\s*(?:grades?\s+(?=transcripts?\b))?(records?|transcripts?|copy)\s*$/i, '')
       .replace(/[\s—–-]*(course\s+numbering|grade\s+scale|grading\s+(system|scale)|transcript\s+(guide|key|legend))\s*$/i, '')
       // (a scan's "~~" before a name too, 2026-12-09)
       .replace(/^[\s?•·*|,.~-]+|[\s?•·*|,.~-]+$/g, '')
@@ -6235,6 +6241,34 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
     );
   }
   if (memo?.credits !== undefined) printedTotals.push({ scope: 'overall', earned: memo.credits });
+  // A table read cell by cell under its printed column words (ocr-columns.ts,
+  // `headedTables`) carries each row's own values: its rows are read from
+  // them, code-less (CC15), and no course row is read from any other line of a
+  // page that has one (a footer's or a seal's words are no course).
+  const headedRows = new Set<ExternalCourseCandidate>();
+  const headedPages = new Set(options.geometry?.flatMap((g) => (g?.headed ? [g.page] : [])));
+  const readHeadedRow = ({ title, credits, mark }: NonNullable<LineGeometry['headed']>, lineIndex: number): void => {
+    // No course: nothing to name or grade it by, or a table's own total, its
+    // label the whole of the name ("Total Quality Management" is a course).
+    if ((mark === '' && title === '') || HEADED_TOTALS_RE.test(title)) return;
+    const grade = mark === '' ? undefined : mapGrade(mark, legend);
+    const confidence = confidences?.[lineIndex];
+    pushCodeless(
+      {
+        title: sliceWhole(title, 150),
+        credits: asCredits(credits),
+        grade,
+        rawGrade: grade === undefined && mark !== '' ? mark : undefined,
+        year: currentYear,
+        season: currentSeason,
+        lowConfidence: confidence !== undefined && confidence < OCR_CONFIDENCE_FLOOR ? true : undefined,
+        ...(ocrLines ? { sourceLines: { from: lineIndex, to: lineIndex } } : {}),
+      },
+      undefined,
+    );
+    headedRows.add(courses[courses.length - 1]!);
+    lastCodelessRowLine = lineIndex;
+  };
   // The lone capital letters printed right after a row's code, before a
   // title word, and how many rows each heads (red-team RT-291, 2026-12-10): a
   // letter heading three rows or more is a flag column's (Georgia Tech's,
@@ -6246,6 +6280,11 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
     const line = lines[lineIndex]!;
     lineNow = lineIndex;
+    const headed = options.geometry?.[lineIndex]?.headed;
+    if (headed) {
+      readHeadedRow(headed, lineIndex);
+      continue;
+    }
     trackTermAndTransfer(line);
     if (termLineHere) termHeadings.set(lineIndex, { year: currentYear, season: currentSeason });
     if (namedStarts.has(lineIndex)) transferBlock = 'named';
@@ -6296,7 +6335,11 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
     if (readLevelMarkers(flat, lead)) continue;
     readDegreeSignals(flat, lead, lineIndex);
     const rowsBefore = courses.length;
-    if (!memo) lineIndex = readCourseRow(line, flat, lead, lineIndex);
+    // A headed page's course rows are its cells'. A line outside them is a
+    // course only with a code and a letter grade: a totals line in the other
+    // script reads as a code and figures.
+    const outsideTables = headedPages.has(options.geometry?.[lineIndex]?.page);
+    if (!memo && (!outsideTables || lead?.tokens.some((t) => OUTSIDE_GRADE_RE.test(t)))) lineIndex = readCourseRow(line, flat, lead, lineIndex);
     for (const c of courses.slice(rowsBefore)) {
       if (c.codeMissing) lastCodelessRowLine = lineIndex;
       else lastCodedRowLine = lineIndex;
@@ -6479,7 +6522,7 @@ function readLines(lines: string[], confidences: number[] | undefined, options: 
   // transfer lines of that shape the count would otherwise report).
   if (courses.some((c) => !c.codeMissing)) {
     for (let i = courses.length - 1; i >= 0; i--) {
-      if (courses[i]!.codeMissing) {
+      if (courses[i]!.codeMissing && !headedRows.has(courses[i]!)) {
         courses.splice(i, 1);
         rowLevels.splice(i, 1);
         rowBlocks.splice(i, 1);

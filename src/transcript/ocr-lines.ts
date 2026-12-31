@@ -24,6 +24,10 @@ export type { ColumnHint } from './layout.ts';
 export interface OcrLine {
   /** Additional cell reads on a two-column memo, kept in memory only. */
   memoCells?: { semester: number; title?: string; credits?: number }[];
+  /** A course row of a table read cell by cell under its printed column words
+   * (ocr-columns.ts, `headedTables`): its values each as its own cell read,
+   * empty where one was not. Kept in memory only. */
+  headed?: { title: string; credits: string; mark: string };
   text: string;
   /** 0–100: the least confident word on the line (`OCR_LINE_CONFIDENCE`);
    * rows read from a line under the parser's floor are flagged. */
@@ -55,6 +59,7 @@ export interface OcrLineRun {
  * memory only, for one reading: never on a row, in the record or its export. */
 export interface LineGeometry {
   memoCells?: OcrLine['memoCells'];
+  headed?: OcrLine['headed'];
   page?: number;
   runs: readonly OcrLineRun[];
   /** Where the line's box starts and ends down the page image, in its pixels
@@ -69,7 +74,7 @@ export interface LineGeometry {
 export function lineGeometry(lines: readonly OcrLine[]): (LineGeometry | undefined)[] {
   return lines.map((l) =>
     l.runs !== undefined
-      ? { ...(l.memoCells ? { memoCells: l.memoCells } : {}), ...(l.page !== undefined ? { page: l.page } : {}), runs: l.runs, ...(l.box !== undefined ? { top: l.box.y0, bottom: l.box.y1 } : {}) }
+      ? { ...(l.memoCells ? { memoCells: l.memoCells } : {}), ...(l.headed ? { headed: l.headed } : {}), ...(l.page !== undefined ? { page: l.page } : {}), runs: l.runs, ...(l.box !== undefined ? { top: l.box.y0, bottom: l.box.y1 } : {}) }
       : undefined,
   );
 }

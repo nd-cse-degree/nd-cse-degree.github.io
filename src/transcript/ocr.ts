@@ -16,7 +16,7 @@ import { maskOutsideKeep, meanWordConfidence, type OcrBox, OCR_CLEAN_PART_MARGIN
 import { forgetCachedOcrModel, ocrDownloadError, wasmSimdSupported } from './ocr-start.ts';
 import { ocrWorkerUrl } from './ocr-worker.ts';
 import { GRID_BLACK_BELOW, GRID_CELL_MARGIN, GRID_LINE_PSM, gridLines, gridScore, gridWorthReading, pageScore, readGrid, ruledTables, withGridLines, type GridEngine, type RuledTable } from './ocr-grid.ts';
-import { columnTables, paintPieces, PIECE_PSM, printOf, readColumnTables, readsCourses } from './ocr-columns.ts';
+import { columnTables, headedBlocks, headedTables, paintPieces, PIECE_PSM, type PieceReader, type Print, printOf, readColumnTables, readHeadedTables, readsCourses } from './ocr-columns.ts';
 import type { OcrReducedPage } from './preview-layout.ts';
 import { stripPageSize } from './scan-strip.ts';
 import { needsTranslationReview, reviewedTranslation } from './ocr-translation.ts';
@@ -301,12 +301,37 @@ async function readColumnPair(worker: OcrWorker, page: HTMLCanvasElement, image:
   if (pair.length === 0) return undefined;
   const canvas = document.createElement('canvas');
   try {
-    const readings = await readColumnTables(pair, print, async (boxes, scale, as) => {
-      const texts = paintPieces(page, canvas, boxes, scale, print);
-      const { data } = await worker.recognize(canvas, { tessedit_pageseg_mode: PIECE_PSM[as] } as Parameters<OcrWorker['recognize']>[1], { text: true, blocks: true });
-      return texts(data as Parameters<typeof texts>[0]);
-    }, onCell);
+    const readings = await readColumnTables(pair, print, pieceReader(worker, page, canvas, print), onCell);
     return readsCourses(readings) ? { tables: readings.map((r) => ({ box: r.table.box, lines: gridLines(r) })), score: gridScore(readings) } : undefined;
+  } finally {
+    releaseCanvas(canvas);
+  }
+}
+
+/** The engine on the pieces of a page painted onto `canvas`. */
+function pieceReader(worker: OcrWorker, page: HTMLCanvasElement, canvas: HTMLCanvasElement, print: Print): PieceReader {
+  return async (boxes, scale, as) => {
+    const texts = paintPieces(page, canvas, boxes, scale, print);
+    const { data } = await worker.recognize(canvas, { tessedit_pageseg_mode: PIECE_PSM[as] } as Parameters<OcrWorker['recognize']>[1], { text: true, blocks: true });
+    return texts(data as Parameters<typeof texts>[0]);
+  };
+}
+
+/** A page of two tables, each under its own printed column words and ruled
+ * only between its columns (ocr-columns.ts, `headedTables`), read cell by
+ * cell. Undefined where the page has no such tables or they read as no
+ * courses. */
+async function readHeadedPage(worker: OcrWorker, page: HTMLCanvasElement, onCell: (done: number, total: number) => void): Promise<Awaited<ReturnType<typeof readRuledGrid>> | undefined> {
+  const ctx = pageContext(page);
+  if (!ctx) return undefined;
+  const image = ctx.getImageData(0, 0, page.width, page.height).data;
+  const print = printOf(image, page.width, page.height);
+  const headed = headedTables(image, page.width, page.height, print);
+  if (headed.length === 0) return undefined;
+  const canvas = document.createElement('canvas');
+  try {
+    const readings = await readHeadedTables(headed, print, pieceReader(worker, page, canvas, print), onCell);
+    return readings ? { tables: headedBlocks(readings), score: gridScore(readings) } : undefined;
   } finally {
     releaseCanvas(canvas);
   }
@@ -567,9 +592,9 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
       // did there.
       let grid: Awaited<ReturnType<typeof readRuledGrid>> | undefined;
       const pixels = 'parts' in best && best.parts !== undefined ? undefined : pageContext(best.canvas);
+      const onCell = (done: number, total: number) => onProgress({ label: `Reading page ${p} of ${pagesRead}`, percent: Math.round(((p - 1 + done / total) / pagesRead) * 100) });
       if (pixels) {
         const image = pixels.getImageData(0, 0, best.width, best.height).data;
-        const onCell = (done: number, total: number) => onProgress({ label: `Reading page ${p} of ${pagesRead}`, percent: Math.round(((p - 1 + done / total) / pagesRead) * 100) });
         const tables = ruledTables(image, best.width, best.height);
         if (gridWorthReading(tables, best.blocks, best.confidence)) {
           grid = await readRuledGrid(worker, best.canvas, tables, onCell);
@@ -580,6 +605,8 @@ export async function ocrPdfToLines(data: ArrayBuffer, onProgress: (p: OcrProgre
           grid = await readColumnPair(worker, best.canvas, image, onCell);
         }
       }
+      // Two tables headed by their column words, read part by part or whole.
+      if (grid === undefined && !mixed) grid = await readHeadedPage(worker, best.canvas, onCell);
       // Recheck weak words on the original page (ocr-reread.ts) and read the
       // gaps for a passed-over term heading (ocr-gaps.ts), except where the
       // grid's cell-by-cell reading won.

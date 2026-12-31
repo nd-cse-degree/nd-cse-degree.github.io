@@ -361,6 +361,10 @@ export interface GridReading {
   titleLines: (CellRead & { y: number })[];
   cells: (CellRead | undefined)[][];
   headings: (CellRead | undefined)[];
+  /** A table under printed column words (ocr-columns.ts, `headedTables`): its
+   * first row is that header, and each row under it is a course whose credits
+   * and mark stand in these columns. */
+  headed?: { credits: number; mark: number };
 }
 
 /** The column a table's titles are in: its widest. */
@@ -408,7 +412,8 @@ export function gridLines(reading: GridReading): OcrLine[] {
       const cell = cellBox(table, row, c, 0);
       return { text: t === '' ? '—' : t, x0: cell.x0, x1: cell.x1 };
     });
-    lines.push({ text: runs.map((x) => x.text).join('   '), confidence, box, runs });
+    const course = reading.headed && r > 0 ? { headed: { title: title === undefined ? '' : cellText(title.text), credits: texts[reading.headed.credits]!, mark: texts[reading.headed.mark]! } } : {};
+    lines.push({ text: runs.map((x) => x.text).join('   '), confidence, box, runs, ...course });
   });
   return lines;
 }

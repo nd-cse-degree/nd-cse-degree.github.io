@@ -18,8 +18,8 @@
 // No DOM and no engine of its own: ocr.ts and the bench pass the reader, and
 // the canvas its boxes are painted on (`paintPieces`, the same for both).
 import { pageContext } from './ocr-canvas.ts';
-import type { OcrBlockLike, OcrBox } from './ocr-lines.ts';
-import { cellBox, cellText, longVerticalRules, ruleX, titleColumnOf, type CellRead, type GridReading, type GridRow, type RuledTable, type VerticalRule } from './ocr-grid.ts';
+import type { OcrBlockLike, OcrBox, OcrLine } from './ocr-lines.ts';
+import { cellBox, cellText, gridLines, longVerticalRules, rowBox, ruleX, titleColumnOf, type CellRead, type GridReading, type GridRow, type RuledTable, type VerticalRule } from './ocr-grid.ts';
 
 /** A page's brightest channel, pixel by pixel, its paper brought to white. A
  * tinted security paper, a coloured stamp and a watermark are bright in one
@@ -300,8 +300,7 @@ function shading(lined: (y: number) => boolean, at: number, tall: number): boole
 /** A table's rows: the bands where most of its columns hold print at one
  * height, each one line of text tall. A line in the title column alone (a
  * stamp, a printed average) is no row. */
-function printedRows(table: ColumnTable, print: Print): PrintedRow[] {
-  const need = Math.max(3, table.columns.length - 2);
+function printedRows(table: ColumnTable, print: Print, need = Math.max(3, table.columns.length - 2)): PrintedRow[] {
   const { from, to } = linesOf(table);
   const bands: { y0: number; y1: number }[] = [];
   for (let y = from; y <= to; y++) {
@@ -530,8 +529,9 @@ const UNIFORM = 0.75;
 /** How many characters each cell holds: as many as its column's do throughout,
  * unless every reading of it and its width say otherwise; else as many as its
  * print is wide for, where a reading of it says so too, or as most of its
- * readings gave. */
-function lengthsOf(cells: readonly ShortCell[], tall: number, usual: number): (number | undefined)[] {
+ * readings gave. `uniform` false (figures of several lengths
+ * in one column): no cell takes its column's. */
+function lengthsOf(cells: readonly ShortCell[], tall: number, usual: number, uniform = true): (number | undefined)[] {
   const lengths = (c: ShortCell) => c.texts.filter((t) => t !== '').map((t) => t.length);
   const inColumn = new Map<number, number[]>();
   for (const c of cells) inColumn.set(c.column, [...(inColumn.get(c.column) ?? []), ...lengths(c)]);
@@ -541,7 +541,7 @@ function lengthsOf(cells: readonly ShortCell[], tall: number, usual: number): (n
     const throughout = commonest(all);
     const wide = c.runs.reduce((n, r) => n + charactersIn(r, tall, usual), 0);
     const another = own.length > 0 && own.every((n) => n === wide);
-    if (throughout !== undefined && throughout.count >= UNIFORM * all.length && !another) return throughout.value;
+    if (uniform && throughout !== undefined && throughout.count >= UNIFORM * all.length && !another) return throughout.value;
     return own.includes(wide) ? wide : commonest(own)?.value;
   });
 }
@@ -982,9 +982,9 @@ const MOSTLY = 0.8;
 
 /** Every short cell's text, its characters found and each settled by its
  * shape (`byShape`). */
-function settled(cells: readonly ShortCell[], print: Print, tall: number): (ShortCell & { read: CellRead })[] {
+function settled(cells: readonly ShortCell[], print: Print, tall: number, uniform = true): (ShortCell & { read: CellRead })[] {
   const usual = median(cells.flatMap((c) => c.runs.map((r) => r.x1 - r.x0 + 1)).filter((w) => w >= 0.5 * tall && w <= TOUCHING * tall)) ?? tall;
-  const lengths = lengthsOf(cells, tall, usual);
+  const lengths = lengthsOf(cells, tall, usual, uniform);
   for (const [c, cell] of cells.entries()) {
     const boxes = characters(print, cell.runs, lengths[c] ?? cell.runs.length);
     cell.marks = boxes.map((box, place) => {
@@ -1001,7 +1001,7 @@ function settled(cells: readonly ShortCell[], print: Print, tall: number): (Shor
   const odd = (cell: ShortCell) => {
     const all = inColumn.get(cell.column)!;
     const usually = commonest(all)!;
-    return usually.count >= MOSTLY * all.length && cell.marks.length !== usually.value;
+    return uniform && usually.count >= MOSTLY * all.length && cell.marks.length !== usually.value;
   };
   let k = 0;
   return cells.map((cell) => {
@@ -1009,4 +1009,470 @@ function settled(cells: readonly ShortCell[], print: Print, tall: number): (Shor
     const text = mine.map((c) => c.text).join('');
     return { ...cell, read: { text, confidence: mine.every((c) => c.sure) && !odd(cell) ? SURE : UNSURE } };
   });
+}
+
+// ---------------------------------------------------------------------------
+// Two tables side by side whose columns only their header boxes rule (a
+// scanned record, its course names printed in Chinese and then in English:
+// transcript sweep 2026-12-31). A rule stands above and below each term's
+// heading, none under a row and none between the columns under the header.
+// The columns are the header's dividers carried down, the rows the bands of
+// print, and each value is read from its own cell.
+// ---------------------------------------------------------------------------
+
+export interface HeadedTable extends ColumnTable {
+  /** The header box, between the frame's top and the first rule. */
+  header: PrintedRow;
+  /** The one-line boxes between two rules that hold no course (a term's). */
+  headings: PrintedRow[];
+  /** The rules across the table, at its middle. */
+  across: { y0: number; y1: number }[];
+}
+
+/** Halves of a frame this much apart in width are still the same table. */
+const SAME_HALF_SHARE = 0.01;
+/** A frame's rules run down this share of the page at least. */
+const FRAME_SHARE = 0.4;
+
+/** The two halves of such a frame, left then right, or none. */
+export function headedTables(rgba: ArrayLike<number>, width: number, height: number, print = printOf(rgba, width, height)): HeadedTable[] {
+  // A faded copy's thin rules are paler than a ruled grid's: a second look.
+  const found = framedHalves(rgba, width, height, print, print.paper);
+  return found.length > 0 ? found : framedHalves(rgba, width, height, print, print.paper * 1.3);
+}
+
+function framedHalves(rgba: ArrayLike<number>, width: number, height: number, print: Print, paper: number): HeadedTable[] {
+  const rules = wholeRules(longVerticalRules(rgba, width, height, paper), height).filter((r) => {
+    const x = ruleX(r, (r.y0 + r.y1) / 2);
+    return r.y1 - r.y0 >= FRAME_SHARE * height && x > 0.01 * width && x < 0.99 * width;
+  });
+  for (let i = 0; i + 2 < rules.length; i++) {
+    const [a, b, c] = [rules[i]!, rules[i + 1]!, rules[i + 2]!];
+    const y0 = Math.max(a.y0, b.y0, c.y0);
+    if (Math.min(a.y1, b.y1, c.y1) - y0 < FRAME_SHARE * height) continue;
+    // The second of the three rules' ends: one broken low on the page (a
+    // crease) does not cut both tables short.
+    const y1 = [a.y1, b.y1, c.y1].sort((p, q) => p - q)[1]!;
+    const middle = (y0 + y1) / 2;
+    const [xa, xb, xc] = [a, b, c].map((r) => ruleX(r, middle)) as [number, number, number];
+    if (Math.abs(xb - xa - (xc - xb)) > SAME_HALF_SHARE * width || xb - xa < 0.25 * width) continue;
+    const halves = ([[a, b, xa, xb], [b, c, xb, xc]] as const).map(([l, r, x0, x1]): ColumnTable => ({ rules: [l, r], columns: [{ x0, x1 }], rows: [], slope: 0, box: { x0, y0: Math.min(a.y0, b.y0, c.y0), x1, y1 } }));
+    setShades(halves, print);
+    const slope = ruleSlope(print, xa, xc, y0, y1);
+    const tables = halves.map((h) => headedTable({ ...h, slope }, print));
+    const [left, right] = tables;
+    if (left === undefined || right === undefined) continue;
+    const places = (t: HeadedTable) => t.rules.map((r) => ruleX(r, (t.header.y0 + t.header.y1) / 2) - ruleX(t.rules[0]!, (t.header.y0 + t.header.y1) / 2));
+    const [p, q] = [places(left), places(right)];
+    if (p.length !== q.length || p.some((v, k) => Math.abs(v - q[k]!) > SAME_HALF_SHARE * width)) continue;
+    if (left.rows.length + right.rows.length < MIN_ROWS) continue;
+    return [left, right];
+  }
+  return [];
+}
+
+/** The lean of a frame's horizontal rules: the slope along which the long
+ * strokes inside it gather into the fewest lines (`slopeOf` leaves rules out,
+ * and a lean that measures the print can miss the rules' own). */
+function ruleSlope(print: Print, x0: number, x1: number, y0: number, y1: number): number {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let y = Math.max(0, Math.floor(y0) - 10); y <= Math.min(print.height - 1, Math.ceil(y1) + 10); y++) {
+    let from = Math.ceil(x0);
+    for (let x = from; x <= x1; x++) {
+      if (x < x1 && print.value[y * print.width + x]! < print.below) continue;
+      // Every fourth pixel places a stroke as well as all of them do.
+      if (x - from >= 40) for (let k = from; k < x; k += 4) xs.push(k - (x0 + x1) / 2), ys.push(y);
+      from = x + 1;
+    }
+  }
+  const gathered = (slope: number) => {
+    const bins = new Float64Array(print.height * 2);
+    for (let i = 0; i < xs.length; i++) bins[Math.round(ys[i]! - slope * xs[i]!) + (print.height >> 1)]! += 1;
+    return bins.reduce((sum, n) => sum + n * n, 0);
+  };
+  let best = { slope: 0, sum: gathered(0) };
+  for (let k = -100; k <= 100; k++) {
+    const slope = (k * STEEPEST) / 100;
+    const sum = gathered(slope);
+    if (sum > best.sum) best = { slope, sum };
+  }
+  return best.slope;
+}
+
+/** One half: its horizontal rules, the header box between the first two, the
+ * dividers in it, and below them the rows and the headings. */
+function headedTable(half: ColumnTable, print: Print): HeadedTable | undefined {
+  const [left, right] = half.rules as [VerticalRule, VerticalRule];
+  const { y0, y1 } = half.box;
+  const grey = (print.below + 255) / 2;
+  const lines: { y0: number; y1: number }[] = [];
+  for (let y = Math.max(8, Math.floor(y0) - 10); y <= Math.min(print.height - 9, Math.ceil(y1) + 10); y++) {
+    const { dark, wide } = lineAcross(half, print, y, 0, grey);
+    // Not quite whole: a rule washed out for a stretch still parts a term.
+    if (dark < 0.8 * wide) continue;
+    const last = lines[lines.length - 1];
+    if (last && y - last.y1 <= 2) last.y1 = y;
+    else lines.push({ y0: y, y1: y });
+  }
+  const [top, under] = lines;
+  if (top === undefined || under === undefined) return undefined;
+  const boxHeight = under.y0 - top.y1 - 1;
+  if (boxHeight < 20 || boxHeight > 0.06 * print.height) return undefined;
+  // The header's dividers: thin strokes down (almost) all of its box.
+  const found: { x0: number; x1: number }[] = [];
+  const headerY = (top.y1 + under.y0) / 2;
+  // Inside the frame's two rules where the header stands, which a leaning
+  // page puts elsewhere than where they stand at the table's middle.
+  for (let x = Math.round(ruleX(left, headerY)) + 12; x <= Math.round(ruleX(right, headerY)) - 12; x++) {
+    let ink = 0;
+    let of = 0;
+    for (let y = top.y1 + 2; y <= under.y0 - 2; y++, of++) {
+      const at = (y + Math.round(fallAt(half, x))) * print.width + x;
+      if (print.value[at]! < grey || print.value[at - 1]! < grey || print.value[at + 1]! < grey) ink++;
+    }
+    if (ink < 0.95 * of) continue;
+    const last = found[found.length - 1];
+    if (last && x - last.x1 <= 2) last.x1 = x;
+    else found.push({ x0: x, x1: x });
+  }
+  if (found.length < 3 || found.length > 7 || found.some((d) => d.x1 - d.x0 > 6)) return undefined;
+  // A divider carried down the table, following the frame's own lean.
+  const carried = (x: number): VerticalRule => {
+    const pieces: VerticalRule['pieces'] = [];
+    for (let y = top.y0; y <= y1; y += 40) pieces.push({ x: Math.round(x + ruleX(left, y + 20) - ruleX(left, headerY)), y0: y, y1: Math.min(y + 39, Math.ceil(y1)) });
+    return { pieces, y0: top.y0, y1 };
+  };
+  const rules = [left, ...found.map((d) => carried((d.x0 + d.x1) / 2)), right];
+  const middle = (under.y1 + y1) / 2;
+  const xs = rules.map((r) => ruleX(r, middle));
+  const table: HeadedTable = {
+    rules,
+    columns: xs.slice(1).map((x1, i) => ({ x0: xs[i]!, x1 })),
+    rows: [],
+    slope: half.slope,
+    box: { x0: xs[0]!, y0: under.y1 + 1, x1: xs[xs.length - 1]!, y1: Math.ceil(y1) },
+    header: { y0: top.y1 + 2, y1: under.y0 - 2, merged: false, top: top.y1 + 2, foot: under.y0 - 2 },
+    headings: [],
+    across: lines,
+  };
+  table.rows = printedRows(table, print);
+  const tall = median(table.rows.map((r) => r.foot - r.top + 1));
+  // A last page's second half may hold no row at all.
+  if (tall === undefined) return table;
+  for (let i = 1; i + 1 < lines.length; i++) {
+    const [a, b] = [lines[i]!.y1 + 1, lines[i + 1]!.y0 - 1];
+    // A term's box: its words on one line, or on two.
+    if (b - a < tall || b - a > 6 * tall) continue;
+    // A box with a course's print in it is a course's, unless it is small and
+    // its words run across a column's divider: a heading centred over them.
+    const held = table.rows.filter((r) => (r.y0 + r.y1) / 2 > a && (r.y0 + r.y1) / 2 < b);
+    if (held.length > 0) {
+      if (b - a > 3 * tall || !crossesDivider(table, print, a, b)) continue;
+      table.rows = table.rows.filter((r) => !held.includes(r));
+    }
+    let ink = 0;
+    for (let y = a + 3; y <= b - 3; y++) if (filledAt(table, print, y) > 0) ink++;
+    if (ink >= tall / 2) table.headings.push({ y0: a + 2, y1: b - 2, merged: true, top: a + 2, foot: b - 2 });
+  }
+  // A course with one value beside its name (a mark and no credits, say):
+  // a line filling two columns where no other row or heading stands.
+  const clear = (r: PrintedRow) => !table.rows.some((q) => r.top <= q.foot && r.foot >= q.top) && !table.headings.some((h) => r.top <= h.y1 && r.foot >= h.y0);
+  table.rows = [...table.rows, ...printedRows(table, print, 2).filter(clear)].sort((a, b) => a.y0 - b.y0);
+  return table;
+}
+
+/** Whether print between two heights runs over a divider inside the table, as
+ * no row's own does. */
+function crossesDivider(table: ColumnTable, print: Print, a: number, b: number): boolean {
+  return table.rules.slice(1, -1).some((rule) => {
+    for (let y = a + 3; y <= b - 3; y++) {
+      const x = Math.round(ruleX(rule, y));
+      for (let dx = -1; dx <= 1; dx++) if (print.value[(y + Math.round(fallAt(table, x + dx))) * print.width + x + dx]! < print.below) return true;
+    }
+    return false;
+  });
+}
+
+/** The title column's lines of print, top to bottom, at the column's middle:
+ * measured along the lean, the rules across the table left out. */
+function titlePrint(table: HeadedTable, column: number, print: Print, tall: number): { y0: number; y1: number }[] {
+  const bands: { y0: number; y1: number }[] = [];
+  for (let y = Math.ceil(table.box.y0); y <= table.box.y1; y++) {
+    if (table.across.some((r) => y >= r.y0 - 3 && y <= r.y1 + 3)) continue;
+    // The column's sides at this height: a leaning rule stays outside them.
+    const cell = cellBox(table, { y0: y, y1: y, merged: false }, column, 4);
+    let dark = 0;
+    for (let x = cell.x0; x < cell.x1 && dark < 2; x++) if (print.value[(y + Math.round(fallAt(table, x))) * print.width + x]! < print.below) dark++;
+    if (dark < 2) continue;
+    const last = bands[bands.length - 1];
+    if (last && y - last.y1 <= 2) last.y1 = y;
+    else bands.push({ y0: y, y1: y });
+  }
+  return bands.filter((b) => b.y1 - b.y0 + 1 >= 0.6 * tall && b.y1 - b.y0 + 1 <= 2.2 * tall);
+}
+
+/** The line of each row's own (the one its short cells stand on), by index in
+ * `bands`; -1 where none stands level with it. */
+function ownLines(table: HeadedTable, bands: readonly { y0: number; y1: number }[], tall: number): number[] {
+  return table.rows.map((row) => {
+    const middle = (row.top + row.foot) / 2;
+    let best = -1;
+    let off = tall;
+    bands.forEach((b, i) => {
+      const d = Math.abs((b.y0 + b.y1) / 2 - middle);
+      if (d < off) [best, off] = [i, d];
+    });
+    return best;
+  });
+}
+
+/** A title's print lines: each line's box, the row's own cut after the Chinese
+ * it may begin with. The lines under a row's own, up to the next row's or a
+ * rule, are the rest of its title. */
+function titleLineBoxes(table: HeadedTable, r: number, column: number, print: Print, bands: readonly { y0: number; y1: number }[], own: readonly number[]): OcrBox[] {
+  const row = table.rows[r]!;
+  const tall = row.foot - row.top + 1;
+  const from = own[r]!;
+  if (from < 0) return [];
+  const until = own.find((i) => i > from) ?? bands.length;
+  const stop = table.across.find((rule) => rule.y0 > bands[from]!.y1)?.y0 ?? table.box.y1;
+  const cell = cellAt(table, row, column, 3);
+  const lines: OcrBox[] = [];
+  for (let i = from; i < until && bands[i]!.y1 <= stop && (i === from || bands[i]!.y0 - bands[i - 1]!.y1 <= tall); i++) {
+    const band = bands[i]!;
+    const inked = (x: number) => {
+      const fall = Math.round(fallAt(table, x));
+      for (let y = band.y0 + fall; y <= band.y1 + fall; y++) if (print.value[y * print.width + x]! < print.below) return true;
+      return false;
+    };
+    let x0 = cell.x0;
+    while (x0 < cell.x1 && !inked(x0)) x0++;
+    let x1 = cell.x1 - 1;
+    while (x1 > x0 && !inked(x1)) x1--;
+    // The Chinese name leads the row's own line, and the next when it fills it.
+    if (i === from || lines.length === 0) x0 = englishFrom(print, x0, x1 + 1, band.y0, band.y1, tall, (x) => Math.round(fallAt(table, x)));
+    if (x1 - x0 < tall / 2) continue;
+    const falls = [Math.round(fallAt(table, x0)), Math.round(fallAt(table, x1))];
+    lines.push({ x0: Math.max(cell.x0, x0 - 4), x1: Math.min(cell.x1, x1 + 5), y0: band.y0 + Math.min(...falls) - 3, y1: band.y1 + Math.max(...falls) + 4 });
+  }
+  return lines;
+}
+
+/** Where the English of a line begins: `x0` when no Chinese stands on it,
+ * `x1` when nothing follows the Chinese. A Chinese character is about as wide
+ * as a capital is tall, or wider, and stands taller; the English begins at the
+ * first word-wide gap after the last of those, a part of the Chinese name in
+ * full-width brackets passed by. */
+function englishFrom(print: Print, x0: number, x1: number, y0: number, y1: number, tall: number, fall: (x: number) => number): number {
+  const column = (x: number) => {
+    let top = Infinity;
+    let foot = -Infinity;
+    for (let y = y0; y <= y1; y++) {
+      const at = y + fall(x);
+      if (at >= 0 && at < print.height && print.value[at * print.width + x]! < print.below) {
+        top = Math.min(top, y);
+        foot = y;
+      }
+    }
+    return foot >= top ? { top, foot } : undefined;
+  };
+  // Runs of inked columns.
+  const runs: { x0: number; x1: number; top: number; foot: number }[] = [];
+  const feet = new Map<number, number>();
+  for (let x = x0; x < x1; x++) {
+    const c = column(x);
+    if (!c) continue;
+    feet.set(c.foot, (feet.get(c.foot) ?? 0) + 1);
+    const run = runs[runs.length - 1];
+    if (run && x === run.x1 + 1) {
+      run.x1 = x;
+      run.top = Math.min(run.top, c.top);
+      run.foot = Math.max(run.foot, c.foot);
+    } else runs.push({ x0: x, x1: x, ...c });
+  }
+  // The baseline: where most columns end.
+  const foot = [...feet].map(([y, n]) => [y, n + (feet.get(y - 1) ?? 0) + (feet.get(y + 1) ?? 0)] as const).sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (foot === undefined) return x0;
+  const capTop = foot - tall + 1;
+  // A character's parts stand a hairline apart: put back together.
+  const glyphs: typeof runs = [];
+  for (const run of runs) {
+    const last = glyphs[glyphs.length - 1];
+    if (last && run.x0 - last.x1 - 1 <= 0.1 * tall && run.x1 - last.x0 + 1 <= 1.35 * tall) {
+      last.x1 = run.x1;
+      last.top = Math.min(last.top, run.top);
+      last.foot = Math.max(last.foot, run.foot);
+    } else glyphs.push({ ...run });
+  }
+  // Chinese: wide, much taller than a capital and sitting on the line. A Latin
+  // piece that wide is an ascender's height at most, or hangs far below it.
+  const chinese = (g: (typeof runs)[number]) => g.x1 - g.x0 + 1 >= 0.85 * tall && g.foot - g.top + 1 >= Math.round(1.2 * tall) && g.top < capTop && g.foot >= foot - 1 && g.foot <= foot + Math.round(0.17 * tall);
+  // The first stands where the cell begins, the rest within a few characters.
+  let last = -1;
+  glyphs.forEach((g, i) => {
+    if (chinese(g) && g.x0 - (last < 0 ? x0 : glyphs[last]!.x1) <= (last < 0 ? 2.5 : 4) * tall) last = i;
+  });
+  if (last < 0) return x0;
+  const gap = Math.round(0.55 * tall);
+  const apart = (i: number) => i >= glyphs.length || glyphs[i]!.x0 - glyphs[i - 1]!.x1 - 1 >= gap;
+  let at = last + 1;
+  while (!apart(at)) at++;
+  // No word's gap anywhere after it: the English starts right after it.
+  if (at >= glyphs.length) at = last + 1;
+  // A full-width bracket: narrow and tall, its outer column short and in the middle.
+  const bracket = (g: (typeof runs)[number], way: 'open' | 'close') => {
+    const outer = column(way === 'open' ? g.x0 : g.x1)!;
+    const middle = (g.top + g.foot) / 2;
+    return g.x1 - g.x0 + 1 <= 0.5 * tall && g.foot - g.top + 1 >= 0.8 * tall && outer.foot - outer.top + 1 <= 0.55 * tall && Math.abs((outer.top + outer.foot) / 2 - middle) <= 0.2 * tall;
+  };
+  while (at < glyphs.length && bracket(glyphs[at]!, 'open')) {
+    const close = glyphs.findIndex((g, i) => i > at && g.x1 - glyphs[at]!.x0 <= 6 * tall && bracket(g, 'close') && apart(i + 1));
+    if (close < 0 || close + 1 >= glyphs.length) break;
+    at = close + 1;
+  }
+  return at < glyphs.length ? glyphs[at]!.x0 : x1;
+}
+
+/** The text of a header cell's readings: the English line under the Chinese. */
+const lastWordLine = (text: string): string => cellText(text.split('\n').map((l) => cellText(l.replace(/[^A-Za-z().\s]/g, ' '))).filter((l) => /[A-Za-z]{3}/.test(l)).pop() ?? '');
+
+/** The tables read, or undefined when their header boxes do not name a course,
+ * its credits and its mark, or their rows do not read as such. */
+export async function readHeadedTables(tables: readonly HeadedTable[], print: Print, read: PieceReader, onCell?: (done: number, total: number) => void): Promise<GridReading[] | undefined> {
+  const total = tables.reduce((n, t) => n + 2 * t.rows.length, 0);
+  let done = 0;
+  const step = () => onCell?.(++done, total);
+  const tall = heightOf(tables);
+  // The header is printed twice: what most readings of both give.
+  const headerReads: CellRead[][] = tables[0]!.columns.map(() => []);
+  for (const table of tables) {
+    for (let c = 0; c < table.columns.length; c++) {
+      for (const height of TITLE_HEIGHTS) {
+        const [one] = await read([cellAt(table, table.header, c, 3)], height / tall, 'block');
+        headerReads[c]!.push({ text: lastWordLine(one!.text), confidence: one!.confidence });
+      }
+    }
+  }
+  const names = headerReads.map((reads) => agreed(reads, (t) => t.replace(/[^A-Za-z]/g, '').toLowerCase()));
+  const named = (re: RegExp) => names.findIndex((n) => re.test(n.text));
+  const titleColumn = titleColumnOf(tables[0]!);
+  // Wherever the word stands: the other script above it may read as junk.
+  const creditsAt = named(/\bcredits?\b/i);
+  const markAt = named(/\b(?:scores?|grades?|marks?)\b/i);
+  if (named(/\bcourse\b/i) !== titleColumn || creditsAt < 0 || markAt < 0) return undefined;
+  // A table with course codes is the other readers': this one keeps none.
+  if (named(/\bcode\b|\bnumber\b|\b(?:course|subject)\s*no\b/i) >= 0) return undefined;
+  const rows: { table: number; row: number; cells: ShortCell[] }[] = [];
+  const titles: CellRead[][] = tables.map(() => []);
+  // How far down each row's title runs, at the table's middle: a wrapped
+  // title belongs to the row's line on the page.
+  const ends: number[][] = tables.map(() => []);
+  for (const [t, table] of tables.entries()) {
+    const bands = titlePrint(table, titleColumn, print, tall);
+    const own = ownLines(table, bands, tall);
+    for (const [r, row] of table.rows.entries()) {
+      const cells: ShortCell[] = [];
+      for (let c = 0; c < table.columns.length; c++) {
+        if (c === titleColumn) continue;
+        const cell = cellAt(table, row, c, 3);
+        const runs = shortPrint(runsIn(print, cell), lineIn(cell, row));
+        if (runs.length > 0) cells.push({ table: t, row: r, column: c, box: { ...cell, x0: runs[0]!.x0 - 3, x1: runs[runs.length - 1]!.x1 + 4 }, runs, texts: [], marks: [] });
+      }
+      if (cells.length > 0) {
+        for (const height of ROW_HEIGHTS) {
+          const texts = await read(cells.map((c) => c.box), height / tall, 'line');
+          cells.forEach((c, i) => c.texts.push(texts[i]!.text.toUpperCase().replace(/[^A-Z0-9+./-]/g, '')));
+        }
+      }
+      rows.push({ table: t, row: r, cells });
+      step();
+      const parts: CellRead[] = [];
+      let end = row.y1;
+      for (const box of titleLineBoxes(table, r, titleColumn, print, bands, own)) {
+        end = Math.max(end, box.y1 - Math.round(fallAt(table, (box.x0 + box.x1) / 2)));
+        const reads: CellRead[] = [];
+        for (const height of TITLE_HEIGHTS) {
+          const [one] = await read([box], height / tall, 'line');
+          reads.push({ text: titleText(one!.text), confidence: one!.confidence });
+        }
+        parts.push(agreed(reads));
+      }
+      titles[t]!.push({ text: parts.map((p) => p.text).join(' ').trim(), confidence: parts.length === 0 ? 0 : Math.min(...parts.map((p) => p.confidence)) });
+      ends[t]!.push(end);
+      step();
+    }
+  }
+  // A column here holds figures of several lengths, so no cell takes its
+  // column's.
+  const short = settled(rows.flatMap((r) => r.cells), print, tall, false);
+  // Cells to leave blank once the tables are taken, so that a page is not
+  // given up for them.
+  const unsettled: { reading: GridReading; row: number; column: number }[] = [];
+  const readings: GridReading[] = [];
+  for (const [t, table] of tables.entries()) {
+    const courses = table.rows.map((row, i) => ({ ...row, y1: ends[t]![i]! }));
+    const all: PrintedRow[] = [table.header, ...[...courses, ...table.headings].sort((a, b) => a.y0 - b.y0)];
+    const reading: GridReading = { table: { ...table, rows: all }, titleColumn, titleLines: [], cells: all.map(() => table.columns.map(() => undefined)), headings: all.map(() => undefined), headed: { credits: creditsAt, mark: markAt } };
+    for (const [r, row] of all.entries()) {
+      const y = (row.y0 + row.y1) / 2;
+      if (row === table.header) {
+        reading.titleLines.push({ ...names[titleColumn]!, y });
+        reading.cells[r] = names.map((n, i) => (i === titleColumn ? undefined : n));
+      } else if (row.merged) {
+        const box = rowBox(reading.table, row, 4);
+        const fall = Math.round(fallAt(table, (box.x0 + box.x1) / 2));
+        // A heading may take two lines of print.
+        const as = row.y1 - row.y0 > 2.5 * tall ? 'block' : 'line';
+        const reads: CellRead[] = [];
+        for (const height of TITLE_HEIGHTS) {
+          const [one] = await read([{ ...box, y0: box.y0 + fall, y1: box.y1 + fall }], height / tall, as);
+          reads.push({ text: cellText(one!.text), confidence: one!.confidence });
+        }
+        reading.headings[r] = agreed(reads);
+      } else {
+        const i = courses.indexOf(row);
+        reading.titleLines.push({ ...titles[t]![i]!, y });
+        for (const cell of short.filter((c) => c.table === t && c.row === i)) {
+          const gap = cell.runs.findIndex((run, k) => k > 0 && run.x0 - cell.runs[k - 1]!.x1 - 1 >= 0.3 * tall);
+          // A retake's "RE" and its figures, two words the reading ran together.
+          const text = gap > 0 && /^RE\d/.test(cell.read.text) ? `RE ${cell.read.text.slice(2)}` : cell.read.text;
+          reading.cells[r]![cell.column] = { ...cell.read, text };
+          if (doubtful(cell, tall, cell.column === markAt)) unsettled.push({ reading, row: r, column: cell.column });
+        }
+      }
+    }
+    readings.push(reading);
+  }
+  // Most rows hold a credit figure and a mark, as a course's do.
+  const courses = readings.flatMap((r) => r.cells.filter((_, i) => i > 0 && !r.table.rows[i]!.merged));
+  // Names that begin with course codes: the other readers', as a code column is.
+  if (titles.flat().filter((t) => /^[A-Z]{2,5}[ -]?\d{2,5}[A-Z]?\s/.test(t.text)).length >= courses.length / 3) return undefined;
+  const good = courses.filter((c) => /^\d{1,2}(\.\d)?$/.test(c[creditsAt]?.text ?? '') && /^(?:RE ?)?(?:\d{1,3}|[A-F][+-]?)$/.test(c[markAt]?.text ?? '')).length;
+  if (courses.length < MIN_ROWS || good < (2 / 3) * courses.length) return undefined;
+  for (const { reading, row, column } of unsettled) reading.cells[row]![column] = { text: '', confidence: 0 };
+  return readings;
+}
+
+/** Never a value the print does not settle: a short cell is left blank when
+ * fewer characters were read than it has pieces of print (a decimal point
+ * lost), when most readings gave a text for every piece and the shapes say
+ * another, when a mark reads as letters run into figures, or when its print
+ * is a character of the other script's size. */
+function doubtful(cell: ShortCell & { read: CellRead }, tall: number, mark: boolean): boolean {
+  const pieces = cell.runs.length;
+  if (cell.read.text.length < pieces) return true;
+  const most = commonest(cell.texts.filter((t) => t !== ''));
+  if (most !== undefined && most.count > cell.texts.length / 2 && most.value.length === pieces && most.value !== cell.read.text) return true;
+  if (mark && /[A-Z]\d|\d[A-Z]/.test(cell.read.text.replace(/^RE(?=\d)/, ''))) return true;
+  const high = Math.max(...cell.runs.map((r) => r.y1)) - Math.min(...cell.runs.map((r) => r.y0)) + 1;
+  const wide = cell.runs[pieces - 1]!.x1 - cell.runs[0]!.x0 + 1;
+  return high >= 1.2 * tall && wide >= 0.85 * tall;
+}
+
+/** The tables' lines where each starts on the page: at one height, the higher
+ * of the two, so that a leaning page reads its left table first. */
+export function headedBlocks(readings: readonly GridReading[]): { box: OcrBox; lines: OcrLine[] }[] {
+  const top = Math.min(...readings.map((r) => r.table.box.y0));
+  return readings.map((r) => ({ box: { ...r.table.box, y0: top }, lines: gridLines(r) }));
 }
