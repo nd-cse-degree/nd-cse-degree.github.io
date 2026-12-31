@@ -633,8 +633,8 @@ in `src/transcript/layout.ts` (columns, watermarks) and the row patterns in
 When shapes are not enough, a **de-identified copy** of the transcript can be shared instead —
 it keeps the layout the parsers react to and removes the record:
 
-    node ~/degree-audit-app/scripts/sanitize-transcript.mjs "transcript.pdf"   # system-generated (text) PDF
-    python3 ~/degree-audit-app/scripts/sanitize-scan.py "scan.pdf"             # scanned / photographed PDF or PNG/JPG
+    node ~/ClaudeCode/degree-audit-app/scripts/sanitize-transcript.mjs "transcript.pdf"   # system-generated (text) PDF
+    python3 ~/ClaudeCode/degree-audit-app/scripts/sanitize-scan.py "scan.pdf"             # scanned / photographed PDF or PNG/JPG
 
 Both can be run from the folder that holds the transcripts (they find the repo from their own
 location; quote file names with spaces). `npm run sanitize -- "<full path>"` does the same but
@@ -643,7 +643,7 @@ input as `sanitized-<seed>.pdf` (the scan tool: `sanitized-scan-<tag>.pdf` plus 
 page) — never under the input's own name, because transcript files are usually named after the
 student and a file name travels with the file (2026-09-05; rename older `*.sanitized.pdf`
 outputs before sharing them). A whole folder:
-`for f in *.pdf; do node ~/degree-audit-app/scripts/sanitize-transcript.mjs "$f"; done`.
+`for f in *.pdf; do node ~/ClaudeCode/degree-audit-app/scripts/sanitize-transcript.mjs "$f"; done`.
 
 The text tool rebuilds the PDF with every text run at its original position, width and
 rotation, but names, addresses and titles become random letters (same length and case),
@@ -841,7 +841,7 @@ a second engine or a bigger model must clear with you first.
   a vanished index (every file shown as deleted), stranded `index.lock` files, `Icon\r` badge
   files dropped into `.git/refs/` ("fatal: bad object refs/Icon?"), and conflict-duplicated
   object directories (`objects/0a 2/`) that made trees unreadable. Since then each machine keeps
-  an ordinary clone OUTSIDE any synced folder (e.g. `~/degree-audit-app` — still no `:` in the
+  an ordinary clone OUTSIDE any synced folder (e.g. `~/ClaudeCode/degree-audit-app` — still no `:` in the
   path) and GitHub does the syncing: `git push` on one Mac, `git pull` on the other. On a new Mac,
   `gh auth login` then `gh auth setup-git` (once) let git — and Claude, which pushes each verified
   batch since 2026-10-27 — push with the GitHub CLI's login, and `git config --global user.name`

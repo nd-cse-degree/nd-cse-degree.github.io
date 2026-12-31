@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-31
 
+2026-12-31 (DGS: “can you move the entire folder to ~/ClaudeCode ?”) — **The DGS’s Claude clone is now `~/ClaudeCode/degree-audit-app`** (it was `~/degree-audit-app`; older entries name that place). Codex’s clone, `~/degree-audit-app-codex`, did not move. No change to the app.
+
 2026-12-31 (transcript sweep) — **Two smaller misreadings on a scan read cell by cell are fixed:** marks that the text engine wrote with a letter in place of a 1 were left blank, and a numeral in brackets that closes a course name read as letters and digits. No wording and no result changed. DECISIONS 2026-12-31 (figures in a headed table, a numeral in brackets).
 
 2026-12-31 (DGS: “Fix the reader”) — **A scanned record with two tables side by side and course names in two languages now reads.** The request check and a student’s import use the same reader; on such a scan it gave only a few garbled rows. The two tables are now read cell by cell from their column words, and a value the scan does not settle is left blank and flagged. No wording and no result changed, and the other records read as before. DECISIONS 2026-12-31 (two tables under their column words); docs/CLAUDE-HANDOFF.md, “Two tables headed by their column words”.

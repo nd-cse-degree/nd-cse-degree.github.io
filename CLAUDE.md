@@ -211,7 +211,7 @@ it lives in git history only. `DGS-READ-THIS.md` was replaced by `README.md` on 
   mean a second branch to reconcile). Desktop runs the session in its own git worktree under
   `.claude/worktrees/<name>/` on the branch `claude/<name>`; the first command of a new session is
   `npm ci` (a worktree starts without `node_modules`). A session opened on the clone itself
-  (`~/degree-audit-app`, no worktree) first makes its own `claude/<name>` branch there.
+  (`~/ClaudeCode/degree-audit-app`, no worktree) first makes its own `claude/<name>` branch there.
 - Start by reading `docs/CLAUDE-HANDOFF.md`, `docs/STATE.md` (where things stand, open items) and
   the newest rows of `docs/DECISIONS.md`. Never re-decide a recorded decision; append a row for
   every new one. Keep `docs/STATE.md` and the handoff current as you go, not at the end.

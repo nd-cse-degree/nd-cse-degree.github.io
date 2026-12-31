@@ -1,7 +1,7 @@
 // De-identify a system-generated transcript PDF while keeping its LAYOUT, so
 // parser work can be done on it by people who must not see the record.
 //
-//   node ~/degree-audit-app/scripts/sanitize-transcript.mjs "transcript.pdf" [--out out.pdf] [--seed N] [--keep-titles]
+//   node ~/ClaudeCode/degree-audit-app/scripts/sanitize-transcript.mjs "transcript.pdf" [--out out.pdf] [--seed N] [--keep-titles]
 //
 // Run it from the folder that holds the transcripts — it finds the repo (and
 // node_modules) from its own location. The output is written next to the

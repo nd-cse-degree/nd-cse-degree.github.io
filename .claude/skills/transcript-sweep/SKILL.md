@@ -39,7 +39,7 @@ before anything else and add the answer to the note, never to the repo.
 
 The steps below were written for Claude Code. On Codex:
 - **Your own clone:** work in `~/degree-audit-app-codex`, on a branch `codex/<name>` made from
-  `origin/main`. A Claude session works in `~/degree-audit-app`; change nothing there. Commit and push as
+  `origin/main`. A Claude session works in `~/ClaudeCode/degree-audit-app`; change nothing there. Commit and push as
   CLAUDE.md's session protocol says of Claude: every check first, then `git push origin HEAD:main`.
 - **The session scratchpad** (`$SP`) is a new folder from `mktemp -d`, outside the repo, deleted at the end.
 - **A page image** (step 4) is opened with your image viewer, every page of it.

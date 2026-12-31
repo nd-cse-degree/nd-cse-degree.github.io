@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """De-identify a SCANNED (image) transcript while keeping it a scan.
 
-    python3 ~/degree-audit-app/scripts/sanitize-scan.py "scan.pdf"|page.png|page.jpg
+    python3 ~/ClaudeCode/degree-audit-app/scripts/sanitize-scan.py "scan.pdf"|page.png|page.jpg
                      [--out out.pdf] [--dpi 200] [--seed N] [--keep-titles]
 
 Run it from the folder that holds the scans; it finds the repo (and its
