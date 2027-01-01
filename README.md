@@ -831,11 +831,12 @@ Admin's when they hold something. The three requests to the Grad Admin have the 
 transcripts attached to it. It is for the DGS, the ADGS and the Grad Admin. No page links to it, so
 bookmark it.
 
-- **Mimestream** — Try dragging the original message onto the page. The check starts if the browser
-   receives the full email. If it receives only a link, open **View Raw Source** (⌥⌘U) in Mimestream.
-   If the text can be dragged, select all (⌘A) and drag it onto the page. Otherwise
-   [save the original](https://mimestream.com/help/support/exporting-raw-source) (⌘S) in an approved
-   local folder and drop the .eml file here. You can skip forwarding.
+- **Mimestream** — Open the email and press ⌥⌘U (**View Raw Source**). In that window, select all
+   (⌘A) and copy (⌘C), then click the page's **raw source** box and paste (⌘V). Dragging the selected
+   text onto the page works too, and so does
+   [saving the original](https://mimestream.com/help/support/exporting-raw-source) (⌘S) in an approved
+   local folder and dropping the .eml file. Dragging a message out of Mimestream's list does not work.
+   You can skip forwarding.
 - **Gmail** — Choose **⋮ More → Download message** and drop the .eml file on the page.
 
 The page reads the email and the PDFs inside it. You can also use **Choose files**. If the PDFs

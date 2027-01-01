@@ -316,6 +316,33 @@ async function checkOtherFiles(s, baseUrl, pdfs, { honest }) {
     await s.evalJs(`document.querySelector('.check-clear').click()`);
     same('clear releases the result', await s.evalJs(`!document.querySelector('.check-result').childElementCount && document.querySelector('.check-clear').hidden && document.activeElement.id === 'check-files'`), true);
   }
+
+  // The box for the raw source: a paste there, or anywhere else, is read like a drop,
+  // and the box stays empty.
+  const paste = (text, at = '#check-source') => s.evalJs(`(() => {
+    const e = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(e, 'clipboardData', { value: { files: [], getData: (type) => type === 'text/plain' ? ${JSON.stringify(text)} : '' } });
+    document.querySelector(${JSON.stringify(at)}).dispatchEvent(e);
+    return e.defaultPrevented;
+  })()`);
+  same('the box has a name', await s.evalJs(`document.querySelector('#check-source').labels[0].textContent`), 'Or paste the message’s raw source');
+  same('a pasted link is intercepted', await paste('https://example.edu/mail/invented'), true);
+  await s.waitFor(`document.querySelector('.check-status').textContent.includes('full email')`, 5000);
+  for (const at of ['#check-source', 'footer']) {
+    same('the paste opens the source', await paste(source.replace(/\r\n/g, '\n'), at), true);
+    await s.waitFor(`document.getElementById('verdict')`, 30000);
+    const opened = await reading(s);
+    same(`pasted at ${at}`, [opened.email.startsWith('Raw source test'), opened.verdict, opened.files.length, await s.evalJs(`document.querySelector('#check-source').value`)], [true, 'No differences found', 2, '']);
+    await s.evalJs(`document.querySelector('.check-clear').click()`);
+  }
+  // The same text dragged onto the box by the browser itself (Chrome's DevTools only).
+  if (typeof s.serveSheetTabs === 'function') {
+    const point = JSON.parse(await s.evalJs(`(() => { const b = document.querySelector('#check-source'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); })()`));
+    const data = { items: [{ mimeType: 'text/plain', data: source.replace(/\r\n/g, '\n') }], dragOperationsMask: 1 };
+    for (const type of ['dragEnter', 'dragOver', 'drop']) await s.send('Input.dispatchDragEvent', { type, ...point, data });
+    await s.waitFor(`document.getElementById('verdict')`, 30000);
+    same('text dragged onto the box', [(await reading(s)).verdict, await s.evalJs(`document.querySelector('#check-source').value`)], ['No differences found', '']);
+  }
 }
 
 /** A scanned transcript: no text in it, so its pictures are read on request, and a

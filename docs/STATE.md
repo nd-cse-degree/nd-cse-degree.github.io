@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-31
 
+2027-01-01 (DGS, in Korean: dragging the message from Mimestream does nothing, and where on the page does the raw source go?) — **Request Check has a box for the raw source.** Paste it there (⌘V) or drop the text; a paste anywhere on the page is read too, and the box stays empty. The page no longer suggests dragging the message itself. A drop of the text anywhere on the page already worked; nothing showed where. Checked in Chrome (a real browser drag too), Safari’s engine and Firefox; a real ⌘V and a drag out of Mimestream were not tried. W-CL1282, W-CL1283.
+
 2026-12-31 — **Request Check accepts a complete raw message dropped from a mail app.** A Mimestream link alone cannot be checked. The page gives the Raw Source shortcuts and has a **Clear check** button. No mailbox connection, clipboard access or new storage. The checker decodes large attachments directly where supported and releases PDF bytes after reading unless a scan might need them again. The self-check shares schedule and report work and toggles course links in place. The three course pages compute matches and counts together. Degree rules and check codes are unchanged. See README, “Check a request email”, and W-CL1280–W-CL1281.
 
 2026-12-31 (DGS: “can you move the entire folder to ~/ClaudeCode ?”) — **The DGS’s Claude clone is now `~/ClaudeCode/degree-audit-app`** (it was `~/degree-audit-app`; older entries name that place). Codex’s clone, `~/degree-audit-app-codex`, did not move. No change to the app.

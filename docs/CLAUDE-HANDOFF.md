@@ -2984,10 +2984,13 @@ answers one question for the DGS, the ADGS and the Grad Admin: does this email s
 browser; this page does not rely on them. DECISIONS 2026-12-29 (a page that checks a request email);
 README, “Check a request email”, is the reader's guide.
 
-- **Dropping a message** (2026-12-31). Files take precedence. Without files, only a complete MIME source
-  (`message/rfc822` or `text/plain`) can be checked. A link gets instructions and clears the earlier verdict.
-  Mimestream offers View Raw Source (⌥⌘U) and Save (⌘S). Keep the interaction local to the page, with no
-  automatic lookup, clipboard access or URL payload. `readEmailSource` and `readEmailFile` share the parser.
+- **Dropping or pasting a message** (2026-12-31; paste 2027-01-01). Files take precedence. Without files,
+  only a complete MIME source (`message/rfc822` or `text/plain`) can be checked, dropped or pasted anywhere
+  on the page; the “raw source” box is where to do it, and stays empty. A link gets instructions and clears
+  the earlier verdict. Mimestream offers View Raw Source (⌥⌘U) and Save (⌘S); dragging a message out of its
+  list does nothing (the DGS, 2027-01-01), so the page does not suggest it. Keep the interaction local to
+  the page: no automatic lookup, no reading of the clipboard (a paste gives the page what was pasted) and no
+  URL payload. `readEmailSource` and `readEmailFile` share the parser.
   The native base64 reader has a fallback for older engines and damaged mail. After parsing, hold only
   the fields for the result and the bytes needed by “Read the scan”. Clear check advances the read counter
   so an earlier read cannot put the result back.

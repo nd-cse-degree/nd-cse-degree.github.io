@@ -352,7 +352,7 @@ function show(app: HTMLElement, rules: Rules): void {
       if (source !== undefined || files.some((f) => /\.(?:eml|webloc|url)$/i.test(f.name) || f.type === 'message/rfc822')) {
         if (held.email) held = nothing();
         clear.hidden = held.files.length === 0;
-        say('This drop did not include the full email. In Mimestream, press ⌥⌘U, then ⌘S and drop the saved .eml file here.');
+        say('This was not the full email. In Mimestream, press ⌥⌘U, then ⌘A and ⌘C, and paste into the box above.');
         return;
       }
       clear.hidden = !held.email && held.files.length === 0;
@@ -380,13 +380,17 @@ function show(app: HTMLElement, rules: Rules): void {
     void open([...(input.files ?? [])]);
     input.value = ''; // the same file again is a new choice
   });
+  /** Where the raw source goes. It stays empty: what is pasted or dropped is read at once. */
+  const source = el('textarea', { id: 'check-source', class: 'check-source', spellcheck: 'false', placeholder: 'Click here and press ⌘V, or drop the text here.' });
   const zone = el(
     'section',
     { class: 'check-card check-drop', 'aria-labelledby': 'open-a-request' },
     el('h2', { id: 'open-a-request' }, 'Open a request'),
     el('p', {}, 'Drop the original email (.eml) anywhere on this page. The check starts automatically.'),
     el('div', { class: 'check-actions' }, input, el('label', { class: 'btn primary', for: 'check-files' }, 'Choose files'), clear),
-    el('p', {}, el('strong', {}, 'Mimestream'), ' — Try dragging the message here. If you get a link, press ', el('kbd', {}, '⌥⌘U'), ' for Raw Source, select all and drag the text here. You can also save the source with ', el('kbd', {}, '⌘S'), ' and drop the .eml file.'),
+    el('label', { class: 'check-source-label', for: 'check-source' }, 'Or paste the message’s raw source'),
+    source,
+    el('p', {}, el('strong', {}, 'Mimestream'), ' — Open the email and press ', el('kbd', {}, '⌥⌘U'), ' (Raw Source). There, press ', el('kbd', {}, '⌘A'), ' and ', el('kbd', {}, '⌘C'), ', click the box above and press ', el('kbd', {}, '⌘V'), '. Or press ', el('kbd', {}, '⌘S'), ' and drop the saved .eml file.'),
     el('p', {}, el('strong', {}, 'Gmail'), ' — Open the email and choose ', el('strong', {}, '⋮ More → Download message'), '.'),
     el('p', { class: 'check-privacy' }, 'When finished, clear the check and delete any downloaded copies of the student’s records.'),
     status,
@@ -408,6 +412,17 @@ function show(app: HTMLElement, rules: Rules): void {
     if (!data) return;
     if (data.files.length) void open([...data.files]);
     else void open([], data.getData('message/rfc822') || data.getData('text/plain'));
+  });
+  // A paste anywhere on the page is read like a drop. The page never asks for the
+  // clipboard: it gets only what the reader pastes.
+  document.addEventListener('paste', (e) => {
+    const data = e.clipboardData;
+    if (!data) return;
+    e.preventDefault();
+    const files = [...data.files];
+    const text = data.getData('text/plain');
+    if (files.length) void open(files);
+    else if (text.trim()) void open([], text);
   });
 
   app.classList.add('check-page');
